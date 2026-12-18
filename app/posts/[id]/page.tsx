@@ -48,15 +48,33 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             <PhotoCarousel postId={post.id} media={post.media} />
           ) : (
             post.kind === "video" &&
-            post.media.find((m) => m.media_type === "video") && (
-              <video
-                controls
-                preload="metadata"
-                className="aspect-video w-full border bg-black"
-                src={post.media.find((m) => m.media_type === "video")!.path}
-                poster={post.media.find((m) => m.media_type !== "video")?.path}
-              />
-            )
+            (() => {
+              const videoRow = post.media.find((m) => m.media_type === "video");
+              if (!videoRow) return null;
+              // Spike-era seeds store the poster as an image-mime "video" row.
+              const playable = !videoRow.mime.startsWith("image/");
+              const poster =
+                post.media.find((m) => m.media_type !== "video") ?? (!playable ? videoRow : null);
+              if (!playable) {
+                return (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={poster?.path ?? ""}
+                    alt={poster?.alt_text ?? ""}
+                    className="aspect-video w-full border object-cover"
+                  />
+                );
+              }
+              return (
+                <video
+                  controls
+                  preload="metadata"
+                  className="aspect-video w-full border bg-black"
+                  src={videoRow.path}
+                  poster={poster?.path}
+                />
+              );
+            })()
           )}
         </>
       )}

@@ -6,14 +6,17 @@ import { useRef, useState } from "react";
 /**
  * Instagram-style 4:5 media frame: one image fills the frame; several become
  * a carousel (scroll-snap swipe on touch, arrows on desktop, dot indicators).
- * A click anywhere on the frame opens the post's permalink page.
+ * A click on the frame opens the post — in the overlay when browsing, or the
+ * permalink page on direct loads (linked=false inside the overlay).
  */
 export function PhotoCarousel({
   postId,
   media,
+  linked = true,
 }: {
   postId: string;
   media: { path: string; alt_text: string | null }[];
+  linked?: boolean;
 }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
@@ -35,7 +38,9 @@ export function PhotoCarousel({
     if (i !== index) setIndex(i);
   };
 
-  const open = () => router.push(`/posts/${postId}`);
+  const open = () => {
+    if (linked) router.push(`/posts/${postId}`);
+  };
 
   return (
     <div

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { QuickNote } from "@/components/quick-note";
 import { PhotoGrid } from "@/components/photo-grid";
+import { VideoGrid } from "@/components/video-grid";
 import { PostCard } from "@/components/post-card";
 import { Masthead } from "@/components/site-nav";
 import { seedIfEmpty } from "@/db/seed";
@@ -140,6 +141,8 @@ export default async function Archive({
           </p>
         ) : active === "photo" ? (
           <PhotoGrid posts={posts} />
+        ) : active === "video" ? (
+          <VideoGrid posts={posts} />
         ) : (
           posts.map((post) => (
             <div key={post.id} id={`post-${post.id}`}>
