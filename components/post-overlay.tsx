@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { Badge } from "@/components/ui/badge";
+import { TAB_KINDS, type Post } from "@/lib/posts";
 import { relative, requestClock } from "@/lib/relative";
-import type { Post } from "@/lib/posts";
 
 /**
  * The overlay half of the post flow: clicking a card in the grid or feed
@@ -29,7 +29,7 @@ export function PostOverlay({ post }: { post: Post }) {
 
   const videoRow = post.media.find((m) => m.media_type === "video");
   const poster = post.media.find((m) => m.media_type !== "video");
-  const kindLabel = { note: "note", photo: "photo", article: "article", video: "video", story: "story" }[post.kind];
+  const kindLabel = TAB_KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
 
   return (
     <div

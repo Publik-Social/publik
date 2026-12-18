@@ -106,9 +106,42 @@ export function deleteInboxItem(objectUri: string): void {
 }
 
 export function listInboxItems(): InboxItem[] {
-  return db
+  const rows = db
     .prepare("SELECT * FROM inbox_items ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 200")
     .all() as unknown as InboxItem[];
+  return rows.map((r) => ({ ...r }));
+}
+
+export type FollowingItem = {
+  id: string;
+  actor_uri: string;
+  actor_name: string | null;
+  actor_handle: string | null;
+  object_uri: string | null;
+  kind: string | null;
+  summary: string | null;
+  content: string | null;
+  media_json: string | null;
+  in_reply_to: string | null;
+  is_mention: number;
+  occurred_at: string | null;
+  read_at: string | null;
+};
+
+/** Following-stream rows for the split home — trimmed (no object_json payloads). */
+export function listFollowingRows(): FollowingItem[] {
+  const rows = db
+    .prepare(
+      `SELECT id, actor_uri, actor_name, actor_handle, object_uri, kind, summary,
+              content, media_json, in_reply_to, is_mention, occurred_at, read_at
+       FROM inbox_items
+       WHERE activity_type = 'Create'
+       ORDER BY COALESCE(occurred_at, created_at) DESC
+       LIMIT 120`,
+    )
+    .all() as unknown as FollowingItem[];
+  // null-prototype rows cannot cross the Server→Client boundary — plain literals
+  return rows.map((r) => ({ ...r }));
 }
 
 export function markInboxRead(): void {
@@ -158,7 +191,9 @@ export function summarySince(lastSeenIso: string | null): SinceSummary {
          ORDER BY latest DESC`,
       )
       .all(since) as SinceSummary["byActor"]
-  ).slice(0, 8);
+  )
+    .slice(0, 8)
+    .map((a) => ({ ...a }));
   const unread = (type: "mentions" | "replies" | "boosts") => {
     const where =
       type === "mentions"

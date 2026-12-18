@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { getPost } from "@/lib/posts";
+import { getPost, KINDS } from "@/lib/posts";
 import { relative, requestClock } from "@/lib/relative";
 
 /**
@@ -15,7 +15,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const post = getPost(id);
   if (!post) notFound();
   const now = requestClock();
-  const kindLabel = { note: "note", photo: "photo", article: "article", video: "video", story: "story" }[post.kind];
+  const kindLabel = KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-[520px] flex-col gap-4 px-5 pt-10 pb-24">
