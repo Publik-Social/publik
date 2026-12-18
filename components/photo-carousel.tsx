@@ -1,0 +1,115 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+
+/**
+ * Instagram-style 4:5 media frame: one image fills the frame; several become
+ * a carousel (scroll-snap swipe on touch, arrows on desktop, dot indicators).
+ * A click anywhere on the frame opens the post's permalink page.
+ */
+export function PhotoCarousel({
+  postId,
+  media,
+}: {
+  postId: string;
+  media: { path: string; alt_text: string | null }[];
+}) {
+  const router = useRouter();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const count = media.length;
+
+  const goTo = (i: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    const target = Math.max(0, Math.min(count - 1, i));
+    el.scrollTo({ left: target * el.clientWidth, behavior: "smooth" });
+    setIndex(target);
+  };
+
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el || el.clientWidth === 0) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== index) setIndex(i);
+  };
+
+  const open = () => router.push(`/posts/${postId}`);
+
+  return (
+    <div
+      className="relative aspect-[4/5] w-full overflow-hidden border bg-muted"
+      data-slot="photo-carousel"
+    >
+      <div
+        ref={scroller}
+        role="group"
+        aria-label={`Images for this post, ${count} image${count === 1 ? "" : "s"}`}
+        aria-roledescription="carousel"
+        className="no-scrollbar flex h-full w-full cursor-pointer overflow-x-auto snap-x snap-mandatory"
+        onScroll={onScroll}
+        onClick={open}
+      >
+        {media.map((m, i) => (
+          <div key={i} className="h-full w-full shrink-0 snap-center" aria-hidden={i !== index}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={m.path}
+              alt={m.alt_text ?? ""}
+              loading="lazy"
+              draggable={false}
+              className="h-full w-full object-cover select-none"
+            />
+          </div>
+        ))}
+      </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous image"
+            className="absolute top-1/2 left-1 -translate-y-1/2 border bg-background/80 px-2 py-1 text-sm leading-none hover:bg-background disabled:opacity-0"
+            onClick={(e) => {
+              e.stopPropagation();
+              goTo(index - 1);
+            }}
+            disabled={index === 0}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label="Next image"
+            className="absolute top-1/2 right-1 -translate-y-1/2 border bg-background/80 px-2 py-1 text-sm leading-none hover:bg-background disabled:opacity-0"
+            onClick={(e) => {
+              e.stopPropagation();
+              goTo(index + 1);
+            }}
+            disabled={index === count - 1}
+          >
+            ›
+          </button>
+          <div className="absolute top-2 right-2 border bg-background/80 px-1.5 text-[11px]">
+            {index + 1}/{count}
+          </div>
+          <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
+            {media.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Go to image ${i + 1}`}
+                className={`size-1.5 ${i === index ? "bg-foreground" : "bg-muted-foreground/40"}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goTo(i);
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -66,15 +66,36 @@ function withMedia(row: Record<string, unknown>): Post {
   const media = db
     .prepare("SELECT id, position, media_type, mime, path, alt_text FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
-  return { ...(row as unknown as Post), media };
+  // node:sqlite rows have null prototypes — rebuild as plain literals so they
+  // can cross the Server -> Client Component boundary.
+  return {
+    id: String(row.id),
+    kind: row.kind as Post["kind"],
+    title: (row.title as string | null) ?? null,
+    body: String(row.body ?? ""),
+    url: (row.url as string | null) ?? null,
+    published_at: (row.published_at as string | null) ?? null,
+    expires_at: (row.expires_at as string | null) ?? null,
+    created_at: String(row.created_at ?? ""),
+    media: media.map((m) => ({
+      id: String(m.id),
+      position: Number(m.position),
+      media_type: String(m.media_type),
+      mime: String(m.mime),
+      path: String(m.path),
+      alt_text: (m.alt_text as string | null) ?? null,
+    })),
+  };
 }
+
+export type NewMediaRef = { id: string; alt_text?: string };
 
 export type NewPost = {
   kind: Kind;
   title?: string;
   url?: string;
   body: string;
-  media?: { path: string; mime?: string; alt_text?: string; media_type?: string }[];
+  media?: NewMediaRef[];
 };
 
 export function createPost(input: NewPost, publish = true): string {
@@ -92,11 +113,11 @@ export function createPost(input: NewPost, publish = true): string {
     publish ? now : null,
     input.kind === "story" ? new Date(Date.now() + 24 * 3600_000).toISOString() : null,
   );
+  // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {
     db.prepare(
-      `INSERT INTO media (id, post_id, position, media_type, mime, path, alt_text)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(newId(), id, i + 1, m.media_type ?? "image", m.mime ?? "image/*", m.path, m.alt_text ?? null);
+      "UPDATE media SET post_id = ?, position = ?, alt_text = COALESCE(?, alt_text) WHERE id = ? AND post_id IS NULL",
+    ).run(id, i + 1, m.alt_text ?? null, m.id);
   }
   return id;
 }

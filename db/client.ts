@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS posts (
 
 CREATE TABLE IF NOT EXISTS media (
   id          TEXT PRIMARY KEY,
-  post_id     TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  post_id     TEXT REFERENCES posts(id) ON DELETE CASCADE,
   position    INTEGER NOT NULL DEFAULT 1,
   media_type  TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
   mime        TEXT NOT NULL DEFAULT 'image/*',
@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS media (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_media_post_position ON media(post_id, position);
+-- media can now be uploaded before it is attached to a post (post_id NULL)
 
 CREATE TABLE IF NOT EXISTS actor_keys (
   identifier  TEXT NOT NULL,
@@ -100,6 +101,19 @@ CREATE INDEX IF NOT EXISTS idx_inbox_type ON inbox_items(activity_type);
 `;
 
 db.exec(SCHEMA);
+
+// One-time migration (2026-12-18): media.post_id -> nullable (upload before attach)
+const mediaCols = db.prepare("PRAGMA table_info(media)").all() as { name: string; notnull: number }[];
+if (mediaCols.find((c) => c.name === "post_id")?.notnull) {
+  db.exec("ALTER TABLE media RENAME TO media_v1");
+  const createMedia = SCHEMA.slice(SCHEMA.indexOf("CREATE TABLE IF NOT EXISTS media"), SCHEMA.indexOf("CREATE UNIQUE INDEX"));
+  db.exec(createMedia);
+  db.exec(
+    "INSERT INTO media (id, post_id, position, media_type, mime, path, alt_text, created_at) " +
+      "SELECT id, post_id, position, media_type, mime, path, alt_text, created_at FROM media_v1",
+  );
+  db.exec("DROP TABLE media_v1");
+}
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);

@@ -146,7 +146,7 @@ federation.setObjectDispatcher(Note, "/posts/{id}", async (context, { id }) => {
   const attachments = post.media.map(
     (m) =>
       new Image({
-        url: new URL(m.path),
+        url: new URL(m.path, context.url),
         mediaType: m.mime.includes("/") ? m.mime : undefined,
         name: m.alt_text ?? undefined,
       }),

@@ -130,3 +130,12 @@
     @apply font-sans;
   }
 }
+
+/* carousel frames hide the scroll UI; swipe/dots/arrows are the navigation */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
