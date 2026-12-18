@@ -11,20 +11,24 @@ import { SqliteKvStore, SqliteMessageQueue } from "@fedify/sqlite";
 import {
   Accept,
   Announce,
+  Article,
   Create,
   Delete,
   Endpoints,
   Follow,
   Image,
   Note,
+  Object as APObject,
   Person,
   PUBLIC_COLLECTION,
   Update,
+  Video,
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
-import { getPost } from "@/lib/posts";
+import { getPost, type Post } from "@/lib/posts";
+import { type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
   deleteInboxItem,
@@ -137,12 +141,57 @@ federation.setOutboxDispatcher("/users/{identifier}/outbox", async (_context, id
 });
 
 /* ------------------------------------------------------------------ *
- * Canonical store -> ActivityPub mapping (brief §5).
+ * Canonical store -> ActivityPub mapping (brief §5). One dispatcher,
+ * one URL per post: Note (note), Note + Image attachments (photo),
+ * Article (canonical url), Video + poster (video, no server transcoding).
+ * Stories never federate.
  * ------------------------------------------------------------------ */
 
-federation.setObjectDispatcher(Note, "/posts/{id}", async (context, { id }) => {
-  const post = await getPost(id);
-  if (!post || (post.kind !== "note" && post.kind !== "photo")) return null;
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>");
+}
+
+function safeInstant(iso: string | null): Temporal.Instant | undefined {
+  try {
+    return iso ? Temporal.Instant.from(iso) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function buildPostObject(
+  context: FedifyRequestContext<unknown>,
+  post: Post,
+): Promise<APObject> {
+  const objectId = context.getObjectUri(APObject, { id: post.id });
+  const base = {
+    id: objectId,
+    attribution: context.getActorUri(config.handle),
+    to: PUBLIC_COLLECTION,
+    cc: context.getFollowersUri(config.handle),
+    published: safeInstant(post.published_at),
+  };
+  const content = post.body ? `<p>${escapeHtmlText(post.body)}</p>` : undefined;
+
+  if (post.kind === "video") {
+    const video = post.media.find((m) => m.media_type === "video");
+    const poster = post.media.find((m) => m.media_type !== "video");
+    return new Video({
+      ...base,
+      url: video ? new URL(video.path, context.url) : undefined,
+      mediaType: video ? video.mime : undefined,
+      content,
+      image: poster ? new Image({ url: new URL(poster.path, context.url), mediaType: poster.mime }) : undefined,
+    }) as unknown as APObject;
+  }
+  if (post.kind === "article") {
+    return new Article({
+      ...base,
+      name: post.title ?? undefined,
+      url: post.url ? new URL(post.url) : undefined,
+      content,
+    }) as unknown as APObject;
+  }
   const attachments = post.media.map(
     (m) =>
       new Image({
@@ -151,15 +200,13 @@ federation.setObjectDispatcher(Note, "/posts/{id}", async (context, { id }) => {
         name: m.alt_text ?? undefined,
       }),
   );
-  return new Note({
-    id: context.getObjectUri(Note, { id }),
-    attribution: context.getActorUri(config.handle),
-    content: post.body,
-    to: PUBLIC_COLLECTION,
-    cc: context.getFollowersUri(config.handle),
-    published: post.published_at ? Temporal.Instant.from(post.published_at) : Temporal.Now.instant(),
-    attachments,
-  });
+  return new Note({ ...base, content, attachments }) as unknown as APObject;
+}
+
+federation.setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
+  const post = await getPost(id);
+  if (!post || post.kind === "story" || post.published_at == null) return null;
+  return buildPostObject(context, post);
 });
 
 /* ------------------------------------------------------------------ *

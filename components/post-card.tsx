@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -41,15 +42,27 @@ export function PostCard({ post, now }: { post: Post; now: number }) {
           </h2>
         )}
         {post.body && <p className="text-[15px] leading-relaxed text-foreground/90">{post.body}</p>}
-        {post.kind === "video" && post.media.length > 0 && (
-          <figure className="overflow-hidden border">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.media[0].path} alt={post.media[0].alt_text ?? ""} className="aspect-video w-full object-cover" />
-            {post.media[0].alt_text && (
-              <figcaption className="px-3 py-2 text-xs text-muted-foreground">{post.media[0].alt_text}</figcaption>
-            )}
-          </figure>
-        )}
+        {post.kind === "video" &&
+          (() => {
+            const video = post.media.find((m) => m.media_type === "video");
+            if (!video) return null;
+            const poster = post.media.find((m) => m.media_type !== "video");
+            return (
+              <Link
+                href={`/posts/${post.id}`}
+                className="group relative block aspect-video w-full overflow-hidden border bg-muted"
+                aria-label="Open video"
+              >
+                {poster && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={poster.path} alt={poster.alt_text ?? ""} className="h-full w-full object-cover" />
+                )}
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="border bg-background/85 px-3 py-1.5 text-sm">▶ play</span>
+                </span>
+              </Link>
+            );
+          })()}
         {isPhoto && <PhotoCarousel postId={post.id} media={post.media} />}
       </CardContent>
     </Card>

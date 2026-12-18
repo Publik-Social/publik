@@ -32,21 +32,22 @@ export type Post = {
   media: MediaRow[];
 };
 
-const EXPIRED_STORY = "kind = 'story' AND expires_at <= strftime('%Y-%m-%dT%H:%M:%SZ','now')";
+const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
 
 export function listPosts(kind?: string): Post[] {
   let where: string;
   const params: string[] = [];
   if (kind && kind !== "all") {
     if (kind === "story") {
-      where = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
+      where = STORY_VISIBLE;
     } else {
       where = "kind = ?";
       params.push(kind);
     }
   } else {
-    // "All" hides expired stories but keeps unexpired ones (brief §4 Stories strip)
-    where = `NOT (${EXPIRED_STORY})`;
+    // "All" (and the default archive) hides stories — they live in the strip
+    // above, the way ephemerals should: opened as rings, not read as feed items
+    where = "kind != 'story'";
   }
   const rows = db
     .prepare(

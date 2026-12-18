@@ -25,16 +25,40 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         </Link>
       </p>
 
-      {post.kind === "photo" ? (
-        <PhotoCarousel postId={post.id} media={post.media} />
-      ) : (
-        post.kind === "video" &&
-        post.media.length > 0 && (
-          <figure className="border">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.media[0].path} alt={post.media[0].alt_text ?? ""} className="aspect-video w-full object-cover" />
-          </figure>
+      {post.kind === "story" ? (
+        post.media.find((m) => m.media_type === "video") ? (
+          <video
+            controls
+            autoPlay
+            playsInline
+            className="max-h-[70vh] w-full border bg-black object-contain"
+            src={post.media.find((m) => m.media_type === "video")!.path}
+          />
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={post.media[0]?.path}
+            alt={post.media[0]?.alt_text ?? ""}
+            className="max-h-[70vh] w-full border object-contain bg-black"
+          />
         )
+      ) : (
+        <>
+          {post.kind === "photo" ? (
+            <PhotoCarousel postId={post.id} media={post.media} />
+          ) : (
+            post.kind === "video" &&
+            post.media.find((m) => m.media_type === "video") && (
+              <video
+                controls
+                preload="metadata"
+                className="aspect-video w-full border bg-black"
+                src={post.media.find((m) => m.media_type === "video")!.path}
+                poster={post.media.find((m) => m.media_type !== "video")?.path}
+              />
+            )
+          )}
+        </>
       )}
 
       <div className="flex flex-col gap-2">
@@ -44,7 +68,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             {kindLabel}
           </Badge>
           {post.kind === "story" && post.expires_at && (
-            <span>expires {relative(post.expires_at, now)} old</span>
+            <span>gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
           )}
         </div>
 

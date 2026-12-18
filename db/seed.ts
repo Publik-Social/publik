@@ -72,9 +72,12 @@ const ROWS: SeedRow[] = [
   {
     id: "d4e5f6a7",
     kind: "story",
-    body: "Testing the TTL: this story disappears when it expires.",
+    body: "Two minutes of afternoon light.",
     published_at: recent(15),
     expires_at: soon(60 * 22),
+    media: [
+      { path: MOCK_IMAGE_3, mime: "image/svg+xml", alt_text: "Afternoon light across the studio floor" },
+    ],
   },
   {
     id: "e5f6a7b8",

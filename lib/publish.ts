@@ -8,18 +8,15 @@ export async function publishPost(input: {
   url?: string;
   media?: NewMediaRef[];
 }): Promise<{ id: string }> {
-  // Stories stay local-first (brief §5); the composer action federates the rest.
-  const publish = input.kind !== "story";
+  // Stories are local-only (brief §5) but still carry their media — nothing
+  // federates for them; the composer action federates everything else.
   return {
-    id: createPost(
-      {
-        kind: input.kind,
-        body: input.body?.trim(),
-        title: input.title?.trim() || undefined,
-        url: input.url?.trim() || undefined,
-        media: publish ? input.media : [],
-      },
-      publish,
-    ),
+    id: createPost({
+      kind: input.kind,
+      body: input.body?.trim(),
+      title: input.title?.trim() || undefined,
+      url: input.url?.trim() || undefined,
+      media: input.media,
+    }),
   };
 }

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { QuickNote } from "@/components/quick-note";
-import { PhotoCarousel } from "@/components/photo-carousel";
 import { PhotoGrid } from "@/components/photo-grid";
 import { PostCard } from "@/components/post-card";
 import { Masthead } from "@/components/site-nav";
@@ -88,17 +87,30 @@ export default async function Archive({
       </section>
 
       {stories.length > 0 && active !== "story" && (
-        <nav className="flex gap-2 overflow-x-auto border py-2" aria-label="Stories">
-          {stories.map((s) => (
-            <Link
-              key={s.id}
-              href={`/?kind=story#post-${s.id}`}
-              className="flex shrink-0 items-center gap-2 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
-            >
-              <span className="inline-block size-2 border border-foreground/60" aria-hidden />
-              <span className="max-w-40 truncate">{s.body || "story"}</span>
-            </Link>
-          ))}
+        <nav className="flex gap-4 overflow-x-auto py-1" aria-label="Stories">
+          {stories.map((s) => {
+            const poster = s.media.find((m) => m.media_type !== "video");
+            const hasVideo = s.media.some((m) => m.media_type === "video");
+            return (
+              <Link key={s.id} href={`/posts/${s.id}`} className="flex w-16 flex-col items-center gap-1">
+                {poster ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={poster.path}
+                    alt=""
+                    className="size-14 rounded-full border-2 border-foreground/70 object-cover"
+                  />
+                ) : (
+                  <span className="flex size-14 items-center justify-center rounded-full border-2 border-foreground/70 text-xs text-muted-foreground">
+                    {hasVideo ? "▶" : "···"}
+                  </span>
+                )}
+                <span className="w-full truncate text-center text-[10px] text-muted-foreground">
+                  {s.body || "story"}
+                </span>
+              </Link>
+            );
+          })}
         </nav>
       )}
 

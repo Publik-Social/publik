@@ -18,13 +18,15 @@ const KINDS = [
   { value: "note", label: "Note", hint: "A short thought. Universally readable." },
   { value: "photo", label: "Photo", hint: "1–4 images, each with alt text. Compressed in your browser before upload." },
   { value: "article", label: "Article", hint: "Longform. Lives on its own canonical URL." },
-  { value: "video", label: "Video", hint: "Short clip + poster. Uploads land with the media pipeline." },
+  { value: "video", label: "Video", hint: "One clip, ≤ 50 MB, no editing. 16:9 landscape; a poster is grabbed from the first frame." },
   { value: "story", label: "Story", hint: "Gone after 24 hours. Local-first; not federated." },
 ] as const;
 
 type StagedImage = { id: string; alt: string; busy: boolean };
+type StagedVideo = { videoId: string | null; posterId: string | null; fileName: string; sizeMB: number };
 
 const LIMIT = 500;
+const VIDEO_LIMIT_MB = 50;
 
 /**
  * Brief §4: media is client-side compressed before upload — max 1600px,
@@ -50,10 +52,9 @@ async function compress(file: File): Promise<Blob> {
   }
 }
 
-async function uploadOne(file: File): Promise<string | null> {
-  const blob = await compress(file);
+async function uploadBlobAsImage(blob: Blob, name = "image.jpg"): Promise<string | null> {
   const form = new FormData();
-  form.append("file", new File([blob], "image.jpg", { type: blob.type === "image/jpeg" ? "image/jpeg" : file.type }));
+  form.append("file", new File([blob], name, { type: blob.type || "image/jpeg" }));
   try {
     const res = await fetch("/api/media", { method: "POST", body: form });
     if (!res.ok) return null;
@@ -64,11 +65,55 @@ async function uploadOne(file: File): Promise<string | null> {
   }
 }
 
+/** Grab a poster frame from the video's first moments via <video> + canvas. */
+async function makePoster(file: File): Promise<Blob | null> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.src = url;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => {
+        video.currentTime = Math.min(0.5, (video.duration || 1) / 10);
+        resolve();
+      };
+      video.onerror = () => reject(new Error("decode failed"));
+      setTimeout(() => reject(new Error("poster timeout")), 8000);
+    });
+    await new Promise<void>((resolve) => {
+      video.onseeked = () => resolve();
+    });
+    const canvas = document.createElement("canvas");
+    const width = Math.min(1280, video.videoWidth || 1280);
+    const scale = width / (video.videoWidth || 1280);
+    canvas.width = width;
+    canvas.height = Math.round((video.videoHeight || 720) * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/jpeg", 0.85));
+  } catch {
+    return null; // poster is optional — the player shows the first frame itself
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function uploadOne(file: File): Promise<string | null> {
+  const blob = await compress(file);
+  return uploadBlobAsImage(blob, "image.jpg");
+}
+
 export default function ComposeForm() {
   const [kind, setKind] = useState<string>("note");
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
+  const [video, setVideo] = useState<StagedVideo | null>(null);
   const [uploading, setUploading] = useState(0);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [story, setStory] = useState<{ refs: { id: string; alt_text?: string }[]; thumb: string | null } | null>(null);
+  const [storyError, setStoryError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const hint = KINDS.find((k) => k.value === kind)?.hint;
 
@@ -85,12 +130,95 @@ export default function ComposeForm() {
     }
   };
 
+  const stageVideo = async (file: File | undefined | null) => {
+    setVideoError(null);
+    if (!file) return;
+    if (!file.type.startsWith("video/")) {
+      setVideoError("That's not a video file.");
+      return;
+    }
+    const sizeMB = file.size / 1024 / 1024;
+    if (sizeMB > VIDEO_LIMIT_MB) {
+      setVideoError(
+        `That clip is ${Math.round(sizeMB)} MB — the cap is ${VIDEO_LIMIT_MB} MB (no server-side transcoding on a small box).`,
+      );
+      return;
+    }
+    setVideo({ videoId: null, posterId: null, fileName: file.name, sizeMB: Math.round(sizeMB) });
+    setUploading((n) => n + 1);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/media", { method: "POST", body: form });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "upload failed");
+      const videoId = ((await res.json()) as { id: string }).id;
+      setVideo((prev) => (prev ? { ...prev, videoId } : prev));
+      const poster = await makePoster(file);
+      if (poster) {
+        const posterId = await uploadBlobAsImage(poster, "poster.jpg");
+        setVideo((prev) => (prev ? { ...prev, posterId } : prev));
+      }
+    } catch (e) {
+      setVideoError(String(e instanceof Error ? e.message : e));
+      setVideo(null);
+    } finally {
+      setUploading((n) => n - 1);
+    }
+  };
+
   const setAlt = (id: string, alt: string) =>
     setImages((prev) => prev.map((img) => (img.id === id ? { ...img, alt } : img)));
 
   const removeImage = async (id: string) => {
     setImages((prev) => prev.filter((img) => img.id !== id));
     await fetch(`/api/media/${id}`, { method: "DELETE" }).catch(() => {});
+  };
+
+  const removeStory = async () => {
+    if (story) for (const r of story.refs) await fetch(`/api/media/${r.id}`, { method: "DELETE" }).catch(() => {});
+    setStory(null);
+  };
+
+  /** Stories are image-or-video, single item, gone in 24h (decision 2026-12-18). */
+  const stageStory = async (file: File | undefined | null) => {
+    setStoryError(null);
+    if (!file) return;
+    await removeStory();
+    setUploading((n) => n + 1);
+    try {
+      if (file.type.startsWith("image/")) {
+        const blob = await compress(file);
+        const id = await uploadBlobAsImage(blob, "story.jpg");
+        if (!id) throw new Error("upload failed");
+        setStory({ refs: [{ id }], thumb: `/api/media/${id}` });
+      } else if (file.type.startsWith("video/")) {
+        if (file.size > VIDEO_LIMIT_MB * 1024 * 1024) {
+          throw new Error(`Clip is ${Math.round(file.size / 1024 / 1024)} MB — cap is ${VIDEO_LIMIT_MB} MB.`);
+        }
+        const form = new FormData();
+        form.append("file", file);
+        const res = await fetch("/api/media", { method: "POST", body: form });
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "upload failed");
+        const videoId = ((await res.json()) as { id: string }).id;
+        const refs: { id: string }[] = [{ id: videoId }];
+        let thumb: string | null = null;
+        const poster = await makePoster(file);
+        if (poster) {
+          const posterId = await uploadBlobAsImage(poster, "poster.jpg");
+          if (posterId) {
+            refs.push({ id: posterId });
+            thumb = `/api/media/${posterId}`;
+          }
+        }
+        setStory({ refs, thumb });
+      } else {
+        throw new Error("Stories are images or video.");
+      }
+    } catch (e) {
+      setStoryError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setUploading((n) => n - 1);
+    }
   };
 
   return (
@@ -101,7 +229,13 @@ export default function ComposeForm() {
       onSubmit={() => {
         const holder = formRef.current?.querySelector<HTMLInputElement>("input[name=media]");
         if (holder) {
-          holder.value = JSON.stringify(images.map((img) => ({ id: img.id, alt_text: img.alt })));
+          holder.value = JSON.stringify(
+            kind === "video"
+              ? [{ id: video?.videoId }, { id: video?.posterId }].filter((m) => m.id)
+              : kind === "story"
+                ? (story?.refs ?? [])
+                : images.map((img) => ({ id: img.id, alt_text: img.alt })),
+          );
         }
       }}
     >
@@ -153,6 +287,96 @@ export default function ComposeForm() {
         </p>
       </div>
 
+      {kind === "video" && (
+        <div className="grid gap-3">
+          <Label htmlFor="video">Clip (mp4/webm/mov, ≤ {VIDEO_LIMIT_MB} MB)</Label>
+          <Input
+            id="video"
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime,video/*"
+            disabled={uploading > 0}
+            onChange={(e) => {
+              stageVideo(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {videoError && <p className="text-xs font-medium">{videoError}</p>}
+          {video && (
+            <div className="grid gap-2 border p-3">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="truncate">{video.fileName}</span>
+                <span>{video.sizeMB} MB</span>
+              </div>
+              {uploading > 0 && <p className="text-xs text-muted-foreground">uploading…</p>}
+              {video.videoId && (
+                <div className="grid gap-2">
+                  <p className="text-xs">
+                    {video.posterId ? "Ready — poster grabbed from the first frame." : "Ready (poster will be the first frame)."}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit text-muted-foreground"
+                    onClick={() => {
+                      if (video.videoId) void fetch(`/api/media/${video.videoId}`, { method: "DELETE" }).catch(() => {});
+                      if (video.posterId) void fetch(`/api/media/${video.posterId}`, { method: "DELETE" }).catch(() => {});
+                      setVideo(null);
+                    }}
+                  >
+                    Remove video
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            16:9 landscape. The file is stored as-is (≤ {VIDEO_LIMIT_MB} MB) — smaller stays snappier on a small server.
+          </p>
+        </div>
+      )}
+
+      {kind === "story" && (
+        <div className="grid gap-3">
+          <Label htmlFor="storymedia">Image or video (gone in 24 hours)</Label>
+          <Input
+            id="storymedia"
+            type="file"
+            accept="image/*,video/mp4,video/webm,video/quicktime,video/*"
+            disabled={uploading > 0}
+            onChange={(e) => {
+              stageStory(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {storyError && <p className="text-xs font-medium">{storyError}</p>}
+          {story && (
+            <div className="grid gap-2 border p-3">
+              {story.thumb ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={story.thumb} alt="" className="h-32 w-20 border object-cover" />
+              ) : (
+                <div className="flex h-20 w-20 items-center justify-center border text-xs text-muted-foreground">
+                  clip ready
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-fit text-muted-foreground"
+                onClick={() => void removeStory()}
+              >
+                Remove
+              </Button>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Optional caption below. Caption-only stories don&rsquo;t exist &mdash; ephemerals are visual.
+          </p>
+        </div>
+      )}
+
       {kind === "photo" && (
         <div className="grid gap-3">
           <Label htmlFor="images">Images (up to 4)</Label>
@@ -196,11 +420,18 @@ export default function ComposeForm() {
       )}
 
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={uploading > 0}>
+        <Button
+          type="submit"
+          disabled={uploading > 0 || (kind === "story" && (!story || story.refs.length === 0)) || (kind === "video" && !video?.videoId)}
+        >
           Publish
         </Button>
         <span className="text-xs text-muted-foreground">
-          {kind === "story" ? "local-only, gone in 24h" : "publishes + federates to followers"}
+          {kind === "story"
+            ? "local-only · gone in 24h"
+            : kind === "video"
+              ? "publishes + federates to followers"
+              : "publishes + federates to followers"}
         </span>
       </div>
     </form>

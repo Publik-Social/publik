@@ -9,29 +9,42 @@ import path from "node:path";
 import { db, newId } from "@/db/client";
 
 const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
-const MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
+const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB clip cap (no server transcoding — brief §5)
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
   "image/gif": "gif",
   "image/avif": "avif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
 };
 
-export async function uploadImage(file: File): Promise<{ id: string } | { error: string; status: number }> {
-  if (!file.type.startsWith("image/") || !(file.type in EXT)) {
-    return { error: `unsupported image type: ${file.type || "unknown"}`, status: 415 };
+export async function uploadMedia(file: File): Promise<{ id: string } | { error: string; status: number }> {
+  const isVideo = file.type.startsWith("video/");
+  const isImage = file.type.startsWith("image/");
+  if (!isImage && !isVideo) {
+    return { error: `unsupported media type: ${file.type || "unknown"}`, status: 415 };
   }
-  if (file.size > MAX_BYTES) {
-    return { error: `image is ${Math.round(file.size / 1024 / 1024)}MB — the cap is 20MB`, status: 413 };
+  const cap = isVideo ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES;
+  if (file.size > cap) {
+    return {
+      error: `file is ${Math.round(file.size / 1024 / 1024)}MB — the cap is ${Math.round(cap / 1024 / 1024)}MB`,
+      status: 413,
+    };
+  }
+  if (!(file.type in EXT)) {
+    return { error: `unsupported ${isVideo ? "video" : "image"} format: ${file.type}`, status: 415 };
   }
   const id = newId();
   const ext = EXT[file.type];
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, `${id}.${ext}`), Buffer.from(await file.arrayBuffer()));
   db.prepare(
-    "INSERT INTO media (id, media_type, mime, path) VALUES (?, 'image', ?, ?)",
-  ).run(id, file.type, `/api/media/${id}`);
+    "INSERT INTO media (id, media_type, mime, path) VALUES (?, ?, ?, ?)",
+  ).run(id, isVideo ? "video" : "image", file.type, `/api/media/${id}`);
   return { id };
 }
 
