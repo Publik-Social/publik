@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { QuickNote } from "@/components/quick-note";
+import { PhotoCarousel } from "@/components/photo-carousel";
+import { PhotoGrid } from "@/components/photo-grid";
 import { PostCard } from "@/components/post-card";
 import { Masthead } from "@/components/site-nav";
 import { seedIfEmpty } from "@/db/seed";
@@ -124,6 +126,8 @@ export default async function Archive({
           <p className="py-16 text-center text-sm text-muted-foreground">
             Nothing here yet — the calm is intentional.
           </p>
+        ) : active === "photo" ? (
+          <PhotoGrid posts={posts} />
         ) : (
           posts.map((post) => (
             <div key={post.id} id={`post-${post.id}`}>

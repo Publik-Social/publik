@@ -1,0 +1,46 @@
+import Link from "next/link";
+
+/**
+ * The Photos tab on the archive: an Instagram-profile-style grid of the
+ * images themselves (not post cards). Every post is one cell — its first
+ * image, with a count badge when the post is a carousel. Click → permalink.
+ */
+export function PhotoGrid({
+  posts,
+}: {
+  posts: { id: string; media: { path: string; alt_text: string | null }[] }[];
+}) {
+  const cells = posts.filter((p) => p.media.length > 0);
+  if (cells.length === 0) {
+    return (
+      <p className="py-16 text-center text-sm text-muted-foreground">
+        No photos yet.
+      </p>
+    );
+  }
+  return (
+    <div className="grid grid-cols-3 gap-[2px]" aria-label="Photo grid">
+      {cells.map((post) => (
+        <Link
+          key={post.id}
+          href={`/posts/${post.id}`}
+          className="group relative aspect-square overflow-hidden bg-muted"
+          aria-label={post.media.length > 1 ? `Open post with ${post.media.length} images` : "Open post"}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={post.media[0].path}
+            alt={post.media[0].alt_text ?? ""}
+            loading="lazy"
+            className="h-full w-full object-cover transition-opacity group-hover:opacity-85"
+          />
+          {post.media.length > 1 && (
+            <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">
+              ×{post.media.length}
+            </span>
+          )}
+        </Link>
+      ))}
+    </div>
+  );
+}
