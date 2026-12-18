@@ -12,9 +12,9 @@ import { listFollowing, listInboxItems, type InboxItem } from "@/lib/social";
 export default async function FollowingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string }>;
+  searchParams: Promise<{ kind?: string; error?: string }>;
 }) {
-  const { kind } = await searchParams;
+  const { kind, error } = await searchParams;
   const now = requestClock();
   const people = listFollowing();
   const all = listInboxItems();
@@ -28,6 +28,15 @@ export default async function FollowingPage({
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 px-5 pt-14 pb-24">
       <Masthead active="/following" unread={unread} />
+
+      {error && (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+          {error === "invalid" && "That doesn't look like a fediverse handle — try @name@server.social."}
+          {error === "lookup" && "Couldn't find that account on its server. Check the spelling (@name@host)."}
+          {error === "send" && "Found the account, but our follow failed to send — see the server log."}
+          {error === "unknown" && "Something went wrong reaching that server. Try again in a moment."}
+        </p>
+      )}
 
       <Card>
         <CardContent className="px-6">
