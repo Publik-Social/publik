@@ -1,0 +1,138 @@
+/**
+ * Reading model (brief §4 + 2026-12-18 decision): /following is the private
+ * chronological read of followed actors; /inbox is grouped catch-up
+ * (replies, mentions, boosts). Federation writes here; pages read.
+ */
+import { db, newId } from "@/db/client";
+import { stripHtml } from "@/lib/text";
+
+export type InboxItem = {
+  id: string;
+  activity_type: string;
+  activity_id: string | null;
+  actor_uri: string;
+  actor_name: string | null;
+  actor_handle: string | null;
+  object_uri: string | null;
+  kind: string | null;
+  summary: string | null;
+  content: string | null;
+  media_json: string | null;
+  in_reply_to: string | null;
+  is_mention: number;
+  occurred_at: string | null;
+  read_at: string | null;
+};
+
+export type FollowingRow = {
+  actor_uri: string;
+  handle: string | null;
+  name: string | null;
+  state: "pending" | "accepted";
+  followed_at: string;
+};
+
+/** Derive a Publik kind for a remote object. */
+export function deriveKind(input: {
+  types?: string[];
+  hasMedia?: boolean;
+  summary?: boolean;
+}): "note" | "photo" | "article" | "video" | "story" {
+  if (input.types?.includes("Video")) return "video";
+  if (input.types?.includes("Article") || input.hasMedia !== true && input.summary === true) return "article";
+  if (input.types?.includes("Image")) return "photo";
+  if (input.hasMedia) return "photo";
+  return "note";
+}
+
+export function upsertInboxItem(row: {
+  activityType: string;
+  activityId?: string | null;
+  actorUri: string;
+  actorName?: string | null;
+  actorHandle?: string | null;
+  objectUri?: string | null;
+  kind?: string | null;
+  summary?: string | null;
+  content?: string | null;
+  media?: unknown[] | null;
+  inReplyTo?: string | null;
+  isMention?: boolean;
+  occurredAt?: string | null;
+  objectJson?: string | null;
+}): void {
+  // One row per object per activity type — re-deliveries and updates overwrite.
+  const id =
+    row.objectUri != null
+      ? `${row.activityType}:${row.objectUri}`
+      : row.activityId ?? `${row.activityType}:${row.actorUri}:${newId()}`;
+  db.prepare(
+    `INSERT INTO inbox_items
+       (id, activity_type, activity_id, actor_uri, actor_name, actor_handle,
+        object_uri, kind, summary, content, media_json, in_reply_to,
+        is_mention, occurred_at, object_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       activity_id=excluded.activity_id,
+       actor_name=excluded.actor_name,
+       actor_handle=excluded.actor_handle,
+       kind=excluded.kind,
+       summary=excluded.summary,
+       content=excluded.content,
+       media_json=excluded.media_json,
+       occurred_at=excluded.occurred_at,
+       object_json=excluded.object_json`,
+  ).run(
+    id,
+    row.activityType,
+    row.activityId ?? null,
+    row.actorUri,
+    row.actorName ?? null,
+    row.actorHandle ?? null,
+    row.objectUri ?? null,
+    row.kind ?? null,
+    row.summary ?? null,
+    stripHtml(row.content ?? ""),
+    row.media && row.media.length > 0 ? JSON.stringify(row.media) : null,
+    row.inReplyTo ?? null,
+    row.isMention ? 1 : 0,
+    row.occurredAt ?? new Date().toISOString(),
+    row.objectJson ?? null,
+  );
+}
+
+export function deleteInboxItem(objectUri: string): void {
+  db.prepare("DELETE FROM inbox_items WHERE object_uri = ?").run(objectUri);
+}
+
+export function listInboxItems(): InboxItem[] {
+  return db
+    .prepare("SELECT * FROM inbox_items ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 200")
+    .all() as unknown as InboxItem[];
+}
+
+export function markInboxRead(): void {
+  db.prepare("UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE read_at IS NULL").run();
+}
+
+export function unreadCount(): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM inbox_items WHERE read_at IS NULL").get() as { n: number }).n;
+}
+
+export function listFollowing(): FollowingRow[] {
+  return db
+    .prepare("SELECT actor_uri, handle, name, state, followed_at FROM following ORDER BY followed_at DESC")
+    .all() as unknown as FollowingRow[];
+}
+
+export function markFollowingAccepted(actorUri: string): void {
+  db.prepare("UPDATE following SET state = 'accepted' WHERE actor_uri = ?").run(actorUri);
+}
+
+export function removeFollowing(actorUri: string): void {
+  db.prepare("DELETE FROM following WHERE actor_uri = ?").run(actorUri);
+}
+
+export function countFollowers(): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM followers").get() as { n: number }).n;
+}

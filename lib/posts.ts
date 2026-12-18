@@ -34,9 +34,6 @@ export type Post = {
 
 const EXPIRED_STORY = "kind = 'story' AND expires_at <= strftime('%Y-%m-%dT%H:%M:%SZ','now')";
 
-/** Clock for render-time "3h ago" labels — kept here so components stay pure. */
-export const requestNow = (): number => Date.now();
-
 export function listPosts(kind?: string): Post[] {
   let where: string;
   const params: string[] = [];

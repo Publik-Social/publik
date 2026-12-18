@@ -51,11 +51,46 @@ CREATE TABLE IF NOT EXISTS actor_keys (
   PRIMARY KEY (identifier, idx)
 );
 
+-- dev-only: recreated, no follower state worth migrating in the spike
+DROP TABLE IF EXISTS followers;
 CREATE TABLE IF NOT EXISTS followers (
   follower_uri    TEXT PRIMARY KEY,
+  inbox_uri       TEXT NOT NULL,
+  shared_inbox    TEXT,
   follow_activity TEXT NOT NULL,
   created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+CREATE TABLE IF NOT EXISTS following (
+  actor_uri     TEXT PRIMARY KEY,
+  handle        TEXT,
+  name          TEXT,
+  state         TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted')),
+  follow_activity TEXT,
+  followed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS inbox_items (
+  id            TEXT PRIMARY KEY,
+  activity_type TEXT NOT NULL,
+  activity_id   TEXT,
+  actor_uri     TEXT NOT NULL,
+  actor_name    TEXT,
+  actor_handle  TEXT,
+  object_uri    TEXT,
+  kind          TEXT,
+  summary       TEXT,
+  content       TEXT,
+  media_json    TEXT,
+  in_reply_to   TEXT,
+  is_mention    INTEGER NOT NULL DEFAULT 0,
+  occurred_at   TEXT,
+  object_json   TEXT,
+  read_at       TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_inbox_occurred ON inbox_items(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inbox_type ON inbox_items(activity_type);
 `;
 
 db.exec(SCHEMA);

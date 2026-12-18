@@ -1,29 +1,42 @@
 /**
  * Publik's federation (brief §6): one actor on one domain, engine = Fedify.
- * KV + actor keys live in SQLite; deliveries go through the in-process
- * queue until a real deployment calls for a persistent one.
+ * KV, queue and actor keys all live in SQLite. Inbound activities persist to
+ * `inbox_items` (the reading model); outbound posts deliver Create to followers.
  */
 import {
   createFederation,
   generateCryptoKeyPair,
 } from "@fedify/fedify";
-import { SqliteKvStore } from "@fedify/sqlite";
+import { SqliteKvStore, SqliteMessageQueue } from "@fedify/sqlite";
 import {
   Accept,
+  Announce,
+  Create,
+  Delete,
   Endpoints,
   Follow,
   Image,
   Note,
   Person,
-  Undo,
+  PUBLIC_COLLECTION,
+  Update,
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { getPost } from "@/lib/posts";
+import {
+  countFollowers,
+  deleteInboxItem,
+  deriveKind,
+  markFollowingAccepted,
+  upsertInboxItem,
+} from "@/lib/social";
+import { stripHtml } from "@/lib/text";
 
 export const federation = createFederation({
   kv: new SqliteKvStore(db),
+  queue: new SqliteMessageQueue(db),
 });
 
 /* ------------------------------------------------------------------ *
@@ -42,8 +55,8 @@ federation
       url: new URL("/", context.url),
       inbox: context.getInboxUri(identifier),
       outbox: context.getOutboxUri(identifier),
-      // followers collection dispatcher comes with milestone 2 —
-      // Mastodon only probes it after a successful follow.
+      followers: context.getFollowersUri(identifier),
+      following: context.getFollowingUri(identifier),
       endpoints: new Endpoints({ sharedInbox: context.getInboxUri() }),
       publicKey: keyPairs[0].cryptographicKey,
     });
@@ -53,45 +66,69 @@ federation
    * signatures for every follower (brief §6: keys kept cleanly separable).
    */
   .setKeyPairsDispatcher(async (_context, identifier) => {
-  if (identifier !== config.handle) return [];
-  const rows = db
-    .prepare("SELECT idx, private_jwk, public_jwk FROM actor_keys WHERE identifier = ? ORDER BY idx")
-    .all(identifier) as { idx: number; private_jwk: string; public_jwk: string }[];
-  if (rows.length > 0) {
-    const pairs: CryptoKeyPair[] = [];
-    for (const row of rows) {
-      const privateKey = await crypto.subtle.importKey(
-        "jwk",
-        JSON.parse(row.private_jwk),
-        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-        true,
-        ["sign"],
-      ).catch(() => null);
-      const publicKey = await crypto.subtle.importKey(
-        "jwk",
-        JSON.parse(row.public_jwk),
-        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-        true,
-        ["verify"],
-      ).catch(() => null);
-      if (privateKey && publicKey) pairs.push({ privateKey, publicKey });
+    if (identifier !== config.handle) return [];
+    const rows = db
+      .prepare("SELECT idx, private_jwk, public_jwk FROM actor_keys WHERE identifier = ? ORDER BY idx")
+      .all(identifier) as { idx: number; private_jwk: string; public_jwk: string }[];
+    if (rows.length > 0) {
+      const pairs: CryptoKeyPair[] = [];
+      for (const row of rows) {
+        const privateKey = await crypto.subtle
+          .importKey("jwk", JSON.parse(row.private_jwk), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, true, ["sign"])
+          .catch(() => null);
+        const publicKey = await crypto.subtle
+          .importKey("jwk", JSON.parse(row.public_jwk), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, true, ["verify"])
+          .catch(() => null);
+        if (privateKey && publicKey) pairs.push({ privateKey, publicKey });
+      }
+      if (pairs.length > 0) return pairs;
+      db.prepare("DELETE FROM actor_keys WHERE identifier = ?").run(identifier);
     }
-    if (pairs.length > 0) return pairs;
-    // Stored JWKs did not re-import (e.g. key type change) — start fresh in dev.
-    db.prepare("DELETE FROM actor_keys WHERE identifier = ?").run(identifier);
-  }
-  const { privateKey, publicKey } = await generateCryptoKeyPair();
-  const privateJwk = await crypto.subtle.exportKey("jwk", privateKey);
-  const publicJwk = await crypto.subtle.exportKey("jwk", publicKey);
-  db.prepare(
-    "INSERT OR REPLACE INTO actor_keys (identifier, idx, private_jwk, public_jwk) VALUES (?, 0, ?, ?)",
-  ).run(identifier, JSON.stringify(privateJwk), JSON.stringify(publicJwk));
-  return [{ privateKey, publicKey }];
-});
+    const { privateKey, publicKey } = await generateCryptoKeyPair();
+    const privateJwk = await crypto.subtle.exportKey("jwk", privateKey);
+    const publicJwk = await crypto.subtle.exportKey("jwk", publicKey);
+    db.prepare(
+      "INSERT OR REPLACE INTO actor_keys (identifier, idx, private_jwk, public_jwk) VALUES (?, 0, ?, ?)",
+    ).run(identifier, JSON.stringify(privateJwk), JSON.stringify(publicJwk));
+    return [{ privateKey, publicKey }];
+  });
 
 /* ------------------------------------------------------------------ *
- * Outbox: registered so actor/outbox URIs resolve; real Create
- * deliveries are milestone 2.
+ * Collections: followers + following (needed for "followers" delivery).
+ * ------------------------------------------------------------------ */
+
+federation
+  .setFollowersDispatcher("/users/{identifier}/followers", async (_context, identifier) => {
+    if (identifier !== config.handle) return null;
+    const rows = db
+      .prepare("SELECT follower_uri, inbox_uri, shared_inbox FROM followers")
+      .all() as { follower_uri: string; inbox_uri: string; shared_inbox: string | null }[];
+    return {
+      items: rows.map((r) => ({
+        id: new URL(r.follower_uri),
+        inboxId: new URL(r.inbox_uri),
+        endpoints: r.shared_inbox ? { sharedInbox: new URL(r.shared_inbox) } : undefined,
+      })),
+    };
+  })
+  .setCounter((_context, identifier) => (identifier !== config.handle ? 0 : countFollowers()));
+
+federation
+  .setFollowingDispatcher("/users/{identifier}/following", async (_context, identifier) => {
+    if (identifier !== config.handle) return null;
+    const rows = db
+      .prepare("SELECT actor_uri FROM following WHERE state = 'accepted'")
+      .all() as { actor_uri: string }[];
+    return { items: rows.map((r) => new URL(r.actor_uri)) };
+  })
+  .setCounter((_context, identifier) =>
+    identifier !== config.handle
+      ? 0
+      : (db.prepare("SELECT COUNT(*) AS n FROM following WHERE state = 'accepted'").get() as { n: number }).n,
+  );
+
+/* ------------------------------------------------------------------ *
+ * Outbox: registered so actor/outbox URIs resolve.
  * ------------------------------------------------------------------ */
 
 federation.setOutboxDispatcher("/users/{identifier}/outbox", async (_context, identifier) => {
@@ -101,8 +138,6 @@ federation.setOutboxDispatcher("/users/{identifier}/outbox", async (_context, id
 
 /* ------------------------------------------------------------------ *
  * Canonical store -> ActivityPub mapping (brief §5).
- * Spike covers Note-shaped kinds (note, photo); Article follows in
- * milestone 2, stories stay local-first, video when sizes are capped.
  * ------------------------------------------------------------------ */
 
 federation.setObjectDispatcher(Note, "/posts/{id}", async (context, { id }) => {
@@ -118,20 +153,23 @@ federation.setObjectDispatcher(Note, "/posts/{id}", async (context, { id }) => {
   );
   return new Note({
     id: context.getObjectUri(Note, { id }),
+    attribution: context.getActorUri(config.handle),
     content: post.body,
+    to: PUBLIC_COLLECTION,
+    cc: context.getFollowersUri(config.handle),
     published: post.published_at ? Temporal.Instant.from(post.published_at) : Temporal.Now.instant(),
     attachments,
   });
 });
 
 /* ------------------------------------------------------------------ *
- * Inbox: follow / unfollow, persisted so remote follows survive restart.
+ * Inbox: follows, accepts, and the reading model.
+ * Activities of unregistered types are ignored by design.
  * ------------------------------------------------------------------ */
 
 federation
   .setInboxListeners("/users/{identifier}/inbox", "/inbox")
-  .on(Follow, async (context, follow) => {
-    if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
+  .on(Follow, async (context, follow) => {    if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
     const result = context.parseUri(follow.objectId);
     if (result?.type !== "actor" || result.identifier !== config.handle) return;
     const follower = await follow.getActor(context);
@@ -145,18 +183,115 @@ federation
         object: follow.id,
       }),
     );
-    db.prepare("INSERT OR REPLACE INTO followers (follower_uri, follow_activity) VALUES (?, ?)").run(
+    db.prepare(
+      "INSERT OR REPLACE INTO followers (follower_uri, inbox_uri, shared_inbox, follow_activity) VALUES (?, ?, ?, ?)",
+    ).run(
       follow.actorId.href,
+      follower.inboxId?.href ?? follow.actorId.href,
+      follower.endpoints?.sharedInbox?.href ?? null,
       follow.id.href,
     );
     revalidatePath("/");
   })
-  .on(Undo, async (context, undo) => {
-    const activity = await undo.getObject(context);
-    if (activity instanceof Follow && undo.actorId != null) {
-      db.prepare("DELETE FROM followers WHERE follower_uri = ?").run(undo.actorId.href);
-      revalidatePath("/");
+  .on(Accept, async (_context, accept) => {
+    // Someone we follow accepted our Follow — flip pending -> accepted.
+    if (accept.actorId == null) return;
+    markFollowingAccepted(accept.actorId.href);
+    revalidatePath("/following");
+  })
+  .on(Create, async (context, create) => {
+    if (create.actorId == null) return;
+    const actor = await create.getActor(context);
+    const object = await create.getObject(context);
+    if (object == null) return;
+    const objectJson = JSON.stringify(await object.toJsonLd());
+    const content = object.content?.toString();
+    const media: { url: string; type: string; alt: string }[] = [];
+    for await (const attachment of object.getAttachments(context)) {
+      // Attachments arrive as Link (href) or Object (url / urls) — read structurally.
+      const a = attachment as unknown as { href?: unknown; url?: unknown; name?: unknown };
+      const url =
+        a.href instanceof URL
+          ? a.href
+          : a.url instanceof URL
+            ? a.url
+            : Array.isArray(a.url)
+              ? ((a.url.find((x) => x instanceof URL) as URL | undefined) ?? null)
+              : null;
+      if (url instanceof URL) {
+        media.push({ url: url.href, type: "image", alt: typeof a.name === "string" ? a.name : "" });
+      }
     }
+    const myUri = context.getActorUri(config.handle).href;
+    const addressed =
+      create.toIds?.map(String).includes(myUri) || create.ccIds?.map(String).includes(myUri);
+    const inReplyTo = object.replyTargetId;
+    upsertInboxItem({
+      activityType: "Create",
+      activityId: create.id?.href,
+      actorUri: create.actorId.href,
+      actorName: actor?.name?.toString(),
+      actorHandle:
+        actor?.id == null
+          ? undefined
+          : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
+      objectUri: object.id?.href,
+      kind: deriveKind({ hasMedia: media.length > 0, summary: object.summary != null }),
+      summary: object.summary?.toString() ?? null,
+      content: content ?? null,
+      media,
+      inReplyTo: inReplyTo?.href ?? null,
+      isMention: addressed === true,
+      occurredAt: object.published?.toString() ?? null,
+      objectJson,
+    });
+    revalidatePath("/following");
+    revalidatePath("/inbox");
+  })
+  .on(Announce, async (context, announce) => {
+    if (announce.actorId == null) return;
+    const actor = await announce.getActor(context);
+    const boosted = await announce.getObject(context);
+    upsertInboxItem({
+      activityType: "Announce",
+      activityId: announce.id?.href,
+      actorUri: announce.actorId.href,
+      actorName: actor?.name?.toString(),
+      actorHandle:
+        actor?.id == null
+          ? undefined
+          : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
+      objectUri: boosted?.id?.href ?? announce.objectId?.href ?? null,
+      content: boosted instanceof Note ? stripHtml(boosted.content?.toString() ?? "") : null,
+      objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
+    });
+    revalidatePath("/inbox");
+  })
+  .on(Update, async (context, update) => {
+    // Content edits overwrite the stored copy of the same object.
+    const object = await update.getObject(context);
+    if (object == null || update.actorId == null) return;
+    const isCreate = object instanceof Note;
+    if (!isCreate) return;
+    const content = object.content?.toString();
+    upsertInboxItem({
+      activityType: "Create",
+      actorUri: update.actorId.href,
+      objectUri: object.id?.href,
+      kind: deriveKind({ hasMedia: false, summary: object.summary != null }),
+      summary: object.summary?.toString() ?? null,
+      content: content ?? null,
+      occurredAt: object.published?.toString() ?? null,
+      objectJson: JSON.stringify(await object.toJsonLd()),
+    });
+    revalidatePath("/following");
+  })
+  .on(Delete, async (_context, del) => {
+    const uri = del.objectId ?? (await del.getObject())?.id;
+    if (uri == null) return;
+    deleteInboxItem(uri.href);
+    revalidatePath("/following");
+    revalidatePath("/inbox");
   });
 
 export default federation;

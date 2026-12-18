@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import {
+  Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { PostCard } from "@/components/post-card";
+import { Masthead } from "@/components/site-nav";
 import { seedIfEmpty } from "@/db/seed";
-import { config } from "@/lib/config";
-import { KINDS, listPosts, requestNow } from "@/lib/posts";
+import { requestClock } from "@/lib/relative";
+import { KINDS, listPosts } from "@/lib/posts";
 
 export default async function Archive({
   searchParams,
@@ -13,22 +15,14 @@ export default async function Archive({
 }) {
   const { kind } = await searchParams;
   seedIfEmpty();
-  const now = requestNow();
+  const now = requestClock();
   const posts = listPosts(kind);
   const stories = !kind || kind === "all" || kind === "story" ? listPosts("story") : [];
   const active = kind && kind !== "all" ? kind : "all";
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 px-5 pt-14 pb-24">
-      <header className="flex items-end justify-between">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight">Publik</h1>
-          <p className="mt-1 text-sm text-muted-foreground select-all">{config.displayHandle}</p>
-        </div>
-        <Button asChild>
-          <Link href="/compose">New post</Link>
-        </Button>
-      </header>
+      <Masthead active="/" />
 
       {stories.length > 0 && active !== "story" && (
         <nav className="flex gap-3 overflow-x-auto pb-1" aria-label="Stories">
