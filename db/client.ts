@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS actor_keys (
   PRIMARY KEY (identifier, idx)
 );
 
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- dev-only: recreated, no follower state worth migrating in the spike
 DROP TABLE IF EXISTS followers;
 CREATE TABLE IF NOT EXISTS followers (

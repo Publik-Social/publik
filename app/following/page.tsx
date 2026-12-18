@@ -81,7 +81,7 @@ export default async function FollowingPage({
             asChild
             variant={(kind ?? "all") === k ? "default" : "ghost"}
             size="sm"
-            className="h-8 rounded-full px-3"
+            className="h-8 px-3"
           >
             <a href={k === "all" ? "/following" : `/following?kind=${k}`}>{label}</a>
           </Button>

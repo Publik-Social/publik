@@ -24,7 +24,7 @@ export default async function InboxPage() {
         <p className="text-sm text-muted-foreground">Calm catch-up — grouped, then it stays quiet.</p>
         {unread > 0 && (
           <form action={markInboxReadAction}>
-            <Button type="submit" variant="outline" size="sm" className="h-8 rounded-full px-3">
+            <Button type="submit" variant="outline" size="sm" className="h-8 px-3">
               Mark all read
             </Button>
           </form>

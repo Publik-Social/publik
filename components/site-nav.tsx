@@ -17,19 +17,19 @@ export function SiteNav({ active, unread = 0 }: { active: string; unread?: numbe
           asChild
           variant={active === l.href ? "secondary" : "ghost"}
           size="sm"
-          className="h-8 rounded-full px-3"
+          className="h-8 px-3"
         >
           <Link href={l.href}>
             {l.label}
             {l.href === "/inbox" && unread > 0 && (
-              <span className="ml-1.5 inline-block min-w-4 rounded-full bg-foreground px-1 text-[10px] leading-4 text-background">
+              <span className="ml-1.5 inline-block min-w-4 bg-foreground px-1 text-[10px] leading-4 text-background">
                 {unread}
               </span>
             )}
           </Link>
         </Button>
       ))}
-      <Button asChild variant="ghost" size="sm" className="h-8 rounded-full px-3">
+      <Button asChild variant="ghost" size="sm" className="h-8 px-3">
         <a href="/compose">Composer</a>
       </Button>
     </nav>
@@ -48,7 +48,7 @@ export function Masthead({ active, unread = 0 }: { active: string; unread?: numb
         </div>
         <div className="flex items-center gap-1">
           <SiteNav active={active} unread={unread} />
-          <Button asChild size="sm" className="h-8 rounded-full px-3">
+          <Button asChild size="sm" className="h-8 px-3">
             <Link href="/compose">New post</Link>
           </Button>
         </div>

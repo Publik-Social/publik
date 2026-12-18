@@ -149,7 +149,7 @@ export default function ComposeForm() {
             </div>
           ))}
           {images.length > 0 && images.some((img) => !img.alt) && (
-            <p className="text-xs text-amber-600">Some images have no alt text — please describe them.</p>
+            <p className="text-xs text-foreground font-medium">Some images have no alt text — please describe them.</p>
           )}
         </div>
       )}
