@@ -11,6 +11,9 @@ export const KINDS: { kind: Kind; label: string }[] = [
   { kind: "story", label: "Stories" },
 ];
 
+/** Tab rows: stories are rings above the tabs, never a tab (decision 2026-12-18). */
+export const TAB_KINDS = KINDS.filter(({ kind }) => kind !== "story");
+
 export type MediaRow = {
   id: string;
   position: number;

@@ -4,10 +4,9 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Masthead } from "@/components/site-nav";
 import { followAction, unfollowAction } from "@/app/actions";
-import { unreadCount } from "@/lib/social";
-import { KINDS } from "@/lib/posts";
 import { requestClock, relative } from "@/lib/relative";
-import { listFollowing, listInboxItems, type InboxItem } from "@/lib/social";
+import { KINDS, TAB_KINDS } from "@/lib/posts";
+import { listFollowing, listInboxItems, unreadCount, type InboxItem } from "@/lib/social";
 
 export default async function FollowingPage({
   searchParams,
@@ -75,7 +74,7 @@ export default async function FollowingPage({
       </Card>
 
       <nav className="flex flex-wrap items-center gap-1.5" aria-label="Format filters">
-        {[{ kind: "all", label: "All" }, ...KINDS].map(({ kind: k, label }) => (
+        {[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => (
           <Button
             key={k}
             asChild

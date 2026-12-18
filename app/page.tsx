@@ -9,7 +9,7 @@ import { Masthead } from "@/components/site-nav";
 import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { getSetting, setSetting } from "@/lib/settings";
-import { KINDS, listPosts } from "@/lib/posts";
+import { TAB_KINDS, listPosts } from "@/lib/posts";
 import { summarySince } from "@/lib/social";
 
 export default async function Archive({
@@ -28,7 +28,7 @@ export default async function Archive({
   setSetting("home_last_seen", new Date().toISOString());
 
   const posts = listPosts(kind);
-  const stories = !kind || kind === "all" || kind === "story" ? listPosts("story") : [];
+  const stories = listPosts("story"); // rings sit above the tabs on every view
   const active = kind && kind !== "all" ? kind : "all";
   const hasNew =
     since.byActor.length > 0 || since.mentions + since.replies + since.boosts > 0;
@@ -87,7 +87,7 @@ export default async function Archive({
         )}
       </section>
 
-      {stories.length > 0 && active !== "story" && (
+      {stories.length > 0 && (
         <nav className="flex gap-4 overflow-x-auto py-1" aria-label="Stories">
           {stories.map((s) => {
             const poster = s.media.find((m) => m.media_type !== "video");
@@ -118,7 +118,7 @@ export default async function Archive({
       <nav className="flex flex-wrap items-center gap-1" aria-label="Format filters">
         {[
           { kind: "all", label: "All" },
-          ...KINDS,
+          ...TAB_KINDS,
         ].map(({ kind: k, label }) => (
           <Button
             key={k}
