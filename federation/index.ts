@@ -28,13 +28,13 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { backfillParent, avatarFromActor } from "@/lib/threading";
 import { config } from "@/lib/config";
-import { getPost, getPostByUrl, type Post } from "@/lib/posts";
+import { isDirectMessage } from "@/lib/addressing";
+import { getPost, type Post } from "@/lib/posts";
 import { type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
   deleteInboxItem,
   deriveKind,
-  findInboxByObjectUri,
   markFollowingAccepted,
   upsertInboxItem,
 } from "@/lib/social";
@@ -273,9 +273,6 @@ federation
       }
     }
     const myUri = context.getActorUri(config.handle).href;
-    const PUBLIC_ID = "https://www.w3.org/ns/activitystreams#Public";
-    const outgoingPublic = (u: string) => u === PUBLIC_ID;
-    const followersUri = context.getFollowersUri(config.handle).href;
     const allAddressing = [
       ...(create.toIds ?? []).map(String),
       ...(create.ccIds ?? []).map(String),
@@ -284,7 +281,11 @@ federation
     ];
     const addressed = allAddressing.includes(myUri);
     // a direct message: addressed to her, with no public or follower audience
-    const direct = addressed && !allAddressing.some(outgoingPublic);
+    const direct = isDirectMessage({
+      recipient: myUri,
+      addressing: allAddressing,
+      senderFollowers: actor?.followersId?.href ?? null,
+    });
     const inReplyTo = object.replyTargetId;
     upsertInboxItem({
       activityType: "Create",
@@ -362,10 +363,5 @@ federation
     revalidatePath("/following");
     revalidatePath("/inbox");
   });
-
-/** Falls back to the parent URI as the actor for ghost context rows. */
-function createAuthorFallback(parentUri: string): URL {
-  return new URL(parentUri);
-}
 
 export default federation;

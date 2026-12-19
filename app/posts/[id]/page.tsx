@@ -4,7 +4,7 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { isAuthed } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { getPost, KINDS } from "@/lib/posts";
+import { getPost } from "@/lib/posts";
 import { repliesToObject } from "@/lib/social";
 import { config } from "@/lib/config";
 import { relative, requestClock } from "@/lib/relative";

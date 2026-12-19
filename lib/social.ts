@@ -238,9 +238,11 @@ export function unreadCount(): number {
 /**
  * Thread the followed-people stream: replies nest under the parent when we
  * have it; replies to her own posts stay in the stream WITH their context
- * flag (the inbox is direct messages only).
+ * flag (the inbox is direct messages only). "Hers" is matched by the
+ * /posts/{id} tail on any host — the public origin changes (tunnels), see
+ * repliesToObject.
  */
-export function listStreamThreaded(origin: string, handle: string): StreamRow[] {
+export function listStreamThreaded(): StreamRow[] {
   const rows = listFollowingRows();
   const minePathRe = new RegExp("/posts/([a-f0-9]{1,12})$");
   const byObject = new Map<string, FollowingItem>();

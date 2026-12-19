@@ -134,7 +134,7 @@ export default async function Home({
   setSetting("home_last_seen", new Date().toISOString());
   const people = listFollowing().map((p) => ({ ...p }));
   const unread = unreadCount();
-  const streamRows = listStreamThreaded(config.origin, config.handle);
+  const streamRows = listStreamThreaded();
   const notFollowed = listThreadParticipants(config.displayHandle, config.handle).map((p) => p.actorUri);
   const { posts, hasMore } = listPostsPaged(kind);
   const stories = listPosts("story");
