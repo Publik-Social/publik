@@ -24,7 +24,9 @@ type DirectRow = StreamRow["item"];
 
 /** Name, else handle, else the actor's server — never a blank author line. */
 function displayName(item: DirectRow): string {
-  if (item.actor_name) return item.actor_name;
+  // custom emoji arrive as :shortcode: text; without their images they are noise
+  const name = item.actor_name?.replace(/:[\w-]+:/g, "").replace(/\s+/g, " ").trim();
+  if (name) return name;
   if (item.actor_handle) return item.actor_handle;
   try {
     return new URL(item.actor_uri).hostname;
@@ -79,9 +81,12 @@ function Row({
   liked,
   boosted,
   onOpenMedia,
+  replyTo = null,
 }: {
   row: StreamRow;
   now: number;
+  /** who this reply answers, when that post is in the stream */
+  replyTo?: string | null;
   admin?: boolean;
   liked: Set<string>;
   boosted: Set<string>;
@@ -96,21 +101,33 @@ function Row({
       return [];
     }
   })();
-  const isReply = row.depth > 0;
+  // a reply's leading @mentions become the context line, as the mock's "X reposted"
+  const { mentions, rest: text } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
+  const answering = replyTo ?? (mentions[0] ? mentions[0].replace(/^@/, "").split("@")[0] : null);
   const [replying, setReplying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
 
   return (
-    <article className={`relative flex flex-wrap gap-x-3.5 ${isReply ? "py-3" : "py-5"}`}>
-      {reposter && (
+    <article className="relative flex flex-wrap gap-x-3.5 py-5">
+      {reposter ? (
         <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
           <RepostMark className="size-3.5" strokeWidth={1.6} />
           <span className="truncate">{reposter} reposted</span>
         </span>
+      ) : (
+        answering && (
+          <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
+            <ReplyMark className="size-3.5" strokeWidth={1.6} />
+            <span className="truncate">
+              Replying to {answering}
+              {mentions.length > 1 && ` and ${mentions.length - 1} ${mentions.length === 2 ? "other" : "others"}`}
+            </span>
+          </span>
+        )
       )}
       {(() => {
-        const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 40} />;
+        const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={40} />;
         const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
         return href ? (
           <Link href={href} aria-label={`${displayName(item)}'s profile`} className="h-fit shrink-0" style={{ borderRadius: "var(--av-r)" }}>
@@ -133,16 +150,14 @@ function Row({
           <>
           <div className="mt-1">
             {item.summary && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
-            {item.content &&
-              (!isReply && !item.summary && media.length === 0 && item.kind === "note" && isShortNote(item.content) ? (
-                <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{item.content}</p>
+            {text &&
+              (!item.summary && media.length === 0 && item.kind === "note" && isShortNote(text) && !/https?:\/\//.test(text) ? (
+                <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{text}</p>
               ) : (
-                <div
-                  className={`space-y-2 break-words text-pretty text-foreground ${isReply ? "text-[14.5px]" : "text-[15.5px]"} leading-[1.55]`}
-                >
-                  {paragraphs(item.content).map((p, i) => (
+                <div className="space-y-2 break-words text-pretty text-[15.5px] leading-[1.55] text-foreground">
+                  {paragraphs(text).map((p, i) => (
                     <p key={i} className="whitespace-pre-line">
-                      {p}
+                      <Linkified text={p} />
                     </p>
                   ))}
                 </div>
@@ -233,8 +248,9 @@ function Row({
 }
 
 /**
- * A thread group: the parent, then its replies under a connector line —
- * the line runs from the parent avatar down to each reply (Bluesky-style).
+ * A thread group: the parent and its replies kept together, but drawn as
+ * the mock draws every post: one row each between hairlines, no connector
+ * line or indent. A reply says who it answers in its context line.
  */
 function ThreadGroup({
   group,
@@ -251,21 +267,21 @@ function ThreadGroup({
   boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
-  const [parent, ...children] = group;
-
+  const nameOf = new Map(group.map((r) => [r.item.object_uri, displayName(authorOf(r.item))]));
   return (
-    <div className="relative">
-      {children.length > 0 && (
-        <span aria-hidden className="absolute top-[74px] bottom-6 left-[19.5px] w-px bg-border" />
-      )}
-      <Row row={parent} now={now} admin={admin} liked={liked} boosted={boosted} onOpenMedia={onOpenMedia} />
-      {children.length > 0 && (
-        <div className="relative ml-[54px] flex flex-col">
-          {children.map((child) => (
-            <Row key={child.item.id} row={child} now={now} admin={admin} liked={liked} boosted={boosted} onOpenMedia={onOpenMedia} />
-          ))}
-        </div>
-      )}
+    <div className="divide-y">
+      {group.map((row) => (
+        <Row
+          key={row.item.id}
+          row={row}
+          now={now}
+          admin={admin}
+          liked={liked}
+          boosted={boosted}
+          onOpenMedia={onOpenMedia}
+          replyTo={row.item.in_reply_to ? (nameOf.get(row.item.in_reply_to) ?? null) : null}
+        />
+      ))}
     </div>
   );
 }
@@ -462,7 +478,7 @@ function RemoteArticleCard({
       </span>
       {image && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={image} alt="" loading="lazy" className="h-[96px] w-[92px] rounded-[10px] bg-muted object-cover" />
+        <img src={image} alt="" loading="lazy" className="h-full min-h-[96px] w-[92px] self-stretch rounded-[10px] bg-muted object-cover" />
       )}
     </>
   );
@@ -483,4 +499,41 @@ function paragraphs(text: string): string[] {
     .split(/\n\s*\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
+}
+
+/** "@a@x.social @b hello" → mentions ["@a@x.social", "@b"], rest "hello" (replies only). */
+function splitLeadingMentions(text: string | null): { mentions: string[]; rest: string | null } {
+  if (!text) return { mentions: [], rest: text };
+  const lead = /^(?:\s*@[\w.-]+(?:@[\w.-]+)?[\s,]*)+/.exec(text)?.[0] ?? "";
+  if (!lead) return { mentions: [], rest: text };
+  const rest = text.slice(lead.length).trim();
+  // a reply that is only mentions keeps them, or it would be blank
+  if (!rest) return { mentions: [], rest: text };
+  return { mentions: lead.match(/@[\w.-]+(?:@[\w.-]+)?/g) ?? [], rest };
+}
+
+const URL_RE = /https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g;
+
+/** Plain text with its web addresses as short links: "thetimes.com/business/compan…". */
+function Linkified({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const at = m.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    let label = m[0];
+    try {
+      const u = new URL(m[0]);
+      label = u.hostname.replace(/^www\./, "") + (u.pathname === "/" ? "" : u.pathname) + u.search;
+    } catch {}
+    if (label.length > 32) label = label.slice(0, 31) + "…";
+    parts.push(
+      <a key={at} href={m[0]} target="_blank" rel="nofollow noopener noreferrer" className="text-highlight hover:underline" title={m[0]}>
+        {label}
+      </a>,
+    );
+    last = at + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
 }
