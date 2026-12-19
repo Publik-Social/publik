@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
 
 /**
- * The split home (flow-first, 2026-12-18): other people on the left, your own
- * home on the right. Desktop shows both panes full-height with their own
- * scroll; mobile toggles between them with the two icons in the header.
- * The panes are server-rendered children — this shell only handles layout.
+ * The split home: other people left, your home right (2026-12-18). Desktop
+ * shows both panes full-height; mobile toggles — CSS-only now (radio +
+ * labels, no hydration needed), which fixes its dead taps on iOS.
  */
 export function SplitHome({
   handle,
@@ -22,53 +21,43 @@ export function SplitHome({
   following: React.ReactNode;
   own: React.ReactNode;
 }) {
-  const [pane, setPane] = useState<"following" | "own">("following");
-
-  const toggleClass = (active: boolean) =>
-    `h-8 w-14 border text-sm leading-none ${active ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-accent"}`;
-
   return (
     <>
+      <input type="radio" name="pane" id="pane-following" defaultChecked className="peer/f sr-only" />
+      <input type="radio" name="pane" id="pane-own" className="peer/m sr-only" />
       <AppHeader
         handle={handle}
         unread={unread}
         authed={authed}
         center={
           <nav aria-label="Choose pane" className="flex gap-1 lg:hidden">
-            <button
-              type="button"
-              aria-label="Other people's posts"
-              aria-pressed={pane === "following"}
-              onClick={() => setPane("following")}
-              className={toggleClass(pane === "following")}
+            <label
+              htmlFor="pane-following"
+              className="flex h-9 w-14 cursor-pointer items-center justify-center border text-sm leading-none peer-checked/f:border-foreground peer-checked/f:bg-foreground peer-checked/f:text-background"
             >
               ≡
-            </button>
-            <button
-              type="button"
-              aria-label="Your own posts"
-              aria-pressed={pane === "own"}
-              onClick={() => setPane("own")}
-              className={toggleClass(pane === "own")}
+            </label>
+            <label
+              htmlFor="pane-own"
+              className="flex h-9 w-14 cursor-pointer items-center justify-center border text-sm leading-none peer-checked/m:border-foreground peer-checked/m:bg-foreground peer-checked/m:text-background"
             >
               @
-            </button>
+            </label>
           </nav>
         }
       />
-
       <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:overflow-hidden">
         <section
           aria-label="People you follow"
           data-pane="following"
-          className={`flex-col gap-5 border-b px-5 py-6 lg:flex lg:h-full lg:overflow-y-auto lg:border-b-0 lg:border-r ${pane === "following" ? "flex" : "hidden"}`}
+          className="max-lg:hidden max-lg:peer-checked/f:flex lg:flex lg:h-full lg:overflow-y-auto flex-col gap-5 border-b px-5 py-6 lg:border-b-0 lg:border-r"
         >
           {following}
         </section>
         <section
           aria-label="Your home"
           data-pane="own"
-          className={`flex-col gap-5 px-5 py-6 lg:flex lg:h-full lg:overflow-y-auto ${pane === "own" ? "flex" : "hidden"}`}
+          className="max-lg:hidden max-lg:peer-checked/m:flex lg:flex lg:h-full lg:overflow-y-auto flex-col gap-5 px-5 py-6"
         >
           {own}
         </section>

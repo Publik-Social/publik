@@ -1,22 +1,40 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import Link from "next/link";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import type { StreamRow } from "@/lib/social";
+import { MediaLightbox } from "@/components/media-lightbox";
+import type { ExtractedMedia } from "@/lib/threading";
 import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 
 type DirectRow = StreamRow["item"];
 
-function Media({ media, max = 4 }: { media: { url: string; alt: string }[]; max?: number }) {
+function Media({
+  media,
+  max = 4,
+  onOpen,
+}: {
+  media: ExtractedMedia[];
+  max?: number;
+  onOpen?: (index: number) => void;
+}) {
   if (media.length === 0) return null;
   return (
     <div className="mt-2 grid gap-2">
       {media.slice(0, max).map((m, i) => (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img key={i} src={m.url} alt={m.alt ?? ""} loading="lazy" className="max-h-80 w-auto border object-cover" />
+        <img
+          key={i}
+          src={m.url}
+          alt={m.alt ?? ""}
+          loading="lazy"
+          onClick={() => onOpen?.(i)}
+          className="max-h-80 w-auto cursor-zoom-in border object-cover"
+        />
       ))}
     </div>
   );
@@ -59,7 +77,19 @@ function Body({ item }: { item: DirectRow }) {
 }
 
 /** A single row: avatar + meta + body + media. variant decides scale. */
-function Row({ row, now, admin, notFollowed }: { row: StreamRow; now: number; admin?: boolean; notFollowed?: string[] }) {
+function Row({
+  row,
+  now,
+  admin,
+  notFollowed,
+  onOpenMedia,
+}: {
+  row: StreamRow;
+  now: number;
+  admin?: boolean;
+  notFollowed?: string[];
+  onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
+}) {
   const item = row.item;
   const media: { url: string; alt: string }[] = (() => {
     try {
@@ -121,11 +151,13 @@ function ThreadGroup({
   now,
   admin,
   notFollowed,
+  onOpenMedia,
 }: {
   group: StreamRow[];
   now: number;
   admin?: boolean;
   notFollowed?: string[];
+  onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const [parent, ...children] = group;
   const chip = parent.unknownParent ? "↳ reply to a post we haven't seen" : parent.replyingToMine ? "↳ reply to your post" : null;
@@ -137,12 +169,12 @@ function ThreadGroup({
           <ThreadChip label={chip ?? ""} />
         </div>
       )}
-      <Row row={parent} now={now} admin={admin} notFollowed={notFollowed} />
+      <Row row={parent} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
       {children.length > 0 && (
         <div className="relative ml-[14px] border-l-2 border-muted-foreground/15 pl-4">
           {children.map((child) => (
             <Fragment key={child.item.id}>
-              <Row row={child} now={now} admin={admin} notFollowed={notFollowed} />
+              <Row row={child} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
             </Fragment>
           ))}
         </div>
@@ -154,15 +186,17 @@ function ThreadGroup({
 /** The followed-people stream with its own local kind filter (no URL coupling). */
 export function Stream({
   rows,
+  filter = "all",
   admin = false,
   notFollowed = [],
 }: {
   rows: StreamRow[];
+  filter?: string;
   admin?: boolean;
   notFollowed?: string[];
 }) {
   const now = requestClock();
-  const [filter, setFilter] = useState<string>("all");
+  const [lightbox, setLightbox] = useState<{ items: ExtractedMedia[]; index: number; caption: string | null; objectUri: string | null } | null>(null);
   const visible = rows.filter((r) => filter === "all" || r.item.kind === filter);
 
   // group consecutive rows by their thread root so replies hang together
@@ -177,14 +211,13 @@ export function Stream({
     <section className="flex flex-col gap-4" aria-label="People you follow">
       <div className="flex flex-wrap items-center gap-1">
         {[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => (
-          <button
+          <Link
             key={k}
-            type="button"
-            onClick={() => setFilter(k)}
-            className={`h-8 px-2 text-xs ${filter === k ? "font-semibold text-foreground underline underline-offset-4" : "text-muted-foreground hover:text-foreground"}`}
+            href={k === "all" ? "?stream=all" : `/?stream=${k}`}
+            className={`flex h-9 items-center px-2 text-xs ${filter === k ? "font-semibold text-foreground underline underline-offset-4" : "text-muted-foreground hover:text-foreground"}`}
           >
             {label}
-          </button>
+          </Link>
         ))}
       </div>
       {visible.length === 0 ? (
@@ -195,7 +228,15 @@ export function Stream({
         <div className="divide-y">
           {groups.map((group, gi) => (
             <div key={group[0].rootId + gi} className="py-3 first:pt-0">
-              <ThreadGroup group={group} now={now} admin={admin} notFollowed={notFollowed} />
+              <ThreadGroup
+                group={group}
+                now={now}
+                admin={admin}
+                notFollowed={notFollowed}
+                onOpenMedia={(items, index, item) =>
+                  setLightbox({ items, index, caption: item.content ?? item.summary, objectUri: item.object_uri ?? null })
+                }
+              />
             </div>
           ))}
         </div>

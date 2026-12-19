@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The app header, shared by every surface (split home, inbox, composer —
@@ -28,11 +29,12 @@ export function AppHeader({
       </span>
       {center && <div className="mx-auto flex gap-1">{center}</div>}
       <div className="ml-auto flex items-center gap-1">
+        <ThemeToggle />
         {authed ? (
           <>
             <Link
               href="/inbox"
-              className="flex h-8 items-center gap-1.5 border px-2 text-sm leading-none hover:bg-accent"
+              className="flex h-8 items-center gap-1.5 border px-2 text-sm leading-none hover:bg-accent active:scale-[0.98] transition-transform"
               aria-label={`Inbox${unread > 0 ? `, ${unread} unread` : ""}`}
             >
               inbox
@@ -40,14 +42,14 @@ export function AppHeader({
             </Link>
             <Link
               href="/compose"
-              className="flex h-8 items-center border px-2 text-sm leading-none hover:bg-accent"
+              className="flex h-8 items-center border px-2 text-sm leading-none hover:bg-accent active:scale-[0.98] transition-transform"
               aria-label="Full composer"
             >
               ✎
             </Link>
             <Link
               href="/logout"
-              className="flex h-8 items-center border px-2 text-sm leading-none text-muted-foreground hover:bg-accent"
+              className="flex h-8 items-center border px-2 text-sm leading-none text-muted-foreground hover:bg-accent active:scale-[0.98] transition-transform"
             >
               log out
             </Link>
@@ -55,7 +57,7 @@ export function AppHeader({
         ) : (
           <Link
             href="/login"
-            className="flex h-8 items-center border px-2 text-sm leading-none hover:bg-accent"
+            className="flex h-8 items-center border px-2 text-sm leading-none hover:bg-accent active:scale-[0.98] transition-transform"
           >
             log in
           </Link>
