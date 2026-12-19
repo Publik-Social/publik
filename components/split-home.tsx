@@ -63,8 +63,11 @@ export function SplitHome({
 /** A section head set like a magazine department: display serif over an ink rule (desktop; phones have the tab bar). */
 function PaneTitle({ title, aside }: { title: string; aside?: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-foreground pb-3 max-lg:hidden">
-      <h1 className="font-display text-[32px] leading-none tracking-[-0.022em]">{title}</h1>
+    // phones: the tab bar names the pane, so only the aside stays (it opens the People sheet)
+    <div
+      className={`flex items-baseline justify-between gap-4 lg:border-b lg:border-foreground lg:pb-3 ${aside ? "max-lg:-mb-2 max-lg:justify-end" : "max-lg:hidden"}`}
+    >
+      <h1 className="font-display text-[32px] leading-none tracking-[-0.022em] max-lg:hidden">{title}</h1>
       {aside && <span className="text-[10.5px] font-medium tracking-[0.16em] text-muted-foreground uppercase tabular-nums">{aside}</span>}
     </div>
   );

@@ -31,12 +31,15 @@ export type FollowingRow = {
   name: string | null;
   state: "pending" | "accepted";
   followed_at: string;
+  /** their picture, from a post of theirs that reached her or their cached profile */
+  avatar?: string | null;
 };
 
 export type ThreadParticipant = {
   actorUri: string;
   actorHandle: string | null;
   actorName: string | null;
+  actorAvatar: string | null;
   lastSeen: string;
 };
 
@@ -391,15 +394,16 @@ export function listThreadParticipants(displayHandle: string, handle: string): T
   const rows = db
     .prepare(
       `SELECT actor_uri AS "actorUri", MAX(actor_name) AS "actorName",
-              MAX(CASE WHEN actor_handle IS NOT NULL THEN actor_handle END) AS actor_handle,
-              MAX(COALESCE(occurred_at, created_at)) AS last_seen
+              MAX(CASE WHEN actor_handle IS NOT NULL THEN actor_handle END) AS "actorHandle",
+              MAX(actor_avatar) AS "actorAvatar",
+              MAX(COALESCE(occurred_at, created_at)) AS "lastSeen"
        FROM inbox_items
        WHERE activity_type = 'Create'
          AND (actor_handle IS NULL OR actor_handle != ?)
          AND (actor_uri NOT LIKE '%' || '/users/' || ?)
          AND actor_uri NOT IN (SELECT actor_uri FROM following)
        GROUP BY actor_uri
-       ORDER BY last_seen DESC
+       ORDER BY "lastSeen" DESC
        LIMIT 12`,
     )
     .all(`@${displayHandle}@`, handle) as unknown as ThreadParticipant[];
@@ -409,9 +413,23 @@ export function listThreadParticipants(displayHandle: string, handle: string): T
 /** The following list. */
 export function listFollowing(): FollowingRow[] {
   const rows = db
-    .prepare("SELECT actor_uri, handle, name, state, followed_at FROM following ORDER BY followed_at DESC")
-    .all() as unknown as FollowingRow[];
-  return rows.map((r) => ({ ...r }));
+    .prepare(
+      `SELECT f.actor_uri, f.handle, f.name, f.state, f.followed_at,
+              (SELECT i.actor_avatar FROM inbox_items i WHERE i.actor_uri = f.actor_uri AND i.actor_avatar IS NOT NULL
+                ORDER BY i.created_at DESC LIMIT 1) AS avatar,
+              (SELECT r.profile_json FROM remote_actors r WHERE r.actor_uri = f.actor_uri) AS profile_json
+         FROM following f ORDER BY f.followed_at DESC`,
+    )
+    .all() as unknown as (FollowingRow & { profile_json: string | null })[];
+  return rows.map(({ profile_json, ...r }) => {
+    if (r.avatar || !profile_json) return { ...r };
+    try {
+      const p = JSON.parse(profile_json) as { avatar?: unknown };
+      return { ...r, avatar: typeof p.avatar === "string" ? p.avatar : null };
+    } catch {
+      return { ...r };
+    }
+  });
 }
 
 export function markFollowingAccepted(actorUri: string): void {
