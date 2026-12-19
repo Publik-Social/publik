@@ -143,13 +143,13 @@ export function StreamCard({
             )}
             <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">▶</span>
           </div>
+        ) : item.kind === "photo" && media.length > 0 ? (
+          <PhotoCarousel
+            postId={String(item.object_uri ?? item.id)}
+            media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
+          />
         ) : (
-          item.kind === "photo" && (
-            <PhotoCarousel
-              postId={String(item.object_uri ?? item.id)}
-              media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
-            />
-          )
+          media.length > 0 && <Media media={media} />
         )}
       </CardContent>
     </Card>

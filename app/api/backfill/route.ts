@@ -1,6 +1,6 @@
 import { db } from "@/db/client";
 import { authedRequest } from "@/lib/auth";
-import { backfillParent, maintenanceContext } from "@/lib/threading";
+import { backfillParent, maintenanceContext, repairMissingMedia } from "@/lib/threading";
 
 export const runtime = "nodejs";
 
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   if (!(await authedRequest(request))) {
     return Response.json({ error: "log in first" }, { status: 401 });
   }
+  const mediaFixed = repairMissingMedia();
   const orphans = db
     .prepare(
       `SELECT DISTINCT in_reply_to FROM inbox_items
@@ -39,5 +40,5 @@ export async function POST(request: Request) {
       notFound++;
     }
   }
-  return Response.json({ scanned: orphans.length, stored, notFound, results });
+  return Response.json({ scanned: orphans.length, stored, notFound, mediaFixed, results });
 }
