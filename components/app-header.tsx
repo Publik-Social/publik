@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bell, Inbox, LogIn, LogOut, Settings, SquarePen } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { logoutAction } from "@/app/actions";
 
 /** Count badge on a header icon. */
 function Badge({ n }: { n: number }) {
@@ -82,9 +83,13 @@ export function AppHeader({
             <Link href="/settings" className={iconButton} aria-label="Settings" title="Settings">
               <Settings className="size-[18px]" strokeWidth={1.9} />
             </Link>
-            <Link href="/logout" className={iconButton} aria-label="Log out" title="Log out">
-              <LogOut className="size-[18px]" strokeWidth={1.9} />
-            </Link>
+            {/* a form, never a link: production prefetches links, and a prefetched
+                sign-out would log her out the moment the header appears */}
+            <form action={logoutAction} className="flex">
+              <button type="submit" className={iconButton} aria-label="Log out" title="Log out">
+                <LogOut className="size-[18px]" strokeWidth={1.9} />
+              </button>
+            </form>
             <Link
               href="/compose"
               className="ml-1 flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/25 transition hover:bg-primary/90 active:scale-[0.97]"
