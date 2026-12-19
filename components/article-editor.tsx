@@ -208,6 +208,7 @@ export function ArticleEditor({
     if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't publish." });
     setSavedSnap(snapshot(latest.current));
     // a full page load (not the post overlay on top of the editor)
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: router.push would open the post overlay on top of the editor (step 3 moves this to /a/{slug})
     window.location.assign(`/posts/${r.id}`);
   }
 
