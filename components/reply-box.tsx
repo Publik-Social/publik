@@ -72,7 +72,7 @@ export function ReplyBox({
           }
           if (e.key === "Escape" && !text) onDone({ delivered: true });
         }}
-        className="block max-h-48 min-h-[2.75rem] w-full resize-y bg-transparent px-1 text-[15px] leading-[1.5] outline-none placeholder:text-muted-foreground"
+        className="block max-h-48 min-h-[2.75rem] w-full resize-y bg-transparent px-1 text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
       />
       <div className="mt-1 flex items-center justify-end gap-2">
         {error && <span className="mr-auto px-1 text-[12px] font-medium text-destructive">{error}</span>}

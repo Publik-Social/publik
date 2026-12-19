@@ -40,7 +40,7 @@ export default async function LoginPage({
             aria-label="Passphrase"
             autoComplete="current-password"
             autoFocus
-            className="h-11 w-full rounded-lg border border-input bg-transparent px-4 text-base outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-sm"
+            className="h-11 w-full rounded-lg border border-input bg-transparent px-4 text-[16px] leading-[22px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[15px]"
           />
           <button
             type="submit"

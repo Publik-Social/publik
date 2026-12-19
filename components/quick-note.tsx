@@ -93,7 +93,7 @@ export function QuickNote({
           required
           placeholder="Say it once, say it well."
           aria-label="Write a note"
-          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[1.45] outline-none placeholder:font-serif placeholder:text-[18px] placeholder:text-muted-foreground placeholder:italic sm:placeholder:text-[21px] ${open ? "min-h-[76px]" : "min-h-0"}`}
+          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[26px] outline-none placeholder:font-serif placeholder:text-[18px] placeholder:text-muted-foreground placeholder:italic sm:placeholder:text-[20px] ${open ? "min-h-[76px]" : "min-h-0"}`}
           onChange={(e) => setLength(e.target.value.length)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {

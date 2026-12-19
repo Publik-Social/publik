@@ -76,7 +76,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Title"
               aria-label="Title"
-              className="w-full rounded-xl bg-muted/50 px-3 py-2 text-[16px] font-semibold outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
+              className="w-full rounded-xl bg-muted/50 px-3 py-[11px] text-[16px] leading-[22px] font-semibold outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
             />
           )}
           <textarea
@@ -88,7 +88,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
             }}
-            className="pane-scroll w-full resize-y rounded-xl bg-muted/50 px-3 py-2.5 text-[15px] leading-[1.5] outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
+            className="pane-scroll w-full resize-y rounded-xl bg-muted/50 px-3 py-[11px] text-[16px] leading-[22px] outline-none sm:text-[15px] ring-1 ring-border focus:ring-2 focus:ring-primary"
           />
           <p className="text-[12px] text-muted-foreground">
             Followers&rsquo; servers get the new text and mark the post as edited. Photos and video stay as posted.

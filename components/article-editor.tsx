@@ -392,7 +392,7 @@ export function ArticleEditor({
           maxLength={200}
           placeholder="Title"
           aria-label="Title"
-          className="field-sizing-content w-full resize-none bg-transparent font-serif text-[2.6rem] leading-[1] tracking-[-0.022em] text-balance outline-none placeholder:text-muted-foreground/50 sm:text-[3.4rem]"
+          className="field-sizing-content w-full resize-none bg-transparent font-serif text-[2.6rem] leading-[1.08] tracking-[-0.022em] text-balance outline-none placeholder:text-muted-foreground/50 sm:text-[3.4rem]"
         />
         <textarea
           ref={subtitleRef}

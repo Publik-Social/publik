@@ -91,7 +91,7 @@ export function FollowCta({
             placeholder="Your address, e.g. you@mastodon.social"
             aria-invalid={error === "address" || undefined}
             aria-describedby={error ? "follow-error" : undefined}
-            className="h-[46px] min-w-0 rounded-lg border bg-background px-3.5 text-[14.5px] outline-none placeholder:text-muted-foreground focus-visible:border-highlight sm:flex-1"
+            className="h-[46px] min-w-0 rounded-lg border bg-background px-3.5 text-[16px] leading-[22px] outline-none placeholder:text-muted-foreground sm:text-[15px] focus-visible:border-highlight sm:flex-1"
           />
           <button
             type="submit"

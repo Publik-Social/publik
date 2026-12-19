@@ -55,7 +55,7 @@ export function FollowForm({ shortcut = false }: { shortcut?: boolean }) {
         autoComplete="off"
         spellCheck={false}
         required
-        className="peer h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:font-serif placeholder:text-[15.5px] placeholder:text-muted-foreground placeholder:italic sm:text-sm"
+        className="peer h-full min-w-0 flex-1 bg-transparent text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
       />
       {shortcut && <kbd className="shrink-0 rounded-[5px] border px-1.5 text-[10.5px] text-muted-foreground peer-focus:hidden peer-[:not(:placeholder-shown)]:hidden">/</kbd>}
       <span className="hidden shrink-0 peer-[:not(:placeholder-shown)]:block">
