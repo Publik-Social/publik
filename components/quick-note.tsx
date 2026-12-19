@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Images, Lock, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createPostAction } from "@/app/actions";
@@ -27,6 +27,27 @@ export function QuickNote({
   const [length, setLength] = useState(0);
   const [focused, setFocused] = useState(false);
   const open = focused || length > 0;
+  // Safari (and iOS) don't focus a link or button when it's clicked, so
+  // the textarea blurs with nowhere to go and the box closed mid-click,
+  // taking Media / Article with it. While a press inside the box is under
+  // way, a blur doesn't close it; once the press ends (and its click has
+  // run), it closes only if focus really left.
+  const pressing = useRef(false);
+  useEffect(() => {
+    const release = () => {
+      if (!pressing.current) return;
+      pressing.current = false;
+      setTimeout(() => {
+        if (!formRef.current?.contains(document.activeElement)) setFocused(false);
+      }, 0);
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, []);
 
   return (
     <form
@@ -44,7 +65,11 @@ export function QuickNote({
       }}
       // stays open while focus moves between its own controls
       onFocus={() => setFocused(true)}
+      onPointerDown={() => {
+        pressing.current = true;
+      }}
       onBlur={(e) => {
+        if (pressing.current) return;
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
       className="flex flex-col"
