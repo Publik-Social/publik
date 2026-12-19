@@ -51,7 +51,7 @@ function domainOf(handle: string | null): string | null {
 }
 
 /** Actor line: name, handle, time on the right — compact, scannable. */
-function Meta({ item, now }: { item: DirectRow; now: number }) {
+function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fresh?: boolean }) {
   const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
   return (
     <div className="flex min-w-0 items-baseline gap-2 leading-5">
@@ -67,7 +67,8 @@ function Meta({ item, now }: { item: DirectRow; now: number }) {
           {domainOf(item.actor_handle)}
         </span>
       )}
-      <span className="ml-auto shrink-0 pl-2 text-[12.5px] whitespace-nowrap text-muted-foreground">
+      <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 text-[12.5px] whitespace-nowrap text-muted-foreground">
+        {fresh && <span aria-label="New since your last visit" className="size-1.5 rounded-full bg-highlight" />}
         {item.occurred_at ? relative(item.occurred_at, now) : ""}
       </span>
     </div>
@@ -84,6 +85,8 @@ function Row({
   replyTo = null,
   followsAbove = false,
   inThread = { above: false, below: false },
+  fresh = false,
+  context = false,
 }: {
   row: StreamRow;
   now: number;
@@ -93,6 +96,10 @@ function Row({
   followsAbove?: boolean;
   /** thread neighbours sit closer than separate posts */
   inThread?: { above: boolean; below: boolean };
+  /** new since her last visit (the dot by the time) */
+  fresh?: boolean;
+  /** an original by someone she doesn't follow, shown only as context: cut to three lines */
+  context?: boolean;
   admin?: boolean;
   liked: Set<string>;
   boosted: Set<string>;
@@ -111,6 +118,8 @@ function Row({
   const { mentions, rest: text } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
   const answering = followsAbove ? null : (replyTo ?? (mentions[0] ? mentions[0].replace(/^@/, "").split("@")[0] : null));
   const [replying, setReplying] = useState(false);
+  const [more, setMore] = useState(false);
+  const clamp = context && !more && (text?.length ?? 0) > 180;
   const [notice, setNotice] = useState<string | null>(null);
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
 
@@ -144,7 +153,7 @@ function Row({
         );
       })()}
       <div className="min-w-0 flex-1">
-        <Meta item={item} now={now} />
+        <Meta item={item} now={now} fresh={fresh} />
         {item.article ? (
           <RemoteArticleCard
             article={item.article}
@@ -160,13 +169,20 @@ function Row({
               (!item.summary && media.length === 0 && item.kind === "note" && isShortNote(text) && !/https?:\/\//.test(text) ? (
                 <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{text}</p>
               ) : (
-                <div className="space-y-2 break-words text-pretty text-[15.5px] leading-[1.55] text-foreground">
-                  {paragraphs(text).map((p, i) => (
+                <>
+                <div className={`space-y-2 break-words text-pretty text-[15.5px] leading-[1.55] text-foreground ${clamp ? "line-clamp-3" : ""}`}>
+                  {(clamp ? [paragraphs(text).join(" ")] : paragraphs(text)).map((p, i) => (
                     <p key={i} className="whitespace-pre-line">
                       <Linkified text={p} />
                     </p>
                   ))}
                 </div>
+                {clamp && (
+                  <button type="button" onClick={() => setMore(true)} className="mt-1 text-[13px] font-medium text-muted-foreground hover:text-highlight">
+                    Show more
+                  </button>
+                )}
+                </>
               ))}
           </div>
           {item.kind === "video" ? (
@@ -253,7 +269,7 @@ function Row({
   );
 }
 
-/** Threads this long fold to their first post, "N more replies", and the latest reply. */
+/** Threads this long fold to their first post, "N more replies", and the reply that matters (see focus). */
 const FOLD_AT = 4;
 
 /**
@@ -272,7 +288,13 @@ function ThreadGroup({
   liked,
   boosted,
   onOpenMedia,
+  isFollowed,
+  isFresh,
 }: {
+  /** whether she follows this actor (the reason a thread is in her feed) */
+  isFollowed: (actorUri: string) => boolean;
+  /** posted by someone she follows since her last visit */
+  isFresh: (row: StreamRow) => boolean;
   group: StreamRow[];
   now: number;
   admin?: boolean;
@@ -282,8 +304,17 @@ function ThreadGroup({
 }) {
   const [open, setOpen] = useState(false);
   const nameOf = new Map(group.map((r) => [r.item.object_uri, displayName(authorOf(r.item))]));
+  // the reply that put this thread in her feed, as X does: the newest one by
+  // someone she follows; else the last one
+  const replies = group.slice(1);
+  const focus =
+    [...replies]
+      .filter((r) => isFollowed(r.item.actor_uri))
+      .sort((a, b) => (b.item.occurred_at ?? "").localeCompare(a.item.occurred_at ?? ""))[0] ?? replies[replies.length - 1];
   const folded = !open && group.length >= FOLD_AT;
-  const shown = folded ? [group[0], group[group.length - 1]] : group;
+  const shown = folded ? [group[0], focus] : group;
+  // an original by someone she doesn't follow is there for context only
+  const rootIsContext = replies.length > 0 && !isFollowed(group[0].item.actor_uri) && replies.some((r) => isFollowed(r.item.actor_uri));
   const hidden = group.length - shown.length;
   // replies sit one step in, under the first post's text column (less on phones)
   const indent = "pl-7 sm:pl-[54px]";
@@ -320,6 +351,8 @@ function ThreadGroup({
               onOpenMedia={onOpenMedia}
               replyTo={row.item.in_reply_to ? (nameOf.get(row.item.in_reply_to) ?? null) : null}
               followsAbove={follows}
+              fresh={row === focus ? isFresh(row) : i === 0 && isFresh(row)}
+              context={i === 0 && rootIsContext}
               inThread={{ above: i > 0, below: i < shown.length - 1 }}
             />
             </div>
@@ -453,6 +486,13 @@ export function Stream({
             )}
             <div>
               <ThreadGroup
+                isFollowed={(uri) => followedSet.has(uri)}
+                isFresh={(r) =>
+                  Number.isFinite(sinceMs) &&
+                  followedSet.has(r.item.actor_uri) &&
+                  r.item.occurred_at != null &&
+                  Date.parse(r.item.occurred_at) > sinceMs
+                }
                 group={group}
                 now={now}
                 admin={admin}
