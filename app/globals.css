@@ -258,15 +258,17 @@ button, a, [role="button"], input, textarea, select {
 #pane-following:checked ~ * .tab-item[for="pane-following"],
 #pane-own:checked ~ * .tab-item[for="pane-own"] {
   color: var(--foreground);
+  font-weight: 500;
 }
 .tab-item[data-on] .me-tile,
 #pane-own:checked ~ * .tab-item[for="pane-own"] .me-tile {
-  box-shadow: 0 0 0 1.5px var(--background), 0 0 0 2.5px var(--foreground);
+  outline: 1.5px solid var(--foreground);
+  outline-offset: 2px;
 }
 /* the page scrolls clear of the fixed bar */
 @media (width < 64rem) {
   body:has(.tabbar) {
-    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 }
 @media (width < 64rem) {

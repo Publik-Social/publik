@@ -10,6 +10,8 @@ import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
 import { isPrivate } from "@/lib/privacy";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { logoutAction } from "@/app/actions";
 
 /** The wrench drawer: her identity (name, bio, avatar) — the actor behind the handle. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
@@ -47,6 +49,31 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               justSaved={saved === "1"}
               avatarError={error === "avatar"}
             />
+          </section>
+          <section className="surface divide-y px-5 sm:px-6" aria-label="This device">
+            <div className="flex items-center justify-between gap-4 py-3">
+              <span>
+                <span className="block text-sm font-medium">Dark mode</span>
+                <span className="block text-xs text-muted-foreground">Remembered on this device.</span>
+              </span>
+              <ThemeToggle className="border" />
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3">
+              <span>
+                <span className="block text-sm font-medium">Log out</span>
+                <span className="block text-xs text-muted-foreground">Your page stays up; you just leave this browser.</span>
+              </span>
+              {/* a form, never a link: production prefetches links, and a prefetched
+                  sign-out would log her out the moment the page appears */}
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+                >
+                  Log out
+                </button>
+              </form>
+            </div>
           </section>
           <p className="px-1 text-xs text-muted-foreground">
             Your address, {config.displayHandle}, is how people follow you from other apps. It comes with the install, not

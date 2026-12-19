@@ -1,19 +1,18 @@
 import Link from "next/link";
-import { Inbox, LogIn, LogOut, Settings, SquarePen } from "lucide-react";
+import { Inbox, LogIn } from "lucide-react";
 import { BellIcon, HomeIcon, PlusIcon } from "@/components/icons";
 import { config } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { logoutAction } from "@/app/actions";
 
 /** New-things dot on a header icon; the count lives in the aria-label. */
 function Dot({ n }: { n: number }) {
   if (n <= 0) return null;
-  return <span aria-hidden className="absolute top-2 right-2 size-1.5 rounded-full bg-highlight ring-2 ring-background" />;
+  return <span aria-hidden className="absolute top-[9px] right-[10px] size-1.5 rounded-full bg-highlight ring-2 ring-background" />;
 }
 
 /** Quiet square-ish icon button used across the header chrome. */
 export const iconButton =
-  "relative flex size-9 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground active:scale-95";
+  "relative flex size-[38px] items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground active:scale-95";
 
 /** "loverus.se" from "@anna@loverus.se" */
 export function domainOf(handle: string): string {
@@ -58,9 +57,11 @@ export type Me = { name: string; avatarUrl: string | null };
  * from server and client parents. `authed` decides whether the tool links
  * or the log-in link appears — issue #6's gate in the chrome.
  *
- * Phones (design round 3): the header keeps only her name, the moon,
- * settings and log out; Following, Inbox, New post, Activity and her own
- * page move to the tab bar at the bottom. `panes` marks the split home,
+ * As drawn in round 3: her name, then only Inbox, the bell and the moon.
+ * New posts start in the composer on her page, settings behind "Edit
+ * page", and log out sits in settings. Phones keep only her name;
+ * Following, Inbox, New post, Activity and her own page live in the tab
+ * bar at the bottom. `panes` marks the split home,
  * where Following and her page switch the CSS-only panes instead of
  * navigating.
  */
@@ -86,10 +87,9 @@ export function AppHeader({
   authed?: boolean;
 }) {
   return (
-    <header className="app-blur-header flex h-[60px] items-center gap-2 border-b px-4 sm:gap-3 sm:px-7">
+    <header className="app-blur-header flex h-[54px] items-center gap-2 border-b px-4 sm:h-[60px] sm:gap-4 sm:px-7">
       <Brand name={me?.name} domain={domainOf(handle)} />
-      <div className="ml-auto flex items-center sm:gap-1">
-        <ThemeToggle />
+      <div className="ml-auto flex items-center gap-0.5">
         {authed ? (
           <>
             <Link
@@ -110,27 +110,12 @@ export function AppHeader({
               <BellIcon className="size-[20px]" />
               <Dot n={activity} />
             </Link>
-            <Link href="/settings" className={iconButton} aria-label="Settings" title="Settings">
-              <Settings className="size-[19px]" strokeWidth={1.4} />
-            </Link>
-            {/* a form, never a link: production prefetches links, and a prefetched
-                sign-out would log her out the moment the header appears */}
-            <form action={logoutAction} className="flex">
-              <button type="submit" className={iconButton} aria-label="Log out" title="Log out">
-                <LogOut className="size-[18px]" strokeWidth={1.4} />
-              </button>
-            </form>
-            <Link
-              href="/compose"
-              className="ml-1 flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.97] max-lg:hidden"
-              aria-label="New post"
-            >
-              <SquarePen className="size-4" strokeWidth={1.6} />
-              New post
-            </Link>
+            <ThemeToggle className="max-lg:hidden" />
             <TabBar me={me} unread={unread} activity={activity} current={current} panes={panes} />
           </>
         ) : (
+          <>
+          <ThemeToggle />
           <Link
             href="/login"
             className="ml-1 flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 active:scale-[0.97]"
@@ -138,6 +123,7 @@ export function AppHeader({
             <LogIn className="size-4" strokeWidth={1.6} />
             Log in
           </Link>
+          </>
         )}
       </div>
     </header>
@@ -145,7 +131,7 @@ export function AppHeader({
 }
 
 const tabItem =
-  "tab-item relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors";
+  "tab-item relative flex w-[70px] min-w-0 cursor-pointer flex-col items-center gap-1 text-[10.5px] text-muted-foreground transition-colors";
 
 /**
  * Phone tab bar (fixed to the bottom, hidden from lg up). On the split
@@ -170,7 +156,7 @@ function TabBar({
   const first = (me?.name ?? config.actorName).split(/\s+/)[0];
   const feed = (
     <>
-      <HomeIcon className="size-[22px]" />
+      <HomeIcon className="size-[23px]" />
       Following
     </>
   );
@@ -182,7 +168,7 @@ function TabBar({
   );
   return (
     <nav aria-label="Main" className="tabbar fixed inset-x-0 bottom-0 z-40 border-t lg:hidden">
-      <div className="mx-auto flex h-16 max-w-[600px] items-stretch px-2">
+      <div className="mx-auto flex h-[78px] max-w-[600px] items-start justify-around pt-[9px]">
         {panes ? (
           <label htmlFor="pane-following" className={tabItem}>
             {feed}
@@ -194,19 +180,19 @@ function TabBar({
         )}
         <Link href="/inbox" className={tabItem} {...on("inbox")} aria-label={`Inbox${unread > 0 ? `, ${unread} unread` : ""}`}>
           <span className="relative">
-            <Inbox className="size-[22px]" strokeWidth={1.4} />
+            <Inbox className="size-[23px]" strokeWidth={1.4} />
             <TabDot n={unread} />
           </span>
           Inbox
         </Link>
-        <span className="flex flex-1 items-center justify-center">
+        <span className="flex w-[70px] justify-center">
           <Link
             href="/compose"
             aria-label="New post"
             {...on("compose")}
-            className="flex size-11 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
+            className="flex h-10 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
           >
-            <PlusIcon className="size-[22px]" strokeWidth={1.6} />
+            <PlusIcon className="size-[23px]" strokeWidth={1.6} />
           </Link>
         </span>
         <Link
@@ -216,7 +202,7 @@ function TabBar({
           aria-label={`Activity${activity > 0 ? `, ${activity} new` : ""}`}
         >
           <span className="relative">
-            <BellIcon className="size-[22px]" />
+            <BellIcon className="size-[23px]" />
             <TabDot n={activity} />
           </span>
           Activity
