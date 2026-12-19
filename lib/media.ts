@@ -7,6 +7,8 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { db, newId } from "@/db/client";
+import { getSetting, setSetting } from "@/lib/settings";
+import { sweepOrphanMedia } from "@/lib/media-sweep";
 
 const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
@@ -45,7 +47,31 @@ export async function uploadMedia(file: File): Promise<{ id: string } | { error:
   db.prepare(
     "INSERT INTO media (id, media_type, mime, path) VALUES (?, ?, ?, ?)",
   ).run(id, isVideo ? "video" : "image", file.type, `/api/media/${id}`);
+  maybeSweepOrphans();
   return { id };
+}
+
+const SWEEP_EVERY_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Opportunistic cleanup of abandoned composer uploads (no cron in v1):
+ * runs after an upload, at most every 6 hours, and never fails the upload.
+ * Only rows unattached for 24 h+ go — see lib/media-sweep.
+ */
+function maybeSweepOrphans(): void {
+  try {
+    const last = Date.parse(getSetting("media_swept_at") ?? "");
+    if (Number.isFinite(last) && Date.now() - last < SWEEP_EVERY_MS) return;
+    setSetting("media_swept_at", new Date().toISOString());
+    const swept = sweepOrphanMedia(db, UPLOAD_DIR);
+    if (swept.rows.length + swept.strays.length > 0) {
+      console.info(
+        `[media] swept ${swept.rows.length} orphan upload(s) + ${swept.strays.length} stray file(s), ${Math.round(swept.bytes / 1024)} KB`,
+      );
+    }
+  } catch (e) {
+    console.warn("[media] orphan sweep failed:", e);
+  }
 }
 
 /**

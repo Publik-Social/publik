@@ -1,0 +1,27 @@
+/**
+ * Remove abandoned uploads: media rows never attached to a post (24 h+)
+ * and stray app-named files with no row. The app also does this on its own
+ * after uploads (at most every 6 h); this is the manual / cron entry point.
+ *
+ *   node scripts/sweep-orphan-media.ts            # dry run: list what would go
+ *   node scripts/sweep-orphan-media.ts --apply    # delete
+ *
+ * DB_PATH is honoured (default ./data/publik.db); uploads live in ./data/uploads.
+ */
+import { DatabaseSync } from "node:sqlite";
+import path from "node:path";
+import { sweepOrphanMedia } from "../lib/media-sweep.ts";
+
+const apply = process.argv.includes("--apply");
+const db = new DatabaseSync(process.env.DB_PATH ?? "./data/publik.db");
+const dir = path.join(process.cwd(), "data", "uploads");
+
+const result = sweepOrphanMedia(db, dir, { dryRun: !apply });
+const kb = (n: number) => `${Math.round(n / 1024)} KB`;
+
+for (const r of result.rows) console.log(`- orphan row ${r.id}  ${r.files.map((f) => path.basename(f)).join(", ") || "(no file)"}  ${kb(r.bytes)}`);
+for (const s of result.strays) console.log(`- stray file ${path.basename(s.file)}  ${kb(s.bytes)}`);
+console.log(
+  `\n${result.rows.length} orphan row(s), ${result.strays.length} stray file(s), ${kb(result.bytes)} ` +
+    (apply ? "deleted." : "would be deleted (dry run; pass --apply to delete)."),
+);
