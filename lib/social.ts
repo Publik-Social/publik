@@ -70,7 +70,37 @@ export type FollowingItem = {
   replies?: number;
   /** a repost: whoever wrote the reposted post (the row's actor is the reposter) */
   origin?: { uri: string; name: string | null; handle: string | null; avatar: string | null } | null;
+  /** the people it @mentions (its Mention tags), so the text can link them */
+  mentions?: Mention[];
 };
+
+/** "@user@domain" and where that account lives. */
+export type Mention = { name: string; href: string };
+
+/** Mention tags of an object. Same-server mentions ("@user") get the domain of their address. */
+export function mentionsOf(objectJson: string | null): Mention[] {
+  try {
+    const tags = (JSON.parse(objectJson ?? "{}") as { tag?: unknown }).tag;
+    const list = Array.isArray(tags) ? tags : tags ? [tags] : [];
+    const out: Mention[] = [];
+    for (const t of list as { type?: unknown; name?: unknown; href?: unknown }[]) {
+      if (t?.type !== "Mention" || typeof t.href !== "string" || typeof t.name !== "string") continue;
+      let href: URL;
+      try {
+        href = new URL(t.href);
+      } catch {
+        continue;
+      }
+      if (href.protocol !== "https:" && href.protocol !== "http:") continue;
+      const bare = t.name.replace(/^@/, "");
+      const name = "@" + (bare.includes("@") ? bare : `${bare}@${href.host}`);
+      out.push({ name, href: href.toString() });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 /** totalItems of an ActivityStreams collection value, when it is a number. */
 function totalOf(value: unknown): number | null {
@@ -109,13 +139,14 @@ function authorUriOf(objectJson: string | null): string | null {
  * posts in the inbox, the following list, or a cached profile. Unknown
  * authors still get their address so the line is never blank.
  */
-function originOf(objectJson: string | null): FollowingItem["origin"] {
+export function originOf(objectJson: string | null): FollowingItem["origin"] {
   const uri = authorUriOf(objectJson);
   if (!uri) return null;
   const seen = db
     .prepare(
       `SELECT actor_name, actor_handle, actor_avatar FROM inbox_items
-       WHERE actor_uri = ? AND activity_type = 'Create' ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1`,
+       WHERE actor_uri = ? AND activity_type = 'Create' AND (actor_name IS NOT NULL OR actor_handle IS NOT NULL)
+       ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1`,
     )
     .get(uri) as { actor_name: string | null; actor_handle: string | null; actor_avatar: string | null } | undefined;
   if (seen?.actor_name || seen?.actor_handle) {
@@ -335,13 +366,23 @@ export function listFollowingRows(): FollowingItem[] {
     )
     .all() as unknown as (FollowingItem & { object_json: string | null })[];
   // the raw object stays server-side; the client only needs the verdict
+  // a row that arrived without its author's name borrows it from another of their posts
+  const known = db.prepare(
+    `SELECT actor_name, actor_handle FROM inbox_items
+      WHERE actor_uri = ? AND (actor_name IS NOT NULL OR actor_handle IS NOT NULL)
+      ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1`,
+  );
   return rows.map(({ object_json, ...r }) => ({
     ...r,
+    ...(!r.actor_name && !r.actor_handle
+      ? ((known.get(r.actor_uri) as { actor_name: string | null; actor_handle: string | null } | undefined) ?? {})
+      : {}),
     replies: Number(r.replies ?? 0),
     boostable: isPublicObject(object_json),
     article: articleOf(object_json),
     ...countsOf(object_json),
     origin: r.activity_type === "Announce" ? originOf(object_json) : null,
+    mentions: mentionsOf(object_json),
   }));
 }
 

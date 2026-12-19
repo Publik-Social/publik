@@ -13,6 +13,7 @@ import { BoostButton } from "@/components/boost-button";
 import { PostMoreMenu } from "@/components/post-more-menu";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
+import { RichText } from "@/components/rich-text";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
@@ -167,13 +168,13 @@ function Row({
             {item.summary && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
             {text &&
               (!item.summary && media.length === 0 && item.kind === "note" && isShortNote(text) && !/https?:\/\//.test(text) ? (
-                <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{text}</p>
+                <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}><RichText text={text} mentions={item.mentions} /></p>
               ) : (
                 <>
                 <div className={`space-y-2 break-words text-pretty text-[15.5px] leading-[1.55] text-foreground ${clamp ? "line-clamp-3" : ""}`}>
                   {(clamp ? [paragraphs(text).join(" ")] : paragraphs(text)).map((p, i) => (
                     <p key={i} className="whitespace-pre-line">
-                      <Linkified text={p} />
+                      <RichText text={p} mentions={item.mentions} />
                     </p>
                   ))}
                 </div>
@@ -596,28 +597,3 @@ function splitLeadingMentions(text: string | null): { mentions: string[]; rest: 
   return { mentions: lead.match(/@[\w.-]+(?:@[\w.-]+)?/g) ?? [], rest };
 }
 
-const URL_RE = /https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g;
-
-/** Plain text with its web addresses as short links: "thetimes.com/business/compan…". */
-function Linkified({ text }: { text: string }) {
-  const parts: React.ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(URL_RE)) {
-    const at = m.index ?? 0;
-    if (at > last) parts.push(text.slice(last, at));
-    let label = m[0];
-    try {
-      const u = new URL(m[0]);
-      label = u.hostname.replace(/^www\./, "") + (u.pathname === "/" ? "" : u.pathname) + u.search;
-    } catch {}
-    if (label.length > 32) label = label.slice(0, 31) + "…";
-    parts.push(
-      <a key={at} href={m[0]} target="_blank" rel="nofollow noopener noreferrer" className="text-highlight hover:underline" title={m[0]}>
-        {label}
-      </a>,
-    );
-    last = at + m[0].length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return <>{parts}</>;
-}

@@ -7,6 +7,7 @@ import { postUrl } from "@/components/post-card";
 import { relative } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
 import { isShortNote } from "@/lib/short-note";
+import { RichText } from "@/components/rich-text";
 import type { Post } from "@/lib/posts";
 
 /**
@@ -86,7 +87,7 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
           to <span className="truncate font-medium text-highlight">{post.reply_to_handle ?? "a post"}</span>
         </a>
       )}
-      <Body post={post} href={href} />
+      <Body post={post} href={href} admin={admin} />
       <div className="mt-3">
         <Acts post={post} reactions={reactions} admin={admin} />
       </div>
@@ -94,7 +95,7 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
   );
 }
 
-function Body({ post, href }: { post: Post; href: string }) {
+function Body({ post, href, admin }: { post: Post; href: string; admin: boolean }) {
   if (post.full_article && post.slug) {
     const teaser = post.subtitle ?? post.body.split(/\n\s*\n/)[0].slice(0, 220);
     return (
@@ -162,9 +163,9 @@ function Body({ post, href }: { post: Post; href: string }) {
   }
   const text = post.body || post.title || "";
   return post.kind === "note" && !post.in_reply_to && isShortNote(text) && text.length <= 120 ? (
-    <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]">{text}</p>
+    <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]"><RichText text={text} internal={admin} /></p>
   ) : (
-    <p className="mt-2.5 text-[15.5px] leading-[1.55] text-pretty whitespace-pre-line break-words">{text}</p>
+    <p className="mt-2.5 text-[15.5px] leading-[1.55] text-pretty whitespace-pre-line break-words"><RichText text={text} internal={admin} /></p>
   );
 }
 
