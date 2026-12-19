@@ -69,11 +69,20 @@ export function MediaLightbox({
         <span>
           {count > 1 ? `${i + 1} / ${count}` : ""}
         </span>
-        {objectUri && (
+        {objectUri && /^https?:\/\//.test(objectUri) ? (
+          <a
+            href={objectUri}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border border-white/30 px-2 py-1 hover:bg-white/10"
+          >
+            open original ↗
+          </a>
+        ) : objectUri ? (
           <Link href={objectUri} className="border border-white/30 px-2 py-1 hover:bg-white/10">
             view post ↗
           </Link>
-        )}
+        ) : null}
       </div>
 
       <div
