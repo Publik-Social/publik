@@ -103,7 +103,7 @@ export function upsertInboxItem(row: {
        (id, activity_type, activity_id, actor_uri, actor_name, actor_avatar, actor_handle,
         object_uri, kind, summary, content, media_json, in_reply_to,
         is_mention, direct, occurred_at, object_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        activity_id=excluded.activity_id,
        actor_name=excluded.actor_name,
