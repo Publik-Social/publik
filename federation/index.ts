@@ -38,6 +38,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
+import { getArticle, sanitizeArticleHtml } from "@/lib/articles";
 import { type Context as FedifyContext, type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
@@ -251,6 +252,24 @@ export async function buildPostObject(
       mediaType: video ? video.mime : undefined,
       content,
       image: poster ? new Image({ url: new URL(poster.path, context.url), mediaType: poster.mime }) : undefined,
+    }) as unknown as APObject;
+  }
+  if (post.full_article) {
+    const article = getArticle(post.id);
+    const origin = new URL("/", context.url).href.replace(/\/$/, "");
+    // the whole article, readable in apps that render it (Misskey, Akkoma,
+    // WordPress…); Mastodon shows the title, the subtitle and a link card
+    // for url, built from the reading page's Open Graph tags
+    const html = sanitizeArticleHtml(article?.content_html ?? "").replace(/(src|href)="\/(?!\/)/g, `$1="${origin}/`);
+    return new Article({
+      ...base,
+      name: post.title ?? undefined,
+      summary: post.subtitle ?? undefined,
+      content: html || content,
+      url: post.slug ? new URL(`/a/${post.slug}`, context.url) : undefined,
+      image: post.cover
+        ? new Image({ url: new URL(post.cover.path, context.url), mediaType: post.cover.mime.includes("/") ? post.cover.mime : undefined })
+        : undefined,
     }) as unknown as APObject;
   }
   if (post.kind === "article") {
@@ -479,7 +498,7 @@ federation
           ? undefined
           : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
       objectUri: object.id?.href,
-      kind: deriveKind({ hasMedia: media.length > 0, summary: object.summary != null }),
+      kind: deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
       summary: object.summary?.toString() ?? null,
       content: content ?? null,
       media,
@@ -522,14 +541,14 @@ federation
     // Content edits overwrite the stored copy of the same object.
     const object = await update.getObject(await signed(context));
     if (object == null || update.actorId == null) return;
-    const isCreate = object instanceof Note;
-    if (!isCreate) return;
+    // notes and articles; anything else we never stored
+    if (!(object instanceof Note || object instanceof Article)) return;
     const content = object.content?.toString();
     upsertInboxItem({
       activityType: "Create",
       actorUri: update.actorId.href,
       objectUri: object.id?.href,
-      kind: deriveKind({ hasMedia: false, summary: object.summary != null }),
+      kind: deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: false, summary: object.summary != null }),
       summary: object.summary?.toString() ?? null,
       content: content ?? null,
       occurredAt: object.published?.toString() ?? null,

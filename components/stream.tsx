@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, MessageCircle, Play, Repeat2 } from "lucide-react";
+import { BookOpen, CheckCircle2, MessageCircle, Play, Repeat2 } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
@@ -12,7 +12,7 @@ import { BoostButton } from "@/components/boost-button";
 import { PostMoreMenu } from "@/components/post-more-menu";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
-import type { StreamRow } from "@/lib/social";
+import type { RemoteArticle, StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
@@ -101,42 +101,52 @@ function Row({
           </span>
         )}
         <Meta item={item} now={now} />
-        <div className="mt-1">
-          {item.summary && <p className="text-[15px] font-semibold leading-[1.45]">{item.summary}</p>}
-          {item.content && (
-            <p className={`whitespace-pre-line break-words text-foreground ${isReply ? "text-[14px]" : "text-[15px]"} leading-[1.5]`}>
-              {item.content}
-            </p>
-          )}
-        </div>
-        {item.kind === "video" ? (
-          <div
-            className="group relative mt-2.5 aspect-video w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
-            onClick={() => media.length > 0 && onOpenMedia(media, Math.max(0, media.findIndex((m) => m.type === "video")), item)}
-          >
-            {/* the clip and its preview arrive as separate attachments, in any order — never put the clip in an <img> */}
-            <VideoThumb
-              src={media.find((m) => m.type === "video")?.url ?? null}
-              poster={media.find((m) => m.type === "image")?.url}
-              alt={media.find((m) => m.type === "image")?.alt ?? media[0]?.alt}
-              className="transition-transform duration-300 group-hover:scale-[1.02]"
-            />
-            <span className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
-                <Play className="ml-0.5 size-5 fill-current" />
-              </span>
-            </span>
-          </div>
+        {item.article ? (
+          <RemoteArticleCard
+            article={item.article}
+            teaser={item.summary ?? item.content}
+            image={item.article.image ?? media.find((m) => m.type === "image")?.url ?? null}
+          />
         ) : (
-          item.kind === "photo" &&
-          media.length > 0 && (
-            <div className="mt-2.5">
-              <PhotoCarousel
-                media={media.map((m) => ({ path: m.url, alt_text: m.alt ?? "" }))}
-                onSelect={(idx) => onOpenMedia(media, idx, item)}
+          <>
+          <div className="mt-1">
+            {item.summary && <p className="text-[15px] font-semibold leading-[1.45]">{item.summary}</p>}
+            {item.content && (
+              <p className={`whitespace-pre-line break-words text-foreground ${isReply ? "text-[14px]" : "text-[15px]"} leading-[1.5]`}>
+                {item.content}
+              </p>
+            )}
+          </div>
+          {item.kind === "video" ? (
+            <div
+              className="group relative mt-2.5 aspect-video w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
+              onClick={() => media.length > 0 && onOpenMedia(media, Math.max(0, media.findIndex((m) => m.type === "video")), item)}
+            >
+              {/* the clip and its preview arrive as separate attachments, in any order — never put the clip in an <img> */}
+              <VideoThumb
+                src={media.find((m) => m.type === "video")?.url ?? null}
+                poster={media.find((m) => m.type === "image")?.url}
+                alt={media.find((m) => m.type === "image")?.alt ?? media[0]?.alt}
+                className="transition-transform duration-300 group-hover:scale-[1.02]"
               />
+              <span className="absolute inset-0 flex items-center justify-center">
+                <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+                  <Play className="ml-0.5 size-5 fill-current" />
+                </span>
+              </span>
             </div>
-          )
+          ) : (
+            item.kind === "photo" &&
+            media.length > 0 && (
+              <div className="mt-2.5">
+                <PhotoCarousel
+                  media={media.map((m) => ({ path: m.url, alt_text: m.alt ?? "" }))}
+                  onSelect={(idx) => onOpenMedia(media, idx, item)}
+                />
+              </div>
+            )
+          )}
+          </>
         )}
         {/* a boost's object_uri is the boosted post — that's what gets liked/boosted/answered */}
         {objectUri && item.mine && (
@@ -369,5 +379,38 @@ export function Stream({
         />
       )}
     </section>
+  );
+}
+
+/** Someone's article in the feed: read on their site (a new tab), like a link card. */
+function RemoteArticleCard({ article, teaser, image }: { article: RemoteArticle; teaser: string | null; image: string | null }) {
+  const host = (() => {
+    try {
+      return new URL(article.url).host;
+    } catch {
+      return null;
+    }
+  })();
+  return (
+    <a
+      href={article.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group mt-2 block overflow-hidden rounded-2xl ring-1 ring-border transition-colors hover:bg-muted/40"
+    >
+      {image && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={image} alt="" loading="lazy" className="aspect-[2/1] w-full bg-muted object-cover" />
+      )}
+      <span className="block px-4 py-3.5">
+        <span className="line-clamp-2 block text-[18px] font-bold leading-snug tracking-tight text-foreground">{article.title}</span>
+        {teaser && <span className="mt-1 line-clamp-3 block text-[14px] leading-[1.5] text-muted-foreground">{teaser}</span>}
+        <span className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+          <BookOpen className="size-3.5" />
+          {host}
+          <span className="ml-auto font-semibold text-primary group-hover:underline dark:text-accent-foreground">Read article ↗</span>
+        </span>
+      </span>
+    </a>
   );
 }

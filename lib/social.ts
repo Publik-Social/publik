@@ -61,7 +61,49 @@ export type FollowingItem = {
   boostable?: boolean;
   /** her own reply (from posts), merged in so it nests under its parent */
   mine?: boolean;
+  /** an Article (long read): shown as a card that opens it on its own site */
+  article?: RemoteArticle | null;
 };
+
+export type RemoteArticle = { title: string; url: string; image: string | null };
+
+const httpUrl = (v: unknown): string | null => (typeof v === "string" && /^https?:\/\//.test(v) ? v : null);
+
+/** The first web address in an ActivityStreams url/image value: a string, a Link/Image, or a list of them. */
+function hrefOf(value: unknown): string | null {
+  if (Array.isArray(value)) {
+    // prefer the HTML page when a list offers several formats
+    const html = value.find((v) => v && typeof v === "object" && (v as { mediaType?: unknown }).mediaType === "text/html");
+    for (const v of html ? [html, ...value] : value) {
+      const h = hrefOf(v);
+      if (h) return h;
+    }
+    return null;
+  }
+  if (value && typeof value === "object") {
+    const o = value as { href?: unknown; url?: unknown };
+    return httpUrl(o.href) ?? hrefOf(o.url);
+  }
+  return httpUrl(value);
+}
+
+/** Title, address and cover of a stored Article object, or null for anything else. */
+export function articleOf(objectJson: string | null): RemoteArticle | null {
+  if (!objectJson) return null;
+  let o: Record<string, unknown>;
+  try {
+    o = JSON.parse(objectJson);
+  } catch {
+    return null;
+  }
+  const types = Array.isArray(o.type) ? o.type : [o.type];
+  if (!types.includes("Article")) return null;
+  const nameMap = o.nameMap && typeof o.nameMap === "object" ? Object.values(o.nameMap as Record<string, unknown>) : [];
+  const title = [o.name, ...nameMap].find((n): n is string => typeof n === "string" && n.trim() !== "");
+  const url = hrefOf(o.url) ?? httpUrl(o.id);
+  if (!title || !url) return null;
+  return { title: title.trim(), url, image: hrefOf(o.image) };
+}
 
 export type StreamRow = {
   item: FollowingItem;
@@ -219,7 +261,11 @@ export function listFollowingRows(): FollowingItem[] {
     )
     .all() as unknown as (FollowingItem & { object_json: string | null })[];
   // the raw object stays server-side; the client only needs the verdict
-  return rows.map(({ object_json, ...r }) => ({ ...r, boostable: isPublicObject(object_json) }));
+  return rows.map(({ object_json, ...r }) => ({
+    ...r,
+    boostable: isPublicObject(object_json),
+    article: articleOf(object_json),
+  }));
 }
 
 /** Conversation discovery: strangers present in threads, not followed yet. */
