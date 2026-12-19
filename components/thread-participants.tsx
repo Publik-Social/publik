@@ -1,4 +1,5 @@
 import { ActorAvatar } from "@/components/actor-avatar";
+import { profileHref } from "@/lib/people-href";
 import { FollowButton } from "@/components/follow-button";
 import type { ThreadParticipant } from "@/lib/social";
 
@@ -23,7 +24,9 @@ export function ThreadParticipants({ people }: { people: ThreadParticipant[] }) 
             <span className="flex min-w-0 items-center gap-2.5">
               <ActorAvatar name={p.actorName} handle={p.actorHandle} size={32} />
               <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate font-medium">{p.actorName ?? p.actorHandle}</span>
+                <a href={profileHref(p.actorHandle, p.actorUri) ?? undefined} className="truncate font-medium hover:underline">
+                  {p.actorName ?? p.actorHandle}
+                </a>
                 <span className="truncate text-xs text-muted-foreground select-all">{p.actorHandle ?? p.actorUri}</span>
               </span>
             </span>

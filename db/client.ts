@@ -113,6 +113,23 @@ CREATE TABLE IF NOT EXISTS likes_sent (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
+-- remote profiles viewed in Publik (short-lived cache of what was fetched)
+CREATE TABLE IF NOT EXISTS remote_actors (
+  actor_uri    TEXT PRIMARY KEY,
+  handle       TEXT,
+  profile_json TEXT NOT NULL,
+  fetched_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS remote_actors_handle ON remote_actors(handle);
+
+-- posts seen on remote profiles, so like/boost/reply can find their author
+CREATE TABLE IF NOT EXISTS remote_objects (
+  object_uri  TEXT PRIMARY KEY,
+  actor_uri   TEXT NOT NULL,
+  object_json TEXT NOT NULL,
+  fetched_at  TEXT NOT NULL
+);
+
 -- her outbound boosts (Announce), kept so Undo can embed the same id
 CREATE TABLE IF NOT EXISTS boosts_sent (
   object_uri  TEXT PRIMARY KEY,

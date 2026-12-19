@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { unfollowAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowForm } from "@/components/follow-form";
+import { profileHref } from "@/lib/people-href";
 
 type Person = {
   actor_uri: string;
@@ -63,7 +64,9 @@ export function FollowPanel({ people }: { people: Person[] }) {
                 <ActorAvatar name={p.name} handle={p.handle} size={32} />
                 <span className="flex min-w-0 flex-col leading-tight">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate font-medium">{p.name ?? p.handle}</span>
+                    <a href={profileHref(p.handle, p.actor_uri) ?? undefined} className="truncate font-medium hover:underline">
+                      {p.name ?? p.handle}
+                    </a>
                     {p.state !== "accepted" && (
                       <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
                         pending

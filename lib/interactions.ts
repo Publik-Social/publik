@@ -37,7 +37,7 @@ export async function defaultDeps(): Promise<InteractionDeps> {
   };
 }
 
-/** The stored copy of a post: its Create row, else a boosted copy (Announce). */
+/** The stored copy of a post: its Create row, else a boosted copy (Announce), else one seen on a remote profile. */
 function storedObjectJson(objectUri: string): { actor: string | null; json: string | null } | null {
   const created = db
     .prepare("SELECT actor_uri, object_json FROM inbox_items WHERE activity_type = 'Create' AND object_uri = ? LIMIT 1")
@@ -46,7 +46,11 @@ function storedObjectJson(objectUri: string): { actor: string | null; json: stri
   const boosted = db
     .prepare("SELECT object_json FROM inbox_items WHERE activity_type = 'Announce' AND object_uri = ? AND object_json IS NOT NULL LIMIT 1")
     .get(objectUri) as { object_json: string } | undefined;
-  return boosted ? { actor: null, json: boosted.object_json } : null;
+  if (boosted) return { actor: null, json: boosted.object_json };
+  const remote = db
+    .prepare("SELECT actor_uri, object_json FROM remote_objects WHERE object_uri = ?")
+    .get(objectUri) as { actor_uri: string; object_json: string } | undefined;
+  return remote ? { actor: remote.actor_uri, json: remote.object_json } : null;
 }
 
 /**

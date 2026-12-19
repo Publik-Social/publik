@@ -37,7 +37,11 @@ function storedHandle(actorUri: string): string | null {
   const row = db
     .prepare("SELECT actor_handle FROM inbox_items WHERE actor_uri = ? AND actor_handle LIKE '@%@%' ORDER BY created_at DESC LIMIT 1")
     .get(actorUri) as { actor_handle: string } | undefined;
-  return row ? String(row.actor_handle) : null;
+  if (row) return String(row.actor_handle);
+  const seen = db.prepare("SELECT handle FROM remote_actors WHERE actor_uri = ? AND handle IS NOT NULL").get(actorUri) as
+    | { handle: string }
+    | undefined;
+  return seen ? String(seen.handle) : null;
 }
 
 export type PrepareReplyResult =

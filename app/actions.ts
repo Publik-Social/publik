@@ -281,3 +281,19 @@ export async function replyAction(
   revalidatePath("/");
   return { ok: true, delivered: state === "ok" };
 }
+
+/** Follow / unfollow from a profile page; returns the new state instead of redirecting. */
+export async function toggleFollowAction(
+  target: string,
+  follow: boolean,
+): Promise<{ ok: boolean; state: "none" | "pending" | "accepted" }> {
+  await gate();
+  if (follow) {
+    const r = await followHandle(target);
+    revalidatePath("/");
+    return r.ok ? { ok: true, state: r.state === "accepted" ? "accepted" : "pending" } : { ok: false, state: "none" };
+  }
+  await unfollowHandle(target);
+  revalidatePath("/");
+  return { ok: true, state: "none" };
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, MessageCircle, Play, Repeat2 } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -15,6 +16,7 @@ import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
+import { profileHref } from "@/lib/people-href";
 
 type DirectRow = StreamRow["item"];
 
@@ -31,9 +33,16 @@ function displayName(item: DirectRow): string {
 
 /** Actor line: name, handle, follow (when unknown), time — compact, scannable. */
 function Meta({ item, now }: { item: DirectRow; now: number }) {
+  const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] leading-5">
-      <span className="truncate font-semibold text-foreground">{displayName(item)}</span>
+      {href ? (
+        <Link href={href} className="truncate font-semibold text-foreground hover:underline">
+          {displayName(item)}
+        </Link>
+      ) : (
+        <span className="truncate font-semibold text-foreground">{displayName(item)}</span>
+      )}
       {item.actor_handle && item.actor_handle !== item.actor_name && (
         <span className="truncate text-[13px] text-muted-foreground">{item.actor_handle}</span>
       )}
@@ -73,7 +82,17 @@ function Row({
 
   return (
     <article className="relative flex gap-3 py-3">
-      <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 42} />
+      {(() => {
+        const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 42} />;
+        const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
+        return href ? (
+          <Link href={href} aria-label={`${displayName(item)}'s profile`} className="h-fit shrink-0 rounded-full">
+            {avatar}
+          </Link>
+        ) : (
+          avatar
+        );
+      })()}
       <div className="min-w-0 flex-1">
         {item.activity_type === "Announce" && (
           <span className="mb-0.5 flex items-center gap-1 text-[12px] font-medium text-muted-foreground">
@@ -220,6 +239,9 @@ export function Stream({
   sinceLabel = null,
   toolbar,
   now,
+  filterBase = "/",
+  label = "People you follow",
+  empty = { title: "Your feed is quiet", text: "Nothing from the people you follow yet." },
 }: {
   rows: StreamRow[];
   filter?: string;
@@ -238,6 +260,10 @@ export function Stream({
   toolbar?: React.ReactNode;
   /** the server's request time: SSR and hydration must format "7m" alike */
   now: number;
+  /** the page the filter tabs link to, as `${filterBase}?stream=<kind>` */
+  filterBase?: string;
+  label?: string;
+  empty?: { title: string; text: string };
 }) {
   const [lightbox, setLightbox] = useState<{
     items: ExtractedMedia[];
@@ -269,13 +295,13 @@ export function Stream({
   const dividerAt = newCount > 0 ? newFlags.findIndex((n, i) => !n && newFlags.slice(0, i).some(Boolean)) : -1;
 
   return (
-    <section className="flex flex-col gap-3" aria-label="People you follow">
+    <section className="flex flex-col gap-3" aria-label={label}>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <FilterTabs
             label="Stream filters"
             items={[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
-              href: k === "all" ? "/" : `/?stream=${k}`,
+              href: k === "all" ? filterBase : `${filterBase}?stream=${k}`,
               label,
               active: filter === k,
             }))}
@@ -302,8 +328,8 @@ export function Stream({
       )}
       {visible.length === 0 ? (
         <div className="surface px-6 py-14 text-center">
-          <p className="text-sm font-medium">Your feed is quiet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Nothing from the people you follow yet.</p>
+          <p className="text-sm font-medium">{empty.title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{empty.text}</p>
         </div>
       ) : (
         <div className="surface divide-y overflow-hidden">

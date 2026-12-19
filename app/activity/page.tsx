@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, AtSign, Bell, Heart, MessageCircle, Repeat2 } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { ActorAvatar } from "@/components/actor-avatar";
+import { profileHref } from "@/lib/people-href";
 import { MarkActivityRead } from "@/components/mark-activity-read";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -90,7 +91,14 @@ function ActivityRow({ item, now }: { item: ActivityItem; now: number }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[14px] leading-5">
-          <span className="font-semibold">{who}</span> <span className="text-muted-foreground">{verb}</span>
+          {profileHref(item.actor_handle, item.actor_uri) ? (
+            <Link href={profileHref(item.actor_handle, item.actor_uri)!} className="font-semibold hover:underline">
+              {who}
+            </Link>
+          ) : (
+            <span className="font-semibold">{who}</span>
+          )}{" "}
+          <span className="text-muted-foreground">{verb}</span>
           <span className="text-muted-foreground"> · {item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
         </p>
         {said && <p className="mt-1 whitespace-pre-line break-words text-[15px] leading-[1.5]">{said}</p>}
