@@ -171,7 +171,7 @@ function ActivityRow({ item, now }: { item: ActivityItem; now: number }) {
         {said && <p className="mt-1 whitespace-pre-line break-words text-[15px] leading-[1.5]">{said}</p>}
         {item.post && excerpt && (
           <Link
-            href={`/posts/${item.post.id}`}
+            href={item.post.slug ? `/a/${item.post.slug}` : `/posts/${item.post.id}`}
             className="mt-2 block truncate rounded-xl bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted"
           >
             {excerpt || "Your post"}

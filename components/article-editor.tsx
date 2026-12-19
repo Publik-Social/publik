@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -37,6 +38,8 @@ export type ArticleEditorInitial = {
   html: string;
   coverId: string | null;
   published: boolean;
+  /** the published article's address (/a/{slug}) */
+  slug: string | null;
 };
 
 type Status =
@@ -86,6 +89,7 @@ export function ArticleEditor({
   /** shown under the top bar (the drafts list on /write) */
   children?: ReactNode;
 }) {
+  const router = useRouter();
   const [id, setId] = useState(initial.id);
   const [title, setTitle] = useState(initial.title);
   const [subtitle, setSubtitle] = useState(initial.subtitle);
@@ -207,9 +211,7 @@ export function ArticleEditor({
     setConfirming(false);
     if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't publish." });
     setSavedSnap(snapshot(latest.current));
-    // a full page load (not the post overlay on top of the editor)
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: router.push would open the post overlay on top of the editor (step 3 moves this to /a/{slug})
-    window.location.assign(`/posts/${r.id}`);
+    router.push(`/a/${r.slug}`);
   }
 
   async function update() {
@@ -261,7 +263,7 @@ export function ArticleEditor({
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[760px] items-center gap-3 px-3 sm:px-5">
           <Link
-            href={initial.published && id ? `/posts/${id}` : "/"}
+            href={initial.published && initial.slug ? `/a/${initial.slug}` : "/"}
             aria-label="Back"
             className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
@@ -276,7 +278,7 @@ export function ArticleEditor({
           {initial.published ? (
             <>
               <Link
-                href={`/posts/${id}`}
+                href={`/a/${initial.slug}`}
                 className="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:flex"
               >
                 View

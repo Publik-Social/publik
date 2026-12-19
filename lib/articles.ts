@@ -14,12 +14,12 @@
 import sanitizeHtml from "sanitize-html";
 import { db, newId } from "@/db/client";
 import { visibilityForNewPost } from "@/lib/privacy";
+import { readingMinutesOfText } from "@/lib/posts";
 
 export const TITLE_MAX = 200;
 export const SUBTITLE_MAX = 300;
 export const ARTICLE_MAX_CHARS = 400_000; // HTML; far past any real essay
 const SLUG_MAX = 80;
-const WORDS_PER_MINUTE = 230;
 
 /** Images in an article must be her own uploads, so no third party sees who reads. */
 const OWN_MEDIA = /^\/api\/media\/[A-Za-z0-9_-]{1,64}$/;
@@ -81,8 +81,7 @@ export function textFromHtml(html: string): string {
 }
 
 export function readingMinutes(html: string): number {
-  const words = textFromHtml(html).split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
+  return readingMinutesOfText(textFromHtml(html));
 }
 
 /** "Owning the handle — part 2!" → "owning-the-handle-part-2" (å/ä/ö → a/a/o). */

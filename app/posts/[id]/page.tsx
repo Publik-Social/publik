@@ -25,6 +25,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   // followers-only posts, and everything while her profile is private, are
   // not for the open web; visitors land on the "This profile is private" page
   if ((post.visibility === "private" || isPrivate()) && !(await isAuthed())) redirect("/");
+  // a published article is read on its own page (same gate there)
+  if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
   const now = requestClock();
   const authed = await isAuthed();
   const profile = getProfile();

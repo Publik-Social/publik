@@ -16,7 +16,7 @@ export default async function WritePage() {
   const now = requestClock();
   return (
     <ArticleEditor
-      initial={{ id: null, title: "", subtitle: "", html: "", coverId: null, published: false }}
+      initial={{ id: null, title: "", subtitle: "", html: "", coverId: null, published: false, slug: null }}
       followersOnly={isPrivate()}
     >
       {drafts.length > 0 && (

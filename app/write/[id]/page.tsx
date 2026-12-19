@@ -22,6 +22,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
         html: article.content_html,
         coverId: article.cover_media_id,
         published: article.published_at != null,
+        slug: article.slug,
       }}
       followersOnly={article.published_at ? article.visibility === "private" : isPrivate()}
     />

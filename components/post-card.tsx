@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
+import { BookOpen, Clock, CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
@@ -66,10 +66,14 @@ export function PostCard({
             Replying to <span className="truncate font-medium text-primary dark:text-accent-foreground">{post.reply_to_handle ?? "a post"}</span>
           </a>
         )}
-        {post.kind === "article" && post.url === null && post.title && (
-          <h2 className="mt-1 text-xl font-bold leading-snug tracking-tight">{post.title}</h2>
+        {post.full_article && post.slug ? (
+          <ArticleCard post={post} slug={post.slug} />
+        ) : (
+          post.kind === "article" &&
+          post.url === null &&
+          post.title && <h2 className="mt-1 text-xl font-bold leading-snug tracking-tight">{post.title}</h2>
         )}
-        {post.body && (
+        {post.body && !post.full_article && (
           <p className="mt-1 whitespace-pre-line break-words text-[15px] leading-[1.5] text-foreground">{post.body}</p>
         )}
         {post.kind === "article" && post.url && (
@@ -127,9 +131,48 @@ export function PostCard({
           </div>
         )}
         {admin && (
-          <PostAdmin post={post} url={`${config.origin}/posts/${post.id}`} reactions={reactionsFor(post.id)} />
+          <PostAdmin post={post} url={postUrl(post)} reactions={reactionsFor(post.id)} />
         )}
       </div>
     </article>
+  );
+}
+
+/** Where a post is read: an article at /a/{slug}, everything else at /posts/{id}. */
+export function postUrl(post: Pick<Post, "id" | "full_article" | "slug">): string {
+  const origin = config.origin.replace(/\/$/, "");
+  return post.full_article && post.slug ? `${origin}/a/${post.slug}` : `${origin}/posts/${post.id}`;
+}
+
+/** An article in a feed: cover, title, subtitle (or the opening lines), reading time. */
+function ArticleCard({ post, slug }: { post: Post; slug: string }) {
+  const teaser = post.subtitle ?? post.body.slice(0, 320);
+  return (
+    <Link
+      href={`/a/${slug}`}
+      className="group mt-2.5 block overflow-hidden rounded-2xl ring-1 ring-border transition-colors hover:bg-muted/40"
+    >
+      {post.cover && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={post.cover.path}
+          alt=""
+          className="aspect-[2/1] w-full bg-muted object-cover transition-transform duration-300 group-hover:scale-[1.01]"
+        />
+      )}
+      <span className="block px-4 py-3.5">
+        <span className="line-clamp-2 block text-[19px] font-bold leading-snug tracking-tight text-foreground">
+          {post.title ?? "Untitled"}
+        </span>
+        {teaser && (
+          <span className="mt-1 line-clamp-3 block text-[14px] leading-[1.5] text-muted-foreground">{teaser}</span>
+        )}
+        <span className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+          <BookOpen className="size-3.5" />
+          {post.reading_minutes} min read
+          <span className="ml-auto font-semibold text-primary group-hover:underline dark:text-accent-foreground">Read article</span>
+        </span>
+      </span>
+    </Link>
   );
 }

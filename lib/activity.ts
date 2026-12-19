@@ -62,7 +62,7 @@ export type ActivityItem = {
   occurred_at: string | null;
   read_at: string | null;
   /** the post of hers this is about (reply target, boosted or liked post) */
-  post: { id: string; kind: string; title: string | null; body: string } | null;
+  post: { id: string; kind: string; title: string | null; body: string; slug: string | null } | null;
 };
 
 /** Candidate rows — cheap SQL prefilter, exact rule in classifyActivity. */
@@ -85,7 +85,7 @@ function candidates(): (Classifiable & Omit<ActivityItem, "reason" | "post">)[] 
 }
 
 export function listActivity(): ActivityItem[] {
-  const postOf = db.prepare("SELECT id, kind, title, body FROM posts WHERE id = ?");
+  const postOf = db.prepare("SELECT id, kind, title, body, CASE WHEN content_html IS NOT NULL THEN slug END AS slug FROM posts WHERE id = ?");
   const isMine = (uri: string | null) => localPostIdOf(uri) != null;
   const out: ActivityItem[] = [];
   for (const row of candidates()) {

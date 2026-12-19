@@ -38,6 +38,10 @@ export type Post = {
   full_article: boolean;
   /** a published full article's address: /a/{slug} */
   slug: string | null;
+  /** a full article's subtitle, cover image and reading time */
+  subtitle: string | null;
+  cover: MediaRow | null;
+  reading_minutes: number;
   media: MediaRow[];
 };
 
@@ -77,6 +81,14 @@ function withMedia(row: Record<string, unknown>): Post {
   const media = db
     .prepare("SELECT id, position, media_type, mime, path, alt_text FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
+  const plain: MediaRow[] = media.map((m) => ({
+    id: String(m.id),
+    position: Number(m.position),
+    media_type: String(m.media_type),
+    mime: String(m.mime),
+    path: String(m.path),
+    alt_text: (m.alt_text as string | null) ?? null,
+  }));
   // node:sqlite rows have null prototypes — rebuild as plain literals so they
   // can cross the Server -> Client Component boundary.
   return {
@@ -96,15 +108,16 @@ function withMedia(row: Record<string, unknown>): Post {
     visibility: row.visibility === "private" ? "private" : "public",
     full_article: row.kind === "article" && row.content_html != null,
     slug: (row.slug as string | null) ?? null,
-    media: media.map((m) => ({
-      id: String(m.id),
-      position: Number(m.position),
-      media_type: String(m.media_type),
-      mime: String(m.mime),
-      path: String(m.path),
-      alt_text: (m.alt_text as string | null) ?? null,
-    })),
+    subtitle: (row.subtitle as string | null) ?? null,
+    cover: plain.find((m) => m.id === row.cover_media_id) ?? null,
+    reading_minutes: readingMinutesOfText(String(row.body ?? "")),
+    media: plain,
   };
+}
+
+/** body is the article's plain text, so this matches lib/articles' readingMinutes */
+export function readingMinutesOfText(text: string): number {
+  return Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 230));
 }
 
 export type NewMediaRef = { id: string; alt_text?: string };

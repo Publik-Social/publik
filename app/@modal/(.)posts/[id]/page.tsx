@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { requestClock } from "@/lib/relative";
 import { isAuthed } from "@/lib/auth";
 import { isPrivate } from "@/lib/privacy";
+import { redirect } from "next/navigation";
 
 /**
  * Soft-navigation interception of /posts/[id]: when you click a card in the
@@ -17,6 +18,8 @@ export default async function InterceptedPost({ params }: { params: Promise<{ id
   // same gate as the full page: stories, followers-only posts, and anything
   // while her profile is private are hers alone on the web
   if ((post.kind === "story" || post.visibility === "private" || isPrivate()) && !(await isAuthed())) return null;
+  // articles are long reads: never in an overlay, always on their own page
+  if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
   return (
     <PostOverlay post={post} author={{ name: config.actorName ?? config.handle, handle: config.displayHandle }} now={requestClock()} />
   );
