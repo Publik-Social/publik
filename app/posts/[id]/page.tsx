@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { getPost, KINDS } from "@/lib/posts";
+import { isAuthed } from "@/lib/auth";
 import { relative, requestClock } from "@/lib/relative";
 
 /**
@@ -14,6 +15,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const post = getPost(id);
   if (!post) notFound();
+  // ephemerals are for Anna — a stranger's link 404s instead of peeking
+  if (post.kind === "story" && !(await isAuthed())) notFound();
   const now = requestClock();
   const kindLabel = KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
 

@@ -2,8 +2,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AppHeader } from "@/components/app-header";
 import ComposeForm from "./compose-form";
 import { config } from "@/lib/config";
+import { isAuthed } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
-export default function ComposePage() {
+export default async function ComposePage() {
+  if (!(await isAuthed())) redirect("/login");
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
       <AppHeader handle={config.displayHandle} />

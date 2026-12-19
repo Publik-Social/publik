@@ -1,32 +1,31 @@
 "use server";
 
-import { Create, PUBLIC_COLLECTION } from "@fedify/vocab";
+import { Create, Delete, Note, PUBLIC_COLLECTION } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
+import { getPost, deletePostRows } from "@/lib/posts";
+import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject } from "@/federation";
-import { getPost } from "@/lib/posts";
 
-export async function createPostAction(formData: FormData) {
-  const kind = String(formData.get("kind") ?? "note") as "note" | "photo" | "article" | "video" | "story";
-  const body = String(formData.get("body") ?? "").trim();
-  const title = String(formData.get("title") ?? "").trim();
-  const url = String(formData.get("url") ?? "").trim();
-  const media = parseMedia(formData);
+/** Sessions gate every write. Actions redirect to /login when not signed in. */
+async function gate() {
+  if (!(await isAuthed())) redirect("/login");
+}
 
-  // No text-only stories — an ephemeral is an image or clip (decision 2026-12-18).
-  if (kind === "story" && media.length === 0) redirect("/compose");
-  if (body.length === 0 && media.length === 0 && title.length === 0) redirect("/compose");
-
-  const { id } = await publishPost({ kind, body, title, url, media });
-  if (kind !== "story") {
-    await deliver(id);
-  }
-  revalidatePath("/");
+export async function loginAction(formData: FormData) {
+  const ok = await signIn(String(formData.get("password") ?? ""));
+  if (!ok) redirect("/login?error=1");
   redirect("/");
+}
+
+export async function logoutAction() {
+  await signOut();
+  redirect("/login");
 }
 
 function parseMedia(formData: FormData): { id: string; alt_text?: string }[] {
@@ -38,15 +37,34 @@ function parseMedia(formData: FormData): { id: string; alt_text?: string }[] {
   }
 }
 
+export async function createPostAction(formData: FormData) {
+  await gate();
+  const kind = String(formData.get("kind") ?? "note") as "note" | "photo" | "article" | "video" | "story";
+  const body = String(formData.get("body") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const url = String(formData.get("url") ?? "").trim();
+  const media = parseMedia(formData);
+
+  if (body.length === 0 && media.length === 0 && title.length === 0) redirect("/compose");
+
+  const { id } = await publishPost({ kind, body, title, url, media });
+  if (kind !== "story") {
+    await deliver(id);
+  }
+  revalidatePath("/");
+  redirect("/");
+}
+
 /**
  * Outbox delivery for a just-published post: signed Create to followers via
  * the SQLite queue. The object is built exactly as the dispatcher serves it.
- * Publishing never fails because delivery did — the queue retries.
+ * The post carries the resulting state — a failed delivery is visible (issue #7).
  */
 async function deliver(postId: string) {
+  const post = getPost(postId);
+  if (!post || post.kind === "story" || post.published_at == null) return;
+  let state: "ok" | "failed" = "failed";
   try {
-    const post = getPost(postId);
-    if (!post || post.kind === "story" || post.published_at == null) return;
     const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
     const object = await buildPostObject(ctx, post);
     await ctx.sendActivity(
@@ -61,28 +79,85 @@ async function deliver(postId: string) {
       }),
       { preferSharedInbox: true },
     );
+    state = "ok";
   } catch (error) {
     console.error("outbox delivery failed:", error);
   }
+  markDelivery(postId, state);
+}
+
+function markDelivery(postId: string, state: "ok" | "failed") {
+  const { db } = require("@/db/client") as typeof import("@/db/client");
+  db.prepare("UPDATE posts SET delivery_state = ? WHERE id = ?").run(state, postId);
+}
+
+/** Send the same Create again (issue #7: retry after a failed delivery). */
+export async function retryDeliveryAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("id") ?? "");
+  await deliver(id);
+  revalidatePath("/");
+}
+
+/** Delete a post everywhere it lives: rows, attached media files, and the fediverse (Delete activity). */
+export async function deletePostAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("id") ?? "");
+  const post = getPost(id);
+  if (!post) redirect("/");
+
+  if (post.kind !== "story" && post.published_at != null) {
+    try {
+      const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+      const objectUri = ctx.getObjectUri(Note, { id: post.id });
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        "followers",
+        new Delete({
+          id: new URL("#delete", objectUri),
+          actor: ctx.getActorUri(config.handle),
+          to: PUBLIC_COLLECTION,
+          object: objectUri,
+        }),
+        { preferSharedInbox: true },
+      );
+    } catch (error) {
+      console.error("delete delivery failed (continuing with local delete):", error);
+    }
+  }
+  deletePostRows(id);
+  revalidatePath("/");
+  redirect("/");
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br/>");
 }
 
 export async function followAction(formData: FormData) {
+  await gate();
   const result = await followHandle(String(formData.get("handle") ?? ""));
   revalidatePath("/following");
   if (!result.ok) {
     redirect(`/following?error=${result.error}`);
   }
-  redirect("/following");
+  redirect("/");
 }
 
 export async function unfollowAction(formData: FormData) {
+  await gate();
   await unfollowHandle(String(formData.get("actor_uri") ?? ""));
-  revalidatePath("/following");
+  revalidatePath("/");
   redirect("/following");
 }
 
 export async function markInboxReadAction() {
+  await gate();
   markInboxRead();
   revalidatePath("/inbox");
-  revalidatePath("/following");
+  revalidatePath("/");
 }

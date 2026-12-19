@@ -1,4 +1,5 @@
 import { findMedia, deleteMedia } from "@/lib/media";
+import { authedRequest } from "@/lib/auth";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -51,7 +52,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 }
 
 /** DELETE /api/media/[id] — removes an uploaded file that isn't attached yet. */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await authedRequest(request))) return Response.json({ error: "log in first" }, { status: 401 });
   const { id } = await params;
   const ok = deleteMedia(id);
   return Response.json({ ok }, { status: ok ? 200 : 409 });

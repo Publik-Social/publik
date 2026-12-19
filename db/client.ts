@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS posts (
   published_at  TEXT,
   expires_at    TEXT,
   federated_at  TEXT,
+  delivery_state TEXT NOT NULL DEFAULT 'ok',
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -102,7 +103,12 @@ CREATE INDEX IF NOT EXISTS idx_inbox_type ON inbox_items(activity_type);
 
 db.exec(SCHEMA);
 
-// One-time migration (2026-12-18): media.post_id -> nullable (upload before attach)
+// One-time migrations
+if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "delivery_state")) {
+  db.exec("ALTER TABLE posts ADD COLUMN delivery_state TEXT NOT NULL DEFAULT 'ok'");
+}
+
+// (2026-12-18) media.post_id -> nullable (upload before attach)
 const mediaCols = db.prepare("PRAGMA table_info(media)").all() as { name: string; notnull: number }[];
 if (mediaCols.find((c) => c.name === "post_id")?.notnull) {
   db.exec("ALTER TABLE media RENAME TO media_v1");

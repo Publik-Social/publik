@@ -16,6 +16,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        {/* without JS the mobile pane toggle can't switch — show both panes instead */}
+        <noscript>
+          <style dangerouslySetInnerHTML={{ __html: "[data-pane]{display:flex !important;}" }} />
+        </noscript>
+      </head>
       <body className="font-mono antialiased">
         {children}
         {modal}

@@ -12,11 +12,13 @@ import { AppHeader } from "@/components/app-header";
 export function SplitHome({
   handle,
   unread,
+  authed = false,
   following,
   own,
 }: {
   handle: string;
   unread: number;
+  authed?: boolean;
   following: React.ReactNode;
   own: React.ReactNode;
 }) {
@@ -30,6 +32,7 @@ export function SplitHome({
       <AppHeader
         handle={handle}
         unread={unread}
+        authed={authed}
         center={
           <nav aria-label="Choose pane" className="flex gap-1 lg:hidden">
             <button
@@ -57,12 +60,14 @@ export function SplitHome({
       <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:overflow-hidden">
         <section
           aria-label="People you follow"
+          data-pane="following"
           className={`flex-col gap-5 border-b px-5 py-6 lg:flex lg:h-full lg:overflow-y-auto lg:border-b-0 lg:border-r ${pane === "following" ? "flex" : "hidden"}`}
         >
           {following}
         </section>
         <section
           aria-label="Your home"
+          data-pane="own"
           className={`flex-col gap-5 px-5 py-6 lg:flex lg:h-full lg:overflow-y-auto ${pane === "own" ? "flex" : "hidden"}`}
         >
           {own}

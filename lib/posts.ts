@@ -1,5 +1,7 @@
 /** Query + insert helpers over the canonical store. UI and federation both read through these. */
 import { db, newId } from "@/db/client";
+import { existsSync, readdirSync, unlinkSync } from "node:fs";
+import path from "node:path";
 import type { Kind } from "@/lib/formats";
 
 export { KINDS, TAB_KINDS, type Kind } from "@/lib/formats";
@@ -22,6 +24,7 @@ export type Post = {
   published_at: string | null;
   expires_at: string | null;
   created_at: string;
+  delivery_state: string;
   media: MediaRow[];
 };
 
@@ -72,6 +75,7 @@ function withMedia(row: Record<string, unknown>): Post {
     published_at: (row.published_at as string | null) ?? null,
     expires_at: (row.expires_at as string | null) ?? null,
     created_at: String(row.created_at ?? ""),
+    delivery_state: String(row.delivery_state ?? "ok"),
     media: media.map((m) => ({
       id: String(m.id),
       position: Number(m.position),
@@ -115,6 +119,56 @@ export function createPost(input: NewPost, publish = true): string {
     ).run(id, i + 1, m.alt_text ?? null, m.id);
   }
   return id;
+}
+
+export const FEED_LIMIT = 50;
+
+export function listPostsPaged(kind?: string, limit = FEED_LIMIT): { posts: Post[]; hasMore: boolean } {
+  let where: string;
+  const params: string[] = [];
+  if (kind && kind !== "all") {
+    if (kind === "story") {
+      where = STORY_VISIBLE;
+    } else {
+      where = "kind = ?";
+      params.push(kind);
+    }
+  } else {
+    where = "kind != 'story'";
+  }
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`).get(...params) as { n: number }).n;
+  const rows = db
+    .prepare(
+      `SELECT p.* FROM posts p WHERE ${where}
+       ORDER BY COALESCE(p.published_at, p.created_at) DESC
+       LIMIT ?`,
+    )
+    .all(...params, limit) as Record<string, unknown>[];
+  return { posts: rows.map(withMedia), hasMore: total > limit };
+}
+
+/** Remove a post and its media rows + files (issue #7: undo). */
+export function deletePostRows(id: string): void {
+  const media = db.prepare("SELECT id, path FROM media WHERE post_id = ?").all(id) as { id: string; path: string }[];
+  for (const m of media) {
+    try {
+      unlinkMediaFile(m.path);
+    } catch {
+      // a missing file should not block the delete
+    }
+  }
+  db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
+  db.prepare("DELETE FROM posts WHERE id = ?").run(id);
+}
+
+function unlinkMediaFile(pathValue: string): void {
+  if (!pathValue.startsWith("/api/media/")) return; // seed rows use data URIs
+  const dir = path.join(process.cwd(), "data", "uploads");
+  const base = path.basename(pathValue);
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith(base + ".")) unlinkSync(path.join(dir, name));
+  }
 }
 
 export function countPosts(): number {

@@ -6,9 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
+import { isAuthed } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { listInboxItems, type InboxItem } from "@/lib/social";
 
 export default async function InboxPage() {
+  if (!(await isAuthed())) redirect("/login");
   const now = requestClock();
   const items = listInboxItems();
   const groups = {

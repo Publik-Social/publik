@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PhotoCarousel } from "@/components/photo-carousel";
+import { PostAdmin } from "@/components/post-admin";
 import { relative } from "@/lib/relative";
 import { KINDS, type Post } from "@/lib/posts";
 
@@ -18,12 +19,11 @@ function differs(post: Post, now: number) {
       {post.kind === "story" && post.expires_at && (
         <span className="text-[11px]">gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
       )}
-      <span className="ml-auto">open ↗</span>
     </div>
   );
 }
 
-export function PostCard({ post, now }: { post: Post; now: number }) {
+export function PostCard({ post, now, admin = false }: { post: Post; now: number; admin?: boolean }) {
   const isPhoto = post.kind === "photo";
 
   return (
@@ -72,6 +72,7 @@ export function PostCard({ post, now }: { post: Post; now: number }) {
             );
           })()}
         {isPhoto && <PhotoCarousel postId={post.id} media={post.media} />}
+        {admin && <PostAdmin post={post} />}
       </CardContent>
     </Card>
   );
