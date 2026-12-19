@@ -60,6 +60,16 @@ export function sanitizeArticleHtml(html: string): string {
     .trim();
 }
 
+/**
+ * Article HTML for readers elsewhere (fediverse, RSS, email): her own
+ * addresses (/api/media/…, /a/…) become absolute. Protocol-relative and
+ * external links are left alone.
+ */
+export function absoluteArticleHtml(html: string, origin: string): string {
+  const base = origin.replace(/\/$/, "");
+  return sanitizeArticleHtml(html).replace(/(src|href)="\/(?!\/)/g, `$1="${base}/`);
+}
+
 /** Plain text of article HTML: for cards, excerpts, reading time. */
 export function textFromHtml(html: string): string {
   return sanitizeHtml(
@@ -295,6 +305,20 @@ export function listArticleDrafts(): ArticleRow[] {
     db
       .prepare("SELECT * FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL ORDER BY created_at DESC")
       .all() as Record<string, unknown>[]
+  )
+    .map(toArticle)
+    .filter((a): a is ArticleRow => a != null);
+}
+
+/** Her published public articles, newest first (RSS). Followers-only ones never leave. */
+export function listPublicArticles(limit = 20): ArticleRow[] {
+  return (
+    db
+      .prepare(
+        `SELECT * FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NOT NULL
+           AND slug IS NOT NULL AND visibility = 'public' ORDER BY published_at DESC LIMIT ?`,
+      )
+      .all(limit) as Record<string, unknown>[]
   )
     .map(toArticle)
     .filter((a): a is ArticleRow => a != null);

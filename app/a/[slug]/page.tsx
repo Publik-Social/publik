@@ -46,7 +46,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: {
       canonical: url,
       // fediverse apps that are handed this link find the Article here
-      types: { "application/activity+json": `${origin()}/posts/${article.id}` },
+      types: {
+        "application/activity+json": `${origin()}/posts/${article.id}`,
+        "application/rss+xml": `${origin()}/feed.xml`,
+      },
     },
     openGraph: {
       type: "article",

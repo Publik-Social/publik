@@ -14,6 +14,8 @@ const inter = localFont({
 export const metadata: Metadata = {
   title: "Publik",
   description: `Calm home on its own domain — ${config.displayHandle}`,
+  // feed readers find the articles from any page
+  alternates: { types: { "application/rss+xml": `${config.origin.replace(/\/$/, "")}/feed.xml` } },
 };
 
 export const viewport: Viewport = {
