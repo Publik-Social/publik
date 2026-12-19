@@ -125,11 +125,21 @@ export function maintenanceContext(): Context<unknown> {
   return federation.createContext(new Request(config.origin + "/"), undefined);
 }
 
+function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+}
+
 export async function backfillParent(
   context: FedifyContext,
   parentUri: string,
 ): Promise<"stored" | "not-found" | "exists"> {
   if (findInboxByObjectUri(parentUri) || getPostByUrl(parentUri)) return "exists";
+  // her own objects (e.g. a direct message of hers being answered) are never fetched from herself
+  if (sameOrigin(parentUri, config.origin)) return "exists";
   const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
   const parent = await context.lookupObject(parentUri, { documentLoader });
   if (parent == null) {

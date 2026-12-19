@@ -38,6 +38,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
+import { getDirectSent, markDirectDelivery, type DirectSent } from "@/lib/direct";
 import { absoluteArticleHtml, getArticle } from "@/lib/articles";
 import { type Context as FedifyContext, type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
@@ -206,6 +207,11 @@ function escapeHtmlText(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>");
 }
 
+/** The h-card link Mastodon renders as @name, followed by a space. */
+function mentionHtml(actor: URL, handle: string): string {
+  return `<span class="h-card" translate="no"><a href="${escapeHtmlText(actor.href)}" class="u-url mention">@<span>${escapeHtmlText(handle.replace(/^@/, "").split("@")[0])}</span></a></span> `;
+}
+
 function safeInstant(iso: string | null): Temporal.Instant | undefined {
   try {
     return iso ? Temporal.Instant.from(iso) : undefined;
@@ -240,10 +246,7 @@ export async function buildPostObject(
       tags: [new Mention({ href: replyAuthor, name: post.reply_to_handle ?? undefined })],
     }),
   };
-  const mention =
-    replyAuthor && post.reply_to_handle
-      ? `<span class="h-card" translate="no"><a href="${escapeHtmlText(replyAuthor.href)}" class="u-url mention">@<span>${escapeHtmlText(post.reply_to_handle.replace(/^@/, "").split("@")[0])}</span></a></span> `
-      : "";
+  const mention = replyAuthor && post.reply_to_handle ? mentionHtml(replyAuthor, post.reply_to_handle) : "";
   const content = post.body || mention ? `<p>${mention}${escapeHtmlText(post.body)}</p>` : undefined;
 
   if (post.kind === "video") {
@@ -308,6 +311,69 @@ export async function sendToAudience(context: FedifyRequestContext<unknown>, pos
     if (!isActor(author) || author.id == null) throw new Error(`reply author not found: ${post.reply_to_actor}`);
     await context.sendActivity({ identifier: config.handle }, author, activity);
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Direct messages she sends (lib/direct). Addressed to the other person
+ * only, with a Mention so Mastodon files it as a private mention (its
+ * DMs); never Public, never followers. Served only to that person.
+ * ------------------------------------------------------------------ */
+
+export function buildDirectNote(context: FedifyContext<unknown>, message: DirectSent): Note {
+  const to = new URL(message.to_actor);
+  const mention = message.to_handle ? mentionHtml(to, message.to_handle) : "";
+  return new Note({
+    id: context.getObjectUri(Note, { id: message.id }),
+    attribution: context.getActorUri(config.handle),
+    to,
+    replyTarget: message.in_reply_to ? new URL(message.in_reply_to) : undefined,
+    tags: [new Mention({ href: to, name: message.to_handle ?? undefined })],
+    content: `<p>${mention}${escapeHtmlText(message.body)}</p>`,
+    published: safeInstant(message.created_at),
+  });
+}
+
+federation
+  .setObjectDispatcher(Note, "/messages/{id}", (context, { id }) => {
+    const message = getDirectSent(id);
+    return message ? buildDirectNote(context, message) : null;
+  })
+  // only the person it was sent to, proving it with a signed request
+  .authorize(async (context, { id }) => {
+    const message = getDirectSent(id);
+    if (!message) return false;
+    const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
+    const owner = await context.getSignedKeyOwner({ documentLoader }).catch(() => null);
+    return owner?.id?.href === message.to_actor;
+  });
+
+/** Send a stored direct message to its one recipient; the row records how it went. */
+export async function deliverDirect(id: string): Promise<"ok" | "failed" | "skipped"> {
+  const message = getDirectSent(id);
+  if (!message) return "skipped";
+  let state: "ok" | "failed" = "failed";
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
+    const recipient = await ctx.lookupObject(message.to_actor, { documentLoader });
+    if (!isActor(recipient) || recipient.id == null) throw new Error(`recipient not found: ${message.to_actor}`);
+    const note = buildDirectNote(ctx, message);
+    await ctx.sendActivity(
+      { identifier: config.handle },
+      recipient,
+      new Create({
+        id: new URL("#create", note.id ?? new URL("/", config.origin)),
+        actor: ctx.getActorUri(config.handle),
+        to: new URL(message.to_actor),
+        object: note,
+      }),
+    );
+    state = "ok";
+  } catch (error) {
+    console.error("direct message delivery failed:", error);
+  }
+  markDirectDelivery(id, state);
+  return state;
 }
 
 /* ------------------------------------------------------------------ *

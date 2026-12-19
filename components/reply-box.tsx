@@ -1,20 +1,25 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { replyAction } from "@/app/actions";
+import { replyAction, replyDirectAction } from "@/app/actions";
 
 const MAX = 5000; // mirrors lib/reply REPLY_MAX (server enforces it)
 
 /**
  * Compact reply composer under a stream post. The reply becomes her note
  * (on her profile too) and goes to her followers and the author.
+ * With `directItemId` it answers a direct message instead: only that person
+ * gets it, and it is never one of her posts (lib/direct).
  */
 export function ReplyBox({
   objectUri,
+  directItemId,
   handle,
   onDone,
 }: {
   objectUri: string;
+  /** inbox_items.id of the direct message being answered (private answer) */
+  directItemId?: string;
   /** who is being answered, e.g. "@kevin@cyberplace.social" */
   handle: string | null;
   onDone: (result: { delivered: boolean }) => void;
@@ -28,7 +33,7 @@ export function ReplyBox({
     if (!text.trim() || left < 0 || pending) return;
     setError(null);
     startTransition(async () => {
-      const r = await replyAction(objectUri, text).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
+      const r = await (directItemId ? replyDirectAction(directItemId, text) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
       if (r.ok) {
         setText("");
         onDone({ delivered: Boolean(r.delivered) });
@@ -36,7 +41,7 @@ export function ReplyBox({
         setError(
           r.error === "no-author"
             ? "Couldn't find who wrote this — try again later."
-            : r.error === "unknown-post"
+            : r.error === "unknown-post" || r.error === "unknown-message"
               ? "This post isn't available any more."
               : "Couldn't send — try again.",
         );
@@ -55,7 +60,9 @@ export function ReplyBox({
     >
       {handle && (
         <p className="px-1 pb-1 text-[12px] text-muted-foreground">
-          Replying to <span className="font-medium text-highlight">{handle}</span>
+          {directItemId ? "Only " : "Replying to "}
+          <span className="font-medium text-highlight">{handle}</span>
+          {directItemId && " will see this"}
         </p>
       )}
       <textarea

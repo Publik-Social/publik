@@ -175,6 +175,19 @@ CREATE TABLE IF NOT EXISTS remote_stories (
 );
 CREATE INDEX IF NOT EXISTS remote_stories_actor ON remote_stories(actor_uri);
 
+-- her replies to direct messages. Kept apart from posts on purpose: they
+-- must never reach her page, feed, RSS, outbox or followers.
+CREATE TABLE IF NOT EXISTS direct_sent (
+  id             TEXT PRIMARY KEY,
+  to_actor       TEXT NOT NULL,
+  to_handle      TEXT,
+  in_reply_to    TEXT,
+  body           TEXT NOT NULL,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  delivery_state TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE INDEX IF NOT EXISTS direct_sent_to ON direct_sent(to_actor);
+
 -- her outbound boosts (Announce), kept so Undo can embed the same id
 CREATE TABLE IF NOT EXISTS boosts_sent (
   object_uri  TEXT PRIMARY KEY,

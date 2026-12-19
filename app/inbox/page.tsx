@@ -1,23 +1,24 @@
 import Link from "next/link";
 import { ArrowLeft, CheckCheck, ExternalLink, Lock, Mail } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { markInboxReadAction } from "@/app/actions";
+import { markInboxReadAction, retryDirectAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { listInboxItems, type InboxItem } from "@/lib/social";
+import { listConversations, type Conversation } from "@/lib/direct";
+import { DirectReply } from "@/components/direct-reply";
 import { unreadActivityCounts } from "@/lib/activity";
 
 export default async function InboxPage() {
   if (!(await isAuthed())) redirect("/login");
   const now = requestClock();
-  // The inbox is for what is addressed to you — direct messages (2026-12-19).
-  const all = listInboxItems();
-  const items = all.filter((i) => i.direct === 1);
-  const unread = items.filter((i) => i.read_at == null).length;
+  // The inbox is for what is addressed to you — direct messages (2026-12-19),
+  // one conversation per person with her answers in it.
+  const conversations = listConversations();
+  const unread = conversations.reduce((n, c) => n + c.unread, 0);
 
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
@@ -51,7 +52,7 @@ export default async function InboxPage() {
             )}
           </div>
 
-          {items.length === 0 ? (
+          {conversations.length === 0 ? (
             <div className="surface flex flex-col items-center px-6 py-16 text-center">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Mail className="size-5" />
@@ -60,11 +61,11 @@ export default async function InboxPage() {
               <p className="mt-1 text-sm text-muted-foreground">Direct messages addressed to you will show up here.</p>
             </div>
           ) : (
-            <section className="surface divide-y overflow-hidden" aria-label="Direct messages">
-              {items.map((item) => (
-                <InboxRow key={item.id} item={item} now={now} />
+            <div className="flex flex-col gap-3">
+              {conversations.map((c) => (
+                <ConversationCard key={c.actorUri} conversation={c} now={now} />
               ))}
-            </section>
+            </div>
           )}
         </div>
       </div>
@@ -72,39 +73,61 @@ export default async function InboxPage() {
   );
 }
 
-function InboxRow({ item, now }: { item: InboxItem; now: number }) {
-  const isUnread = item.read_at == null;
+function ConversationCard({ conversation: c, now }: { conversation: Conversation; now: number }) {
+  const name = c.name ?? c.handle ?? "Someone";
+  const last = [...c.messages].reverse().find((m) => m.from === "them");
   return (
-    <article className={`relative flex gap-3 px-4 py-3.5 ${isUnread ? "bg-primary/[0.04]" : ""}`}>
-      {isUnread && (
-        <span aria-label="Unread" className="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
-      )}
-      <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={42} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[14px] leading-5">
-          <span className={`truncate ${isUnread ? "font-bold" : "font-semibold"}`}>{item.actor_name ?? item.actor_handle}</span>
-          {item.actor_handle && (
-            <span className="hidden truncate text-[13px] text-muted-foreground select-all sm:inline">{item.actor_handle}</span>
-          )}
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-            {item.occurred_at ? relative(item.occurred_at, now) : ""}
-          </span>
+    <section aria-label={`Conversation with ${name}`} className="surface overflow-hidden">
+      <header className="flex items-center gap-3 border-b px-4 py-3">
+        <ActorAvatar src={c.avatar} name={c.name} handle={c.handle} size={36} />
+        <div className="min-w-0 flex-1 leading-5">
+          <p className="truncate text-[14.5px] font-semibold">{name}</p>
+          {c.handle && <p className="truncate text-[12.5px] text-muted-foreground select-all">{c.handle}</p>}
         </div>
-        {item.summary && <p className="mt-0.5 text-sm font-medium">{item.summary}</p>}
-        {item.content && (
-          <p className={`mt-0.5 whitespace-pre-line break-words text-[15px] leading-[1.5] ${isUnread ? "text-foreground" : "text-foreground/80"}`}>
-            {item.content}
-          </p>
+        {c.unread > 0 && (
+          <span className="flex items-center gap-1.5 text-[12px] font-medium text-highlight">
+            <span aria-hidden className="size-1.5 rounded-full bg-highlight" />
+            {c.unread} new
+          </span>
         )}
-        {item.object_uri && (
-          <a
-            href={item.object_uri}
-            className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            Open original <ExternalLink className="size-3" />
-          </a>
-        )}
-      </div>
-    </article>
+      </header>
+      <ol className="flex flex-col gap-3.5 px-4 py-3.5">
+        {c.messages.map((m) => (
+          <li key={`${m.from}:${m.id}`} className={m.from === "me" ? "border-l-2 border-highlight/40 pl-3" : ""}>
+            <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+              <span className={m.from === "me" ? "font-medium text-highlight" : "font-medium text-foreground"}>
+                {m.from === "me" ? "You" : name}
+              </span>
+              <span aria-hidden>·</span>
+              <span>{relative(m.at, now)}</span>
+              {m.from === "them" && m.unread && <span aria-label="Unread" className="size-1.5 rounded-full bg-highlight" />}
+            </p>
+            {m.from === "them" && m.summary && <p className="mt-0.5 text-sm font-medium">{m.summary}</p>}
+            {m.body && (
+              <p className="mt-0.5 text-[15px] leading-[1.5] whitespace-pre-line break-words">{m.body}</p>
+            )}
+            {m.from === "me" && m.state === "failed" && (
+              <form action={retryDirectAction} className="mt-1 flex items-center gap-2 text-[12px] text-destructive">
+                <input type="hidden" name="id" value={m.id} />
+                Not delivered.
+                <button type="submit" className="font-medium underline underline-offset-2 hover:text-foreground">
+                  Retry
+                </button>
+              </form>
+            )}
+            {m.from === "them" && m.objectUri && (
+              <a href={m.objectUri} className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
+                Open original <ExternalLink className="size-3" />
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+      {last && (
+        <div className="border-t px-2.5 py-2">
+          <DirectReply itemId={last.id} objectUri={last.objectUri ?? c.actorUri} handle={c.handle} />
+        </div>
+      )}
+    </section>
   );
 }

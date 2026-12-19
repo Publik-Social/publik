@@ -16,7 +16,8 @@ import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
-import { federation, buildPostObject, sendToAudience, followReplyDeps } from "@/federation";
+import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
+import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { setPrivate } from "@/lib/privacy";
 import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
@@ -275,6 +276,35 @@ export async function markInboxReadAction() {
   markInboxRead();
   revalidatePath("/inbox");
   revalidatePath("/");
+}
+
+/**
+ * Answer a direct message in her inbox. The answer goes to that person
+ * only (lib/direct, federation deliverDirect) and is never one of her posts.
+ * Answering also reads that conversation.
+ */
+export async function replyDirectAction(
+  itemId: string,
+  body: string,
+): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
+  await gate();
+  const prepared = prepareDirectReply(itemId, body);
+  if (!prepared.ok) return prepared;
+  const state = await deliverDirect(prepared.id);
+  const sent = getDirectSent(prepared.id);
+  if (sent) markConversationRead(sent.to_actor);
+  revalidatePath("/inbox");
+  return { ok: true, delivered: state === "ok" };
+}
+
+/** Try a direct message again after a failed delivery. */
+export async function retryDirectAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("id") ?? "");
+  const message = getDirectSent(id);
+  if (!message || message.delivery_state !== "failed") return;
+  await deliverDirect(id);
+  revalidatePath("/inbox");
 }
 
 /**
