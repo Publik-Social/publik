@@ -1,0 +1,571 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Image from "@tiptap/extension-image";
+import { Placeholder } from "@tiptap/extensions";
+import {
+  ArrowLeft,
+  Bold,
+  Code2,
+  Heading2,
+  Heading3,
+  ImagePlus,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Lock,
+  Minus,
+  Quote,
+  Redo2,
+  Strikethrough,
+  Underline,
+  Undo2,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { publishArticleAction, saveArticleDraftAction, updateArticleAction, type ArticleSave } from "@/app/actions";
+import { compressImage, uploadImage } from "@/lib/upload-image";
+
+export type ArticleEditorInitial = {
+  id: string | null;
+  title: string;
+  subtitle: string;
+  html: string;
+  coverId: string | null;
+  published: boolean;
+};
+
+type Status =
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "saved"; at: Date }
+  | { kind: "needs-title" }
+  | { kind: "error"; message: string };
+
+const ERRORS: Record<string, string> = {
+  "no-title": "Add a title first.",
+  "no-body": "Write something before publishing.",
+  "too-long": "This is longer than Publik can store in one article.",
+  "bad-cover": "That cover image couldn't be used. Try another.",
+  "not-found": "This article no longer exists.",
+  "not-article": "This isn't an article.",
+  published: "This article is already published. Reload to edit it.",
+  unreachable: "Couldn't reach Publik. Your text is still here; it will try again as you write.",
+};
+
+const AUTOSAVE_MS = 1500;
+
+/** A server action that throws (server error, network) becomes a normal failure. */
+async function settle<T>(job: Promise<T>): Promise<T | { ok: false; error: "unreachable" }> {
+  try {
+    return await job;
+  } catch (error) {
+    console.error("[write]", error);
+    return { ok: false, error: "unreachable" };
+  }
+}
+
+/**
+ * The /write editor: cover, title, subtitle and a visual body (Tiptap).
+ * Drafts save themselves; publishing asks once, then sends it to her
+ * followers. A published article saves only on "Update" (each save is a
+ * fediverse Update, so no autosave there).
+ */
+export function ArticleEditor({
+  initial,
+  followersOnly,
+  children,
+}: {
+  initial: ArticleEditorInitial;
+  /** her profile is private: publishing goes to followers only */
+  followersOnly: boolean;
+  /** shown under the top bar (the drafts list on /write) */
+  children?: ReactNode;
+}) {
+  const [id, setId] = useState(initial.id);
+  const [title, setTitle] = useState(initial.title);
+  const [subtitle, setSubtitle] = useState(initial.subtitle);
+  const [html, setHtml] = useState(initial.html);
+  const [coverId, setCoverId] = useState(initial.coverId);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [confirming, setConfirming] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const subtitleRef = useRef<HTMLTextAreaElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
+
+  // what the server last stored; "dirty" = the page differs from it
+  const snapshot = (s: { title: string; subtitle: string; html: string; coverId: string | null }) =>
+    JSON.stringify([s.title.trim(), s.subtitle.trim(), s.html, s.coverId]);
+  const [savedSnap, setSavedSnap] = useState(() => snapshot(initial));
+  const current = { id, title, subtitle, html, coverId };
+  const dirty = snapshot(current) !== savedSnap;
+  // the newest values, for saves that run after a delay
+  const latest = useRef(current);
+  useEffect(() => {
+    latest.current = { id, title, subtitle, html, coverId };
+  });
+  const inFlight = useRef<Promise<unknown> | null>(null);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+      }),
+      Image.configure({ inline: false }),
+      Placeholder.configure({ placeholder: "Tell your story…" }),
+    ],
+    content: initial.html,
+    editorProps: {
+      attributes: { class: "article-body tiptap", "aria-label": "Article text" },
+      handlePaste: (_view, event) => insertImageFiles(event.clipboardData?.files),
+      handleDrop: (_view, event, _slice, moved) => !moved && insertImageFiles((event as DragEvent).dataTransfer?.files),
+    },
+    onUpdate: ({ editor }) => setHtml(editor.isEmpty ? "" : editor.getHTML()),
+  });
+
+  // images pasted or dropped into the text: upload, then insert
+  const editorRef = useRef<Editor | null>(null);
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
+  function insertImageFiles(files: FileList | null | undefined): boolean {
+    const images = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
+    if (images.length === 0) return false;
+    void (async () => {
+      for (const file of images) {
+        const mediaId = await uploadImage(await compressImage(file, 1600), file.name);
+        if (!mediaId) {
+          setStatus({ kind: "error", message: `Couldn't upload ${file.name}.` });
+          continue;
+        }
+        editorRef.current?.chain().focus().setImage({ src: `/api/media/${mediaId}`, alt: "" }).run();
+      }
+    })();
+    return true;
+  }
+
+  /** Save a draft now (autosave and before publishing). */
+  const saveDraft = useCallback(async (): Promise<string | null> => {
+    const s = latest.current;
+    if (!s.title.trim()) {
+      setStatus({ kind: "needs-title" });
+      return null;
+    }
+    const before = snapshot(s);
+    setStatus({ kind: "saving" });
+    const job = saveArticleDraftAction({ id: s.id, title: s.title, subtitle: s.subtitle, html: s.html, coverId: s.coverId });
+    inFlight.current = job;
+    const r = await settle(job).finally(() => {
+      inFlight.current = null;
+    });
+    if (!r.ok) {
+      setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't save." });
+      return null;
+    }
+    setSavedSnap(before);
+    if (!s.id) {
+      setId(r.id);
+      // the address bar now points at this draft, so a reload keeps it
+      window.history.replaceState(null, "", `/write/${r.id}`);
+    }
+    setStatus({ kind: "saved", at: new Date() });
+    return r.id;
+  }, []);
+
+  // drafts autosave a moment after the last change
+  useEffect(() => {
+    if (initial.published || !dirty) return;
+    const t = setTimeout(() => {
+      if (inFlight.current) return; // the next change schedules another
+      void saveDraft();
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [title, subtitle, html, coverId, dirty, status.kind, initial.published, saveDraft]);
+
+  // leaving with unsaved changes asks first
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const input = (): ArticleSave => ({ id, title, subtitle, html, coverId });
+
+  async function publish() {
+    setPublishing(true);
+    if (inFlight.current) await inFlight.current.catch(() => {});
+    const r = await settle(publishArticleAction({ ...input(), id: latest.current.id }));
+    setPublishing(false);
+    setConfirming(false);
+    if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't publish." });
+    setSavedSnap(snapshot(latest.current));
+    // a full page load (not the post overlay on top of the editor)
+    window.location.assign(`/posts/${r.id}`);
+  }
+
+  async function update() {
+    if (!id) return;
+    setStatus({ kind: "saving" });
+    const r = await settle(updateArticleAction({ ...input(), id }));
+    if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't save." });
+    setSavedSnap(snapshot(latest.current));
+    setStatus(
+      r.delivered
+        ? { kind: "saved", at: new Date() }
+        : { kind: "error", message: "Saved here, but the update didn't reach the fediverse. Try Update again." },
+    );
+  }
+
+  async function pickCover(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setStatus({ kind: "error", message: "Covers are images." });
+    setCoverBusy(true);
+    const mediaId = await uploadImage(await compressImage(file, 1600), file.name);
+    setCoverBusy(false);
+    if (!mediaId) return setStatus({ kind: "error", message: "Couldn't upload the cover." });
+    setCoverId(mediaId);
+  }
+
+  const statusText =
+    status.kind === "saving"
+      ? "Saving…"
+      : status.kind === "needs-title"
+        ? "Add a title to save the draft"
+        : status.kind === "error"
+          ? status.message
+          : initial.published
+            ? dirty
+              ? "Unsaved changes"
+              : status.kind === "saved"
+                ? `Updated ${time(status.at)}`
+                : "Published"
+            : status.kind === "saved" && !dirty
+              ? `Draft saved ${time(status.at)}`
+              : id
+                ? dirty
+                  ? "Draft · editing"
+                  : "Draft"
+                : "New draft";
+
+  return (
+    <div className="min-h-screen pb-32">
+      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[760px] items-center gap-3 px-3 sm:px-5">
+          <Link
+            href={initial.published && id ? `/posts/${id}` : "/"}
+            aria-label="Back"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ArrowLeft className="size-5" />
+          </Link>
+          <p
+            role="status"
+            className={`min-w-0 flex-1 truncate text-[13px] ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+          >
+            {statusText}
+          </p>
+          {initial.published ? (
+            <>
+              <Link
+                href={`/posts/${id}`}
+                className="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:flex"
+              >
+                View
+              </Link>
+              <Button className="h-9 px-5 font-semibold" disabled={!dirty || status.kind === "saving"} onClick={update}>
+                Update
+              </Button>
+            </>
+          ) : confirming ? (
+            <span className="flex items-center gap-2">
+              <span className="hidden items-center gap-1 text-[12px] text-muted-foreground sm:flex">
+                {followersOnly ? (
+                  <>
+                    <Lock className="size-3" /> To your followers only
+                  </>
+                ) : (
+                  "Public · sent to your followers"
+                )}
+              </span>
+              <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>
+                Cancel
+              </Button>
+              <Button className="h-9 px-5 font-semibold" onClick={publish} disabled={publishing}>
+                {publishing ? "Publishing…" : "Publish now"}
+              </Button>
+            </span>
+          ) : (
+            <Button
+              className="h-9 px-5 font-semibold"
+              disabled={!title.trim() || !html || coverBusy}
+              onClick={() => setConfirming(true)}
+            >
+              Publish
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {children}
+
+      <main className="mx-auto flex max-w-[680px] flex-col px-4 pt-6 sm:px-5">
+        {/* cover */}
+        <input
+          ref={coverInput}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            void pickCover(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        {coverId ? (
+          <div className="group relative mb-6 overflow-hidden rounded-2xl bg-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/media/${coverId}`} alt="Cover" className="aspect-[2/1] w-full object-cover" />
+            <div className="absolute right-3 bottom-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => coverInput.current?.click()}
+                className="h-8 rounded-full bg-background/90 px-3 text-[13px] font-medium shadow backdrop-blur hover:bg-background"
+              >
+                Replace
+              </button>
+              <button
+                type="button"
+                onClick={() => setCoverId(null)}
+                aria-label="Remove cover"
+                className="flex size-8 items-center justify-center rounded-full bg-background/90 shadow backdrop-blur hover:bg-background"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => coverInput.current?.click()}
+            disabled={coverBusy}
+            className="mb-4 flex h-9 w-fit items-center gap-2 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ImagePlus className="size-4" />
+            {coverBusy ? "Uploading cover…" : "Add a cover image"}
+          </button>
+        )}
+
+        <textarea
+          value={title}
+          onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              subtitleRef.current?.focus();
+            }
+          }}
+          rows={1}
+          maxLength={200}
+          placeholder="Title"
+          aria-label="Title"
+          className="field-sizing-content w-full resize-none bg-transparent text-[2.25rem] leading-[1.15] font-bold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-[2.6rem]"
+        />
+        <textarea
+          ref={subtitleRef}
+          value={subtitle}
+          onChange={(e) => setSubtitle(e.target.value.replace(/\n/g, " "))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              editor?.commands.focus("start");
+            }
+          }}
+          rows={1}
+          maxLength={300}
+          placeholder="Add a subtitle…"
+          aria-label="Subtitle"
+          className="mt-3 field-sizing-content w-full resize-none bg-transparent text-[1.3rem] leading-snug text-muted-foreground outline-none placeholder:text-muted-foreground/50"
+        />
+
+        <Toolbar editor={editor} onImages={insertImageFiles} />
+        <EditorContent editor={editor} className="mt-4" />
+      </main>
+    </div>
+  );
+}
+
+function time(d: Date): string {
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files: FileList | null) => boolean }) {
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [linking, setLinking] = useState(false);
+  const [href, setHref] = useState("");
+  const live = useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      e
+        ? {
+            h2: e.isActive("heading", { level: 2 }),
+            h3: e.isActive("heading", { level: 3 }),
+            bold: e.isActive("bold"),
+            italic: e.isActive("italic"),
+            underline: e.isActive("underline"),
+            strike: e.isActive("strike"),
+            link: e.isActive("link"),
+            quote: e.isActive("blockquote"),
+            bullet: e.isActive("bulletList"),
+            ordered: e.isActive("orderedList"),
+            code: e.isActive("codeBlock"),
+            image: e.isActive("image"),
+            alt: (e.getAttributes("image").alt as string | undefined) ?? "",
+            canUndo: e.can().undo(),
+            canRedo: e.can().redo(),
+          }
+        : null,
+  });
+  if (!editor) return <div className="sticky top-14 z-20 mt-6 h-11" />;
+  // before the first edit the hook has nothing yet: show the toolbar at rest
+  const state = live ?? {
+    h2: false, h3: false, bold: false, italic: false, underline: false, strike: false, link: false,
+    quote: false, bullet: false, ordered: false, code: false, image: false, alt: "", canUndo: false, canRedo: false,
+  };
+  const c = () => editor.chain().focus();
+
+  const applyLink = () => {
+    const raw = href.trim();
+    if (!raw) c().extendMarkRange("link").unsetLink().run();
+    else {
+      const url = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
+      if (/^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i.test(url)) c().extendMarkRange("link").setLink({ href: url }).run();
+    }
+    setLinking(false);
+  };
+
+  return (
+    <div className="sticky top-14 z-20 -mx-2 mt-6 border-b bg-background/95 px-1 py-1 backdrop-blur">
+      <div className="flex flex-wrap items-center gap-0.5">
+        <Tool label="Heading" active={state.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} icon={Heading2} />
+        <Tool label="Subheading" active={state.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} icon={Heading3} />
+        <Sep />
+        <Tool label="Bold (⌘B)" active={state.bold} onClick={() => c().toggleBold().run()} icon={Bold} />
+        <Tool label="Italic (⌘I)" active={state.italic} onClick={() => c().toggleItalic().run()} icon={Italic} />
+        <Tool label="Underline (⌘U)" active={state.underline} onClick={() => c().toggleUnderline().run()} icon={Underline} />
+        <Tool label="Strikethrough" active={state.strike} onClick={() => c().toggleStrike().run()} icon={Strikethrough} />
+        <Tool
+          label="Link"
+          active={state.link || linking}
+          onClick={() => {
+            setHref((editor.getAttributes("link").href as string | undefined) ?? "");
+            setLinking((v) => !v);
+          }}
+          icon={Link2}
+        />
+        <Sep />
+        <Tool label="Quote" active={state.quote} onClick={() => c().toggleBlockquote().run()} icon={Quote} />
+        <Tool label="Bulleted list" active={state.bullet} onClick={() => c().toggleBulletList().run()} icon={List} />
+        <Tool label="Numbered list" active={state.ordered} onClick={() => c().toggleOrderedList().run()} icon={ListOrdered} />
+        <Tool label="Code block" active={state.code} onClick={() => c().toggleCodeBlock().run()} icon={Code2} />
+        <Tool label="Divider" onClick={() => c().setHorizontalRule().run()} icon={Minus} />
+        <Tool label="Image" onClick={() => imageInput.current?.click()} icon={ImagePlus} />
+        <input
+          ref={imageInput}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            onImages(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <span className="ml-auto flex">
+          <Tool label="Undo (⌘Z)" disabled={!state.canUndo} onClick={() => c().undo().run()} icon={Undo2} />
+          <Tool label="Redo (⇧⌘Z)" disabled={!state.canRedo} onClick={() => c().redo().run()} icon={Redo2} />
+        </span>
+      </div>
+
+      {linking && (
+        <form
+          className="flex items-center gap-2 px-1 pt-1 pb-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyLink();
+          }}
+        >
+          <input
+            autoFocus
+            value={href}
+            onChange={(e) => setHref(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setLinking(false)}
+            placeholder="Paste a link, or leave empty to remove it"
+            aria-label="Link address"
+            className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          />
+          <Button type="submit" size="sm" className="h-8 px-3">
+            {href.trim() ? "Apply" : "Remove"}
+          </Button>
+        </form>
+      )}
+
+      {state.image && !linking && (
+        <div className="flex items-center gap-2 px-1 pt-1 pb-1.5">
+          <label className="shrink-0 text-[12px] font-medium text-muted-foreground" htmlFor="alt-text">
+            Image description
+          </label>
+          <input
+            id="alt-text"
+            value={state.alt}
+            onChange={(e) => editor.chain().updateAttributes("image", { alt: e.target.value }).run()}
+            placeholder="What's in the picture, for people who can't see it"
+            className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Tool({
+  label,
+  icon: Icon,
+  onClick,
+  active = false,
+  disabled = false,
+}: {
+  label: string;
+  icon: typeof Bold;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      // keep the text selection while clicking the toolbar
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={`flex size-9 items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${
+        active ? "bg-primary/10 text-primary dark:bg-primary/25 dark:text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      }`}
+    >
+      <Icon className="size-[18px]" />
+    </button>
+  );
+}
+
+function Sep() {
+  return <span aria-hidden className="mx-1 h-5 w-px bg-border" />;
+}

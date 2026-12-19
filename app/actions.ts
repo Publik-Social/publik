@@ -19,6 +19,7 @@ import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience, followReplyDeps } from "@/federation";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { setPrivate } from "@/lib/privacy";
+import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -331,6 +332,73 @@ export async function replyAction(
   const state = await deliver(prepared.postId);
   revalidatePath("/");
   return { ok: true, delivered: state === "ok" };
+}
+
+/* ------------------------------------------------------------------ *
+ * Articles (/write). Drafts autosave; publishing sends a Create like any
+ * post; changes to a published article send an Update.
+ * ------------------------------------------------------------------ */
+
+export type ArticleSave = { id?: string | null; title: string; subtitle: string; html: string; coverId: string | null };
+type ArticleFail = { ok: false; error: ArticleError | "published" };
+
+/** Create or update a draft. A published article is changed with updateArticleAction. */
+export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: true; id: string } | ArticleFail> {
+  await gate();
+  if (!input.id) return createArticleDraft(input);
+  const existing = getArticle(input.id);
+  if (!existing) return { ok: false, error: "not-found" };
+  if (existing.published_at) return { ok: false, error: "published" };
+  const r = updateArticle(input.id, input);
+  return r.ok ? { ok: true, id: input.id } : r;
+}
+
+/** Save, give it an address, and deliver it. */
+export async function publishArticleAction(
+  input: ArticleSave,
+): Promise<{ ok: true; id: string; slug: string; delivered: boolean } | ArticleFail> {
+  const saved = await saveArticleDraftAction(input);
+  if (!saved.ok) return saved;
+  const p = publishArticle(saved.id);
+  if (!p.ok) return p;
+  const state = await deliver(saved.id);
+  revalidatePath("/");
+  revalidatePath("/write");
+  return { ok: true, id: saved.id, slug: p.slug, delivered: state === "ok" };
+}
+
+/** Save changes to a published article and send the Update. */
+export async function updateArticleAction(
+  input: ArticleSave & { id: string },
+): Promise<{ ok: true; delivered: boolean } | ArticleFail> {
+  await gate();
+  const existing = getArticle(input.id);
+  if (!existing?.published_at) return { ok: false, error: "not-found" };
+  const r = updateArticle(input.id, input);
+  if (!r.ok) return r;
+  const delivered = await deliverUpdate(input.id);
+  revalidatePath("/");
+  revalidatePath(`/posts/${input.id}`);
+  return { ok: true, delivered };
+}
+
+/** An Update with the post's current object, to the same audience. */
+async function deliverUpdate(postId: string): Promise<boolean> {
+  const post = getPost(postId);
+  if (!post || post.published_at == null) return false;
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const object = await buildPostObject(ctx, post);
+    await sendToAudience(
+      ctx,
+      post,
+      updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle), object.ccIds),
+    );
+    return true;
+  } catch (error) {
+    console.error("[article] update delivery failed:", error);
+    return false;
+  }
 }
 
 /** Follow / unfollow from a profile page; returns the new state instead of redirecting. */

@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
+import { ArrowRight, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createPostAction } from "@/app/actions";
+import { compressImage, uploadImage } from "@/lib/upload-image";
 
 const KINDS = [
   { value: "note", label: "Note", hint: "A short thought. Universally readable." },
@@ -21,42 +24,8 @@ type StagedVideo = { videoId: string | null; posterId: string | null; fileName: 
 const LIMIT = 500;
 const VIDEO_LIMIT_MB = 50;
 
-/**
- * Brief §4: media is client-side compressed before upload — max 1600px,
- * JPEG q≈0.82 — then POSTed as binary to /api/media (no 1 MB action limit).
- * Un-decodable files (HEIC in some browsers) fall back to the raw file.
- */
-async function compress(file: File): Promise<Blob> {
-  const MAX = 1600;
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, MAX / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("no canvas");
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
-    if (!blob) throw new Error("encode failed");
-    return blob;
-  } catch {
-    return file; // graceful fallback: raw upload (20MB cap still applies)
-  }
-}
-
-async function uploadBlobAsImage(blob: Blob, name = "image.jpg"): Promise<string | null> {
-  const form = new FormData();
-  form.append("file", new File([blob], name, { type: blob.type || "image/jpeg" }));
-  try {
-    const res = await fetch("/api/media", { method: "POST", body: form });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { id?: string };
-    return json.id ?? null;
-  } catch {
-    return null;
-  }
-}
+const compress = (file: File) => compressImage(file, 1600);
+const uploadBlobAsImage = uploadImage;
 
 /** Grab a poster frame from the video's first moments via <video> + canvas. */
 async function makePoster(file: File): Promise<Blob | null> {
@@ -266,7 +235,24 @@ export default function ComposeForm({
       </div>
 
       {kind === "article" && (
+        <Link
+          href="/write"
+          className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition-colors hover:bg-primary/10 dark:bg-primary/15"
+        >
+          <PenLine className="size-5 shrink-0 text-primary dark:text-accent-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Write an article here</span>
+            <span className="block text-xs text-muted-foreground">
+              The editor: cover, headings, images, drafts that save themselves. It lives on your own page.
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
+
+      {kind === "article" && (
         <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4">
+          <p className="text-xs font-medium text-muted-foreground">Or share an article published elsewhere</p>
           <div className="grid gap-2">
             <Label htmlFor="title">Title</Label>
             <Input id="title" name="title" placeholder="Owning the handle" />

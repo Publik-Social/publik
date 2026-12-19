@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Heart, MessageCircle, Pencil, Repeat2, RotateCw, Trash2 } from "lucide-react";
 import { deletePostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
@@ -16,10 +17,13 @@ import type { Reactions } from "@/lib/reactions";
 export function PostAdmin({ post, url, reactions }: { post: Post; url: string; reactions: Reactions }) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
+  const router = useRouter();
   // stories are ephemeral and never federated; drafts aren't out yet
   const editable = post.kind !== "story" && post.published_at != null;
+  // a full article opens in the editor; everything else in the quick dialog
+  const edit = () => (post.full_article ? router.push(`/write/${post.id}`) : setEditing(true));
   const menu: MenuItem[] = [
-    ...(editable ? [{ label: "Edit", icon: Pencil, onSelect: () => setEditing(true) }] : []),
+    ...(editable ? [{ label: "Edit", icon: Pencil, onSelect: edit }] : []),
     { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
   ];
   const stats = [
@@ -88,7 +92,7 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
           />
         </div>
       )}
-      {editable && <EditPostDialog post={post} open={editing} onClose={() => setEditing(false)} />}
+      {editable && !post.full_article && <EditPostDialog post={post} open={editing} onClose={() => setEditing(false)} />}
     </div>
   );
 }

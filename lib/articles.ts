@@ -122,13 +122,21 @@ export type ArticleInput = {
 
 export type ArticleError = "no-title" | "no-body" | "too-long" | "bad-cover" | "not-found" | "not-article";
 
-function clean(input: ArticleInput): { ok: true; title: string; subtitle: string | null; html: string; text: string } | { ok: false; error: ArticleError } {
+/** Drafts may be just a title (autosave while writing); published articles need text. */
+function hasBody(html: string, text: string): boolean {
+  return text.length > 0 || /<img /.test(html);
+}
+
+function clean(
+  input: ArticleInput,
+  requireBody: boolean,
+): { ok: true; title: string; subtitle: string | null; html: string; text: string } | { ok: false; error: ArticleError } {
   const title = input.title.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
   if (!title) return { ok: false, error: "no-title" };
   if (input.html.length > ARTICLE_MAX_CHARS) return { ok: false, error: "too-long" };
   const html = sanitizeArticleHtml(input.html);
   const text = textFromHtml(html);
-  if (!text && !/<img /.test(html)) return { ok: false, error: "no-body" };
+  if (requireBody && !hasBody(html, text)) return { ok: false, error: "no-body" };
   const subtitle = input.subtitle?.replace(/\s+/g, " ").trim().slice(0, SUBTITLE_MAX) || null;
   return { ok: true, title, subtitle, html, text };
 }
@@ -141,25 +149,52 @@ function coverOk(coverId: string, articleId: string | null): boolean {
   return !!row && row.mime.startsWith("image/") && (row.post_id == null || row.post_id === articleId);
 }
 
-/** Attach the cover and inline images to the article, so the media sweep keeps them. */
+/**
+ * Attach the cover and inline images to the article, so the media sweep
+ * keeps them. Images it no longer uses (a replaced cover, a deleted
+ * picture) are detached; the sweep removes them a day later like any
+ * abandoned upload.
+ */
 function attachMedia(articleId: string, html: string, coverId: string | null) {
   const ids = [...html.matchAll(/src="\/api\/media\/([A-Za-z0-9_-]+)"/g)].map((m) => m[1]);
   if (coverId) ids.unshift(coverId);
+  const used = [...new Set(ids)];
+  db.prepare(
+    `UPDATE media SET post_id = NULL WHERE post_id = ? AND id NOT IN (${used.map(() => "?").join(",") || "''"})`,
+  ).run(articleId, ...used);
+  // (post_id, position) is unique: park the current ones out of the way
+  // first, or adding a cover in front of an image would collide
+  db.prepare("UPDATE media SET position = -position WHERE post_id = ?").run(articleId);
   const attach = db.prepare("UPDATE media SET post_id = ?, position = ? WHERE id = ? AND (post_id IS NULL OR post_id = ?)");
-  [...new Set(ids)].forEach((id, i) => attach.run(articleId, i + 1, id, articleId));
+  used.forEach((id, i) => attach.run(articleId, i + 1, id, articleId));
+}
+
+/** All-or-nothing: an article row never changes without its media, or the reverse. */
+function transaction<T>(fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 /** A new draft (unpublished). Returns its id. */
 export function createArticleDraft(input: ArticleInput): { ok: true; id: string } | { ok: false; error: ArticleError } {
-  const c = clean(input);
+  const c = clean(input, false);
   if (!c.ok) return c;
   if (input.coverId && !coverOk(input.coverId, null)) return { ok: false, error: "bad-cover" };
   const id = newId();
-  db.prepare(
-    `INSERT INTO posts (id, kind, title, subtitle, body, content_html, cover_media_id, visibility)
-     VALUES (?, 'article', ?, ?, ?, ?, ?, ?)`,
-  ).run(id, c.title, c.subtitle, c.text, c.html, input.coverId ?? null, visibilityForNewPost());
-  attachMedia(id, c.html, input.coverId ?? null);
+  transaction(() => {
+    db.prepare(
+      `INSERT INTO posts (id, kind, title, subtitle, body, content_html, cover_media_id, visibility)
+       VALUES (?, 'article', ?, ?, ?, ?, ?, ?)`,
+    ).run(id, c.title, c.subtitle, c.text, c.html, input.coverId ?? null, visibilityForNewPost());
+    attachMedia(id, c.html, input.coverId ?? null);
+  });
   return { ok: true, id };
 }
 
@@ -178,31 +213,36 @@ export function updateArticle(
     | undefined;
   if (!row) return { ok: false, error: "not-found" };
   if (row.kind !== "article") return { ok: false, error: "not-article" };
-  const c = clean(input);
+  const published = row.published_at != null;
+  const c = clean(input, published);
   if (!c.ok) return c;
   if (input.coverId && !coverOk(input.coverId, id)) return { ok: false, error: "bad-cover" };
-  const published = row.published_at != null;
-  db.prepare(
-    `UPDATE posts SET title = ?, subtitle = ?, body = ?, content_html = ?, cover_media_id = ?,
-       edited_at = CASE WHEN published_at IS NOT NULL THEN ? ELSE edited_at END
-     WHERE id = ?`,
-  ).run(c.title, c.subtitle, c.text, c.html, input.coverId ?? null, now.toISOString(), id);
-  attachMedia(id, c.html, input.coverId ?? null);
+  transaction(() => {
+    db.prepare(
+      `UPDATE posts SET title = ?, subtitle = ?, body = ?, content_html = ?, cover_media_id = ?,
+         edited_at = CASE WHEN published_at IS NOT NULL THEN ? ELSE edited_at END
+       WHERE id = ?`,
+    ).run(c.title, c.subtitle, c.text, c.html, input.coverId ?? null, now.toISOString(), id);
+    attachMedia(id, c.html, input.coverId ?? null);
+  });
   return { ok: true, published };
 }
 
 /** Publish a draft: it gets its address and a date. Idempotent for published articles. */
 export function publishArticle(id: string, now = new Date()): { ok: true; slug: string } | { ok: false; error: ArticleError } {
-  const row = db.prepare("SELECT kind, title, slug, published_at FROM posts WHERE id = ?").get(id) as
-    | { kind: string; title: string | null; slug: string | null; published_at: string | null }
+  const row = db.prepare("SELECT kind, title, slug, published_at, content_html FROM posts WHERE id = ?").get(id) as
+    | { kind: string; title: string | null; slug: string | null; published_at: string | null; content_html: string | null }
     | undefined;
   if (!row) return { ok: false, error: "not-found" };
-  if (row.kind !== "article") return { ok: false, error: "not-article" };
+  if (row.kind !== "article" || row.content_html == null) return { ok: false, error: "not-article" };
   if (row.published_at && row.slug) return { ok: true, slug: row.slug };
+  if (!hasBody(row.content_html, textFromHtml(row.content_html))) return { ok: false, error: "no-body" };
   const slug = row.slug ?? uniqueSlug(row.title ?? "article", id);
-  db.prepare("UPDATE posts SET slug = ?, published_at = COALESCE(published_at, ?) WHERE id = ?").run(
+  // the audience is decided now, not when the draft was started
+  db.prepare("UPDATE posts SET slug = ?, published_at = COALESCE(published_at, ?), visibility = ? WHERE id = ?").run(
     slug,
     now.toISOString(),
+    visibilityForNewPost(),
     id,
   );
   return { ok: true, slug };
@@ -217,6 +257,7 @@ export type ArticleRow = {
   cover_media_id: string | null;
   published_at: string | null;
   edited_at: string | null;
+  created_at: string;
   visibility: "public" | "private";
 };
 
@@ -231,6 +272,7 @@ function toArticle(row: Record<string, unknown> | undefined): ArticleRow | null 
     cover_media_id: (row.cover_media_id as string | null) ?? null,
     published_at: (row.published_at as string | null) ?? null,
     edited_at: (row.edited_at as string | null) ?? null,
+    created_at: String(row.created_at ?? ""),
     visibility: row.visibility === "private" ? "private" : "public",
   };
 }

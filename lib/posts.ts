@@ -34,6 +34,10 @@ export type Post = {
   reply_to_handle: string | null;
   /** 'private' = followers only (published while her profile was private) */
   visibility: Visibility;
+  /** an article written in Publik (edited in /write), not a link-out */
+  full_article: boolean;
+  /** a published full article's address: /a/{slug} */
+  slug: string | null;
   media: MediaRow[];
 };
 
@@ -90,6 +94,8 @@ function withMedia(row: Record<string, unknown>): Post {
     reply_to_actor: (row.reply_to_actor as string | null) ?? null,
     reply_to_handle: (row.reply_to_handle as string | null) ?? null,
     visibility: row.visibility === "private" ? "private" : "public",
+    full_article: row.kind === "article" && row.content_html != null,
+    slug: (row.slug as string | null) ?? null,
     media: media.map((m) => ({
       id: String(m.id),
       position: Number(m.position),
@@ -169,6 +175,8 @@ export function listPostsPaged(
   } else {
     where = "kind != 'story'";
   }
+  // article drafts live in /write, not on her profile
+  if (!visitor) where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
   const total = (db.prepare(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`).get(...params) as { n: number }).n;
   const rows = db
     .prepare(
