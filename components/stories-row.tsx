@@ -63,7 +63,7 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
   const current = open ? (byUri.get(open.order[open.group]) ?? null) : null;
 
   return (
-    <nav aria-label="Stories" className="no-scrollbar -mx-1 flex shrink-0 gap-3 overflow-x-auto px-1 py-0.5">
+    <nav aria-label="Stories" className="no-scrollbar -mx-1 -mt-1 flex shrink-0 gap-4 overflow-x-auto border-b px-1 pt-1 pb-4 max-lg:gap-3">
       {ordered.map((g, i) => {
         const unseen = !ready || firstUnseen(g) !== -1;
         return (
@@ -71,15 +71,15 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
             key={g.actorUri}
             type="button"
             onClick={() => setOpen({ order: ordered.map((x) => x.actorUri), group: i, start: Math.max(0, firstUnseen(g)) })}
-            className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
+            className="flex w-[60px] shrink-0 flex-col items-center gap-[7px]"
             aria-label={`${g.name}: ${g.stories.length === 1 ? "1 story" : `${g.stories.length} stories`}${unseen ? " (new)" : ""}`}
           >
             <span className={`block transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}>
               <span className="block">
-                <ActorAvatar src={g.avatar} name={g.name} handle={g.handle} size={55} />
+                <ActorAvatar src={g.avatar} name={g.name} handle={g.handle} size={48} />
               </span>
             </span>
-            <span className={`w-full truncate text-center text-[11px] ${unseen ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+            <span className={`w-full truncate text-center text-[11.5px] ${unseen ? "text-ink-2" : "text-muted-foreground"}`}>
               {g.name}
             </span>
           </button>

@@ -9,12 +9,31 @@ import { Users, X } from "lucide-react";
  * the filters instead of above the stream. Native <dialog>: focus trap,
  * Esc and backdrop close come for free.
  */
-export function PeopleSheet({ count, children }: { count: number; children: React.ReactNode }) {
+export function PeopleSheet({
+  count,
+  children,
+  label,
+}: {
+  count: number;
+  children: React.ReactNode;
+  /** a plain text trigger ("186 people") instead of the People button */
+  label?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => ref.current?.close();
 
   return (
     <>
+      {label ? (
+        <button
+          type="button"
+          onClick={() => ref.current?.showModal()}
+          aria-haspopup="dialog"
+          className="tracking-[inherit] uppercase hover:text-foreground hover:underline hover:underline-offset-4"
+        >
+          {label}
+        </button>
+      ) : (
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
@@ -25,6 +44,7 @@ export function PeopleSheet({ count, children }: { count: number; children: Reac
         People
         <span className="font-semibold text-foreground">{count}</span>
       </button>
+      )}
       <dialog
         ref={ref}
         aria-label="People"
@@ -35,7 +55,7 @@ export function PeopleSheet({ count, children }: { count: number; children: Reac
       >
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-[17px] font-bold tracking-tight">People</h2>
+            <h2 className="font-display text-[24px] leading-none tracking-[-0.02em]">People</h2>
             <button
               type="button"
               onClick={close}

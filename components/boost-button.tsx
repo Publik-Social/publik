@@ -13,16 +13,21 @@ export function BoostButton({
   objectUri,
   initialBoosted,
   boostable,
+  count = null,
 }: {
   objectUri: string;
   initialBoosted: boolean;
   boostable: boolean;
+  /** their server's count when the post arrived; her own toggle moves it by one */
+  count?: number | null;
 }) {
   const [boosted, setBoosted] = useState(initialBoosted);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
   const allowed = boostable || boosted; // an existing boost can always be undone
 
+  // their count when it arrived, moved by her own toggle; zero stays quiet
+  const shown = count == null ? 0 : Math.max(0, count + (boosted ? 1 : 0) - (initialBoosted ? 1 : 0));
   return (
     <button
       type="button"
@@ -49,7 +54,7 @@ export function BoostButton({
           if (!result.ok) setFailed(true);
         });
       }}
-      className={`group/boost flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] transition-colors disabled:cursor-not-allowed ${
+      className={`group/boost flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors disabled:cursor-not-allowed ${
         boosted
           ? "text-highlight"
           : failed
@@ -60,7 +65,7 @@ export function BoostButton({
       }`}
     >
       <RepostMark className="size-[18px] transition-transform group-active/boost:scale-125" strokeWidth={boosted ? 2.2 : 1.5} />
-      {failed && <span>Not sent</span>}
+      {failed ? <span>Not sent</span> : shown > 0 && <span className="tabular-nums">{shown}</span>}
     </button>
   );
 }

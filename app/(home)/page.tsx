@@ -21,10 +21,10 @@ import { isAuthed } from "@/lib/auth";
 import { feedVisit } from "@/lib/visit";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
-import { ActivityStrip } from "@/components/activity-strip";
 import { StoriesRow } from "@/components/stories-row";
 import { maybeRefreshRemoteStories, remoteStoryGroups } from "@/lib/remote-stories";
 import { PeopleSheet } from "@/components/people-sheet";
+import { FollowForm } from "@/components/follow-form";
 import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
@@ -112,6 +112,12 @@ export default async function Home({
   const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
   const { posts, hasMore } = listPostsPaged(kind);
   const stories = listPosts("story");
+  // "9 new" in the Following head: top-level posts from people she follows since her last visit
+  const sinceMs = since ? Date.parse(since) : NaN;
+  const followedSet = new Set(followed);
+  const newCount = Number.isFinite(sinceMs)
+    ? streamRows.filter((r) => r.depth === 0 && followedSet.has(r.item.actor_uri) && r.item.occurred_at != null && Date.parse(r.item.occurred_at) > sinceMs).length
+    : 0;
 
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
@@ -122,6 +128,16 @@ export default async function Home({
         activity={activityCounts.total}
         authed={true}
         initialPane={pane === "own" || (kind && kind !== "all") ? "own" : "following"}
+        followingMeta={
+          <>
+            {/* keyed: a server element passed as a client prop trips React 19's dev key check otherwise */}
+            <PeopleSheet key="people" count={followed.length} label={`${followed.length} ${followed.length === 1 ? "person" : "people"}`}>
+              <FollowPanel people={people} />
+              <ThreadParticipants people={participants} />
+            </PeopleSheet>
+            {newCount > 0 && ` · ${newCount} new`}
+          </>
+        }
         following={
           <>
             <StoriesRow
@@ -140,16 +156,11 @@ export default async function Home({
                 })),
               }))}
             />
-            <ActivityStrip counts={activityCounts} />
-
+            <FollowForm shortcut />
             {people.length === 0 && (
-              <section className="flex flex-col gap-2" aria-label="Follow someone">
-                <h2 className="font-serif text-[22px] leading-tight tracking-[-0.015em]">Fill your feed</h2>
-                <p className="text-sm text-muted-foreground">
-                  Follow people by their address. Their posts arrive here once they accept.
-                </p>
-                <FollowPanel people={people} />
-              </section>
+              <p className="-mt-1 px-1 text-[13px] text-muted-foreground">
+                Nobody yet. Follow people by their address; their posts arrive here once they accept.
+              </p>
             )}
 
             <Stream
@@ -162,16 +173,11 @@ export default async function Home({
               followed={followed}
               since={since}
               sinceLabel={since ? relative(since, now) : null}
-              toolbar={
-                people.length > 0 && (
-                  // keyed: a server element passed as a client prop and rendered beside
-                  // siblings trips React 19's dev key check otherwise
-                  <PeopleSheet key="people" count={followed.length}>
-                    <FollowPanel people={people} />
-                    <ThreadParticipants people={participants} />
-                  </PeopleSheet>
-                )
-              }
+              showFilters={false}
+              endline={{
+                title: "You\u2019re up to date. Go read something long.",
+                text: `New posts from the ${followed.length} ${followed.length === 1 ? "person" : "people"} you follow will land here.`,
+              }}
             />
             {streamRows.length >= 120 && (
               <p className="text-center text-xs text-muted-foreground">&hellip;and older arrivals stay in the vault.</p>

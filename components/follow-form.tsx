@@ -1,39 +1,66 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
-import { Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { followAction } from "@/app/actions";
+import { PlusIcon } from "@/components/icons";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" disabled={pending} className="h-8 shrink-0">
+    <button
+      type="submit"
+      disabled={pending}
+      className="h-8 shrink-0 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+    >
       {pending ? "Looking up…" : "Follow"}
-    </Button>
+    </button>
   );
 }
 
 /**
- * The follow box: accepts handles (@name@host) and profile URLs. The submit
- * shows its own pending state — the lookup + signed Follow takes a beat.
+ * The follow bar (design round 3): one quiet line under the stories, an
+ * italic prompt, "/" focuses it from anywhere on the page. Accepts
+ * addresses (@name@host) and profile links; Follow appears once she types,
+ * and shows its own pending state while the lookup + signed Follow run.
  */
-export function FollowForm() {
+export function FollowForm({ shortcut = false }: { shortcut?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!shortcut) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shortcut]);
+
   return (
     <form
       action={followAction}
-      className="flex items-center gap-2 rounded-lg bg-muted py-1 pr-1 pl-3.5 ring-1 ring-transparent transition focus-within:bg-card focus-within:ring-ring/40"
+      className="group flex h-[46px] items-center gap-2.5 rounded-lg border bg-card pr-1.5 pl-1.5 transition focus-within:border-ring/60"
     >
-      <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} />
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-[9px] bg-tile text-highlight">
+        <PlusIcon className="size-[15px]" strokeWidth={1.6} />
+      </span>
       <input
+        ref={input}
         name="handle"
         placeholder="Follow someone by their address, like @mira@mira.blog"
-        aria-label="Handle or profile URL to follow"
+        aria-label="Address or profile link to follow"
         autoComplete="off"
         spellCheck={false}
-        className="h-8 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+        required
+        className="peer h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:font-serif placeholder:text-[15.5px] placeholder:text-muted-foreground placeholder:italic sm:text-sm"
       />
-      <SubmitButton />
+      {shortcut && <kbd className="shrink-0 rounded-[5px] border px-1.5 text-[10.5px] text-muted-foreground peer-focus:hidden peer-[:not(:placeholder-shown)]:hidden">/</kbd>}
+      <span className="hidden shrink-0 peer-[:not(:placeholder-shown)]:block">
+        <SubmitButton />
+      </span>
     </form>
   );
 }

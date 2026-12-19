@@ -8,11 +8,22 @@ import { toggleLikeAction } from "@/app/actions";
  * Like (the asterisk mark) for a post in the stream. Optimistic: fills at once, reverts if
  * the Like couldn't be sent. Shows only HER like state — no counts.
  */
-export function LikeButton({ objectUri, initialLiked }: { objectUri: string; initialLiked: boolean }) {
+export function LikeButton({
+  objectUri,
+  initialLiked,
+  count = null,
+}: {
+  objectUri: string;
+  initialLiked: boolean;
+  /** their server's count when the post arrived; her own toggle moves it by one */
+  count?: number | null;
+}) {
   const [liked, setLiked] = useState(initialLiked);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
 
+  // their count when it arrived, moved by her own toggle; zero stays quiet
+  const shown = count == null ? 0 : Math.max(0, count + (liked ? 1 : 0) - (initialLiked ? 1 : 0));
   return (
     <button
       type="button"
@@ -31,12 +42,12 @@ export function LikeButton({ objectUri, initialLiked }: { objectUri: string; ini
           if (!result.ok) setFailed(true);
         });
       }}
-      className={`group/like flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] transition-colors ${
+      className={`group/like flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors ${
         liked ? "text-highlight" : failed ? "text-destructive" : "text-muted-foreground hover:bg-tile hover:text-highlight"
       }`}
     >
       <LikeMark className="size-[18px] transition-transform group-active/like:scale-125" strokeWidth={liked ? 2.2 : 1.5} />
-      {failed && <span>Not sent</span>}
+      {failed ? <span>Not sent</span> : shown > 0 && <span className="tabular-nums">{shown}</span>}
     </button>
   );
 }

@@ -33,6 +33,21 @@ function displayName(item: DirectRow): string {
   }
 }
 
+/**
+ * Who the row is by. A repost's row belongs to the reposter, but the post
+ * is someone else's: show its writer, and the reposter in the context line.
+ */
+function authorOf(item: DirectRow): DirectRow {
+  const o = item.origin;
+  if (item.activity_type !== "Announce" || !o) return item;
+  return { ...item, actor_uri: o.uri, actor_name: o.name, actor_handle: o.handle, actor_avatar: o.avatar };
+}
+
+/** "mirah.se" from "@mira@mirah.se": the address reads as a place, not a handle */
+function domainOf(handle: string | null): string | null {
+  return handle ? (handle.split("@").filter(Boolean).pop() ?? null) : null;
+}
+
 /** Actor line: name, handle, time on the right — compact, scannable. */
 function Meta({ item, now }: { item: DirectRow; now: number }) {
   const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
@@ -45,8 +60,10 @@ function Meta({ item, now }: { item: DirectRow; now: number }) {
       ) : (
         <span className="max-w-[60%] shrink-0 truncate text-[14.5px] font-semibold text-foreground">{displayName(item)}</span>
       )}
-      {item.actor_handle && item.actor_handle !== item.actor_name && (
-        <span className="min-w-0 truncate text-[13px] text-muted-foreground">{item.actor_handle}</span>
+      {item.actor_handle && (
+        <span className="min-w-0 truncate text-[13px] text-muted-foreground" title={item.actor_handle}>
+          {domainOf(item.actor_handle)}
+        </span>
       )}
       <span className="ml-auto shrink-0 pl-2 text-[12.5px] whitespace-nowrap text-muted-foreground">
         {item.occurred_at ? relative(item.occurred_at, now) : ""}
@@ -70,7 +87,8 @@ function Row({
   boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
-  const item = row.item;
+  const reposter = row.item.activity_type === "Announce" ? displayName(row.item) : null;
+  const item = authorOf(row.item);
   const media: ExtractedMedia[] = (() => {
     try {
       return item.media_json ? JSON.parse(item.media_json) : [];
@@ -84,7 +102,13 @@ function Row({
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
 
   return (
-    <article className={`relative flex gap-3.5 ${isReply ? "py-3" : "py-5"}`}>
+    <article className={`relative flex flex-wrap gap-x-3.5 ${isReply ? "py-3" : "py-5"}`}>
+      {reposter && (
+        <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
+          <RepostMark className="size-3.5" strokeWidth={1.6} />
+          <span className="truncate">{reposter} reposted</span>
+        </span>
+      )}
       {(() => {
         const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 40} />;
         const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
@@ -97,12 +121,6 @@ function Row({
         );
       })()}
       <div className="min-w-0 flex-1">
-        {item.activity_type === "Announce" && (
-          <span className="mb-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-            <RepostMark className="size-3.5" strokeWidth={1.6} />
-            reposted
-          </span>
-        )}
         <Meta item={item} now={now} />
         {item.article ? (
           <RemoteArticleCard
@@ -180,13 +198,15 @@ function Row({
               }`}
             >
               <ReplyMark className="size-[18px]" strokeWidth={1.5} />
+              {(item.replies ?? 0) > 0 && <span className="ml-1.5 text-[12.5px] tabular-nums">{item.replies}</span>}
             </button>
-            <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} />
             <BoostButton
               objectUri={objectUri}
               initialBoosted={boosted.has(objectUri)}
               boostable={item.boostable ?? false}
+              count={item.shares ?? null}
             />
+            <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} count={item.likes ?? null} />
             <div className="ml-auto">
               <PostMoreMenu url={objectUri} />
             </div>
@@ -261,6 +281,8 @@ export function Stream({
   filterBase = "/",
   label = "People you follow",
   empty = { title: "Your feed is quiet", text: "Nothing from the people you follow yet." },
+  showFilters = true,
+  endline = null,
 }: {
   rows: StreamRow[];
   filter?: string;
@@ -283,6 +305,10 @@ export function Stream({
   filterBase?: string;
   label?: string;
   empty?: { title: string; text: string };
+  /** the format tabs and the since-your-visit line (the home Following column shows neither: its head carries "9 new") */
+  showFilters?: boolean;
+  /** closes the list, e.g. "You're up to date. Go read something long." */
+  endline?: { title: string; text: string } | null;
 }) {
   const [lightbox, setLightbox] = useState<{
     items: ExtractedMedia[];
@@ -315,6 +341,7 @@ export function Stream({
 
   return (
     <section className="flex flex-col gap-3" aria-label={label}>
+      {showFilters && (
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <FilterTabs
@@ -328,7 +355,8 @@ export function Stream({
         </div>
         {toolbar}
       </div>
-      {Number.isFinite(sinceMs) && visible.length > 0 && (
+      )}
+      {showFilters && Number.isFinite(sinceMs) && visible.length > 0 && (
         <p className="flex items-center gap-2 px-1 text-[13px] text-muted-foreground">
           {newCount > 0 ? (
             <>
@@ -351,7 +379,7 @@ export function Stream({
           <p className="mt-1 text-sm text-muted-foreground">{empty.text}</p>
         </div>
       ) : (
-        <div className="-mt-3 divide-y border-b">
+        <div className={`divide-y border-b ${showFilters ? "-mt-3" : "-mt-1"}`}>
           {groups.map((group, gi) => (
             <Fragment key={group[0].rootId + gi}>
             {gi === dividerAt && (
@@ -373,6 +401,12 @@ export function Stream({
             </div>
             </Fragment>
           ))}
+        </div>
+      )}
+      {endline && visible.length > 0 && (
+        <div className="pt-7 pb-2 text-center">
+          <p className="font-serif text-[23px] text-ink-2 italic">{endline.title}</p>
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground">{endline.text}</p>
         </div>
       )}
       {lightbox && (

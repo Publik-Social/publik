@@ -63,7 +63,79 @@ export type FollowingItem = {
   mine?: boolean;
   /** an Article (long read): shown as a card that opens it on its own site */
   article?: RemoteArticle | null;
+  /** counts as their server reported them when the post arrived (snapshot) */
+  likes?: number | null;
+  shares?: number | null;
+  /** replies to it that reached her */
+  replies?: number;
+  /** a repost: whoever wrote the reposted post (the row's actor is the reposter) */
+  origin?: { uri: string; name: string | null; handle: string | null; avatar: string | null } | null;
 };
+
+/** totalItems of an ActivityStreams collection value, when it is a number. */
+function totalOf(value: unknown): number | null {
+  if (value && typeof value === "object" && typeof (value as { totalItems?: unknown }).totalItems === "number") {
+    return (value as { totalItems: number }).totalItems;
+  }
+  return null;
+}
+
+/** Counts carried in a stored object (Mastodon sends likes/shares as Collections with totalItems). */
+export function countsOf(objectJson: string | null): { likes: number | null; shares: number | null } {
+  if (!objectJson) return { likes: null, shares: null };
+  try {
+    const o = JSON.parse(objectJson) as Record<string, unknown>;
+    return { likes: totalOf(o.likes), shares: totalOf(o.shares) };
+  } catch {
+    return { likes: null, shares: null };
+  }
+}
+
+/** The author URI of a stored object (attributedTo: a string, an object with id, or a list). */
+function authorUriOf(objectJson: string | null): string | null {
+  if (!objectJson) return null;
+  try {
+    const a = (JSON.parse(objectJson) as { attributedTo?: unknown }).attributedTo;
+    const first = Array.isArray(a) ? a[0] : a;
+    const uri = typeof first === "string" ? first : first && typeof first === "object" ? (first as { id?: unknown }).id : null;
+    return typeof uri === "string" && /^https?:\/\//.test(uri) ? uri : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Who wrote a reposted post, from what is already known locally: their own
+ * posts in the inbox, the following list, or a cached profile. Unknown
+ * authors still get their address so the line is never blank.
+ */
+function originOf(objectJson: string | null): FollowingItem["origin"] {
+  const uri = authorUriOf(objectJson);
+  if (!uri) return null;
+  const seen = db
+    .prepare(
+      `SELECT actor_name, actor_handle, actor_avatar FROM inbox_items
+       WHERE actor_uri = ? AND activity_type = 'Create' ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1`,
+    )
+    .get(uri) as { actor_name: string | null; actor_handle: string | null; actor_avatar: string | null } | undefined;
+  if (seen?.actor_name || seen?.actor_handle) {
+    return { uri, name: seen.actor_name, handle: seen.actor_handle, avatar: seen.actor_avatar };
+  }
+  const followed = db.prepare("SELECT name, handle FROM following WHERE actor_uri = ?").get(uri) as
+    | { name: string | null; handle: string | null }
+    | undefined;
+  const cached = db.prepare("SELECT profile_json FROM remote_actors WHERE actor_uri = ?").get(uri) as { profile_json: string } | undefined;
+  let profile: { name?: string; handle?: string; avatar?: string | null } = {};
+  try {
+    if (cached) profile = JSON.parse(cached.profile_json);
+  } catch {}
+  return {
+    uri,
+    name: followed?.name ?? profile.name ?? null,
+    handle: followed?.handle ?? profile.handle ?? null,
+    avatar: profile.avatar ?? null,
+  };
+}
 
 export type RemoteArticle = { title: string; url: string; image: string | null };
 
@@ -253,7 +325,9 @@ export function listFollowingRows(): FollowingItem[] {
   const rows = db
     .prepare(
       `SELECT id, direct, activity_type, actor_uri, actor_name, actor_avatar, actor_handle, object_uri, kind, summary,
-              content, media_json, in_reply_to, is_mention, occurred_at, read_at, object_json
+              content, media_json, in_reply_to, is_mention, occurred_at, read_at, object_json,
+              (SELECT COUNT(*) FROM inbox_items c
+                WHERE c.activity_type = 'Create' AND c.in_reply_to IS NOT NULL AND c.in_reply_to = inbox_items.object_uri) AS replies
        FROM inbox_items
        WHERE activity_type IN ('Create', 'Announce') AND direct = 0
        ORDER BY COALESCE(occurred_at, created_at) DESC
@@ -263,8 +337,11 @@ export function listFollowingRows(): FollowingItem[] {
   // the raw object stays server-side; the client only needs the verdict
   return rows.map(({ object_json, ...r }) => ({
     ...r,
+    replies: Number(r.replies ?? 0),
     boostable: isPublicObject(object_json),
     article: articleOf(object_json),
+    ...countsOf(object_json),
+    origin: r.activity_type === "Announce" ? originOf(object_json) : null,
   }));
 }
 
