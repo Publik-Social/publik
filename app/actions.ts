@@ -18,6 +18,7 @@ import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience, followReplyDeps } from "@/federation";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
+import { setPrivate } from "@/lib/privacy";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -83,11 +84,12 @@ export async function updateProfileAction(formData: FormData) {
     value: String(formData.get(`field_value_${i}`) ?? ""),
   }));
   saveProfile({ name, bio, mediaId, headerId, links });
-  // "Approve new followers": turning it off accepts everyone who was waiting
-  const locked = String(formData.get("locked") ?? "") === "1";
+  // Privacy. A private profile implies approval; when approval ends (both
+  // off), everyone who was waiting is accepted.
   const wasLocked = isLocked();
-  setLocked(locked);
-  if (wasLocked && !locked) {
+  setPrivate(String(formData.get("private") ?? "") === "1");
+  setLocked(String(formData.get("locked") ?? "") === "1");
+  if (wasLocked && !isLocked()) {
     try {
       await acceptAllFollowRequests(followReplyDeps());
     } catch (error) {
@@ -182,7 +184,8 @@ async function deliver(postId: string): Promise<"ok" | "failed" | "skipped"> {
       new Create({
         id: new URL("#create", object.id ?? new URL("/", config.origin)),
         actor: ctx.getActorUri(config.handle),
-        to: PUBLIC_COLLECTION,
+        // same audience as the object (public, or followers only)
+        tos: object.toIds,
         ccs: object.ccIds,
         object,
       }),
@@ -233,7 +236,8 @@ export async function deletePostAction(formData: FormData) {
         new Delete({
           id: new URL("#delete", objectUri),
           actor: ctx.getActorUri(config.handle),
-          to: PUBLIC_COLLECTION,
+          // a followers-only post's Delete goes to the same followers, not Public
+          tos: [post.visibility === "private" ? ctx.getFollowersUri(config.handle) : PUBLIC_COLLECTION],
           object: objectUri,
         }),
       );

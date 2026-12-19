@@ -218,11 +218,16 @@ export async function buildPostObject(
   // a reply names its parent, mentions the author (so it lands in their
   // notifications) and copies them in; everyone else is the usual audience
   const replyAuthor = post.in_reply_to && post.reply_to_actor ? new URL(post.reply_to_actor) : null;
+  const followers = context.getFollowersUri(config.handle);
   const base = {
     id: objectId,
     attribution: context.getActorUri(config.handle),
-    to: PUBLIC_COLLECTION,
-    ccs: replyAuthor ? [context.getFollowersUri(config.handle), replyAuthor] : [context.getFollowersUri(config.handle)],
+    // public: to Public, cc followers. Followers-only (published while her
+    // profile was private): to followers, never Public, so servers keep it
+    // off public timelines and won't let anyone boost it.
+    ...(post.visibility === "private"
+      ? { tos: [followers], ccs: replyAuthor ? [replyAuthor] : [] }
+      : { tos: [PUBLIC_COLLECTION], ccs: replyAuthor ? [followers, replyAuthor] : [followers] }),
     published: safeInstant(post.published_at),
     // servers show "edited" and replace their copy when this moves forward
     updated: safeInstant(post.edited_at),
@@ -326,11 +331,21 @@ federation
     return isFollower(owner?.id?.href);
   });
 
-federation.setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
-  const post = await getPost(id);
-  if (!post || post.kind === "story" || post.published_at == null) return null;
-  return buildPostObject(context, post);
-});
+federation
+  .setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
+    const post = await getPost(id);
+    if (!post || post.kind === "story" || post.published_at == null) return null;
+    return buildPostObject(context, post);
+  })
+  // a followers-only post is served only to a signed request from one of
+  // her followers (as stories are); public posts stay open to everyone
+  .authorize(async (context, { id }) => {
+    const post = getPost(id);
+    if (!post || post.visibility !== "private") return true;
+    const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
+    const owner = await context.getSignedKeyOwner({ documentLoader }).catch(() => null);
+    return isFollower(owner?.id?.href);
+  });
 
 /* ------------------------------------------------------------------ *
  * Inbox: follows, accepts, and the reading model.

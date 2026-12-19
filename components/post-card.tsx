@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, CornerDownRight, ExternalLink, Play } from "lucide-react";
+import { Clock, CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
@@ -40,6 +40,11 @@ export function PostCard({
               title={`Edited ${new Date(post.edited_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`}
             >
               · edited
+            </span>
+          )}
+          {post.visibility === "private" && (
+            <span className="flex items-center text-muted-foreground" title="Followers only">
+              <Lock className="size-3" aria-label="Followers only" />
             </span>
           )}
           {post.kind === "story" && post.expires_at && (

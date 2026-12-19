@@ -8,10 +8,17 @@
  */
 import { db } from "@/db/client";
 import { getSetting, setSetting } from "@/lib/settings";
+import { isPrivate } from "@/lib/privacy";
 
 export const LOCKED_KEY = "profile_locked";
 
+/** Approval is on: her own switch, or implied by a private profile. */
 export function isLocked(): boolean {
+  return approvalSwitch() || isPrivate();
+}
+
+/** The "Approve new followers" switch alone (what Settings shows when not private). */
+export function approvalSwitch(): boolean {
   return getSetting(LOCKED_KEY) === "1";
 }
 

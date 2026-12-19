@@ -36,6 +36,7 @@ export default function SettingsForm({
   initialHeaderUrl = null,
   initialFields = [],
   initialLocked = false,
+  initialPrivate = false,
   pendingRequests = 0,
   handle,
   justSaved,
@@ -49,6 +50,8 @@ export default function SettingsForm({
   initialFields?: { name: string; value: string }[];
   /** "Approve new followers" is on */
   initialLocked?: boolean;
+  /** private profile: followers-only posts, visitors see header + bio */
+  initialPrivate?: boolean;
   /** follow requests waiting — turning approval off accepts them */
   pendingRequests?: number;
   /** the action rejected the staged header media */
@@ -73,6 +76,10 @@ export default function SettingsForm({
     Array.from({ length: FIELDS }, (_, i) => ({ name: initialFields[i]?.name ?? "", value: initialFields[i]?.value ?? "" }));
   const [fields, setFields] = useState(blankFields);
   const [locked, setLocked] = useState(initialLocked);
+  const [priv, setPriv] = useState(initialPrivate);
+  // a private profile always approves followers
+  const approving = priv || locked;
+  const wasApproving = initialPrivate || initialLocked;
   const fieldsChanged = JSON.stringify(fields) !== JSON.stringify(blankFields());
   const headerSrc: string | null =
     header.state === "staged" ? header.url : header.state === "initial" ? initialHeaderUrl : null;
@@ -322,18 +329,34 @@ export default function SettingsForm({
         <div className="grid gap-3">
           <Label>Privacy</Label>
           <SwitchRow
+            name="private"
+            checked={priv}
+            onChange={setPriv}
+            title="Private profile"
+            description={
+              priv && !initialPrivate
+                ? "From now on, new posts go to your followers only and visitors see just your header and bio. Posts you already shared publicly stay public on other servers."
+                : "New posts go to your followers only, and your page shows visitors just your header and bio. Posts you already shared publicly stay public on other servers."
+            }
+          />
+          <SwitchRow
             name="locked"
-            checked={locked}
+            checked={approving}
+            disabled={priv}
             onChange={setLocked}
             title="Approve new followers"
             description={
-              locked && initialLocked && pendingRequests > 0
-                ? `Follow requests wait in Activity until you accept or decline them. ${pendingRequests} waiting.`
-                : !locked && initialLocked && pendingRequests > 0
-                  ? `Saving will accept the ${pendingRequests} ${pendingRequests === 1 ? "request" : "requests"} waiting in Activity.`
-                  : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
+              priv
+                ? "Always on for a private profile."
+                : approving && wasApproving && pendingRequests > 0
+                  ? `Follow requests wait in Activity until you accept or decline them. ${pendingRequests} waiting.`
+                  : !approving && wasApproving && pendingRequests > 0
+                    ? `Saving will accept the ${pendingRequests} ${pendingRequests === 1 ? "request" : "requests"} waiting in Activity.`
+                    : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
             }
           />
+          {/* the disabled switch isn't submitted; keep her own choice for when private goes off */}
+          {priv && locked && <input type="hidden" name="locked" value="1" />}
         </div>
       </div>
 
@@ -345,7 +368,7 @@ export default function SettingsForm({
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and on the fediverse.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked
+            {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate
               ? "Unsaved edits"
               : " "}
           </span>
@@ -359,18 +382,22 @@ export default function SettingsForm({
 function SwitchRow({
   name,
   checked,
+  disabled = false,
   onChange,
   title,
   description,
 }: {
   name: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (on: boolean) => void;
   title: string;
   description: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border px-4 py-3 transition-colors hover:bg-muted/40">
+    <label
+      className={`flex items-start justify-between gap-4 rounded-2xl border px-4 py-3 transition-colors ${disabled ? "opacity-60" : "cursor-pointer hover:bg-muted/40"}`}
+    >
       <span className="min-w-0">
         <span className="block text-sm font-medium">{title}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
@@ -381,6 +408,7 @@ function SwitchRow({
         name={name}
         value="1"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         className="peer sr-only"
       />

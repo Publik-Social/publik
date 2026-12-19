@@ -5,6 +5,7 @@ import ComposeForm from "./compose-form";
 import { config } from "@/lib/config";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { isPrivate } from "@/lib/privacy";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 
@@ -27,7 +28,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
             <h1 className="text-xl font-bold tracking-tight">New post</h1>
           </div>
           <section className="surface p-5 sm:p-6">
-            <ComposeForm initialKind={kind} />
+            <ComposeForm initialKind={kind} followersOnly={isPrivate()} />
           </section>
         </div>
       </div>

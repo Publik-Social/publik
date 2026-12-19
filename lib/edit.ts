@@ -53,7 +53,8 @@ export function updateActivityFor(
   return new Update({
     id: new URL(`#update-${stamp}`, object.id ?? me),
     actor: me,
-    to: PUBLIC_COLLECTION,
+    // the object's own audience; an edit never widens a followers-only post
+    tos: object.toIds.length > 0 ? object.toIds : [PUBLIC_COLLECTION],
     ccs,
     object,
   });

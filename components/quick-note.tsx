@@ -2,13 +2,22 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Images } from "lucide-react";
+import { Images, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { createPostAction } from "@/app/actions";
 
 /** One-keystroke publishing: a quick note from the home page (full composer for photos/articles). */
-export function QuickNote({ name, avatarSrc }: { name?: string; avatarSrc?: string | null }) {
+export function QuickNote({
+  name,
+  avatarSrc,
+  followersOnly = false,
+}: {
+  name?: string;
+  avatarSrc?: string | null;
+  /** her profile is private: posts go to followers only */
+  followersOnly?: boolean;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
   const [length, setLength] = useState(0);
 
@@ -57,6 +66,12 @@ export function QuickNote({ name, avatarSrc }: { name?: string; avatarSrc?: stri
             Media & more
           </Link>
           <div className="flex items-center gap-3">
+            {followersOnly && (
+              <span className="flex items-center gap-1 text-[12px] text-muted-foreground" title="Your profile is private">
+                <Lock className="size-3" />
+                Followers only
+              </span>
+            )}
             <span className="hidden text-[11px] text-muted-foreground sm:inline">⌘↵</span>
             <Button type="submit" size="sm" className="h-8 px-4 font-semibold" disabled={length === 0}>
               Post

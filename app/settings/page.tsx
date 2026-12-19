@@ -8,7 +8,8 @@ import { isAuthed } from "@/lib/auth";
 import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
-import { countFollowRequests, isLocked } from "@/lib/follow-requests";
+import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
+import { isPrivate } from "@/lib/privacy";
 
 /** The wrench drawer: her identity (name, bio, avatar) — the actor behind the handle. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
@@ -37,7 +38,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               initialAvatarUrl={profile.avatarUrl}
               initialHeaderUrl={profile.headerUrl}
               initialFields={profile.fields}
-              initialLocked={isLocked()}
+              initialLocked={approvalSwitch()}
+              initialPrivate={isPrivate()}
               pendingRequests={countFollowRequests()}
               headerError={error === "header"}
               handle={config.displayHandle}

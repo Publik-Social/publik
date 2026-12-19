@@ -1,4 +1,5 @@
 /** Query + insert helpers over the canonical store. UI and federation both read through these. */
+import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { db, newId } from "@/db/client";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
@@ -31,6 +32,8 @@ export type Post = {
   in_reply_to: string | null;
   reply_to_actor: string | null;
   reply_to_handle: string | null;
+  /** 'private' = followers only (published while her profile was private) */
+  visibility: Visibility;
   media: MediaRow[];
 };
 
@@ -86,6 +89,7 @@ function withMedia(row: Record<string, unknown>): Post {
     in_reply_to: (row.in_reply_to as string | null) ?? null,
     reply_to_actor: (row.reply_to_actor as string | null) ?? null,
     reply_to_handle: (row.reply_to_handle as string | null) ?? null,
+    visibility: row.visibility === "private" ? "private" : "public",
     media: media.map((m) => ({
       id: String(m.id),
       position: Number(m.position),
@@ -112,8 +116,8 @@ export function createPost(input: NewPost, publish = true): string {
   const id = newId();
   const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -125,6 +129,7 @@ export function createPost(input: NewPost, publish = true): string {
     input.replyTo?.objectUri ?? null,
     input.replyTo?.actorUri ?? null,
     input.replyTo?.handle ?? null,
+    visibilityForNewPost(),
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {
@@ -137,10 +142,24 @@ export function createPost(input: NewPost, publish = true): string {
 
 export const FEED_LIMIT = 50;
 
-export function listPostsPaged(kind?: string, limit = FEED_LIMIT): { posts: Post[]; hasMore: boolean } {
+/**
+ * Her archive. `visitor`: what the open web may see — published, public,
+ * never stories (followers only) and never followers-only posts.
+ */
+export function listPostsPaged(
+  kind?: string,
+  limit = FEED_LIMIT,
+  { visitor = false }: { visitor?: boolean } = {},
+): { posts: Post[]; hasMore: boolean } {
   let where: string;
   const params: string[] = [];
-  if (kind && kind !== "all") {
+  if (visitor) {
+    where = "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL";
+    if (kind && kind !== "all") {
+      where += " AND kind = ?";
+      params.push(kind);
+    }
+  } else if (kind && kind !== "all") {
     if (kind === "story") {
       where = STORY_VISIBLE;
     } else {

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { isAuthed } from "@/lib/auth";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isPrivate } from "@/lib/privacy";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { getPost } from "@/lib/posts";
 import { repliesToObject } from "@/lib/social";
@@ -21,6 +22,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   if (!post) notFound();
   // ephemerals are for Anna — a stranger's link 404s instead of peeking
   if (post.kind === "story" && !(await isAuthed())) notFound();
+  // followers-only posts, and everything while her profile is private, are
+  // not for the open web; visitors land on the "This profile is private" page
+  if ((post.visibility === "private" || isPrivate()) && !(await isAuthed())) redirect("/");
   const now = requestClock();
   const authed = await isAuthed();
   const profile = getProfile();

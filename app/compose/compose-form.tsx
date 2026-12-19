@@ -98,7 +98,14 @@ async function uploadOne(file: File): Promise<string | null> {
   return uploadBlobAsImage(blob, "image.jpg");
 }
 
-export default function ComposeForm({ initialKind }: { initialKind?: string }) {
+export default function ComposeForm({
+  initialKind,
+  followersOnly = false,
+}: {
+  initialKind?: string;
+  /** her profile is private: posts go to followers only */
+  followersOnly?: boolean;
+}) {
   const [kind, setKind] = useState<string>(KINDS.some((k) => k.value === initialKind) ? initialKind! : "note");
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
@@ -429,8 +436,8 @@ export default function ComposeForm({ initialKind }: { initialKind?: string }) {
         <span className="text-xs text-muted-foreground">
           {kind === "story"
             ? "local-only · gone in 24h"
-            : kind === "video"
-              ? "publishes + federates to followers"
+            : followersOnly
+              ? "followers only · your profile is private"
               : "publishes + federates to followers"}
         </span>
       </div>

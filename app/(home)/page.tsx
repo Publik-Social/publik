@@ -5,6 +5,8 @@ import { Stream } from "@/components/stream";
 import { Archive, formatTabs } from "@/components/archive";
 import { ProfileHeader } from "@/components/profile-header";
 import { myProfileHeader } from "@/lib/my-profile";
+import { isPrivate } from "@/lib/privacy";
+import { Lock } from "lucide-react";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
@@ -43,7 +45,9 @@ export default async function Home({
 
   // --- the public archive: the brief's all-formatsPublished feed, no tool around it ---
   if (!authed) {
-    const { posts, hasMore } = listPostsPaged(kind);
+    // private profile: visitors get her header and bio, never the posts
+    const hidden = isPrivate();
+    const { posts, hasMore } = hidden ? { posts: [], hasMore: false } : listPostsPaged(kind, undefined, { visitor: true });
     return (
       <main className="min-h-screen pb-24">
         <header className="app-blur-header border-b">
@@ -65,18 +69,32 @@ export default async function Home({
           <ProfileHeader {...myProfileHeader()} />
 
           <FollowCta handle={config.displayHandle} />
-          <FilterTabs items={formatTabs(active)} />
-          <section aria-label="Published posts" className="flex flex-col gap-3">
-            <Archive
-              posts={posts}
-              active={active}
-              now={now}
-              hasMore={hasMore}
-              avatarName={profile.name}
-              avatarSrc={profile.avatarUrl}
-              empty="Nothing published yet."
-            />
-          </section>
+          {hidden ? (
+            <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Private profile">
+              <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Lock className="size-5" />
+              </span>
+              <p className="text-sm font-semibold">This profile is private</p>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                Follow {config.displayHandle} from your fediverse app. Once your request is accepted, the posts show up there.
+              </p>
+            </section>
+          ) : (
+            <>
+              <FilterTabs items={formatTabs(active)} />
+              <section aria-label="Published posts" className="flex flex-col gap-3">
+                <Archive
+                  posts={posts}
+                  active={active}
+                  now={now}
+                  hasMore={hasMore}
+                  avatarName={profile.name}
+                  avatarSrc={profile.avatarUrl}
+                  empty="Nothing published yet."
+                />
+              </section>
+            </>
+          )}
         </div>
       </main>
     );
@@ -179,7 +197,7 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="surface p-4">
-              <QuickNote name={profile.name} avatarSrc={profile.avatarUrl} />
+              <QuickNote name={profile.name} avatarSrc={profile.avatarUrl} followersOnly={isPrivate()} />
             </section>
 
 
