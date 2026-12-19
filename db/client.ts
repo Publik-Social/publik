@@ -129,6 +129,21 @@ CREATE TABLE IF NOT EXISTS remote_objects (
   fetched_at  TEXT NOT NULL
 );
 
+-- live stories of Publik people she follows (fetched, followers-only at the source)
+CREATE TABLE IF NOT EXISTS remote_stories (
+  object_uri   TEXT PRIMARY KEY,
+  actor_uri    TEXT NOT NULL,
+  actor_name   TEXT,
+  actor_handle TEXT,
+  actor_avatar TEXT,
+  body         TEXT NOT NULL DEFAULT '',
+  media_json   TEXT NOT NULL DEFAULT '[]',
+  published_at TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  fetched_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS remote_stories_actor ON remote_stories(actor_uri);
+
 -- her outbound boosts (Announce), kept so Undo can embed the same id
 CREATE TABLE IF NOT EXISTS boosts_sent (
   object_uri  TEXT PRIMARY KEY,

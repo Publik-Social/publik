@@ -33,6 +33,8 @@ export function StoryViewer({
   now,
   onSeen,
   onClose,
+  onEnd,
+  openLink = true,
 }: {
   stories: StoryItem[];
   startAt: number;
@@ -42,6 +44,10 @@ export function StoryViewer({
   now: number;
   onSeen: (story: StoryItem) => void;
   onClose: () => void;
+  /** after the last story (e.g. on to the next person); defaults to closing */
+  onEnd?: () => void;
+  /** link to the story's page (her own stories only) */
+  openLink?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -61,8 +67,8 @@ export function StoryViewer({
   const next = useCallback(() => {
     setProgress(0);
     if (index + 1 < stories.length) setIndex(index + 1);
-    else onClose();
-  }, [index, stories.length, onClose]);
+    else (onEnd ?? onClose)();
+  }, [index, stories.length, onClose, onEnd]);
   const prev = useCallback(() => {
     setProgress(0);
     setIndex((i) => Math.max(0, i - 1));
@@ -163,14 +169,14 @@ export function StoryViewer({
             >
               {paused ? <Play className="size-4 fill-current" /> : <Pause className="size-4 fill-current" />}
             </button>
-            <Link
+            {openLink && <Link
               href={`/posts/${story.id}`}
               aria-label="Open story page"
               title="Open story page"
               className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
             >
               <Maximize2 className="size-4" />
-            </Link>
+            </Link>}
             <button
               type="button"
               aria-label="Close"

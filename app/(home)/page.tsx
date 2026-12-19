@@ -20,6 +20,8 @@ import { feedVisit } from "@/lib/visit";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
 import { ActivityStrip } from "@/components/activity-strip";
+import { StoriesRow } from "@/components/stories-row";
+import { maybeRefreshRemoteStories, remoteStoryGroups } from "@/lib/remote-stories";
 import { PeopleSheet } from "@/components/people-sheet";
 import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
@@ -96,6 +98,7 @@ export default async function Home({
   seedIfEmpty();
   const now = requestClock();
   const authed = await isAuthed();
+  if (authed) maybeRefreshRemoteStories();
   const active = kind && kind !== "all" ? kind : "all";
   const profile = getProfile();
 
@@ -172,6 +175,22 @@ export default async function Home({
         initialPane={kind && kind !== "all" ? "own" : "following"}
         following={
           <>
+            <StoriesRow
+              now={now}
+              groups={remoteStoryGroups().map((g) => ({
+                actorUri: g.actorUri,
+                name: g.name,
+                handle: g.handle,
+                avatar: g.avatar,
+                stories: g.stories.map((st) => ({
+                  id: st.id,
+                  body: st.body,
+                  published_at: st.published_at,
+                  expires_at: st.expires_at,
+                  media: st.media.map((m) => ({ path: m.url, media_type: m.media_type, alt_text: m.alt_text })),
+                })),
+              }))}
+            />
             <ActivityStrip counts={activityCounts} />
 
             {people.length === 0 && (
