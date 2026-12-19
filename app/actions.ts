@@ -16,7 +16,8 @@ import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
 import { NAME_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
-import { federation, buildPostObject, sendToAudience } from "@/federation";
+import { federation, buildPostObject, sendToAudience, followReplyDeps } from "@/federation";
+import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -82,6 +83,18 @@ export async function updateProfileAction(formData: FormData) {
     value: String(formData.get(`field_value_${i}`) ?? ""),
   }));
   saveProfile({ name, bio, mediaId, headerId, links });
+  // "Approve new followers": turning it off accepts everyone who was waiting
+  const locked = String(formData.get("locked") ?? "") === "1";
+  const wasLocked = isLocked();
+  setLocked(locked);
+  if (wasLocked && !locked) {
+    try {
+      await acceptAllFollowRequests(followReplyDeps());
+    } catch (error) {
+      console.error("[profile] accepting waiting follow requests failed:", error);
+    }
+    revalidatePath("/activity");
+  }
   revalidatePath("/");
   revalidatePath("/settings");
 
@@ -107,6 +120,21 @@ export async function updateProfileAction(formData: FormData) {
     console.error("[profile] update delivery failed (continuing):", error);
   }
   redirect("/settings?saved=1");
+}
+
+/** Accept or decline a waiting follow request (Activity → Follow requests). */
+export async function answerFollowRequestAction(formData: FormData) {
+  await gate();
+  const actor = String(formData.get("actor") ?? "");
+  const decision = String(formData.get("decision") ?? "") === "accept" ? "accept" : "reject";
+  try {
+    await decideFollowRequest(actor, decision, followReplyDeps());
+  } catch (error) {
+    console.error("[follow-requests] answer failed:", error);
+    redirect("/activity?error=request");
+  }
+  revalidatePath("/activity");
+  revalidatePath("/");
 }
 
 function parseMedia(formData: FormData): { id: string; alt_text?: string }[] {

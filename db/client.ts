@@ -81,6 +81,19 @@ CREATE TABLE IF NOT EXISTS following (
   followed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
+-- Follows waiting for her approval (only when "Approve new followers" is on).
+-- Accepting moves the row into followers; declining deletes it.
+CREATE TABLE IF NOT EXISTS follow_requests (
+  actor_uri       TEXT PRIMARY KEY,
+  inbox_uri       TEXT NOT NULL,
+  shared_inbox    TEXT,
+  follow_activity TEXT NOT NULL,
+  handle          TEXT,
+  name            TEXT,
+  avatar          TEXT,
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS inbox_items (
   id            TEXT PRIMARY KEY,
   activity_type TEXT NOT NULL,

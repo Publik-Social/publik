@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, AtSign, Bell, Heart, MessageCircle, Repeat2 } from "lucide-react";
+import { ArrowLeft, AtSign, Bell, Heart, MessageCircle, Repeat2, UserPlus } from "lucide-react";
+import { answerFollowRequestAction } from "@/app/actions";
+import { listFollowRequests, type FollowRequest } from "@/lib/follow-requests";
 import { AppHeader } from "@/components/app-header";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { profileHref } from "@/lib/people-href";
@@ -23,10 +25,12 @@ const REASON: Record<ActivityReason, { verb: string; icon: typeof Heart; tint: s
  * her posts, mentions, boosts, likes. Distinct from the Inbox (DMs).
  * Opening it reads it; unread rows keep their highlight for this view.
  */
-export default async function ActivityPage() {
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
+  const { error } = await searchParams;
   const now = requestClock();
   const items = listActivity();
+  const requests = listFollowRequests();
   const hasUnread = items.some((i) => i.read_at == null);
 
   return (
@@ -50,7 +54,29 @@ export default async function ActivityPage() {
             </div>
           </div>
 
-          {items.length === 0 ? (
+          {requests.length > 0 && (
+            <section className="surface overflow-hidden" aria-label="Follow requests">
+              <h2 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
+                <UserPlus className="size-4 text-primary" />
+                Follow requests
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary dark:bg-primary/20 dark:text-accent-foreground">
+                  {requests.length}
+                </span>
+              </h2>
+              {error === "request" && (
+                <p className="border-b bg-destructive/5 px-4 py-2 text-xs text-destructive">
+                  Couldn&apos;t reach their server — the request is still here, try again.
+                </p>
+              )}
+              <div className="divide-y">
+                {requests.map((r) => (
+                  <RequestRow key={r.actor_uri} req={r} now={now} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {items.length === 0 && requests.length === 0 ? (
             <div className="surface flex flex-col items-center px-6 py-16 text-center">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Bell className="size-5" />
@@ -60,7 +86,7 @@ export default async function ActivityPage() {
                 When someone replies to, mentions, boosts or likes your posts, it shows up here.
               </p>
             </div>
-          ) : (
+          ) : items.length === 0 ? null : (
             <section className="surface divide-y overflow-hidden" aria-label="Activity">
               {items.map((item) => (
                 <ActivityRow key={item.id} item={item} now={now} />
@@ -70,6 +96,47 @@ export default async function ActivityPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
+  const who = req.name || req.handle || new URL(req.actor_uri).hostname;
+  const href = profileHref(req.handle, req.actor_uri);
+  return (
+    <article className="flex items-center gap-3 px-4 py-3">
+      <ActorAvatar src={req.avatar} name={req.name} handle={req.handle} size={42} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[14px] leading-5">
+          {href ? (
+            <Link href={href} className="font-semibold hover:underline">
+              {who}
+            </Link>
+          ) : (
+            <span className="font-semibold">{who}</span>
+          )}
+        </p>
+        <p className="truncate text-[13px] text-muted-foreground">
+          {req.handle} · {relative(req.created_at, now)}
+        </p>
+      </div>
+      <form action={answerFollowRequestAction} className="flex shrink-0 gap-2">
+        <input type="hidden" name="actor" value={req.actor_uri} />
+        <button
+          name="decision"
+          value="reject"
+          className="h-8 rounded-full border px-3.5 text-[13px] font-medium transition-colors hover:bg-muted"
+        >
+          Decline
+        </button>
+        <button
+          name="decision"
+          value="accept"
+          className="h-8 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+        >
+          Accept
+        </button>
+      </form>
+    </article>
   );
 }
 

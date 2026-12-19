@@ -2,6 +2,7 @@
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { isLocked } from "@/lib/follow-requests";
 import type { ProfileHeaderProps } from "@/components/profile-header";
 
 export function myProfileHeader(): Omit<ProfileHeaderProps, "action"> {
@@ -22,5 +23,6 @@ export function myProfileHeader(): Omit<ProfileHeaderProps, "action"> {
     following: count("SELECT COUNT(*) AS n FROM following WHERE state = 'accepted'"),
     followers: count("SELECT COUNT(*) AS n FROM followers"),
     joined: first.t,
+    locked: isLocked(),
   };
 }

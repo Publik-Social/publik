@@ -35,6 +35,8 @@ export default function SettingsForm({
   initialAvatarUrl,
   initialHeaderUrl = null,
   initialFields = [],
+  initialLocked = false,
+  pendingRequests = 0,
   handle,
   justSaved,
   avatarError,
@@ -45,6 +47,10 @@ export default function SettingsForm({
   initialAvatarUrl: string | null;
   initialHeaderUrl?: string | null;
   initialFields?: { name: string; value: string }[];
+  /** "Approve new followers" is on */
+  initialLocked?: boolean;
+  /** follow requests waiting — turning approval off accepts them */
+  pendingRequests?: number;
   /** the action rejected the staged header media */
   headerError?: boolean;
   handle: string;
@@ -66,6 +72,7 @@ export default function SettingsForm({
   const blankFields = () =>
     Array.from({ length: FIELDS }, (_, i) => ({ name: initialFields[i]?.name ?? "", value: initialFields[i]?.value ?? "" }));
   const [fields, setFields] = useState(blankFields);
+  const [locked, setLocked] = useState(initialLocked);
   const fieldsChanged = JSON.stringify(fields) !== JSON.stringify(blankFields());
   const headerSrc: string | null =
     header.state === "staged" ? header.url : header.state === "initial" ? initialHeaderUrl : null;
@@ -311,6 +318,25 @@ export default function SettingsForm({
         </div>
       </div>
 
+      <div className="border-t pt-5">
+        <div className="grid gap-3">
+          <Label>Privacy</Label>
+          <SwitchRow
+            name="locked"
+            checked={locked}
+            onChange={setLocked}
+            title="Approve new followers"
+            description={
+              locked && initialLocked && pendingRequests > 0
+                ? `Follow requests wait in Activity until you accept or decline them. ${pendingRequests} waiting.`
+                : !locked && initialLocked && pendingRequests > 0
+                  ? `Saving will accept the ${pendingRequests} ${pendingRequests === 1 ? "request" : "requests"} waiting in Activity.`
+                  : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
+            }
+          />
+        </div>
+      </div>
+
       <div className="flex items-center gap-3 border-t pt-5">
         <Button type="submit" className="h-10 px-6 font-semibold" disabled={uploading || headerUploading}>
           Save changes
@@ -319,13 +345,50 @@ export default function SettingsForm({
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and on the fediverse.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged
+            {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked
               ? "Unsaved edits"
               : " "}
           </span>
         )}
       </div>
     </form>
+  );
+}
+
+/** An on/off setting: a real checkbox (form value "1"), drawn as a switch. */
+function SwitchRow({
+  name,
+  checked,
+  onChange,
+  title,
+  description,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  title: string;
+  description: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border px-4 py-3 transition-colors hover:bg-muted/40">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        name={name}
+        value="1"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-muted-foreground/30 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-4"
+      />
+    </label>
   );
 }
 

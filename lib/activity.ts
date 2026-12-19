@@ -5,6 +5,7 @@
  * 2026-12-19: "three questions, three places".
  */
 import { db } from "@/db/client";
+import { countFollowRequests } from "@/lib/follow-requests";
 
 /** Her posts are matched by the /posts/{id} tail on any host — the public origin changes (tunnels). */
 const LOCAL_POST = /\/posts\/([a-f0-9]{1,12})$/;
@@ -110,11 +111,13 @@ export function listActivity(): ActivityItem[] {
   return out;
 }
 
-export type ActivityCounts = Record<ActivityReason, number> & { total: number };
+/** `requests` = follow requests waiting for her; they count until answered, not until seen. */
+export type ActivityCounts = Record<ActivityReason, number> & { requests: number; total: number };
 
 /** Unread Activity, by reason — drives the header badge and the feed strip. */
 export function unreadActivityCounts(): ActivityCounts {
-  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, total: 0 };
+  const requests = countFollowRequests();
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, requests, total: requests };
   for (const item of listActivity()) {
     if (item.read_at != null) continue;
     counts[item.reason]++;

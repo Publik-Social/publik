@@ -24,6 +24,7 @@ import {
   Person,
   PropertyValue,
   PUBLIC_COLLECTION,
+  Reject,
   Undo,
   Update,
   Video,
@@ -43,6 +44,7 @@ import {
   deleteInboxItem,
   deriveKind,
   markFollowingAccepted,
+  removeFollowing,
   removeUndone,
   upsertInboxItem,
 } from "@/lib/social";
@@ -50,6 +52,13 @@ import { localPostIdOf } from "@/lib/activity";
 import { isFollower, liveStories } from "@/lib/stories";
 import { fieldValueHtml } from "@/lib/profile-links";
 import { countPosts } from "@/lib/posts";
+import {
+  addFollower,
+  dropFollowRequest,
+  isLocked,
+  recordFollowRequest,
+  type FollowReplyDeps,
+} from "@/lib/follow-requests";
 
 
 
@@ -75,6 +84,8 @@ federation
       name: profile.name,
       summary: profile.bio,
       preferredUsername: identifier,
+      // "Approve new followers": servers show a lock and send Follow as a request
+      manuallyApprovesFollowers: isLocked(),
       url: new URL("/", context.url),
       // the avatar: her uploaded image served from the app, absolute for the fediverse
       ...(profile.avatarUrl
@@ -328,11 +339,31 @@ federation.setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) 
 
 federation
   .setInboxListeners("/users/{identifier}/inbox", "/inbox")
-  .on(Follow, async (context, follow) => {    if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
+  .on(Follow, async (context, follow) => {
+    if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
     const result = context.parseUri(follow.objectId);
     if (result?.type !== "actor" || result.identifier !== config.handle) return;
     const follower = await follow.getActor(context);
     if (follower == null) throw new Error("follower not found");
+    const row = {
+      actor_uri: follow.actorId.href,
+      inbox_uri: follower.inboxId?.href ?? follow.actorId.href,
+      shared_inbox: follower.endpoints?.sharedInbox?.href ?? null,
+      follow_activity: follow.id.href,
+    };
+    const already = db.prepare("SELECT 1 FROM followers WHERE follower_uri = ?").get(row.actor_uri) != null;
+    // Approval on: a new follower waits for her. Someone who already follows
+    // (their server lost state and asks again) is simply re-accepted.
+    if (isLocked() && !already) {
+      recordFollowRequest({
+        ...row,
+        handle: `@${follower.preferredUsername?.toString() ?? "?"}@${follow.actorId.host}`,
+        name: follower.name?.toString() ?? null,
+        avatar: await avatarFromActor(context, follower).catch(() => null),
+      });
+      revalidatePath("/activity");
+      return;
+    }
     await context.sendActivity(
       { identifier: result.identifier },
       follower,
@@ -342,14 +373,8 @@ federation
         object: follow.id,
       }),
     );
-    db.prepare(
-      "INSERT OR REPLACE INTO followers (follower_uri, inbox_uri, shared_inbox, follow_activity) VALUES (?, ?, ?, ?)",
-    ).run(
-      follow.actorId.href,
-      follower.inboxId?.href ?? follow.actorId.href,
-      follower.endpoints?.sharedInbox?.href ?? null,
-      follow.id.href,
-    );
+    addFollower(row);
+    dropFollowRequest(row.actor_uri);
     revalidatePath("/");
   })
   .on(Accept, async (_context, accept) => {
@@ -357,6 +382,27 @@ federation
     if (accept.actorId == null) return;
     markFollowingAccepted(accept.actorId.href);
     revalidatePath("/following");
+  })
+  .on(Reject, async (context, reject) => {
+    // They declined her follow request (or removed her as a follower):
+    // drop the row so it doesn't sit at "pending" forever.
+    // Only the signed sender's own row can go, so this can't touch anyone else.
+    if (reject.actorId == null) return;
+    const row = db.prepare("SELECT follow_activity FROM following WHERE actor_uri = ?").get(reject.actorId.href) as
+      | { follow_activity: string | null }
+      | undefined;
+    if (!row) return;
+    // Is it about our Follow? Usually its object id is the Follow id we sent.
+    // Otherwise check the embedded object's type. Fedify drops embedded
+    // objects whose id is on another origin (our Follow lives on OUR origin,
+    // the Reject on theirs), so trust it here; we only read its type.
+    const aboutOurFollow =
+      (row.follow_activity != null && reject.objectId?.href === row.follow_activity) ||
+      (await reject.getObject({ documentLoader: context.documentLoader, contextLoader: context.contextLoader, crossOrigin: "trust" }).catch(() => null)) instanceof Follow;
+    if (!aboutOurFollow) return;
+    removeFollowing(reject.actorId.href);
+    revalidatePath("/following");
+    revalidatePath("/");
   })
   .on(Create, async (context, create) => {
     if (create.actorId == null) return;
@@ -495,8 +541,9 @@ federation
     const ownedBy = (a: { actorId: URL | null }) => a.actorId == null || a.actorId.href === actorUri;
     if (undone instanceof Follow) {
       if (!ownedBy(undone)) return;
-      // an unfollow: stop delivering to them
+      // an unfollow (or a withdrawn request): stop delivering to them
       db.prepare("DELETE FROM followers WHERE follower_uri = ?").run(actorUri);
+      if (dropFollowRequest(actorUri)) revalidatePath("/activity");
       revalidatePath("/");
       return;
     }
@@ -526,3 +573,27 @@ federation
   });
 
 export default federation;
+
+/**
+ * The real sender for lib/follow-requests: Accept or Reject naming their
+ * original Follow, delivered to the requester's inbox.
+ */
+export function followReplyDeps(): FollowReplyDeps {
+  const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+  const me = ctx.getActorUri(config.handle);
+  return {
+    reply: async (kind, req) => {
+      const follow = new Follow({ id: new URL(req.follow_activity), actor: new URL(req.actor_uri), object: me });
+      const Activity = kind === "accept" ? Accept : Reject;
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        {
+          id: new URL(req.actor_uri),
+          inboxId: new URL(req.inbox_uri),
+          endpoints: req.shared_inbox ? { sharedInbox: new URL(req.shared_inbox) } : null,
+        },
+        new Activity({ id: new URL(`#${kind}/${req.follow_activity}`, me), actor: me, object: follow }),
+      );
+    },
+  };
+}

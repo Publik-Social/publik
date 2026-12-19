@@ -10,6 +10,7 @@ export function ActivityStrip({ counts }: { counts: ActivityCounts }) {
   if (counts.total === 0) return null;
   const parts = (
     [
+      [counts.requests, "follow request", "follow requests"],
       [counts.reply, "reply", "replies"],
       [counts.mention, "mention", "mentions"],
       [counts.boost, "boost", "boosts"],
@@ -29,7 +30,9 @@ export function ActivityStrip({ counts }: { counts: ActivityCounts }) {
         <Bell className="size-[18px]" strokeWidth={2} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-semibold">New activity on your posts</span>
+        <span className="block text-[14px] font-semibold">
+          {counts.requests > 0 && counts.requests === counts.total ? "People want to follow you" : "New activity on your posts"}
+        </span>
         <span className="block truncate text-[13px] text-muted-foreground">{parts.join(" · ")}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
