@@ -13,7 +13,7 @@ export function ThemeToggle() {
       type="button"
       aria-label="Toggle dark mode"
       title="Toggle dark mode"
-      className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+      className="flex size-9 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground active:scale-95"
       onClick={() => {
         const next = !document.documentElement.classList.contains("dark");
         document.documentElement.classList.toggle("dark", next);

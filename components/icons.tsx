@@ -126,3 +126,21 @@ export function SearchIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Home: an arched doorway. */
+export function HomeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4.5 20.5V11a7.5 7.5 0 0 1 15 0v9.5Z" />
+      <path d="M10 20.5v-5h4v5" />
+    </Svg>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </Svg>
+  );
+}

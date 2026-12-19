@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import ComposeForm from "./compose-form";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { isPrivate } from "@/lib/privacy";
@@ -14,7 +15,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   if (!(await isAuthed())) redirect("/login");
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
-      <AppHeader handle={config.displayHandle} unread={unreadCount()} activity={unreadActivityCounts().total} authed />
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="compose" unread={unreadCount()} activity={unreadActivityCounts().total} authed />
       <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
           <div className="flex items-center gap-2">

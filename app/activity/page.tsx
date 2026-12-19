@@ -10,6 +10,7 @@ import { profileHref } from "@/lib/people-href";
 import { MarkActivityRead } from "@/components/mark-activity-read";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { listActivity, type ActivityItem, type ActivityReason } from "@/lib/activity";
 import { unreadCount } from "@/lib/social";
 import { relative, requestClock } from "@/lib/relative";
@@ -37,7 +38,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
       {/* activity badge is 0 here: you're looking at it */}
-      <AppHeader handle={config.displayHandle} unread={unreadCount()} activity={0} authed />
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="activity" unread={unreadCount()} activity={0} authed />
       <MarkActivityRead when={hasUnread} />
       <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">

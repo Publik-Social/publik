@@ -7,6 +7,7 @@ import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { Stream } from "@/components/stream";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { db } from "@/db/client";
 import { getRemoteProfile } from "@/lib/remote-profile";
 import { likedUris } from "@/lib/likes";
@@ -35,7 +36,7 @@ export default async function PersonPage({
   const result = await getRemoteProfile(target);
 
   const header = (
-    <AppHeader handle={config.displayHandle} unread={unreadCount()} activity={unreadActivityCounts().total} authed />
+    <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed />
   );
   const back = (
     <Link

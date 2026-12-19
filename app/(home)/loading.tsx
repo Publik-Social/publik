@@ -1,14 +1,13 @@
+import { getProfile } from "@/lib/profile";
+
 export default function Loading() {
   // Skeleton in the feed's own shape — the "system is doing something" state
   // the UX lead asked for (no blank flash on slow connections).
   return (
     <main className="min-h-screen" aria-busy="true" aria-label="Loading">
-      <div className="app-blur-header flex h-14 items-center gap-2 border-b px-4">
-        <span className="brand-mark flex size-8 items-center justify-center rounded-[10px] text-[15px] font-bold text-white">
-          p
-        </span>
-        <span className="text-[17px] font-semibold tracking-tight">publik</span>
-        <span className="ml-auto h-9 w-24 animate-pulse rounded-full bg-muted" />
+      <div className="app-blur-header flex h-[60px] items-center gap-2 border-b px-4 sm:px-7">
+        <span className="font-display text-[23px] leading-none tracking-[-0.022em] sm:text-[26px]">{getProfile().name}</span>
+        <span className="ml-auto h-9 w-24 animate-pulse rounded-lg bg-muted" />
       </div>
       <div className="mx-auto flex max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
         <div className="flex gap-1.5">

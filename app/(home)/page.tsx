@@ -12,7 +12,7 @@ import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
 import { FilterTabs } from "@/components/filter-tabs";
-import { Brand } from "@/components/app-header";
+import { Brand, domainOf } from "@/components/app-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
@@ -34,9 +34,9 @@ import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; stream?: string }>;
+  searchParams: Promise<{ kind?: string; stream?: string; pane?: string }>;
 }) {
-  const { kind, stream } = await searchParams;
+  const { kind, stream, pane } = await searchParams;
   seedIfEmpty();
   const now = requestClock();
   const authed = await isAuthed();
@@ -53,12 +53,12 @@ export default async function Home({
       <main className="min-h-screen pb-24">
         <header className="app-blur-header border-b">
           <div className="mx-auto flex h-14 max-w-[600px] items-center justify-between px-4">
-            <Brand />
+            <Brand name={profile.name} domain={domainOf(config.displayHandle)} />
             <span className="flex items-center gap-1">
               <ThemeToggle />
               <Link
                 href="/login"
-                className="flex h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition hover:opacity-90"
+                className="flex h-[38px] items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
               >
                 Log in
               </Link>
@@ -117,10 +117,11 @@ export default async function Home({
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
       <SplitHome
         handle={config.displayHandle}
+        me={profile}
         unread={unread}
         activity={activityCounts.total}
         authed={true}
-        initialPane={kind && kind !== "all" ? "own" : "following"}
+        initialPane={pane === "own" || (kind && kind !== "all") ? "own" : "following"}
         following={
           <>
             <StoriesRow

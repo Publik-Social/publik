@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Lock, PenLine } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
-import { Brand } from "@/components/app-header";
+import { Brand, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, type ArticleRow } from "@/lib/articles";
@@ -94,7 +94,7 @@ export default async function ArticlePage({ params }: Props) {
             <ArrowLeft className="size-5" />
           </Link>
           <span className="min-w-0 flex-1">
-            <Brand />
+            <Brand name={profile.name} domain={domainOf(config.displayHandle)} />
           </span>
           <ThemeToggle />
           {authed && (

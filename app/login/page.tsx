@@ -4,6 +4,7 @@ import { loginAction } from "@/app/actions";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 
 export default async function LoginPage({
   searchParams,
@@ -15,15 +16,12 @@ export default async function LoginPage({
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5">
-      <div aria-hidden className="brand-mark pointer-events-none absolute -top-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full opacity-20 blur-3xl" />
       <div className="surface relative flex w-full max-w-sm flex-col gap-5 p-7">
         <div className="flex flex-col items-center gap-3 text-center">
-          <span className="brand-mark flex size-12 items-center justify-center rounded-[14px] text-xl font-bold text-white shadow-md">
-            p
-          </span>
+          <p className="font-display text-[34px] leading-none tracking-[-0.022em]">{getProfile().name}</p>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Welcome back</h1>
-            <p className="text-sm text-muted-foreground">Sign in to publik as @{config.handle}</p>
+            <h1 className="text-[15px] font-medium">Welcome back</h1>
+            <p className="text-sm text-muted-foreground">Sign in as @{config.handle}</p>
           </div>
         </div>
         {error && (
@@ -42,11 +40,11 @@ export default async function LoginPage({
             aria-label="Passphrase"
             autoComplete="current-password"
             autoFocus
-            className="h-11 w-full rounded-xl border border-input bg-transparent px-4 text-base outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-sm"
+            className="h-11 w-full rounded-lg border border-input bg-transparent px-4 text-base outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-sm"
           />
           <button
             type="submit"
-            className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/25 transition hover:bg-primary/90 active:scale-[0.99]"
+            className="h-11 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.99]"
           >
             Log in
           </button>

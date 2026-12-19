@@ -227,30 +227,33 @@ button, a, [role="button"], input, textarea, select {
   border: 2.5px solid var(--background);
 }
 
-/* the brand mark */
-.brand-mark {
-  background: linear-gradient(135deg, oklch(0.64 0.22 300), oklch(0.55 0.21 265));
-}
-
 /* thin, quiet scrollbars inside the split panes */
 .pane-scroll {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent) transparent;
 }
 
-/* mobile pane switch (split home): radios precede the header, labels live inside it */
-.pane-tab {
-  color: var(--muted-foreground);
+/* phone tab bar (design round 3): translucent like the header */
+.tabbar {
+  background: color-mix(in oklab, var(--background) 90%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  padding-bottom: env(safe-area-inset-bottom);
 }
-#pane-following:checked ~ * .pane-tab[for="pane-following"],
-#pane-own:checked ~ * .pane-tab[for="pane-own"] {
-  background: var(--card);
+.tab-item[data-on],
+#pane-following:checked ~ * .tab-item[for="pane-following"],
+#pane-own:checked ~ * .tab-item[for="pane-own"] {
   color: var(--foreground);
-  box-shadow: 0 1px 3px oklch(0.2 0.02 270 / 12%);
 }
-.dark #pane-following:checked ~ * .pane-tab[for="pane-following"],
-.dark #pane-own:checked ~ * .pane-tab[for="pane-own"] {
-  background: var(--accent);
+.tab-item[data-on] .me-tile,
+#pane-own:checked ~ * .tab-item[for="pane-own"] .me-tile {
+  box-shadow: 0 0 0 1.5px var(--background), 0 0 0 2.5px var(--foreground);
+}
+/* the page scrolls clear of the fixed bar */
+@media (width < 64rem) {
+  body:has(.tabbar) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
 }
 @media (width < 64rem) {
   [data-pane] {
