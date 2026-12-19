@@ -170,6 +170,7 @@ export default async function Home({
             )}
 
             <Stream
+              now={now}
               rows={streamRows}
               filter={streamFilter}
               admin={true}

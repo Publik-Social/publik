@@ -12,7 +12,7 @@ import { PostMoreMenu } from "@/components/post-more-menu";
 import { FilterTabs } from "@/components/filter-tabs";
 import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
-import { requestClock, relative } from "@/lib/relative";
+import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 
 type DirectRow = StreamRow["item"];
@@ -183,6 +183,7 @@ export function Stream({
   since = null,
   sinceLabel = null,
   toolbar,
+  now,
 }: {
   rows: StreamRow[];
   filter?: string;
@@ -199,8 +200,9 @@ export function Stream({
   sinceLabel?: string | null;
   /** extra controls on the filter row (the People button) */
   toolbar?: React.ReactNode;
+  /** the server's request time: SSR and hydration must format "7m" alike */
+  now: number;
 }) {
-  const now = requestClock();
   const [lightbox, setLightbox] = useState<{
     items: ExtractedMedia[];
     index: number;

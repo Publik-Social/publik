@@ -6,7 +6,7 @@ import { ExternalLink, X } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import type { Post } from "@/lib/posts";
-import { relative, requestClock } from "@/lib/relative";
+import { relative } from "@/lib/relative";
 
 /**
  * The overlay half of the post flow: clicking a card in the grid or feed
@@ -14,9 +14,17 @@ import { relative, requestClock } from "@/lib/relative";
  * browser-back closes it, direct loads and shares get the full page instead.
  * Escape closes; the backdrop closes; "open full page" is the escape hatch.
  */
-export function PostOverlay({ post, author }: { post: Post; author: { name: string; handle: string } }) {
+export function PostOverlay({
+  post,
+  author,
+  now,
+}: {
+  post: Post;
+  author: { name: string; handle: string };
+  /** the server's request time, so SSR and hydration agree on "7m" */
+  now: number;
+}) {
   const router = useRouter();
-  const now = requestClock();
   const close = () => router.back();
 
   useEffect(() => {
