@@ -13,7 +13,7 @@ import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { getSetting, setSetting } from "@/lib/settings";
 import { TAB_KINDS, listPosts, listPostsPaged } from "@/lib/posts";
-import { listFollowing, listFollowingRows, summarySince, unreadCount } from "@/lib/social";
+import { listFollowing, listStreamThreaded, summarySince, unreadCount } from "@/lib/social";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 
@@ -83,9 +83,9 @@ export default async function Archive({
   // --- the signed-in split: others left, yours right ---
   const since = summarySince(getSetting("home_last_seen") ?? null);
   setSetting("home_last_seen", new Date().toISOString());
-  const items = listFollowingRows();
   const people = listFollowing().map((p) => ({ ...p }));
   const unread = unreadCount();
+  const streamRows = authed ? listStreamThreaded(config.origin, config.handle) : [];
   const { posts, hasMore } = listPostsPaged(kind);
   const stories = listPosts("story");
 
@@ -137,8 +137,8 @@ export default async function Archive({
               )}
             </section>
 
-            <Stream items={items} now={now} />
-            {items.length >= 120 && (
+            <Stream rows={streamRows} admin={true} />
+            {streamRows.length >= 120 && (
               <p className="text-center text-[11px] text-muted-foreground">&hellip;and older arrivals stay in the vault.</p>
             )}
           </>

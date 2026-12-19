@@ -171,6 +171,12 @@ function unlinkMediaFile(pathValue: string): void {
   }
 }
 
+/** A post of hers by its public /posts/{id} URL (threading lookups). */
+export function getPostByUrl(uri: string): Post | null {
+  const m = /\/posts\/([a-f0-9]{1,12})$/.exec(uri);
+  return m ? getPost(m[1]) : null;
+}
+
 export function countPosts(): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM posts").get() as { n: number }).n;
 }

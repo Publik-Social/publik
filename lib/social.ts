@@ -144,6 +144,84 @@ export function listFollowingRows(): FollowingItem[] {
   return rows.map((r) => ({ ...r }));
 }
 
+export function findInboxByObjectUri(objectUri: string): InboxItem | null {
+  const row = db.prepare("SELECT * FROM inbox_items WHERE object_uri = ? LIMIT 1").get(objectUri) as
+    | InboxItem
+    | undefined;
+  return row ? { ...row } : null;
+}
+
+export function repliesToObject(objectUri: string): InboxItem[] {
+  // replies cite whatever origin the post was published under — match by tail
+  const postId = objectUri.split("/posts/")[1];
+  const rows = db
+    .prepare(
+      "SELECT * FROM inbox_items WHERE activity_type = 'Create' AND in_reply_to LIKE '%' || ? ORDER BY COALESCE(occurred_at, created_at) ASC",
+    )
+    .all("/posts/" + postId) as unknown as InboxItem[];
+  return rows.map((r) => ({ ...r }));
+}
+
+export type StreamRow = {
+  item: FollowingItem;
+  depth: 0 | 1 | 2;
+  /** set when we have never seen the parent — the stream explains the context */
+  unknownParent: boolean;
+};
+
+/**
+ * Thread the followed-people stream (2026-12-19, Anna's report): replies nest
+ * under the parent when we have it; replies to her own posts stay out of the
+ * stream entirely (they surface in the inbox and under her permalink).
+ */
+export function listStreamThreaded(origin: string, handle: string): StreamRow[] {
+  const rows = listFollowingRows();
+  const minePathRe = new RegExp("/posts/([a-f0-9]{1,12})$");
+  const byObject = new Map<string, FollowingItem>();
+  for (const r of rows) if (r.object_uri) byObject.set(r.object_uri, r);
+
+  const isReplyToMine = (uri: string | null): boolean => {
+    if (!uri) return false;
+    const m = minePathRe.exec(uri);
+    if (!m) return false;
+    return Boolean(db.prepare("SELECT id FROM posts WHERE id = ?").get(m[1]));
+  };
+
+  const childrenOf = (parentUri: string): FollowingItem[] =>
+    rows
+      .filter((r) => r.in_reply_to === parentUri && r.object_uri)
+      .sort((a, b) => (a.occurred_at ?? a.id).localeCompare(b.occurred_at ?? b.id));
+
+  const out: StreamRow[] = [];
+  const seen = new Set<string>();
+  const pushWithChildren = (item: FollowingItem, depth: 0 | 1 | 2) => {
+    seen.add(item.id);
+    out.push({ item, depth, unknownParent: false });
+    if (depth >= 2) return;
+    for (const child of childrenOf(item.object_uri ?? "")) {
+      if (!seen.has(child.id)) pushWithChildren(child, (depth + 1) as 1 | 2);
+    }
+  };
+
+  for (const r of rows) {
+    if (seen.has(r.id)) continue;
+    // a reply to her own post: inbox shows it, the stream does not
+    if (isReplyToMine(r.in_reply_to ?? null)) {
+      seen.add(r.id);
+      continue;
+    }
+    const parent = r.in_reply_to ? byObject.get(r.in_reply_to) : undefined;
+    if (r.in_reply_to && parent) {
+      pushWithChildren(parent, 0); // parent comes first even if it arrived later
+      continue;
+    }
+    // a reply we cannot place: keep it at top level, say so
+    out.push({ item: r, depth: 0, unknownParent: Boolean(r.in_reply_to) });
+    seen.add(r.id);
+  }
+  return out;
+}
+
 export function markInboxRead(): void {
   db.prepare("UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE read_at IS NULL").run();
 }

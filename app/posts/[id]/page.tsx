@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { isAuthed } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { getPost, KINDS } from "@/lib/posts";
-import { isAuthed } from "@/lib/auth";
+import { repliesToObject } from "@/lib/social";
+import { config } from "@/lib/config";
 import { relative, requestClock } from "@/lib/relative";
 
 /**
@@ -18,6 +20,10 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   // ephemerals are for Anna — a stranger's link 404s instead of peeking
   if (post.kind === "story" && !(await isAuthed())) notFound();
   const now = requestClock();
+  const authed = await isAuthed();
+  const replies = authed
+    ? repliesToObject(`${config.origin.replace(/\/$/, "")}/posts/${id}`)
+    : [];
   const kindLabel = KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
 
   return (
@@ -128,6 +134,26 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           </a>
         )}
       </div>
+
+      {replies.length > 0 && (
+        <section className="mt-4 border-t pt-4" aria-label="Replies">
+          <h2 className="text-[11px] tracking-wide text-muted-foreground uppercase">
+            replies · {replies.length}
+          </h2>
+          <ul className="mt-3 flex flex-col gap-3">
+            {replies.map((r) => (
+              <li key={r.id} className="border-l-2 border-dashed border-muted-foreground/40 pl-3">
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{r.actor_name ?? r.actor_handle}</span>
+                  {r.actor_handle && <span className="ml-1.5 select-all">{r.actor_handle}</span>}
+                  {r.occurred_at && <span className="ml-1.5">· {relative(r.occurred_at, now)}</span>}
+                </p>
+                {r.content && <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground/90">{r.content}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }
