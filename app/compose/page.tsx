@@ -1,24 +1,22 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { AppHeader } from "@/components/app-header";
 import ComposeForm from "./compose-form";
+import { config } from "@/lib/config";
+
 export default function ComposePage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 px-5 pt-14 pb-24">
-      <header className="flex items-end justify-between">
-        <h1 className="font-serif text-2xl font-semibold tracking-tight">New post</h1>
-        <Button asChild variant="ghost">
-          <Link href="/">Archive</Link>
-        </Button>
-      </header>
-      <Card>
-        <CardHeader className="hidden">
-          <CardTitle>Unified composer</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ComposeForm />
-        </CardContent>
-      </Card>
+    <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+      <AppHeader handle={config.displayHandle} />
+      <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 py-6">
+          <h1 className="text-lg font-semibold">New post</h1>
+          <Card>
+            <CardContent className="py-6">
+              <ComposeForm />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </main>
   );
 }
