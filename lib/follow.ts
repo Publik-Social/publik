@@ -22,8 +22,17 @@ function displayHandleOf(actor: { preferredUsername?: unknown; id: URL }): strin
 void displayHandleOf;
 
 export async function followHandle(raw: string): Promise<FollowResult> {
-  const handle = raw.trim().replace(/^@+/, "").replace(/@+$/, "").replace(/^acct:/, "");
-  if (!handle || !handle.includes("@")) return { ok: false, error: "invalid" };
+  // Accepts handles (@user@host, user@host, acct:) AND profile URLs.
+  const trimmed = raw.trim();
+  const isUrl = /^https?:\/\//i.test(trimmed);
+  let target: string;
+  if (isUrl) {
+    target = trimmed;
+  } else {
+    const handle = trimmed.replace(/^@+/, "").replace(/@+$/, "").replace(/^acct:/, "");
+    if (!handle || !handle.includes("@")) return { ok: false, error: "invalid" };
+    target = handle;
+  }
 
   let ctx;
   try {
@@ -34,7 +43,10 @@ export async function followHandle(raw: string): Promise<FollowResult> {
 
   let actor;
   try {
-    actor = await ctx.lookupObject(handle);
+    // Authorized fetch: servers like mastodon.social serve actors only to
+    // signed requests, so plain lookups return null. Sign with our key.
+    const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
+    actor = await ctx.lookupObject(target, { documentLoader });
   } catch (e) {
     console.error("[follow] lookup threw:", e);
     return { ok: false, error: "unknown", detail: String(e).slice(0, 300) };
@@ -84,7 +96,8 @@ export async function unfollowHandle(actorUri: string): Promise<{ ok: boolean; e
   if (row?.follow_activity) {
     try {
       const ctx = federationContext();
-      const remoteActor = await ctx.lookupObject(actorUri);
+      const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
+      const remoteActor = await ctx.lookupObject(actorUri, { documentLoader });
       if (isActor(remoteActor) && remoteActor.id != null) {
         await ctx.sendActivity(
           { identifier: config.handle },

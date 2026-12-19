@@ -1,11 +1,11 @@
+import { Masthead } from "@/components/site-nav";
+import { unfollowAction } from "@/app/actions";
+import { FollowForm } from "@/components/follow-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Masthead } from "@/components/site-nav";
-import { followAction, unfollowAction } from "@/app/actions";
+import { Card, CardContent } from "@/components/ui/card";
 import { requestClock, relative } from "@/lib/relative";
-import { KINDS, TAB_KINDS } from "@/lib/posts";
+import { TAB_KINDS } from "@/lib/posts";
 import { listFollowing, listInboxItems, unreadCount, type InboxItem } from "@/lib/social";
 
 export default async function FollowingPage({
@@ -23,7 +23,6 @@ export default async function FollowingPage({
       (kind == null || kind === "all" || item.kind === kind),
   );
   const unread = unreadCount();
-
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 px-5 pt-14 pb-24">
       <Masthead active="/following" unread={unread} />
@@ -39,10 +38,7 @@ export default async function FollowingPage({
 
       <Card>
         <CardContent className="px-6">
-          <form action={followAction} className="flex gap-2">
-            <Input name="handle" placeholder="Follow @someone@server.social" aria-label="Handle to follow" />
-            <Button type="submit" variant="outline">Follow</Button>
-          </form>
+          <FollowForm />
           {people.length > 0 && (
             <ul className="mt-4 flex flex-col gap-2">
               {people.map((p) => (
@@ -70,7 +66,6 @@ export default async function FollowingPage({
             </p>
           )}
         </CardContent>
-        <CardFooter className="hidden" />
       </Card>
 
       <nav className="flex flex-wrap items-center gap-1.5" aria-label="Format filters">
@@ -118,7 +113,7 @@ function StreamCard({ item, now }: { item: InboxItem; now: number }) {
           <span>{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
           {item.kind && (
             <Badge variant="outline" className="font-normal text-muted-foreground">
-              {KINDS.find((k) => k.kind === item.kind)?.label ?? item.kind}
+              {TAB_KINDS.find((k) => k.kind === item.kind)?.label ?? "post"}
             </Badge>
           )}
         </div>

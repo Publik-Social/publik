@@ -6,7 +6,6 @@ import { PhotoCarousel } from "@/components/photo-carousel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { FollowingItem } from "@/lib/social";
-import type { Kind } from "@/lib/formats";
 import { TAB_KINDS } from "@/lib/formats";
 import { relative } from "@/lib/relative";
 

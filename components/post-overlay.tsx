@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { Badge } from "@/components/ui/badge";
-import { TAB_KINDS, type Post } from "@/lib/posts";
+import { TAB_KINDS } from "@/lib/formats";
+import type { Post } from "@/lib/posts";
 import { relative, requestClock } from "@/lib/relative";
 
 /**

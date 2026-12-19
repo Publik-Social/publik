@@ -1,8 +1,13 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { followAction, unfollowAction } from "@/app/actions";
+import { FollowForm } from "@/components/follow-form";
 import { listFollowing } from "@/lib/social";
+
+const SUGGESTIONS = [
+  { handle: "@fedify@hollo.social", label: "Fedify team" },
+  { handle: "@Mastodon@mastodon.social", label: "Mastodon" },
+];
 
 /** Follow box + the people list. Lives at the top of the "others" pane. */
 export async function FollowPanel() {
@@ -10,12 +15,20 @@ export async function FollowPanel() {
 
   return (
     <section className="flex flex-col gap-3">
-      <form action={followAction} className="flex gap-2">
-        <Input name="handle" placeholder="Follow @someone@server.social" aria-label="Handle to follow" />
-        <Button type="submit" variant="outline">
-          Follow
-        </Button>
-      </form>
+      <FollowForm />
+      {people.length < 3 && (
+        <div className="flex flex-wrap items-center gap-1 text-xs">
+          <span className="mr-1 text-muted-foreground">or start with:</span>
+          {SUGGESTIONS.map((s) => (
+            <form key={s.handle} action={followAction}>
+              <input type="hidden" name="handle" value={s.handle} />
+              <Button type="submit" variant="outline" size="sm" className="h-6 px-2 text-xs">
+                {s.label}
+              </Button>
+            </form>
+          ))}
+        </div>
+      )}
       {people.length > 0 && (
         <ul className="flex flex-col">
           {people.map((p) => (

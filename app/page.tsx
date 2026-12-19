@@ -101,8 +101,8 @@ export default async function Archive({
                   return (
                     <Link key={s.id} href={`/posts/${s.id}`} className="flex w-16 shrink-0 flex-col items-center gap-1">
                       {poster ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
                         <span className="block size-14 overflow-hidden rounded-[9999px] border-2 border-foreground/70">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={poster.path} alt="" className="h-full w-full object-cover" />
                         </span>
                       ) : (

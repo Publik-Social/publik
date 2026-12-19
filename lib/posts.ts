@@ -1,5 +1,6 @@
 /** Query + insert helpers over the canonical store. UI and federation both read through these. */
 import { db, newId } from "@/db/client";
+import type { Kind } from "@/lib/formats";
 
 export { KINDS, TAB_KINDS, type Kind } from "@/lib/formats";
 
