@@ -34,6 +34,8 @@ export function sanitizeArticleHtml(html: string): string {
       // rel is always overwritten by the transform below
       a: ["href", "rel"],
       img: ["src", "alt", "title"],
+      // image size in an article (components/article-image): only these values
+      figure: ["data-size"],
       ol: ["start"],
     },
     allowedSchemes: ["http", "https", "mailto"],
@@ -46,6 +48,13 @@ export function sanitizeArticleHtml(html: string): string {
       i: "em",
       strike: "s",
       del: "s",
+      // only the sizes the editor makes; anything else means text width
+      figure: (tagName, attribs) => ({
+        tagName,
+        attribs: (attribs["data-size"] === "wide" || attribs["data-size"] === "full"
+          ? { "data-size": attribs["data-size"] }
+          : {}) as Record<string, string>,
+      }),
       a: (tagName, attribs) => ({
         tagName,
         attribs: { ...attribs, rel: "noopener noreferrer nofollow" },

@@ -272,4 +272,19 @@ button, a, [role="button"], input, textarea, select {
   pointer-events: none;
   color: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
 }
-.article-body.tiptap img.ProseMirror-selectednode { outline: 3px solid var(--primary); outline-offset: 2px; }
+.article-body.tiptap img.ProseMirror-selectednode,
+.article-body.tiptap figure.ProseMirror-selectednode img { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* image sizes in articles: normal = text width, wide = past the text, full = the window */
+.article-body figure { margin-left: 0; margin-right: 0; }
+.article-body figure[data-size="wide"] img,
+.article-body figure[data-size="full"] img { width: 100%; }
+@media (min-width: 640px) {
+  .article-body figure[data-size="wide"] { margin-left: -1.5rem; margin-right: -1.5rem; }
+}
+@media (min-width: 1024px) {
+  .article-body figure[data-size="wide"] { margin-left: -7rem; margin-right: -7rem; }
+}
+.article-body figure[data-size="full"] { width: 100vw; margin-left: calc(50% - 50vw); }
+.article-body figure[data-size="full"] img { border-radius: 0; max-height: 90vh; object-fit: cover; }
+.article-body figure[data-size="full"] figcaption { padding: 0 1rem; }

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
 import {
   ArrowLeft,
@@ -30,6 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { publishArticleAction, saveArticleDraftAction, updateArticleAction, type ArticleSave } from "@/app/actions";
 import { compressImage, uploadImage } from "@/lib/upload-image";
+import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
 
 export type ArticleEditorInitial = {
   id: string | null;
@@ -122,7 +122,7 @@ export function ArticleEditor({
         heading: { levels: [2, 3] },
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
       }),
-      Image.configure({ inline: false }),
+      ArticleImage.configure({ inline: false }),
       Placeholder.configure({ placeholder: "Tell your story…" }),
     ],
     content: initial.html,
@@ -131,7 +131,19 @@ export function ArticleEditor({
       handlePaste: (_view, event) => insertImageFiles(event.clipboardData?.files),
       handleDrop: (_view, event, _slice, moved) => !moved && insertImageFiles((event as DragEvent).dataTransfer?.files),
     },
-    onUpdate: ({ editor }) => setHtml(editor.isEmpty ? "" : editor.getHTML()),
+    // the stored HTML and the editor's own serialization differ in form
+    // (<img … /> vs <img …>), so "unsaved" is measured against the editor's
+    // version of what was loaded, not the raw string
+    onCreate: ({ editor }) => {
+      const loaded = editor.isEmpty ? "" : editor.getHTML();
+      setHtml(loaded);
+      setSavedSnap(snapshot({ ...initial, html: loaded }));
+    },
+    // selecting an image sends an update that changes nothing: not an edit
+    onUpdate: ({ editor, transaction }) => {
+      if (!transaction.docChanged) return;
+      setHtml(editor.isEmpty ? "" : editor.getHTML());
+    },
   });
 
   // images pasted or dropped into the text: upload, then insert
@@ -259,8 +271,8 @@ export function ArticleEditor({
                 : "New draft";
 
   return (
-    <div className="min-h-screen pb-32">
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+    <div className="min-h-screen overflow-x-clip pb-32">
+      <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-[760px] items-center gap-3 px-3 sm:px-5">
           <Link
             href={initial.published && initial.slug ? `/a/${initial.slug}` : "/"}
@@ -430,6 +442,8 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
             code: e.isActive("codeBlock"),
             image: e.isActive("image"),
             alt: (e.getAttributes("image").alt as string | undefined) ?? "",
+            caption: (e.getAttributes("image").caption as string | undefined) ?? "",
+            size: ((e.getAttributes("image").size as ImageSize | undefined) ?? "normal") as ImageSize,
             canUndo: e.can().undo(),
             canRedo: e.can().redo(),
           }
@@ -439,7 +453,8 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
   // before the first edit the hook has nothing yet: show the toolbar at rest
   const state = live ?? {
     h2: false, h3: false, bold: false, italic: false, underline: false, strike: false, link: false,
-    quote: false, bullet: false, ordered: false, code: false, image: false, alt: "", canUndo: false, canRedo: false,
+    quote: false, bullet: false, ordered: false, code: false, image: false, alt: "", caption: "", size: "normal" as ImageSize,
+    canUndo: false, canRedo: false,
   };
   const c = () => editor.chain().focus();
 
@@ -454,7 +469,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
   };
 
   return (
-    <div className="sticky top-14 z-20 -mx-2 mt-6 border-b bg-background/95 px-1 py-1 backdrop-blur">
+    <div className="sticky top-14 z-20 -mx-2 mt-6 border-b bg-background px-1 py-1">
       <div className="flex flex-wrap items-center gap-0.5">
         <Tool label="Heading" active={state.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} icon={Heading2} />
         <Tool label="Subheading" active={state.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} icon={Heading3} />
@@ -520,17 +535,55 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
       )}
 
       {state.image && !linking && (
-        <div className="flex items-center gap-2 px-1 pt-1 pb-1.5">
-          <label className="shrink-0 text-[12px] font-medium text-muted-foreground" htmlFor="alt-text">
-            Image description
-          </label>
-          <input
-            id="alt-text"
-            value={state.alt}
-            onChange={(e) => editor.chain().updateAttributes("image", { alt: e.target.value }).run()}
-            placeholder="What's in the picture, for people who can't see it"
-            className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-          />
+        <div className="flex flex-col gap-1.5 px-1 pt-1 pb-1.5">
+          <div className="flex items-center gap-2">
+            <label className="w-[84px] shrink-0 text-[12px] font-medium text-muted-foreground" htmlFor="image-caption">
+              Caption
+            </label>
+            <input
+              id="image-caption"
+              value={state.caption}
+              maxLength={CAPTION_MAX}
+              onChange={(e) => editor.chain().updateAttributes("image", { caption: e.target.value }).run()}
+              placeholder="Shown under the picture (optional)"
+              className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            />
+            <span role="group" aria-label="Image size" className="flex shrink-0 rounded-full border p-0.5">
+              {(
+                [
+                  ["normal", "Text width"],
+                  ["wide", "Wide"],
+                  ["full", "Full width"],
+                ] as const
+              ).map(([size, label]) => (
+                <button
+                  key={size}
+                  type="button"
+                  aria-pressed={state.size === size}
+                  title={label}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => editor.chain().updateAttributes("image", { size }).run()}
+                  className={`h-7 rounded-full px-2.5 text-[12px] font-medium transition-colors ${
+                    state.size === size ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {size === "normal" ? "Text" : size === "wide" ? "Wide" : "Full"}
+                </button>
+              ))}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-[84px] shrink-0 text-[12px] font-medium text-muted-foreground" htmlFor="alt-text">
+              Description
+            </label>
+            <input
+              id="alt-text"
+              value={state.alt}
+              onChange={(e) => editor.chain().updateAttributes("image", { alt: e.target.value }).run()}
+              placeholder="What's in the picture, for people who can't see it"
+              className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
         </div>
       )}
     </div>

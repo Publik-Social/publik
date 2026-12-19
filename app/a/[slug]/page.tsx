@@ -83,7 +83,7 @@ export default async function ArticlePage({ params }: Props) {
   const minutes = readingMinutes(article.content_html);
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen overflow-x-clip pb-24">
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-[720px] items-center gap-2 px-3 sm:px-5">
           <Link
