@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, AtSign, Bell, Heart, MessageCircle, Repeat2, UserPlus } from "lucide-react";
+import { ArrowLeft, Bell, UserPlus } from "lucide-react";
+import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons";
 import { answerFollowRequestAction } from "@/app/actions";
 import { listFollowRequests, type FollowRequest } from "@/lib/follow-requests";
 import { AppHeader } from "@/components/app-header";
@@ -13,11 +14,11 @@ import { listActivity, type ActivityItem, type ActivityReason } from "@/lib/acti
 import { unreadCount } from "@/lib/social";
 import { relative, requestClock } from "@/lib/relative";
 
-const REASON: Record<ActivityReason, { verb: string; icon: typeof Heart; tint: string }> = {
-  reply: { verb: "replied to your post", icon: MessageCircle, tint: "bg-sky-500" },
-  mention: { verb: "mentioned you", icon: AtSign, tint: "bg-primary" },
-  boost: { verb: "boosted your post", icon: Repeat2, tint: "bg-emerald-500" },
-  like: { verb: "liked your post", icon: Heart, tint: "bg-rose-500" },
+const REASON: Record<ActivityReason, { verb: string; icon: typeof LikeMark; tint: string }> = {
+  reply: { verb: "replied to your post", icon: ReplyMark, tint: "bg-highlight" },
+  mention: { verb: "mentioned you", icon: MentionMark, tint: "bg-highlight" },
+  boost: { verb: "boosted your post", icon: RepostMark, tint: "bg-highlight" },
+  like: { verb: "liked your post", icon: LikeMark, tint: "bg-highlight" },
 };
 
 /**
@@ -152,8 +153,8 @@ function ActivityRow({ item, now }: { item: ActivityItem; now: number }) {
       {isNew && <span aria-label="New" className="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-primary" />}
       <span className="relative h-fit shrink-0">
         <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={42} />
-        <span className={`absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full text-white ring-2 ring-card ${tint}`}>
-          <Icon className="size-3" strokeWidth={2.5} />
+        <span className={`absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full text-highlight-foreground ring-2 ring-card ${tint}`}>
+          <Icon className="size-3" strokeWidth={2.2} />
         </span>
       </span>
       <div className="min-w-0 flex-1">

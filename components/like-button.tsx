@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Heart } from "lucide-react";
+import { LikeMark } from "@/components/icons";
 import { toggleLikeAction } from "@/app/actions";
 
 /**
- * Heart for a post in the stream. Optimistic: fills at once, reverts if
+ * Like (the asterisk mark) for a post in the stream. Optimistic: fills at once, reverts if
  * the Like couldn't be sent. Shows only HER like state — no counts.
  */
 export function LikeButton({ objectUri, initialLiked }: { objectUri: string; initialLiked: boolean }) {
@@ -32,13 +32,10 @@ export function LikeButton({ objectUri, initialLiked }: { objectUri: string; ini
         });
       }}
       className={`group/like flex h-8 items-center gap-1 rounded-full px-2 text-[13px] transition-colors ${
-        liked ? "text-rose-500" : failed ? "text-destructive" : "text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"
+        liked ? "text-highlight" : failed ? "text-destructive" : "text-muted-foreground hover:bg-tile hover:text-highlight"
       }`}
     >
-      <Heart
-        className={`size-[18px] transition-transform group-active/like:scale-125 ${liked ? "fill-current" : ""}`}
-        strokeWidth={2}
-      />
+      <LikeMark className="size-[18px] transition-transform group-active/like:scale-125" strokeWidth={liked ? 2.2 : 1.5} />
       {failed && <span>Not sent</span>}
     </button>
   );

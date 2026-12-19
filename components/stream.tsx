@@ -2,7 +2,8 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, MessageCircle, Play, Repeat2 } from "lucide-react";
+import { BookOpen, CheckCircle2, Play } from "lucide-react";
+import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
@@ -96,7 +97,7 @@ function Row({
       <div className="min-w-0 flex-1">
         {item.activity_type === "Announce" && (
           <span className="mb-0.5 flex items-center gap-1 text-[12px] font-medium text-muted-foreground">
-            <Repeat2 className="size-3.5" strokeWidth={2} />
+            <RepostMark className="size-3.5" strokeWidth={1.6} />
             boosted
           </span>
         )}
@@ -168,10 +169,10 @@ function Row({
                 setNotice(null);
               }}
               className={`flex h-8 items-center rounded-full px-2 transition-colors ${
-                replying ? "text-primary dark:text-accent-foreground" : "text-muted-foreground hover:bg-primary/10 hover:text-primary dark:hover:text-accent-foreground"
+                replying ? "text-highlight" : "text-muted-foreground hover:bg-tile hover:text-highlight"
               }`}
             >
-              <MessageCircle className="size-[18px]" strokeWidth={2} />
+              <ReplyMark className="size-[18px]" strokeWidth={1.5} />
             </button>
             <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} />
             <BoostButton

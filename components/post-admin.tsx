@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Heart, MessageCircle, Pencil, Repeat2, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { deletePostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
 import { EditPostDialog } from "@/components/edit-post-dialog";
@@ -27,9 +28,9 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
     { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
   ];
   const stats = [
-    { n: reactions.likes, icon: Heart, label: (n: number) => `${n} ${n === 1 ? "like" : "likes"}` },
-    { n: reactions.boosts, icon: Repeat2, label: (n: number) => `${n} ${n === 1 ? "boost" : "boosts"}` },
-    { n: reactions.replies, icon: MessageCircle, label: (n: number) => `${n} ${n === 1 ? "reply" : "replies"}` },
+    { n: reactions.likes, icon: LikeMark, label: (n: number) => `${n} ${n === 1 ? "like" : "likes"}` },
+    { n: reactions.boosts, icon: RepostMark, label: (n: number) => `${n} ${n === 1 ? "boost" : "boosts"}` },
+    { n: reactions.replies, icon: ReplyMark, label: (n: number) => `${n} ${n === 1 ? "reply" : "replies"}` },
   ].filter((s) => s.n > 0);
 
   return (
@@ -41,7 +42,7 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
         >
           {stats.map(({ n, icon: Icon, label }) => (
             <span key={label(2)} className="flex items-center gap-1" title={label(n)}>
-              <Icon className="size-[15px]" strokeWidth={2} />
+              <Icon className="size-[15px]" strokeWidth={1.6} />
               <span className="tabular-nums">{n}</span>
             </span>
           ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Repeat2 } from "lucide-react";
+import { RepostMark } from "@/components/icons";
 import { toggleBoostAction } from "@/app/actions";
 
 /**
@@ -51,15 +51,15 @@ export function BoostButton({
       }}
       className={`group/boost flex h-8 items-center gap-1 rounded-full px-2 text-[13px] transition-colors disabled:cursor-not-allowed ${
         boosted
-          ? "text-emerald-600 dark:text-emerald-400"
+          ? "text-highlight"
           : failed
             ? "text-destructive"
             : allowed
-              ? "text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400"
+              ? "text-muted-foreground hover:bg-tile hover:text-highlight"
               : "text-muted-foreground/35"
       }`}
     >
-      <Repeat2 className="size-[18px] transition-transform group-active/boost:scale-125" strokeWidth={boosted ? 2.5 : 2} />
+      <RepostMark className="size-[18px] transition-transform group-active/boost:scale-125" strokeWidth={boosted ? 2.2 : 1.5} />
       {failed && <span>Not sent</span>}
     </button>
   );

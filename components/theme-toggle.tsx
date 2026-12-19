@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { MoonIcon, SunIcon } from "@/components/icons";
 
 /**
  * Sun/moon for the dark tokens (direction 2026-12-19): choice stored, applied
@@ -22,8 +22,8 @@ export function ThemeToggle() {
         } catch {}
       }}
     >
-      <Moon className="size-[18px] dark:hidden" strokeWidth={1.9} />
-      <Sun className="hidden size-[18px] dark:block" strokeWidth={1.9} />
+      <MoonIcon className="size-[19px] dark:hidden" />
+      <SunIcon className="hidden size-[19px] dark:block" />
     </button>
   );
 }
