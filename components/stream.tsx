@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { PhotoCarousel } from "@/components/photo-carousel";
+import { Fragment, useState } from "react";
+import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
-import { Badge } from "@/components/ui/badge";
-import { requestClock, relative } from "@/lib/relative";
+import { PhotoCarousel } from "@/components/photo-carousel";
 import type { StreamRow } from "@/lib/social";
+import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 
 type DirectRow = StreamRow["item"];
@@ -16,36 +16,8 @@ function Media({ media, max = 4 }: { media: { url: string; alt: string }[]; max?
     <div className="mt-2 grid gap-2">
       {media.slice(0, max).map((m, i) => (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img key={i} src={m.url} alt={m.alt ?? ""} loading="lazy" className="max-h-72 w-auto border object-cover" />
+        <img key={i} src={m.url} alt={m.alt ?? ""} loading="lazy" className="max-h-80 w-auto border object-cover" />
       ))}
-    </div>
-  );
-}
-
-/**
- * Actor line: name, handle, time — with the follow button directly next to
- * the handle when the person isn't followed yet (Anna, 2026-12-19: threads
- * are the natural place to find people).
- */
-function Meta({
-  item,
-  now,
-  showFollow,
-}: {
-  item: DirectRow;
-  now: number;
-  showFollow?: string | null;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      {item.activity_type === "Announce" && (
-        <span className="border px-1 text-[10px] leading-4">↻ boosted</span>
-      )}
-      <span className="font-medium text-foreground">{item.actor_name ?? item.actor_handle}</span>
-      {item.actor_handle && <span className="select-all">{item.actor_handle}</span>}
-      {showFollow != null && <FollowButton handle={showFollow} />}
-      <span>·</span>
-      <span>{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
     </div>
   );
 }
@@ -54,25 +26,41 @@ function followTarget(item: DirectRow, notFollowed: string[]): string | null {
   return notFollowed.includes(item.actor_uri) ? (item.actor_handle ?? item.actor_uri) : null;
 }
 
-function contextChip(row: StreamRow) {
-  if (row.replyingToMine) return "↳ reply to your post";
-  if (row.unknownParent) return "↳ reply to a post we haven't seen";
-  return null;
+/** Actor line: name, handle, follow (when unknown), time — compact, scannable. */
+function Meta({ item, now, showFollow }: { item: DirectRow; now: number; showFollow?: string | null }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-none">
+      <span className="font-semibold text-foreground">{item.actor_name ?? item.actor_handle}</span>
+      {item.actor_handle && item.actor_handle !== item.actor_name && (
+        <span className="text-xs text-muted-foreground">{item.actor_handle}</span>
+      )}
+      {showFollow != null && <FollowButton handle={showFollow} />}
+      <span className="text-muted-foreground">·</span>
+      <span className="text-muted-foreground">{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
+    </div>
+  );
 }
 
-export function StreamCard({
-  row,
-  now,
-  admin = false,
-  notFollowed = [],
-}: {
-  row: StreamRow;
-  now: number;
-  admin?: boolean;
-  notFollowed?: string[];
-}) {
+function ThreadChip({ label }: { label: string }) {
+  return <span className="text-[11px] text-muted-foreground">{label}</span>;
+}
+
+function Body({ item }: { item: DirectRow }) {
+  return (
+    <>
+      {item.content && (
+        <p className="whitespace-pre-line text-[15px] leading-[1.45] text-foreground/95">{item.content}</p>
+      )}
+      {item.summary && (
+        <p className="whitespace-pre-line text-[15px] leading-[1.45] font-medium text-foreground/95">{item.summary}</p>
+      )}
+    </>
+  );
+}
+
+/** A single row: avatar + meta + body + media. variant decides scale. */
+function Row({ row, now, admin, notFollowed }: { row: StreamRow; now: number; admin?: boolean; notFollowed?: string[] }) {
   const item = row.item;
-  const chip = contextChip(row);
   const media: { url: string; alt: string }[] = (() => {
     try {
       return item.media_json ? JSON.parse(item.media_json) : [];
@@ -80,69 +68,86 @@ export function StreamCard({
       return [];
     }
   })();
-  const showFollow = followTarget(item, notFollowed);
+  const showFollow = followTarget(item, notFollowed ?? []);
+  const isReply = row.depth > 0;
 
-  if (row.depth > 0) {
-    // a reply in a thread — lighter, tucked under its parent
-    return (
-      <div
-        className={`${row.depth === 1 ? "ml-8" : "ml-14"} border-l-2 border-dashed border-muted-foreground/40 pl-4`}
-        aria-label={`Reply by ${item.actor_name ?? item.actor_handle ?? "someone"}`}
-      >
-        <Meta item={item} now={now} showFollow={showFollow} />
-        {item.content && (
-          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground/90">{item.content}</p>
-        )}
-        {item.kind === "photo" && <Media media={media} max={2} />}
-      </div>
-    );
-  }
-
-  if (chip) {
-    // a reply that stands on its own: state the context instead of faking it
-    return (
-      <div className="flex flex-col gap-2 py-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="border px-1.5 py-0.5 text-[11px]">{chip}</span>
-        </div>
-        <Meta item={item} now={now} showFollow={showFollow} />
-        {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
-        {item.content && (
-          <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
-        )}
-        <Media media={media} />
-        {admin && item.object_uri && (
-          <span className="text-[11px] text-muted-foreground/70 select-all">{item.object_uri}</span>
-        )}
-      </div>
-    );
-  }
-
-  // an original: her people's own posts, photos, video clips — hairline canvas
   return (
-    <article className="flex flex-col gap-2 py-4">
-      <Meta item={item} now={now} showFollow={showFollow} />
-      {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
-      {item.content && (
-        <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
-      )}
-      {item.kind === "video" ? (
-        <div className="relative aspect-video w-full overflow-hidden border bg-muted">
-          {media[0] && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={media[0].url} alt={media[0].alt ?? ""} loading="lazy" className="h-full w-full object-cover" />
+    <article className="flex gap-3 py-3">
+      <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 28 : 40} />
+      <div className="min-w-0 flex-1">
+        <Meta item={item} now={now} showFollow={showFollow} />
+        {row.unknownParent && <ThreadChip label="↳ reply to a post we haven't seen" />}
+        {row.replyingToMine && <ThreadChip label="↳ reply to your post" />}
+        {isReply && item.in_reply_to && !row.replyingToMine && !row.unknownParent && (
+          <ThreadChip label="↳ in a thread" />
+        )}
+        <div className="mt-1">
+          {item.summary && <p className="text-[15px] font-semibold leading-[1.45]">{item.summary}</p>}
+          {item.content && (
+            <p className={`whitespace-pre-line text-foreground/95 ${isReply ? "text-[14px]" : "text-[15px]"} leading-[1.45]`}>
+              {item.content}
+            </p>
           )}
-          <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">▶</span>
         </div>
-      ) : item.kind === "photo" && media.length > 0 ? (
-        <PhotoCarousel
-          postId={String(item.object_uri ?? item.id)}
-          media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
-        />
-      ) : (
-        media.length > 0 && <Media media={media} />
-      )}
+        {item.kind === "video" ? (
+          <div className="relative mt-2 overflow-hidden rounded-lg border bg-muted">
+            {media[0] && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={media[0].url} alt={media[0].alt ?? ""} loading="lazy" className="aspect-video w-full object-cover" />
+            )}
+            <span className="absolute right-1.5 top-1.5 border bg-background/85 px-1.5 text-[10px] leading-4">▶</span>
+          </div>
+        ) : (
+          item.kind === "photo" && media.length > 0 && (
+            <div className="mt-2">
+              <PhotoCarousel
+                postId={String(item.object_uri ?? item.id)}
+                media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
+              />
+            </div>
+          )
+        )}
+      </div>
     </article>
+  );
+}
+
+/**
+ * A thread group: the parent, then its replies under a connector line —
+ * the line runs from the parent avatar down to each reply (Bluesky-style).
+ */
+function ThreadGroup({
+  group,
+  now,
+  admin,
+  notFollowed,
+}: {
+  group: StreamRow[];
+  now: number;
+  admin?: boolean;
+  notFollowed?: string[];
+}) {
+  const [parent, ...children] = group;
+  const chip = parent.unknownParent ? "↳ reply to a post we haven't seen" : parent.replyingToMine ? "↳ reply to your post" : null;
+
+  return (
+    <div className="relative">
+      {parent.unknownParent && (
+        <div className="px-12 pb-0">
+          <ThreadChip label={chip ?? ""} />
+        </div>
+      )}
+      <Row row={parent} now={now} admin={admin} notFollowed={notFollowed} />
+      {children.length > 0 && (
+        <div className="relative ml-[14px] border-l-2 border-muted-foreground/15 pl-4">
+          {children.map((child) => (
+            <Fragment key={child.item.id}>
+              <Row row={child} now={now} admin={admin} notFollowed={notFollowed} />
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -159,6 +164,14 @@ export function Stream({
   const now = requestClock();
   const [filter, setFilter] = useState<string>("all");
   const visible = rows.filter((r) => filter === "all" || r.item.kind === filter);
+
+  // group consecutive rows by their thread root so replies hang together
+  const groups: StreamRow[][] = [];
+  for (const row of visible) {
+    const last = groups[groups.length - 1];
+    if (last && last[0].rootId === row.rootId) last.push(row);
+    else groups.push([row]);
+  }
 
   return (
     <section className="flex flex-col gap-4" aria-label="People you follow">
@@ -180,8 +193,10 @@ export function Stream({
         </p>
       ) : (
         <div className="divide-y">
-          {visible.map((row) => (
-            <StreamCard key={row.item.id} row={row} now={now} admin={admin} notFollowed={notFollowed} />
+          {groups.map((group, gi) => (
+            <div key={group[0].rootId + gi} className="py-3 first:pt-0">
+              <ThreadGroup group={group} now={now} admin={admin} notFollowed={notFollowed} />
+            </div>
           ))}
         </div>
       )}

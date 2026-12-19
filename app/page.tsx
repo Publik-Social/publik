@@ -204,7 +204,7 @@ export default async function Archive({
               ) : (
                 posts.map((post) => (
                   <div key={post.id} id={`post-${post.id}`} className="py-1">
-                    <PostCard post={post} now={now} admin={true} />
+                    <PostCard post={post} now={now} admin={true} avatarName={config.actorName ?? config.handle} />
                   </div>
                 ))
               )}

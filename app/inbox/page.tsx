@@ -1,6 +1,7 @@
 import { AppHeader } from "@/components/app-header";
 import { markInboxReadAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { ActorAvatar } from "@/components/actor-avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
@@ -53,8 +54,9 @@ function InboxCard({ item, now }: { item: InboxItem; now: number }) {
   return (
     <Card className={`py-4 ${item.read_at == null ? "border-foreground/30" : "opacity-80"}`}>
       <CardContent className="flex flex-col gap-1.5 px-6">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{item.actor_name ?? item.actor_handle}</span>
+        <div className="flex flex-wrap items-baseline gap-2 text-xs text-muted-foreground">
+          <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={28} />
+          <span className="font-semibold text-foreground">{item.actor_name ?? item.actor_handle}</span>
           {item.actor_handle && <span className="select-all">{item.actor_handle}</span>}
           <span>·</span>
           <span>{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>

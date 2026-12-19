@@ -40,6 +40,27 @@ import {
 } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
 
+
+type ActorLike = { unknownBrand?: never } & Record<string, unknown>;
+
+/** Avatar URL from an actor-like object (icon is usually embedded in the delivery). */
+function iconUrl(actor: unknown): string | null {
+  if (actor == null) return null;
+  const a = actor as { icon?: unknown };
+  const icon = a.icon;
+  if (icon == null) return null;
+  const iconObj = icon as { url?: unknown; href?: unknown };
+  if (iconObj.url instanceof URL) return iconObj.url.href;
+  if (typeof iconObj.url === "string") return iconObj.url;
+  if (Array.isArray(iconObj.url)) {
+    const first = iconObj.url.find((u) => u instanceof URL);
+    return first instanceof URL ? first.href : null;
+  }
+  if (iconObj.href instanceof URL) return iconObj.href.href;
+  return null;
+}
+
+
 export const federation = createFederation({
   kv: new SqliteKvStore(db),
   queue: new SqliteMessageQueue(db),
@@ -290,6 +311,7 @@ federation
       activityId: create.id?.href,
       actorUri: create.actorId.href,
       actorName: actor?.name?.toString(),
+      actorAvatar: iconUrl(actor),
       actorHandle:
         actor?.id == null
           ? undefined

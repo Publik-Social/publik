@@ -1,32 +1,53 @@
 import Link from "next/link";
+import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
-import { requestClock, relative } from "@/lib/relative";
+import { relative } from "@/lib/relative";
 import { type Post } from "@/lib/posts";
 
-export function PostCard({ post, now, admin = false }: { post: Post; now: number; admin?: boolean }) {
+export function PostCard({
+  post,
+  now,
+  admin = false,
+  avatarName,
+}: {
+  post: Post;
+  now: number;
+  admin?: boolean;
+  avatarName?: string;
+}) {
+  const initialsSource = avatarName ?? post.id;
+
   return (
-    <article className="flex flex-col gap-2 py-4">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>{relative(post.published_at ?? post.created_at, now)}</span>
-          {post.kind === "story" && post.expires_at && (
-            <span className="text-[11px]">
-              gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m
-            </span>
-          )}
-        </div>
-        {post.kind === "article" && (
-          <h2 className="text-xl font-semibold leading-snug">
-            {post.url ? (
+    <article className="flex gap-3 py-3">
+      <ActorAvatar name={initialsSource} size={40} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-none">
+          <span className="font-semibold text-foreground">
+            {post.kind === "article" && post.url ? (
               <a href={post.url} className="underline-offset-4 hover:underline">
                 {post.title ?? "Untitled"}
               </a>
             ) : (
-              post.title ?? "Untitled"
+              post.title ?? "your post"
             )}
-          </h2>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {relative(post.published_at ?? post.created_at, now)}
+          </span>
+          {post.kind === "story" && post.expires_at && (
+            <span className="text-xs text-muted-foreground">
+              · gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m
+            </span>
+          )}
+        </div>
+
+        {post.kind === "article" && post.url === null && post.title && (
+          <h2 className="text-xl font-semibold leading-snug">{post.title}</h2>
         )}
-        {post.body && <p className="text-[15px] leading-relaxed text-foreground/90">{post.body}</p>}
+        {post.body && (
+          <p className="mt-1 whitespace-pre-line text-[15px] leading-[1.45] text-foreground/95">{post.body}</p>
+        )}
         {post.kind === "video" &&
           (() => {
             const videoRow = post.media.find((m) => m.media_type === "video");
@@ -47,7 +68,7 @@ export function PostCard({ post, now, admin = false }: { post: Post; now: number
             return (
               <Link
                 href={`/posts/${post.id}`}
-                className="group relative block aspect-video w-full overflow-hidden border bg-muted"
+                className="group relative mt-2 block aspect-video w-full overflow-hidden border bg-muted"
                 aria-label="Open video"
               >
                 {poster && (
@@ -60,8 +81,13 @@ export function PostCard({ post, now, admin = false }: { post: Post; now: number
               </Link>
             );
           })()}
-        {post.kind === "photo" && <PhotoCarousel postId={post.id} media={post.media} />}
+        {post.kind === "photo" && (
+          <div className="mt-2">
+            <PhotoCarousel postId={post.id} media={post.media} />
+          </div>
+        )}
         {admin && <PostAdmin post={post} />}
+      </div>
     </article>
   );
 }

@@ -15,6 +15,22 @@ import { getPostByUrl } from "@/lib/posts";
 
 type FedifyContext = Context<unknown>;
 
+/** Avatar URL from an attribution object (icon is usually embedded). */
+export function iconUrl(actor: unknown): string | null {
+  if (actor == null) return null;
+  const icon = (actor as { icon?: unknown }).icon;
+  if (icon == null) return null;
+  const i = icon as { url?: unknown; href?: unknown };
+  if (i.url instanceof URL) return i.url.href;
+  if (typeof i.url === "string") return i.url;
+  if (Array.isArray(i.url)) {
+    const first = i.url.find((u: unknown) => u instanceof URL);
+    return first instanceof URL ? first.href : null;
+  }
+  if (i.href instanceof URL) return i.href.href;
+  return null;
+}
+
 export type ExtractedMedia = { url: string; type: "image" | "video"; mime: string; alt: string };
 
 /**
@@ -96,6 +112,7 @@ export async function backfillParent(
     activityType: "Create",
     actorUri: authorUri,
     actorName: author?.name?.toString(),
+    actorAvatar: iconUrl(author),
     actorHandle:
       author?.id != null
         ? `@${author?.preferredUsername?.toString() ?? "?"}@${new URL(authorUri).host}`

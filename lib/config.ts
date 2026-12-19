@@ -1,6 +1,8 @@
 export const config = {
   /** The single actor's handle, without the leading @. */
   handle: process.env.ACTOR_HANDLE ?? "anna",
+  /** Display name for avatars/meta. */
+  actorName: "Anna Loverus",
   displayHandle: `@${process.env.ACTOR_HANDLE ?? "anna"}@${(process.env.PUBLIC_ORIGIN ?? "http://localhost:3000")
     .replace(/^https?:\/\//, "")
     .replace(/\/$/, "")}`,

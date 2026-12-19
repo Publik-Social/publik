@@ -7,6 +7,7 @@ export type InboxItem = {
   activity_id: string | null;
   actor_uri: string;
   actor_name: string | null;
+  actor_avatar: string | null;
   actor_handle: string | null;
   object_uri: string | null;
   kind: string | null;
@@ -40,6 +41,7 @@ export type FollowingItem = {
   activity_type: string;
   actor_uri: string;
   actor_name: string | null;
+  actor_avatar: string | null;
   actor_handle: string | null;
   object_uri: string | null;
   kind: string | null;
@@ -56,10 +58,10 @@ export type FollowingItem = {
 export type StreamRow = {
   item: FollowingItem;
   depth: 0 | 1 | 2;
-  /** we have never seen the parent post */
   unknownParent: boolean;
-  /** the parent is one of her own posts */
   replyingToMine: boolean;
+  /** the top-level post this row hangs under (render groups by it) */
+  rootId: string;
 };
 
 export function deriveKind(
@@ -78,6 +80,7 @@ export function upsertInboxItem(row: {
   activityId?: string | null;
   actorUri: string;
   actorName?: string | null;
+  actorAvatar?: string | null;
   actorHandle?: string | null;
   objectUri?: string | null;
   kind?: string | null;
@@ -96,7 +99,7 @@ export function upsertInboxItem(row: {
       : row.activityId ?? `${row.activityType}:${row.actorUri}:${newId()}`;
   db.prepare(
     `INSERT INTO inbox_items
-       (id, activity_type, activity_id, actor_uri, actor_name, actor_handle,
+       (id, activity_type, activity_id, actor_uri, actor_name, actor_avatar, actor_handle,
         object_uri, kind, summary, content, media_json, in_reply_to,
         is_mention, direct, occurred_at, object_json)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -116,6 +119,7 @@ export function upsertInboxItem(row: {
     row.activityId ?? null,
     row.actorUri,
     row.actorName ?? null,
+    row.actorAvatar ?? null,
     row.actorHandle ?? null,
     row.objectUri ?? null,
     row.kind ?? null,
@@ -255,12 +259,12 @@ export function listStreamThreaded(origin: string, handle: string): StreamRow[] 
 
   const out: StreamRow[] = [];
   const seen = new Set<string>();
-  const pushWithChildren = (item: FollowingItem, depth: 0 | 1 | 2) => {
+  const pushWithChildren = (item: FollowingItem, depth: 0 | 1 | 2, rootId: string) => {
     seen.add(item.id);
-    out.push({ item, depth, unknownParent: false, replyingToMine: false });
+    out.push({ item, depth, unknownParent: false, replyingToMine: false, rootId });
     if (depth >= 2) return;
     for (const child of childrenOf(item.object_uri ?? "")) {
-      if (!seen.has(child.id)) pushWithChildren(child, (depth + 1) as 1 | 2);
+      if (!seen.has(child.id)) pushWithChildren(child, (depth + 1) as 1 | 2, rootId);
     }
   };
 
@@ -269,7 +273,7 @@ export function listStreamThreaded(origin: string, handle: string): StreamRow[] 
     const replyingToMine = isReplyToMine(r.in_reply_to ?? null);
     const parent = r.in_reply_to ? byObject.get(r.in_reply_to) : undefined;
     if (r.in_reply_to && parent) {
-      pushWithChildren(parent, 0);
+      pushWithChildren(parent, 0, parent.id ?? r.id);
       continue;
     }
     out.push({
@@ -277,6 +281,7 @@ export function listStreamThreaded(origin: string, handle: string): StreamRow[] 
       depth: 0,
       unknownParent: Boolean(r.in_reply_to) && !replyingToMine,
       replyingToMine,
+      rootId: r.id,
     });
     seen.add(r.id);
   }

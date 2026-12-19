@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS inbox_items (
   activity_id   TEXT,
   actor_uri     TEXT NOT NULL,
   actor_name    TEXT,
+  actor_avatar  TEXT,
   actor_handle  TEXT,
   object_uri    TEXT,
   kind          TEXT,
@@ -110,6 +111,9 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
 }
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "direct")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN direct INTEGER NOT NULL DEFAULT 0");
+}
+if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
+  db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");
 }
 
 // (2026-12-18) media.post_id -> nullable (upload before attach)
