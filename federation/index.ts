@@ -33,7 +33,7 @@ import {
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
-import { backfillParent, avatarFromActor } from "@/lib/threading";
+import { backfillParent, avatarFromActor, mediaFromJson } from "@/lib/threading";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
@@ -544,15 +544,20 @@ federation
     // notes and articles; anything else we never stored
     if (!(object instanceof Note || object instanceof Article)) return;
     const content = object.content?.toString();
+    const objectJson = JSON.stringify(await object.toJsonLd());
+    // an edit replaces the whole stored copy, attachments included: without
+    // them an edited photo post lost its pictures (and became a "note")
+    const media = mediaFromJson(objectJson);
     upsertInboxItem({
       activityType: "Create",
       actorUri: update.actorId.href,
       objectUri: object.id?.href,
-      kind: deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: false, summary: object.summary != null }),
+      kind: deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
       summary: object.summary?.toString() ?? null,
       content: content ?? null,
+      media,
       occurredAt: object.published?.toString() ?? null,
-      objectJson: JSON.stringify(await object.toJsonLd()),
+      objectJson,
     });
     revalidatePath("/following");
   })
