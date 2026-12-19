@@ -277,7 +277,7 @@ export function ArticleEditor({
           <Link
             href={initial.published && initial.slug ? `/a/${initial.slug}` : "/"}
             aria-label="Back"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <ArrowLeft className="size-5" />
           </Link>
@@ -291,7 +291,7 @@ export function ArticleEditor({
             <>
               <Link
                 href={`/a/${initial.slug}`}
-                className="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:flex"
+                className="hidden h-9 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:flex"
               >
                 View
               </Link>
@@ -351,7 +351,7 @@ export function ArticleEditor({
               <button
                 type="button"
                 onClick={() => coverInput.current?.click()}
-                className="h-8 rounded-full bg-background/90 px-3 text-[13px] font-medium shadow backdrop-blur hover:bg-background"
+                className="h-8 rounded-lg bg-background/90 px-3 text-[13px] font-medium shadow backdrop-blur hover:bg-background"
               >
                 Replace
               </button>
@@ -359,7 +359,7 @@ export function ArticleEditor({
                 type="button"
                 onClick={() => setCoverId(null)}
                 aria-label="Remove cover"
-                className="flex size-8 items-center justify-center rounded-full bg-background/90 shadow backdrop-blur hover:bg-background"
+                className="flex size-8 items-center justify-center rounded-lg bg-background/90 shadow backdrop-blur hover:bg-background"
               >
                 <X className="size-4" />
               </button>
@@ -370,7 +370,7 @@ export function ArticleEditor({
             type="button"
             onClick={() => coverInput.current?.click()}
             disabled={coverBusy}
-            className="mb-4 flex h-9 w-fit items-center gap-2 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="mb-4 flex h-9 w-fit items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <ImagePlus className="size-4" />
             {coverBusy ? "Uploading cover…" : "Add a cover image"}
@@ -526,7 +526,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
             onKeyDown={(e) => e.key === "Escape" && setLinking(false)}
             placeholder="Paste a link, or leave empty to remove it"
             aria-label="Link address"
-            className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
           <Button type="submit" size="sm" className="h-8 px-3">
             {href.trim() ? "Apply" : "Remove"}
@@ -546,7 +546,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
               maxLength={CAPTION_MAX}
               onChange={(e) => editor.chain().updateAttributes("image", { caption: e.target.value }).run()}
               placeholder="Shown under the picture (optional)"
-              className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
             <span role="group" aria-label="Image size" className="flex shrink-0 rounded-full border p-0.5">
               {(
@@ -563,7 +563,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
                   title={label}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => editor.chain().updateAttributes("image", { size }).run()}
-                  className={`h-7 rounded-full px-2.5 text-[12px] font-medium transition-colors ${
+                  className={`h-7 rounded-lg px-2.5 text-[12px] font-medium transition-colors ${
                     state.size === size ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -581,7 +581,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
               value={state.alt}
               onChange={(e) => editor.chain().updateAttributes("image", { alt: e.target.value }).run()}
               placeholder="What's in the picture, for people who can't see it"
-              className="h-8 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
         </div>
@@ -614,7 +614,7 @@ function Tool({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={`flex size-9 items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${
-        active ? "bg-primary/10 text-primary dark:bg-primary/25 dark:text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        active ? "bg-tile text-highlight" : "text-muted-foreground hover:bg-muted hover:text-foreground"
       }`}
     >
       <Icon className="size-[18px]" />

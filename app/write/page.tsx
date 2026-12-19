@@ -27,7 +27,7 @@ export default async function WritePage() {
               <li key={d.id}>
                 <Link
                   href={`/write/${d.id}`}
-                  className="flex h-8 max-w-[280px] items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors hover:bg-muted"
+                  className="flex h-8 max-w-[280px] items-center gap-1.5 rounded-lg border px-3 text-[13px] transition-colors hover:bg-muted"
                 >
                   <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate font-medium">{d.title || "Untitled"}</span>

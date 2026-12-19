@@ -175,7 +175,7 @@ function Row({
                 setReplying((r) => !r);
                 setNotice(null);
               }}
-              className={`flex h-8 items-center rounded-full px-2 transition-colors ${
+              className={`flex h-8 items-center rounded-lg px-2 transition-colors ${
                 replying ? "text-highlight" : "text-muted-foreground hover:bg-tile hover:text-highlight"
               }`}
             >

@@ -31,7 +31,7 @@ export function LikeButton({ objectUri, initialLiked }: { objectUri: string; ini
           if (!result.ok) setFailed(true);
         });
       }}
-      className={`group/like flex h-8 items-center gap-1 rounded-full px-2 text-[13px] transition-colors ${
+      className={`group/like flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] transition-colors ${
         liked ? "text-highlight" : failed ? "text-destructive" : "text-muted-foreground hover:bg-tile hover:text-highlight"
       }`}
     >

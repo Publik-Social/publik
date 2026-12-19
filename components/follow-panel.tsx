@@ -80,7 +80,7 @@ export function FollowPanel({ people }: { people: Person[] }) {
                 <input type="hidden" name="actor_uri" value={p.actor_uri} />
                 <button
                   type="submit"
-                  className="h-7 shrink-0 rounded-full px-3 text-xs font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-destructive/10 hover:text-destructive hover:ring-destructive/30"
+                  className="h-7 shrink-0 rounded-lg px-3 text-xs font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-destructive/10 hover:text-destructive hover:ring-destructive/30"
                 >
                   {p.state === "accepted" ? "Unfollow" : "Cancel request"}
                 </button>

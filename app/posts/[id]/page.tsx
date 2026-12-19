@@ -40,7 +40,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         <Link
           href="/"
           aria-label="Back"
-          className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ArrowLeft className="size-5" />
         </Link>
@@ -147,7 +147,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         )}
 
         {post.url && (
-          <a href={post.url} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground hover:bg-primary/90">
+          <a href={post.url} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90">
             Read the full piece <ExternalLink className="size-3.5" />
           </a>
         )}

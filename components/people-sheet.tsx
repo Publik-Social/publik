@@ -18,7 +18,7 @@ export function PeopleSheet({ count, children }: { count: number; children: Reac
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-card px-3.5 text-[13px] font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground"
+        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-card px-3.5 text-[13px] font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground"
         aria-haspopup="dialog"
       >
         <Users className="size-4" strokeWidth={2} />
@@ -40,7 +40,7 @@ export function PeopleSheet({ count, children }: { count: number; children: Reac
               type="button"
               onClick={close}
               aria-label="Close"
-              className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="size-5" />
             </button>

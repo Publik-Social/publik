@@ -66,7 +66,7 @@ export function PostOverlay({
             type="button"
             onClick={close}
             aria-label="Close overlay"
-            className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-5" />
           </button>
@@ -94,7 +94,7 @@ export function PostOverlay({
         )}
         {post.body && <p className="whitespace-pre-line text-[15px] leading-[1.55] text-foreground">{post.body}</p>}
         {post.kind !== "story" && post.url && (
-          <a href={post.url} className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-primary hover:underline dark:text-accent-foreground">
+          <a href={post.url} className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-highlight hover:underline">
             Original piece <ExternalLink className="size-3.5" />
           </a>
         )}

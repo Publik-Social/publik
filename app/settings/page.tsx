@@ -25,11 +25,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Link
               href="/"
               aria-label="Back home"
-              className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ArrowLeft className="size-5" />
             </Link>
-            <h1 className="text-xl font-bold tracking-tight">Settings</h1>
+            <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Settings</h1>
           </div>
           <section className="surface p-5 sm:p-6">
             <SettingsForm

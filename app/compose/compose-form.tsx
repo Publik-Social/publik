@@ -221,7 +221,7 @@ export default function ComposeForm({
               role="radio"
               aria-checked={kind === k.value}
               onClick={() => setKind(k.value)}
-              className={`flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors ${
+              className={`flex h-9 shrink-0 items-center rounded-lg px-4 text-sm font-medium transition-colors ${
                 kind === k.value
                   ? "bg-foreground text-background"
                   : "bg-card text-muted-foreground ring-1 ring-border hover:bg-muted hover:text-foreground"
@@ -239,7 +239,7 @@ export default function ComposeForm({
           href="/write"
           className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition-colors hover:bg-primary/10 dark:bg-primary/15"
         >
-          <PenLine className="size-5 shrink-0 text-primary dark:text-accent-foreground" />
+          <PenLine className="size-5 shrink-0 text-highlight" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">Write an article here</span>
             <span className="block text-xs text-muted-foreground">

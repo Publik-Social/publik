@@ -64,7 +64,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-5" />
           </button>
@@ -99,14 +99,14 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-4 py-2 text-[14px] font-medium hover:bg-muted"
+            className="rounded-lg px-4 py-2 text-[14px] font-medium hover:bg-muted"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={pending || !changed}
-            className="rounded-full bg-primary px-4 py-2 text-[14px] font-semibold text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
           >
             {pending ? "Saving…" : "Save"}
           </button>

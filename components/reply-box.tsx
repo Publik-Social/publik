@@ -55,7 +55,7 @@ export function ReplyBox({
     >
       {handle && (
         <p className="px-1 pb-1 text-[12px] text-muted-foreground">
-          Replying to <span className="font-medium text-primary dark:text-accent-foreground">{handle}</span>
+          Replying to <span className="font-medium text-highlight">{handle}</span>
         </p>
       )}
       <textarea
@@ -83,7 +83,7 @@ export function ReplyBox({
         <button
           type="submit"
           disabled={pending || !text.trim() || left < 0}
-          className="rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
+          className="rounded-lg bg-primary px-3.5 py-1.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
         >
           {pending ? "Sending…" : "Reply"}
         </button>

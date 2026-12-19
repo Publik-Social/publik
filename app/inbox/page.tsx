@@ -28,12 +28,12 @@ export default async function InboxPage() {
             <Link
               href="/"
               aria-label="Back home"
-              className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ArrowLeft className="size-5" />
             </Link>
             <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-bold tracking-tight">Messages</h1>
+              <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Messages</h1>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Lock className="size-3" /> Direct messages — private by definition
               </p>
@@ -42,7 +42,7 @@ export default async function InboxPage() {
               <form action={markInboxReadAction}>
                 <button
                   type="submit"
-                  className="flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
+                  className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-highlight transition-colors hover:bg-tile"
                 >
                   <CheckCheck className="size-4" />
                   Mark all read

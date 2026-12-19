@@ -42,7 +42,7 @@ export default async function PersonPage({
     <Link
       href="/"
       aria-label="Back home"
-      className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       <ArrowLeft className="size-5" />
     </Link>
@@ -88,7 +88,7 @@ export default async function PersonPage({
         <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
           <div className="flex items-center gap-2">
             {back}
-            <h1 className="min-w-0 truncate text-xl font-bold tracking-tight">{p.name}</h1>
+            <h1 className="min-w-0 truncate font-display text-[30px] leading-none tracking-[-0.022em]">{p.name}</h1>
           </div>
 
           <ProfileHeader

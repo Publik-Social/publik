@@ -26,7 +26,7 @@ export function ActivityStrip({ counts }: { counts: ActivityCounts }) {
       className="surface flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
       aria-label={`Activity: ${parts.join(", ")}`}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary dark:bg-primary/20 dark:text-accent-foreground">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-tile text-highlight">
         <Bell className="size-[18px]" strokeWidth={2} />
       </span>
       <span className="min-w-0 flex-1">

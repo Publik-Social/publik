@@ -57,7 +57,7 @@ export function PostMoreMenu({
           setOpen((o) => !o);
           setCopied(false);
         }}
-        className="flex h-8 items-center rounded-full px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="flex h-8 items-center rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <MoreHorizontal className="size-[18px]" strokeWidth={2} />
       </button>

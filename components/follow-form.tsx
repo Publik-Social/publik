@@ -22,7 +22,7 @@ export function FollowForm() {
   return (
     <form
       action={followAction}
-      className="flex items-center gap-2 rounded-full bg-muted py-1 pr-1 pl-3.5 ring-1 ring-transparent transition focus-within:bg-card focus-within:ring-ring/40"
+      className="flex items-center gap-2 rounded-lg bg-muted py-1 pr-1 pl-3.5 ring-1 ring-transparent transition focus-within:bg-card focus-within:ring-ring/40"
     >
       <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} />
       <input

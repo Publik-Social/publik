@@ -46,12 +46,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <Link
               href="/"
               aria-label="Back home"
-              className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ArrowLeft className="size-5" />
             </Link>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Activity</h1>
+              <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Activity</h1>
               <p className="text-xs text-muted-foreground">Replies, mentions, boosts and likes of your posts</p>
             </div>
           </div>
@@ -59,9 +59,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           {requests.length > 0 && (
             <section className="surface overflow-hidden" aria-label="Follow requests">
               <h2 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
-                <UserPlus className="size-4 text-primary" />
+                <UserPlus className="size-4 text-highlight" strokeWidth={1.5} />
                 Follow requests
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary dark:bg-primary/20 dark:text-accent-foreground">
+                <span className="rounded-full bg-tile px-2 py-0.5 text-xs text-highlight">
                   {requests.length}
                 </span>
               </h2>
@@ -126,14 +126,14 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
         <button
           name="decision"
           value="reject"
-          className="h-8 rounded-full border px-3.5 text-[13px] font-medium transition-colors hover:bg-muted"
+          className="h-8 rounded-lg border px-3.5 text-[13px] font-medium transition-colors hover:bg-muted"
         >
           Decline
         </button>
         <button
           name="decision"
           value="accept"
-          className="h-8 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          className="h-8 rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
         >
           Accept
         </button>

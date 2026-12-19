@@ -49,7 +49,7 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
         </span>
       )}
       {post.delivery_state === "failed" && (
-        <span className="flex items-center gap-1.5 rounded-full bg-destructive/10 py-1 pr-1 pl-2.5 font-medium text-destructive">
+        <span className="flex items-center gap-1.5 rounded-lg bg-destructive/10 py-1 pr-1 pl-2.5 font-medium text-destructive">
           <AlertCircle className="size-3.5" />
           Delivery failed
           <form action={retryDeliveryAction} className="inline">
@@ -71,14 +71,14 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
             <input type="hidden" name="id" value={post.id} />
             <button
               type="submit"
-              className="rounded-full bg-destructive px-2.5 py-1 font-medium text-white hover:bg-destructive/90"
+              className="rounded-lg bg-destructive px-2.5 py-1 font-medium text-white hover:bg-destructive/90"
             >
               Yes, delete
             </button>
           </form>
           <button
             type="button"
-            className="rounded-full px-2.5 py-1 font-medium text-foreground hover:bg-muted"
+            className="rounded-lg px-2.5 py-1 font-medium text-foreground hover:bg-muted"
             onClick={() => setConfirming(false)}
           >
             Keep
