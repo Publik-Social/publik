@@ -249,3 +249,29 @@ export function updateDeliveryState(postId: string, state: "ok" | "failed"): voi
 export function countPosts(): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM posts").get() as { n: number }).n;
 }
+
+/**
+ * Posts per format for the archive tabs ("Everything 48 · Notes 31 …"),
+ * counting exactly what that reader's archive lists: visitors see
+ * published public posts, she also sees followers-only ones; never
+ * stories or unpublished drafts.
+ */
+export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): Record<string, number> {
+  const where = visitor
+    ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL"
+    : "kind != 'story' AND NOT (kind = 'article' AND published_at IS NULL)";
+  const rows = db.prepare(`SELECT kind, COUNT(*) AS n FROM posts WHERE ${where} GROUP BY kind`).all() as { kind: string; n: number }[];
+  const out: Record<string, number> = { all: 0 };
+  for (const r of rows) {
+    out[r.kind] = Number(r.n);
+    out.all += Number(r.n);
+  }
+  return out;
+}
+
+/** When her archive starts ("since March"): the first published, non-story post. */
+export function firstPostAt({ visitor = false }: { visitor?: boolean } = {}): string | null {
+  const where = visitor ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL" : "kind != 'story' AND published_at IS NOT NULL";
+  const row = db.prepare(`SELECT MIN(published_at) AS t FROM posts WHERE ${where}`).get() as { t: string | null };
+  return row.t;
+}

@@ -31,6 +31,7 @@ type AvatarEdit =
  */
 export default function SettingsForm({
   initialName,
+  initialTagline,
   initialBio,
   initialAvatarUrl,
   initialHeaderUrl = null,
@@ -44,6 +45,7 @@ export default function SettingsForm({
   headerError,
 }: {
   initialName: string;
+  initialTagline: string;
   initialBio: string;
   initialAvatarUrl: string | null;
   initialHeaderUrl?: string | null;
@@ -63,6 +65,7 @@ export default function SettingsForm({
   avatarError?: boolean;
 }) {
   const [name, setName] = useState(initialName);
+  const [tagline, setTagline] = useState(initialTagline);
   const [bio, setBio] = useState(initialBio);
   const [avatar, setAvatar] = useState<AvatarEdit>({ state: "initial" });
   const [uploading, setUploading] = useState(false);
@@ -277,6 +280,21 @@ export default function SettingsForm({
 
       <div className="border-t pt-5">
         <div className="grid gap-2">
+          <Label htmlFor="tagline">Line above your name</Label>
+          <Input
+            id="tagline"
+            name="tagline"
+            placeholder="Writer · Stockholm"
+            value={tagline}
+            maxLength={60}
+            onChange={(e) => setTagline(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">A few words on your page, like what you do and where. Leave it empty to skip it.</p>
+        </div>
+      </div>
+
+      <div className="border-t pt-5">
+        <div className="grid gap-2">
           <Label htmlFor="bio">Bio</Label>
           <Textarea
             id="bio"
@@ -368,7 +386,7 @@ export default function SettingsForm({
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and in your readers&rsquo; apps.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate
+            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate
               ? "Unsaved edits"
               : " "}
           </span>

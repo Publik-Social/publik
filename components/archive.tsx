@@ -1,18 +1,34 @@
-import { PostCard } from "@/components/post-card";
+import { ArchiveItem } from "@/components/archive-item";
 import { PhotoGrid } from "@/components/photo-grid";
 import { VideoGrid } from "@/components/video-grid";
-import { TAB_KINDS, type Post } from "@/lib/posts";
+import { type Post } from "@/lib/posts";
 
-/** Archive filter tabs; `base` is the page they link to ("/" or "/profile"). */
-export function formatTabs(active: string, base = "/") {
-  return [{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
+/** The archive's own tab names (the stream's filters keep "All" and "Videos"). */
+const ARCHIVE_TABS: { kind: string; label: string }[] = [
+  { kind: "all", label: "Everything" },
+  { kind: "note", label: "Notes" },
+  { kind: "photo", label: "Photos" },
+  { kind: "article", label: "Essays" },
+  { kind: "video", label: "Video" },
+];
+
+/** Archive filter tabs with counts; `base` is the page they link to ("/" or "/profile"). */
+export function formatTabs(active: string, base = "/", counts?: Record<string, number>) {
+  return ARCHIVE_TABS.map(({ kind: k, label }) => ({
     href: k === "all" ? base : `${base}?kind=${k}`,
     label,
     active: active === k,
+    count: counts ? (counts[k] ?? 0) : undefined,
   }));
 }
 
-/** Her posts: shared by the public page, /profile and the signed-in "Profile" pane. */
+/**
+ * Her posts, set as a page (design round 3): the newest essay leads in
+ * large type when it is the newest post, then the rest two-up between
+ * hairlines (one column on phones), closing with a quiet line. Photos and
+ * Video keep their grids. Shared by the public page, /profile and the
+ * signed-in Profile pane.
+ */
 export function Archive({
   posts,
   active,
@@ -20,8 +36,9 @@ export function Archive({
   hasMore,
   admin = false,
   empty,
-  avatarName,
-  avatarSrc,
+  since = null,
+  domain,
+  total,
 }: {
   posts: Post[];
   active: string;
@@ -29,8 +46,13 @@ export function Archive({
   hasMore: boolean;
   admin?: boolean;
   empty: string;
-  avatarName: string;
-  avatarSrc: string | null;
+  /** the first post's date, for "That's everything since March." */
+  since?: string | null;
+  domain: string;
+  /** all posts in this view, for "48 posts, all at loverus.se" */
+  total?: number;
+  avatarName?: string;
+  avatarSrc?: string | null;
 }) {
   if (posts.length === 0) {
     return (
@@ -40,27 +62,46 @@ export function Archive({
       </div>
     );
   }
+  if (active === "photo" || active === "video") {
+    return active === "photo" ? <PhotoGrid posts={posts} /> : <VideoGrid posts={posts} />;
+  }
+  const [first, ...rest] = posts;
+  const lead = first.full_article && first.slug ? first : null;
+  const others = lead ? rest : posts;
+  const pairs: Post[][] = [];
+  for (let i = 0; i < others.length; i += 2) pairs.push(others.slice(i, i + 2));
+  const month = since ? new Date(since).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) : null;
+  const count = total ?? posts.length;
+
   return (
-    <>
-      {active === "photo" ? (
-        <PhotoGrid posts={posts} />
-      ) : active === "video" ? (
-        <VideoGrid posts={posts} />
-      ) : (
-        <div className="-mt-3 divide-y border-b">
-          {posts.map((post) => (
-            <div key={post.id} id={`post-${post.id}`}>
-              <PostCard post={post} now={now} admin={admin} avatarName={avatarName} avatarSrc={avatarSrc} />
+    <div className="-mt-3">
+      {lead && <ArchiveItem post={lead} now={now} admin={admin} lead />}
+      {pairs.map((pair) => (
+        <div
+          key={pair[0].id}
+          className={`grid border-b ${pair.length === 2 ? "sm:grid-cols-[1.1fr_1fr]" : ""} max-sm:divide-y`}
+        >
+          {pair.map((post, i) => (
+            <div
+              key={post.id}
+              id={`post-${post.id}`}
+              className={`min-w-0 ${pair.length === 2 ? (i === 0 ? "sm:pr-6" : "sm:border-l sm:pl-6") : ""}`}
+            >
+              <ArchiveItem post={post} now={now} admin={admin} />
             </div>
           ))}
         </div>
-      )}
-      {hasMore && (
-        <p className="py-2 text-center text-xs text-muted-foreground">
-          Older posts stay in the vault — pagination comes with the cutover.
+      ))}
+      <div className="pt-[38px] text-center">
+        {hasMore ? (
+          <p className="font-serif text-[23px] text-ink-2 italic">Older posts stay in the archive.</p>
+        ) : (
+          <p className="font-serif text-[23px] text-ink-2 italic">{month ? `That’s everything since ${month}.` : "That’s everything."}</p>
+        )}
+        <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+          {count} {count === 1 ? "post" : "posts"}, all at {domain}
         </p>
-      )}
-    </>
+      </div>
+    </div>
   );
 }
-

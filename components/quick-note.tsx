@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 import { EssayIcon, MediaIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { ActorAvatar } from "@/components/actor-avatar";
 import { createPostAction } from "@/app/actions";
 
 /**
@@ -17,7 +18,10 @@ import { createPostAction } from "@/app/actions";
 export function QuickNote({
   followersOnly = false,
   drafts = 0,
+  me,
 }: {
+  /** her avatar at the start of the line (desktop) */
+  me?: { name: string; avatarUrl: string | null };
   /** her profile is private: posts go to followers only */
   followersOnly?: boolean;
   /** unfinished article drafts (shown on the article button) */
@@ -77,14 +81,19 @@ export function QuickNote({
     >
       <input type="hidden" name="kind" value="note" />
       <input type="hidden" name="media" defaultValue="[]" />
-      <div className="flex items-start gap-2">
+      <div className={`flex gap-3 ${open ? "items-start" : "items-center"}`}>
+        {me && (
+          <span className="shrink-0 max-sm:hidden">
+            <ActorAvatar src={me.avatarUrl} name={me.name} size={30} />
+          </span>
+        )}
         <textarea
           name="body"
           rows={1}
           required
           placeholder="Say it once, say it well."
           aria-label="Write a note"
-          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[1.45] outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted-foreground placeholder:italic ${open ? "min-h-[76px]" : "min-h-0"}`}
+          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[1.45] outline-none placeholder:font-serif placeholder:text-[18px] placeholder:text-muted-foreground placeholder:italic sm:placeholder:text-[21px] ${open ? "min-h-[76px]" : "min-h-0"}`}
           onChange={(e) => setLength(e.target.value.length)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -108,6 +117,9 @@ export function QuickNote({
               <span className="max-sm:hidden">Essay</span>
               {drafts > 0 && <DraftBadge n={drafts} />}
             </Link>
+            <Button type="submit" className="h-9 rounded-lg px-4 disabled:opacity-100" disabled={length === 0}>
+              Post
+            </Button>
           </span>
         )}
       </div>
@@ -148,10 +160,15 @@ export function QuickNote({
 
 /** Media / Essay: a quiet bordered chip with a tinted icon tile (design round 3). */
 const chip =
-  "flex h-9 items-center gap-2 rounded-lg border bg-card pr-3 pl-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-muted max-sm:pr-1.5";
+  "flex h-9 items-center gap-2 rounded-lg border bg-card pr-3 pl-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-muted max-sm:border-0 max-sm:bg-transparent max-sm:p-0";
 
+/** the tinted icon tile; on phones it grows into the button itself (36px), as in the mock */
 function Tile({ children }: { children: React.ReactNode }) {
-  return <span className="flex size-6 items-center justify-center rounded-[9px] bg-tile text-highlight">{children}</span>;
+  return (
+    <span className="flex size-6 items-center justify-center rounded-[9px] bg-tile text-highlight max-sm:size-9 max-sm:rounded-lg [&_svg]:max-sm:size-[19px]">
+      {children}
+    </span>
+  );
 }
 
 /** How many article drafts wait, on the closed composer's essay button. */

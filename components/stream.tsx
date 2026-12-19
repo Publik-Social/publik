@@ -137,11 +137,15 @@ function Row({
               (!isReply && !item.summary && media.length === 0 && item.kind === "note" && isShortNote(item.content) ? (
                 <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{item.content}</p>
               ) : (
-                <p
-                  className={`whitespace-pre-line break-words text-pretty text-foreground ${isReply ? "text-[14.5px]" : "text-[15.5px]"} leading-[1.55]`}
+                <div
+                  className={`space-y-2 break-words text-pretty text-foreground ${isReply ? "text-[14.5px]" : "text-[15.5px]"} leading-[1.55]`}
                 >
-                  {item.content}
-                </p>
+                  {paragraphs(item.content).map((p, i) => (
+                    <p key={i} className="whitespace-pre-line">
+                      {p}
+                    </p>
+                  ))}
+                </div>
               ))}
           </div>
           {item.kind === "video" ? (
@@ -471,4 +475,12 @@ function RemoteArticleCard({
       {body}
     </a>
   );
+}
+
+/** Remote posts arrive as paragraphs separated by blank lines; set them as tight paragraphs instead of gaps. */
+function paragraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 }

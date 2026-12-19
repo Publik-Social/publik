@@ -9,11 +9,11 @@ export function FilterTabs({
   items,
   label = "Format filters",
 }: {
-  items: { href: string; label: string; active: boolean }[];
+  items: { href: string; label: string; active: boolean; count?: number }[];
   label?: string;
 }) {
   return (
-    <nav aria-label={label} className="no-scrollbar flex gap-[26px] overflow-x-auto border-b px-1 pt-2 pb-[3px]">
+    <nav aria-label={label} className="no-scrollbar flex gap-[26px] overflow-x-auto max-sm:gap-[18px] border-b px-1 pt-2 pb-[3px]">
       {items.map((item) => (
         <Link
           key={item.href}
@@ -24,6 +24,7 @@ export function FilterTabs({
           }`}
         >
           {item.label}
+          {item.count != null && <sup className="ml-0.5 text-[9.5px] tabular-nums">{item.count}</sup>}
         </Link>
       ))}
     </nav>

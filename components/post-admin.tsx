@@ -15,7 +15,18 @@ import type { Reactions } from "@/lib/reactions";
  * replies), delivery state with retry, and a ⋯ menu with Copy link and a
  * two-step Delete. Never rendered for the public.
  */
-export function PostAdmin({ post, url, reactions }: { post: Post; url: string; reactions: Reactions }) {
+export function PostAdmin({
+  post,
+  url,
+  reactions,
+  showStats = true,
+}: {
+  post: Post;
+  url: string;
+  reactions: Reactions;
+  /** the archive shows the counts itself */
+  showStats?: boolean;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const router = useRouter();
@@ -31,10 +42,10 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
     { n: reactions.likes, icon: LikeMark, label: (n: number) => `${n} ${n === 1 ? "like" : "likes"}` },
     { n: reactions.boosts, icon: RepostMark, label: (n: number) => `${n} ${n === 1 ? "repost" : "reposts"}` },
     { n: reactions.replies, icon: ReplyMark, label: (n: number) => `${n} ${n === 1 ? "reply" : "replies"}` },
-  ].filter((s) => s.n > 0);
+  ].filter((s) => showStats && s.n > 0);
 
   return (
-    <div className="mt-1.5 -ml-2 flex flex-wrap items-center gap-1 text-xs">
+    <div className={`flex flex-wrap items-center gap-1 text-xs ${showStats ? "mt-1.5 -ml-2" : ""}`}>
       {stats.length > 0 && (
         <span
           className="flex items-center gap-3 px-2 text-[13px] text-muted-foreground"

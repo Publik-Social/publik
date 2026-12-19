@@ -17,6 +17,8 @@ export const DEFAULT_NAME = "Anna Loverus";
 export const DEFAULT_BIO = "Calm home on my own domain — notes, photos, essays at loverus.se.";
 
 export const NAME_MAX = 80;
+/** the short line above her name, "Writer · Stockholm" */
+export const TAGLINE_MAX = 60;
 export const BIO_MAX = 500;
 export const FIELDS_MAX = 4;
 export const FIELD_NAME_MAX = 40;
@@ -28,6 +30,8 @@ export type ProfileField = { name: string; value: string };
 export type Profile = {
   /** display name; falls back to the pre-settings actor name */
   name: string;
+  /** the kicker above her name on her page ("Writer · Stockholm"); empty when unset */
+  tagline: string;
   /** bio / actor summary; falls back to the pre-settings summary */
   bio: string;
   /** avatar URL when set — "/api/media/{id}" for uploads */
@@ -71,6 +75,7 @@ const AVATAR_KEY = PROFILE_AVATAR_KEY;
 export function getProfile(): Profile {
   const name = getSetting("profile_name")?.trim() || DEFAULT_NAME;
   const bio = getSetting("profile_bio") ?? DEFAULT_BIO;
+  const tagline = getSetting("profile_tagline")?.trim() ?? "";
   let avatarUrl: string | null = null;
   let avatarMime: string | null = null;
   const avatarId = getSetting(AVATAR_KEY) ?? "";
@@ -84,7 +89,7 @@ export function getProfile(): Profile {
     }
   }
   const header = mediaRow(getSetting(PROFILE_HEADER_KEY));
-  return { name, bio, avatarUrl, avatarMime, headerUrl: header?.path ?? null, headerMime: header?.mime ?? null, fields: readFields() };
+  return { name, tagline, bio, avatarUrl, avatarMime, headerUrl: header?.path ?? null, headerMime: header?.mime ?? null, fields: readFields() };
 }
 
 /** The profile avatar's media id — the orphan sweep spares it (lib/media). */
@@ -106,6 +111,7 @@ export function headerMediaId(): string | null {
 
 export function saveProfile(fields: {
   name?: string;
+  tagline?: string;
   bio?: string;
   mediaId?: string | null;
   headerId?: string | null;
@@ -121,6 +127,7 @@ export function saveProfile(fields: {
   }
   const prevId = avatarMediaId();
   if (fields.name !== undefined) setSetting("profile_name", fields.name);
+  if (fields.tagline !== undefined) setSetting("profile_tagline", fields.tagline);
   if (fields.bio !== undefined) setSetting("profile_bio", fields.bio);
   if (fields.mediaId !== undefined) setSetting(AVATAR_KEY, fields.mediaId ?? "");
   if (prevId && fields.mediaId !== undefined && fields.mediaId !== prevId) {

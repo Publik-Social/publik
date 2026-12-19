@@ -1,0 +1,195 @@
+import Link from "next/link";
+import { CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
+import { PostAdmin } from "@/components/post-admin";
+import { VideoThumb } from "@/components/video-thumb";
+import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
+import { postUrl } from "@/components/post-card";
+import { relative } from "@/lib/relative";
+import { reactionsFor, type Reactions } from "@/lib/reactions";
+import { isShortNote } from "@/lib/short-note";
+import type { Post } from "@/lib/posts";
+
+/**
+ * One post in her archive, set as a page rather than a feed (design round
+ * 3): it is her page, so no avatar or name, just a caps kicker for the
+ * kind and the time, the content, and what came back. `lead` is the large
+ * treatment the newest essay gets at the top.
+ */
+export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; now: number; admin: boolean; lead?: boolean }) {
+  const reactions = reactionsFor(post.id);
+  const href = post.full_article && post.slug ? `/a/${post.slug}` : `/posts/${post.id}`;
+  const when = relative(post.published_at ?? post.created_at, now);
+
+  const kicker =
+    post.full_article ? `Essay · ${post.reading_minutes} min`
+    : post.in_reply_to ? "Reply"
+    : post.kind === "article" ? "Link"
+    : post.kind === "photo" ? "Photo"
+    : post.kind === "video" ? "Video"
+    : "Note";
+
+  const meta = (
+    <div className="flex items-baseline justify-between gap-2.5 text-[10.5px] font-medium tracking-[0.16em] uppercase">
+      <span className="flex items-center gap-2 text-highlight">
+        {kicker}
+        {post.visibility === "private" && (
+          <span className="flex items-center gap-1 text-muted-foreground" title="Followers only">
+            <Lock className="size-3" strokeWidth={2} aria-label="Followers only" />
+          </span>
+        )}
+      </span>
+      <Link href={href} className="text-muted-foreground tabular-nums hover:text-foreground">
+        {when}
+        {post.edited_at ? " · edited" : ""}
+      </Link>
+    </div>
+  );
+
+  if (lead && post.full_article && post.slug) {
+    const teaser = post.subtitle ?? post.body.split(/\n\s*\n/)[0].slice(0, 320);
+    return (
+      <article className="border-b pt-[26px] pb-[22px]">
+        {post.cover && (
+          <Link href={href} className="mb-[18px] block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={post.cover.path} alt="" className="aspect-[16/7] w-full rounded-(--r-media) bg-muted object-cover" />
+          </Link>
+        )}
+        {meta}
+        <h3 className="mt-2.5 max-w-[17ch] font-display text-[34px] leading-none tracking-[-0.022em] text-balance sm:text-[48px]">
+          <Link href={href} className="hover:underline hover:decoration-1 hover:underline-offset-[6px]">
+            {post.title ?? "Untitled"}
+          </Link>
+        </h3>
+        {teaser && <p className="mt-3 max-w-[52ch] font-serif text-[17px] leading-[1.5] text-ink-2">{teaser}</p>}
+        <div className="mt-[18px] flex flex-wrap items-center justify-between gap-3">
+          <Link href={href} className="inline-flex items-center gap-1.5 border-b border-current pb-[3px] text-[13.5px] font-medium">
+            Read the essay <span aria-hidden>→</span>
+          </Link>
+          <Acts post={post} reactions={reactions} admin={admin} lead />
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article className="flex min-w-0 flex-col py-[22px]">
+      {meta}
+      {post.in_reply_to && (
+        <a
+          href={post.in_reply_to}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 flex w-fit max-w-full items-center gap-1 truncate text-[12px] text-muted-foreground hover:text-foreground"
+        >
+          <CornerDownRight className="size-3.5 shrink-0" />
+          to <span className="truncate font-medium text-highlight">{post.reply_to_handle ?? "a post"}</span>
+        </a>
+      )}
+      <Body post={post} href={href} />
+      <div className="mt-3">
+        <Acts post={post} reactions={reactions} admin={admin} />
+      </div>
+    </article>
+  );
+}
+
+function Body({ post, href }: { post: Post; href: string }) {
+  if (post.full_article && post.slug) {
+    const teaser = post.subtitle ?? post.body.split(/\n\s*\n/)[0].slice(0, 220);
+    return (
+      <Link href={href} className="group mt-3 block">
+        {post.cover && (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={post.cover.path} alt="" className="mb-3 aspect-[16/10] w-full rounded-(--r-media) bg-muted object-cover" />
+        )}
+        <span className="block font-display text-[27px] leading-[1.04] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-[5px]">
+          {post.title ?? "Untitled"}
+        </span>
+        {teaser && <span className="mt-2 line-clamp-3 block font-serif text-[15.5px] leading-[1.45] text-ink-2">{teaser}</span>}
+      </Link>
+    );
+  }
+  if (post.kind === "photo" && post.media.length > 0) {
+    const first = post.media[0];
+    return (
+      <>
+        <Link href={href} className="mt-3 block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={first.path} alt={first.alt_text ?? ""} className="aspect-[4/3.3] w-full rounded-(--r-media) bg-muted object-cover" />
+        </Link>
+        {(post.body || post.media.length > 1) && (
+          <p className="mt-2.5 flex justify-between gap-3 text-[12.5px] text-muted-foreground">
+            {post.body ? <em className="font-serif text-[14px] text-ink-2">{post.body}</em> : <span />}
+            {post.media.length > 1 && <span className="shrink-0">1 of {post.media.length}</span>}
+          </p>
+        )}
+      </>
+    );
+  }
+  if (post.kind === "video") {
+    const video = post.media.find((m) => m.media_type === "video");
+    const poster = post.media.find((m) => m.media_type !== "video");
+    return (
+      <>
+        <Link href={href} className="group relative mt-3 block aspect-video w-full overflow-hidden rounded-(--r-media) bg-muted" aria-label="Open video">
+          {video && !video.mime.startsWith("image/") ? (
+            <VideoThumb src={video.path} poster={poster?.path} alt={poster?.alt_text ?? video.alt_text} />
+          ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={(poster ?? video)?.path ?? ""} alt="" className="size-full object-cover" />
+          )}
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+              <Play className="ml-0.5 size-5 fill-current" />
+            </span>
+          </span>
+        </Link>
+        {post.body && <p className="mt-2.5 font-serif text-[14px] text-ink-2 italic">{post.body}</p>}
+      </>
+    );
+  }
+  if (post.kind === "article" && post.url) {
+    return (
+      <a href={post.url} className="group mt-3 block">
+        <span className="block font-display text-[24px] leading-[1.08] tracking-[-0.02em] group-hover:underline">{post.title ?? "Untitled"}</span>
+        <span className="mt-1.5 flex items-center gap-1 text-[12.5px] text-muted-foreground">
+          {post.url.replace(/^https?:\/\//, "").split("/")[0]} <ExternalLink className="size-3" />
+        </span>
+        {post.body && <span className="mt-2 block text-[15px] leading-[1.5] text-foreground">{post.body}</span>}
+      </a>
+    );
+  }
+  const text = post.body || post.title || "";
+  return post.kind === "note" && !post.in_reply_to && isShortNote(text) && text.length <= 120 ? (
+    <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]">{text}</p>
+  ) : (
+    <p className="mt-2.5 text-[15.5px] leading-[1.55] text-pretty whitespace-pre-line break-words">{text}</p>
+  );
+}
+
+/** reply · repost · like counts (what came back), and her ⋯ menu when signed in */
+function Acts({ post, reactions, admin, lead = false }: { post: Post; reactions: Reactions; admin: boolean; lead?: boolean }) {
+  const items = [
+    { n: reactions.replies, Icon: ReplyMark, one: "reply", many: "replies" },
+    { n: reactions.boosts, Icon: RepostMark, one: "repost", many: "reposts" },
+    { n: reactions.likes, Icon: LikeMark, one: "like", many: "likes" },
+  ];
+  return (
+    <div className={`flex min-w-0 items-center gap-6 text-[12.5px] text-muted-foreground ${lead ? "ml-auto" : "flex-1"}`}>
+      <span className="flex items-center gap-6" aria-label={items.map((i) => `${i.n} ${i.n === 1 ? i.one : i.many}`).join(", ")}>
+        {items.map(({ n, Icon, one }) => (
+          <span key={one} className="flex items-center gap-1.5">
+            <Icon className="size-[18px]" strokeWidth={1.5} />
+            {n > 0 && <span className="tabular-nums">{n}</span>}
+          </span>
+        ))}
+      </span>
+      {admin && (
+        <span className={lead ? "-ml-2" : "ml-auto"}>
+          <PostAdmin post={post} url={postUrl(post)} reactions={reactions} showStats={false} />
+        </span>
+      )}
+    </div>
+  );
+}

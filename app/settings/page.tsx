@@ -34,6 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <section className="surface p-5 sm:p-6">
             <SettingsForm
               initialName={profile.name}
+              initialTagline={profile.tagline}
               initialBio={profile.bio}
               initialAvatarUrl={profile.avatarUrl}
               initialHeaderUrl={profile.headerUrl}

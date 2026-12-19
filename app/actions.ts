@@ -13,7 +13,7 @@ import { prepareReply } from "@/lib/reply";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
-import { NAME_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
+import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience, followReplyDeps } from "@/federation";
@@ -47,6 +47,7 @@ export async function logoutAction() {
 export async function updateProfileAction(formData: FormData) {
   await gate();
   const name = String(formData.get("name") ?? "").trim().slice(0, NAME_MAX);
+  const tagline = String(formData.get("tagline") ?? "").replace(/\s+/g, " ").trim().slice(0, TAGLINE_MAX);
   const bio = String(formData.get("bio") ?? "").trim().slice(0, BIO_MAX);
   const avatarRaw = String(formData.get("avatar_id") ?? "").trim();
   const avatarRemove = String(formData.get("avatar_remove") ?? "") === "1";
@@ -84,7 +85,7 @@ export async function updateProfileAction(formData: FormData) {
     name: String(formData.get(`field_name_${i}`) ?? ""),
     value: String(formData.get(`field_value_${i}`) ?? ""),
   }));
-  saveProfile({ name, bio, mediaId, headerId, links });
+  saveProfile({ name, tagline, bio, mediaId, headerId, links });
   // Privacy. A private profile implies approval; when approval ends (both
   // off), everyone who was waiting is accepted.
   const wasLocked = isLocked();

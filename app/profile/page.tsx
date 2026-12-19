@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { AppHeader } from "@/components/app-header";
+import { AppHeader, domainOf } from "@/components/app-header";
 import { Archive, formatTabs } from "@/components/archive";
 import { FilterTabs } from "@/components/filter-tabs";
 import { ProfileHeader } from "@/components/profile-header";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { myProfileHeader } from "@/lib/my-profile";
-import { listPostsPaged } from "@/lib/posts";
+import { listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
 import { unreadCount } from "@/lib/social";
@@ -26,6 +26,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
   const now = requestClock();
   const profile = getProfile();
   const { posts, hasMore } = listPostsPaged(kind);
+  const counts = countsByKind();
 
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
@@ -54,9 +55,12 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
               </Link>
             }
           />
-          <FilterTabs items={formatTabs(active, "/profile")} />
+          <FilterTabs items={formatTabs(active, "/profile", counts)} />
           <section aria-label="Published posts" className="flex flex-col gap-3">
             <Archive
+              since={firstPostAt()}
+              domain={domainOf(config.displayHandle)}
+              total={counts[active] ?? posts.length}
               posts={posts}
               active={active}
               now={now}
