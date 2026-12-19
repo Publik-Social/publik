@@ -51,6 +51,41 @@ curl -H "Accept: application/activity+json" http://localhost:3000/users/anna
 
 For a public test, use the Fedify CLI: `npx @fedify/cli tunnel 3000`.
 
+## Deploying (Render, loverus.se)
+
+Publik needs a server that is always on: other servers post to its inbox, its
+delivery queue runs in the process, and the database and uploads must survive
+deploys. A static or serverless host can't run it. `render.yaml` describes
+the setup.
+
+1. **Create it.** In Render: *New → Blueprint*, choose this repo. Render reads
+   `render.yaml` and asks for `AUTH_PASSWORD` (your sign-in password). It
+   creates the web service (Starter plan) with a 1 GB disk mounted at
+   `/opt/render/project/src/data`, where the database and `uploads/` live.
+2. **Point the domain.** Under the service's *Settings → Custom Domains*,
+   Render lists the records to add for `loverus.se` (an `A` record for the
+   bare domain, a `CNAME` for `www`). Add exactly those at the registrar
+   (NordName) and wait for Render to verify and issue the certificate.
+3. **Check it.** Once `https://loverus.se` loads:
+
+   ```sh
+   curl -H "Accept: application/jrd+json" "https://loverus.se/.well-known/webfinger?resource=acct:anna@loverus.se"
+   ```
+
+   should name `https://loverus.se/users/anna`. Then search for
+   `@anna@loverus.se` from a Mastodon account and follow it.
+
+Notes:
+
+- Every push to `main` deploys. With a disk attached, a deploy takes the
+  site offline for a few seconds; servers that tried to deliver retry.
+- Render snapshots the disk daily (*Disks* tab) — that is the backup. For an
+  extra copy, open the service's *Shell* and run
+  `node -e "new (require('node:sqlite').DatabaseSync)('data/publik.db').exec(\"VACUUM INTO 'data/backup.db'\")"` (a plain copy can
+  miss recent writes, the database runs in WAL mode).
+- `PUBLIC_ORIGIN` and `ACTOR_HANDLE` are your fediverse address. Don't change
+  them once people follow you; their servers would lose track of you.
+
 ## Roadmap
 
 1. ~~UX & Schema Spike~~ (this repo, initial commit)
