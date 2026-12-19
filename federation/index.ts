@@ -17,10 +17,12 @@ import {
   Endpoints,
   Follow,
   Image,
+  Like,
   Note,
   Object as APObject,
   Person,
   PUBLIC_COLLECTION,
+  Undo,
   Update,
   Video,
 } from "@fedify/vocab";
@@ -36,8 +38,10 @@ import {
   deleteInboxItem,
   deriveKind,
   markFollowingAccepted,
+  removeUndone,
   upsertInboxItem,
 } from "@/lib/social";
+import { localPostIdOf } from "@/lib/activity";
 
 
 
@@ -330,7 +334,7 @@ federation
           ? undefined
           : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
       objectUri: boosted?.id?.href ?? announce.objectId?.href ?? null,
-      // a boost of her own post is an interaction with her -> inbox, not stream
+      // a boost of her own post is Activity (lib/activity); other boosts are stream
       direct: false,
       content: boosted instanceof Note ? (boosted.content?.toString() ?? null) : null, // recordInbox strips
       objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
@@ -356,10 +360,62 @@ federation
     });
     revalidatePath("/following");
   })
+  .on(Like, async (context, like) => {
+    // Only likes of HER posts are kept — they are Activity, nothing else reads them.
+    if (like.actorId == null || like.objectId == null) return;
+    if (localPostIdOf(like.objectId.href) == null) return;
+    const actor = await like.getActor(context);
+    upsertInboxItem({
+      activityType: "Like",
+      activityId: like.id?.href,
+      actorUri: like.actorId.href,
+      actorName: actor?.name?.toString(),
+      actorAvatar: actor ? await avatarFromActor(context, actor) : null,
+      actorHandle:
+        actor?.id == null
+          ? undefined
+          : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
+      objectUri: like.objectId.href,
+      occurredAt: like.published?.toString() ?? new Date().toISOString(),
+    });
+    revalidatePath("/");
+    revalidatePath("/activity");
+  })
+  .on(Undo, async (context, undo) => {
+    if (undo.actorId == null) return;
+    const actorUri = undo.actorId.href;
+    // Mastodon embeds the undone activity; if it only names it, fall back to its id.
+    const undone = await undo.getObject(context).catch(() => null);
+    // nobody can undo someone else's activity
+    const ownedBy = (a: { actorId: URL | null }) => a.actorId == null || a.actorId.href === actorUri;
+    if (undone instanceof Follow) {
+      if (!ownedBy(undone)) return;
+      // an unfollow: stop delivering to them
+      db.prepare("DELETE FROM followers WHERE follower_uri = ?").run(actorUri);
+      revalidatePath("/");
+      return;
+    }
+    const activityId = undone?.id?.href ?? undo.objectId?.href ?? null;
+    if (undone instanceof Like || undone instanceof Announce) {
+      if (!ownedBy(undone)) return;
+      removeUndone({
+        activityType: undone instanceof Like ? "Like" : "Announce",
+        actorUri,
+        activityId,
+        objectUri: undone.objectId?.href ?? null,
+      });
+    } else if (activityId != null) {
+      // undone activity couldn't be resolved: try both kinds by id, scoped to this actor
+      removeUndone({ activityType: "Like", actorUri, activityId });
+      removeUndone({ activityType: "Announce", actorUri, activityId });
+    }
+    revalidatePath("/");
+    revalidatePath("/activity");
+  })
   .on(Delete, async (_context, del) => {
     const uri = del.objectId ?? (await del.getObject())?.id;
-    if (uri == null) return;
-    deleteInboxItem(uri.href);
+    if (uri == null || del.actorId == null) return;
+    deleteInboxItem(uri.href, del.actorId.href);
     revalidatePath("/following");
     revalidatePath("/inbox");
   });

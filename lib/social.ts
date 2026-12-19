@@ -1,6 +1,7 @@
 /** The reading model: inbox items, following, and the threaded stream. */
 import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
+import { localPostIdOf } from "@/lib/activity";
 
 export type InboxItem = {
   id: string;
@@ -94,10 +95,16 @@ export function upsertInboxItem(row: {
   occurredAt?: string | null;
   objectJson?: string | null;
 }): void {
+  // A post is one row however often it arrives (Create/Update share it).
+  // Boosts and likes are one row PER ACTOR: keyed by the activity, else by
+  // actor + object so a re-delivery still dedupes.
   const id =
-    row.objectUri != null
-      ? `${row.activityType}:${row.objectUri}`
-      : row.activityId ?? `${row.activityType}:${row.actorUri}:${newId()}`;
+    row.activityType === "Create" && row.objectUri != null
+      ? `Create:${row.objectUri}`
+      : (row.activityId ??
+        (row.objectUri != null
+          ? `${row.activityType}:${row.actorUri}:${row.objectUri}`
+          : `${row.activityType}:${row.actorUri}:${newId()}`));
   db.prepare(
     `INSERT INTO inbox_items
        (id, activity_type, activity_id, actor_uri, actor_name, actor_avatar, actor_handle,
@@ -149,8 +156,36 @@ export function findInboxByObjectUri(objectUri: string): InboxItem | null {
   return row ? { ...row } : null;
 }
 
-export function deleteInboxItem(objectUri: string): void {
-  db.prepare("DELETE FROM inbox_items WHERE object_uri = ?").run(objectUri);
+/** A Delete only removes what its own actor sent — not someone else's boost or like of that URI. */
+export function deleteInboxItem(objectUri: string, actorUri: string): void {
+  db.prepare("DELETE FROM inbox_items WHERE object_uri = ? AND actor_uri = ?").run(objectUri, actorUri);
+}
+
+/**
+ * Undo of a Like or Announce: drop that actor's row, matched by the original
+ * activity id or (when the Undo only names the object) by type + object.
+ */
+export function removeUndone(row: {
+  activityType: "Like" | "Announce";
+  actorUri: string;
+  activityId?: string | null;
+  objectUri?: string | null;
+}): number {
+  const result = db
+    .prepare(
+      `DELETE FROM inbox_items
+       WHERE activity_type = ? AND actor_uri = ?
+         AND ((? IS NOT NULL AND activity_id = ?) OR (? IS NOT NULL AND object_uri = ?))`,
+    )
+    .run(
+      row.activityType,
+      row.actorUri,
+      row.activityId ?? null,
+      row.activityId ?? null,
+      row.objectUri ?? null,
+      row.objectUri ?? null,
+    );
+  return Number(result.changes);
 }
 
 export function repliesToObject(objectUri: string): InboxItem[] {
@@ -243,7 +278,9 @@ export function unreadCount(): number {
  * repliesToObject.
  */
 export function listStreamThreaded(): StreamRow[] {
-  const rows = listFollowingRows();
+  // boosts of HER posts are Activity, not stream — drop them before threading,
+  // or a reply to her post could nest under someone's boost of it
+  const rows = listFollowingRows().filter((r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)));
   const minePathRe = new RegExp("/posts/([a-f0-9]{1,12})$");
   const byObject = new Map<string, FollowingItem>();
   for (const r of rows) if (r.object_uri) byObject.set(r.object_uri, r);

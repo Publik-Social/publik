@@ -1,0 +1,134 @@
+/**
+ * Activity: public reactions to HER — replies to her posts, mentions,
+ * boosts and likes of her posts. Distinct from the Inbox (direct messages)
+ * and from the stream (what people she follows post). Team review
+ * 2026-12-19: "three questions, three places".
+ */
+import { db } from "@/db/client";
+
+/** Her posts are matched by the /posts/{id} tail on any host — the public origin changes (tunnels). */
+const LOCAL_POST = /\/posts\/([a-f0-9]{1,12})$/;
+
+export function localPostIdOf(uri: string | null | undefined, exists: (id: string) => boolean = postExists): string | null {
+  if (!uri) return null;
+  const id = LOCAL_POST.exec(uri)?.[1];
+  return id && exists(id) ? id : null;
+}
+
+function postExists(id: string): boolean {
+  return Boolean(db.prepare("SELECT 1 FROM posts WHERE id = ?").get(id));
+}
+
+export type ActivityReason = "reply" | "mention" | "boost" | "like";
+
+type Classifiable = {
+  activity_type: string;
+  object_uri: string | null;
+  in_reply_to: string | null;
+  is_mention: number;
+  direct: number;
+};
+
+/**
+ * Why a stored row is Activity, or null when it isn't. A reply to her post
+ * wins over "mention" (replies usually @-mention her too). DMs are never
+ * Activity — they belong to the Inbox.
+ */
+export function classifyActivity(row: Classifiable, isMine: (uri: string | null) => boolean): ActivityReason | null {
+  if (row.direct) return null;
+  switch (row.activity_type) {
+    case "Create":
+      if (isMine(row.in_reply_to)) return "reply";
+      return row.is_mention ? "mention" : null;
+    case "Announce":
+      return isMine(row.object_uri) ? "boost" : null;
+    case "Like":
+      return isMine(row.object_uri) ? "like" : null;
+    default:
+      return null;
+  }
+}
+
+export type ActivityItem = {
+  id: string;
+  reason: ActivityReason;
+  actor_uri: string;
+  actor_name: string | null;
+  actor_handle: string | null;
+  actor_avatar: string | null;
+  object_uri: string | null;
+  content: string | null;
+  occurred_at: string | null;
+  read_at: string | null;
+  /** the post of hers this is about (reply target, boosted or liked post) */
+  post: { id: string; kind: string; title: string | null; body: string } | null;
+};
+
+/** Candidate rows — cheap SQL prefilter, exact rule in classifyActivity. */
+function candidates(): (Classifiable & Omit<ActivityItem, "reason" | "post">)[] {
+  return (
+    db
+      .prepare(
+        `SELECT id, activity_type, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, in_reply_to,
+                is_mention, direct, content, occurred_at, read_at
+         FROM inbox_items
+         WHERE direct = 0 AND (
+           activity_type IN ('Announce', 'Like')
+           OR (activity_type = 'Create' AND (is_mention = 1 OR in_reply_to LIKE '%/posts/%'))
+         )
+         ORDER BY COALESCE(occurred_at, created_at) DESC
+         LIMIT 300`,
+      )
+      .all() as unknown as (Classifiable & Omit<ActivityItem, "reason" | "post">)[]
+  ).map((r) => ({ ...r }));
+}
+
+export function listActivity(): ActivityItem[] {
+  const postOf = db.prepare("SELECT id, kind, title, body FROM posts WHERE id = ?");
+  const isMine = (uri: string | null) => localPostIdOf(uri) != null;
+  const out: ActivityItem[] = [];
+  for (const row of candidates()) {
+    const reason = classifyActivity(row, isMine);
+    if (!reason) continue;
+    const target = reason === "reply" ? row.in_reply_to : reason === "mention" ? null : row.object_uri;
+    const postId = localPostIdOf(target);
+    const post = postId ? (postOf.get(postId) as ActivityItem["post"] | undefined) : undefined;
+    out.push({
+      id: row.id,
+      reason,
+      actor_uri: row.actor_uri,
+      actor_name: row.actor_name,
+      actor_handle: row.actor_handle,
+      actor_avatar: row.actor_avatar,
+      object_uri: row.object_uri,
+      content: row.content,
+      occurred_at: row.occurred_at,
+      read_at: row.read_at,
+      post: post ? { ...post } : null,
+    });
+  }
+  return out;
+}
+
+export type ActivityCounts = Record<ActivityReason, number> & { total: number };
+
+/** Unread Activity, by reason — drives the header badge and the feed strip. */
+export function unreadActivityCounts(): ActivityCounts {
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, total: 0 };
+  for (const item of listActivity()) {
+    if (item.read_at != null) continue;
+    counts[item.reason]++;
+    counts.total++;
+  }
+  return counts;
+}
+
+/** Opening Activity reads it. Only Activity rows are touched — never DMs or the stream. */
+export function markActivityRead(): number {
+  const ids = listActivity()
+    .filter((i) => i.read_at == null)
+    .map((i) => i.id);
+  const mark = db.prepare("UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND read_at IS NULL");
+  for (const id of ids) mark.run(id);
+  return ids.length;
+}
