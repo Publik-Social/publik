@@ -15,6 +15,32 @@ import { getPostByUrl } from "@/lib/posts";
 
 type FedifyContext = Context<unknown>;
 
+/** Real avatar when the actor document carries one (dereferencing getIcon). */
+export async function avatarFromActor(context: FedifyContext, actor: unknown): Promise<string | null> {
+  if (actor == null) return null;
+  try {
+    const accessors = actor as { getIcon?: (c: unknown) => Promise<unknown>; icon?: unknown };
+    if (typeof accessors.getIcon !== "function") {
+      const i = accessors.icon;
+      if (i == null) return null;
+      const iu = (i as { url?: unknown; href?: unknown }).url ?? (i as { href?: unknown }).href;
+      return iu instanceof URL ? iu.href : typeof iu === "string" ? iu : null;
+    }
+    const icon = await accessors.getIcon(context);
+    if (icon == null) return null;
+    const iu = (icon as { url?: unknown; href?: unknown }).url ?? (icon as { href?: unknown }).href;
+    if (iu instanceof URL) return iu.href;
+    if (typeof iu === "string") return iu;
+    if (Array.isArray(iu)) {
+      const f = iu.find((x: unknown) => x instanceof URL);
+      return f instanceof URL ? f.href : typeof f === "string" ? f : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** Avatar URL from an attribution object (icon is usually embedded). */
 export function iconUrl(actor: unknown): string | null {
   if (actor == null) return null;
@@ -112,7 +138,7 @@ export async function backfillParent(
     activityType: "Create",
     actorUri: authorUri,
     actorName: author?.name?.toString(),
-    actorAvatar: iconUrl(author),
+    actorAvatar: await avatarFromActor(context, author),
     actorHandle:
       author?.id != null
         ? `@${author?.preferredUsername?.toString() ?? "?"}@${new URL(authorUri).host}`

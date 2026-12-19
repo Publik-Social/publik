@@ -168,7 +168,7 @@ export function repliesToObject(objectUri: string): InboxItem[] {
 export function listFollowingRows(): FollowingItem[] {
   const rows = db
     .prepare(
-      `SELECT id, direct, activity_type, actor_uri, actor_name, actor_handle, object_uri, kind, summary,
+      `SELECT id, direct, activity_type, actor_uri, actor_name, actor_avatar, actor_handle, object_uri, kind, summary,
               content, media_json, in_reply_to, is_mention, occurred_at, read_at
        FROM inbox_items
        WHERE activity_type IN ('Create', 'Announce') AND direct = 0
