@@ -61,7 +61,7 @@ export function SplitHome({
           className="pane-scroll lg:block lg:h-full lg:overflow-y-auto lg:border-r"
         >
           <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-            <PaneTitle title="Feed" subtitle="People you follow" />
+            <PaneTitle title="Feed" />
             {following}
           </div>
         </section>
@@ -71,7 +71,7 @@ export function SplitHome({
           className="pane-scroll lg:block lg:h-full lg:overflow-y-auto"
         >
           <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-            <PaneTitle title="Profile" subtitle={handle} />
+            <PaneTitle title="Profile" />
             {own}
           </div>
         </section>
@@ -80,11 +80,10 @@ export function SplitHome({
   );
 }
 
-function PaneTitle({ title, subtitle }: { title: string; subtitle: string }) {
+function PaneTitle({ title }: { title: string }) {
   return (
-    <div className="hidden items-baseline gap-2 px-1 lg:flex">
+    <div className="hidden px-1 lg:flex">
       <h1 className="text-xl font-bold tracking-tight">{title}</h1>
-      <span className="truncate text-sm text-muted-foreground">{subtitle}</span>
     </div>
   );
 }

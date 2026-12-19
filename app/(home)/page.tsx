@@ -141,7 +141,6 @@ export default async function Home({
   const activityCounts = unreadActivityCounts();
   const streamRows = listStreamThreaded(new Set(followed));
   const participants = listThreadParticipants(config.displayHandle, config.handle).map((p) => ({ ...p }));
-  const notFollowed = participants.map((p) => p.actorUri);
   const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
   const { posts, hasMore } = listPostsPaged(kind);
   const stories = listPosts("story");
@@ -172,7 +171,6 @@ export default async function Home({
               rows={streamRows}
               filter={streamFilter}
               admin={true}
-              notFollowed={notFollowed}
               followed={followed}
               since={since}
               sinceLabel={since ? relative(since, now) : null}

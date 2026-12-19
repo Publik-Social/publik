@@ -8,14 +8,6 @@ import { relative } from "@/lib/relative";
 import { type Post } from "@/lib/posts";
 import { config } from "@/lib/config";
 
-const KIND_LABEL: Record<string, string> = {
-  note: "Note",
-  photo: "Photo",
-  article: "Article",
-  video: "Video",
-  story: "Story",
-};
-
 export function PostCard({
   post,
   now,
@@ -35,16 +27,10 @@ export function PostCard({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[14px] leading-5">
           <span className="truncate font-semibold text-foreground">{name}</span>
-          <span className="hidden truncate text-[13px] text-muted-foreground sm:inline">{config.displayHandle}</span>
           <span className="text-muted-foreground/60">·</span>
           <span className="text-[13px] text-muted-foreground">
             {relative(post.published_at ?? post.created_at, now)}
           </span>
-          {post.kind !== "note" && KIND_LABEL[post.kind] && (
-            <span className="rounded-full bg-muted px-2 py-px text-[11px] font-medium text-muted-foreground">
-              {KIND_LABEL[post.kind]}
-            </span>
-          )}
           {post.kind === "story" && post.expires_at && (
             <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
               <Clock className="size-3" />

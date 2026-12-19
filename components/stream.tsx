@@ -1,9 +1,8 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { CheckCircle2, CornerDownRight, Play, Repeat2 } from "lucide-react";
+import { CheckCircle2, Play, Repeat2 } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
-import { FollowButton } from "@/components/follow-button";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
 import { VideoThumb } from "@/components/video-thumb";
@@ -14,10 +13,6 @@ import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 
 type DirectRow = StreamRow["item"];
-
-function followTarget(item: DirectRow, notFollowed: string[]): string | null {
-  return notFollowed.includes(item.actor_uri) ? (item.actor_handle ?? item.actor_uri) : null;
-}
 
 /** Name, else handle, else the actor's server — never a blank author line. */
 function displayName(item: DirectRow): string {
@@ -31,7 +26,7 @@ function displayName(item: DirectRow): string {
 }
 
 /** Actor line: name, handle, follow (when unknown), time — compact, scannable. */
-function Meta({ item, now, showFollow }: { item: DirectRow; now: number; showFollow?: string | null }) {
+function Meta({ item, now }: { item: DirectRow; now: number }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] leading-5">
       <span className="truncate font-semibold text-foreground">{displayName(item)}</span>
@@ -40,17 +35,7 @@ function Meta({ item, now, showFollow }: { item: DirectRow; now: number; showFol
       )}
       <span className="text-muted-foreground/60">·</span>
       <span className="text-[13px] text-muted-foreground">{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
-      {showFollow != null && <FollowButton handle={showFollow} />}
     </div>
-  );
-}
-
-function ThreadChip({ label }: { label: string }) {
-  return (
-    <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted-foreground">
-      <CornerDownRight className="size-3" strokeWidth={2} />
-      {label}
-    </span>
   );
 }
 
@@ -58,13 +43,11 @@ function ThreadChip({ label }: { label: string }) {
 function Row({
   row,
   now,
-  notFollowed,
   onOpenMedia,
 }: {
   row: StreamRow;
   now: number;
   admin?: boolean;
-  notFollowed?: string[];
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const item = row.item;
@@ -75,7 +58,6 @@ function Row({
       return [];
     }
   })();
-  const showFollow = followTarget(item, notFollowed ?? []);
   const isReply = row.depth > 0;
 
   return (
@@ -88,10 +70,7 @@ function Row({
             boosted
           </span>
         )}
-        <Meta item={item} now={now} showFollow={showFollow} />
-        {row.unknownParent && <ThreadChip label="reply to a post we haven't seen" />}
-        {row.replyingToMine && <ThreadChip label="reply to your post" />}
-        {isReply && item.in_reply_to && !row.replyingToMine && !row.unknownParent && <ThreadChip label="in a thread" />}
+        <Meta item={item} now={now} />
         <div className="mt-1">
           {item.summary && <p className="text-[15px] font-semibold leading-[1.45]">{item.summary}</p>}
           {item.content && (
@@ -142,13 +121,11 @@ function ThreadGroup({
   group,
   now,
   admin,
-  notFollowed,
   onOpenMedia,
 }: {
   group: StreamRow[];
   now: number;
   admin?: boolean;
-  notFollowed?: string[];
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const [parent, ...children] = group;
@@ -158,11 +135,11 @@ function ThreadGroup({
       {children.length > 0 && (
         <span aria-hidden className="absolute top-[58px] bottom-6 left-[20px] w-0.5 rounded-full bg-border" />
       )}
-      <Row row={parent} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
+      <Row row={parent} now={now} admin={admin} onOpenMedia={onOpenMedia} />
       {children.length > 0 && (
         <div className="relative ml-[54px] flex flex-col">
           {children.map((child) => (
-            <Row key={child.item.id} row={child} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
+            <Row key={child.item.id} row={child} now={now} admin={admin} onOpenMedia={onOpenMedia} />
           ))}
         </div>
       )}
@@ -175,7 +152,6 @@ export function Stream({
   rows,
   filter = "all",
   admin = false,
-  notFollowed = [],
   followed = [],
   since = null,
   sinceLabel = null,
@@ -184,7 +160,6 @@ export function Stream({
   rows: StreamRow[];
   filter?: string;
   admin?: boolean;
-  notFollowed?: string[];
   /** actor URIs she follows — only their posts count as "new" (never thread context) */
   followed?: string[];
   /** ISO start of "new" for this visit (lib/visit); null on the first visit */
@@ -276,7 +251,7 @@ export function Stream({
                 group={group}
                 now={now}
                 admin={admin}
-                notFollowed={notFollowed}
+               
                 onOpenMedia={(items, index, item) =>
                   setLightbox({ items, index, caption: item.content ?? item.summary ?? null, objectUri: item.object_uri ?? null })
                 }
@@ -285,11 +260,6 @@ export function Stream({
             </Fragment>
           ))}
         </div>
-      )}
-      {visible.length > 0 && (
-        <p className="flex items-center justify-center gap-1.5 py-3 text-[13px] text-muted-foreground">
-          <CheckCircle2 className="size-4" /> That&rsquo;s everything for now
-        </p>
       )}
       {lightbox && (
         <MediaLightbox
