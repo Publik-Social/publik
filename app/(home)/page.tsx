@@ -69,7 +69,7 @@ export default async function Home({
         <div className="mx-auto flex max-w-[600px] flex-col gap-4 px-3 pt-4 sm:px-4">
           <ProfileHeader {...myProfileHeader()} />
 
-          <FollowCta handle={config.displayHandle} />
+          <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domainOf(config.displayHandle)} />
           {hidden ? (
             <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Private profile">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">

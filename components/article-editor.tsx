@@ -390,7 +390,7 @@ export function ArticleEditor({
           maxLength={200}
           placeholder="Title"
           aria-label="Title"
-          className="field-sizing-content w-full resize-none bg-transparent text-[2.25rem] leading-[1.15] font-bold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-[2.6rem]"
+          className="field-sizing-content w-full resize-none bg-transparent font-serif text-[2.6rem] leading-[1] tracking-[-0.022em] text-balance outline-none placeholder:text-muted-foreground/50 sm:text-[3.4rem]"
         />
         <textarea
           ref={subtitleRef}
@@ -406,7 +406,7 @@ export function ArticleEditor({
           maxLength={300}
           placeholder="Add a subtitle…"
           aria-label="Subtitle"
-          className="mt-3 field-sizing-content w-full resize-none bg-transparent text-[1.3rem] leading-snug text-muted-foreground outline-none placeholder:text-muted-foreground/50"
+          className="mt-4 field-sizing-content w-full resize-none bg-transparent font-serif text-[1.3rem] leading-[1.35] text-ink-2 italic outline-none placeholder:text-muted-foreground/50 sm:text-[1.5rem]"
         />
 
         <Toolbar editor={editor} onImages={insertImageFiles} />

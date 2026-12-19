@@ -301,31 +301,58 @@ button, a, [role="button"], input, textarea, select {
  * so what she writes is what readers get.
  * ------------------------------------------------------------------ */
 .article-body {
-  font-size: 1.1875rem; /* 19px */
-  line-height: 1.75;
+  /* Newsreader at reading size (design round 3): 21/1.6, 19 on phones */
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  line-height: 1.6;
   color: var(--foreground);
   overflow-wrap: break-word;
+  text-wrap: pretty;
 }
-.article-body > * + * { margin-top: 1.25em; }
-.article-body h2 { font-size: 1.5em; line-height: 1.3; font-weight: 700; letter-spacing: -0.015em; margin-top: 1.8em; }
-.article-body h3 { font-size: 1.2em; line-height: 1.35; font-weight: 650; margin-top: 1.6em; }
-.article-body h4 { font-size: 1em; font-weight: 650; margin-top: 1.4em; }
+@media (min-width: 640px) {
+  .article-body { font-size: 1.3125rem; }
+}
+.article-body > * + * { margin-top: 1.15em; }
+.article-body h2 { font-size: 1.75em; line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin-top: 1.6em; text-wrap: balance; }
+.article-body h3 { font-size: 1.3em; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; margin-top: 1.5em; }
+.article-body h4 { font-family: var(--font-sans); font-size: 0.62em; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1.8em; }
 .article-body h2 + *, .article-body h3 + *, .article-body h4 + * { margin-top: 0.6em; }
-.article-body a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.dark .article-body a { color: var(--accent-foreground); }
-.article-body strong { font-weight: 650; }
-.article-body blockquote { border-left: 3px solid var(--primary); padding-left: 1.1em; color: var(--muted-foreground); font-style: italic; }
-.article-body ul { list-style: disc; padding-left: 1.4em; }
-.article-body ol { list-style: decimal; padding-left: 1.5em; }
+.article-body a { color: inherit; text-decoration: underline; text-decoration-color: var(--highlight); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.article-body a:hover { color: var(--highlight); }
+.article-body strong { font-weight: 600; }
+/* a quote reads as a pull quote: accent rule, display size */
+.article-body blockquote { border-left: 2px solid var(--highlight); padding: 0.15em 0 0.15em 1.2em; font-size: 1.3em; line-height: 1.2; letter-spacing: -0.012em; color: var(--foreground); }
+.article-body blockquote p + p { margin-top: 0.6em; }
+.article-body ul { list-style: disc; padding-left: 1.3em; }
+.article-body ol { list-style: decimal; padding-left: 1.4em; }
+.article-body li::marker { color: var(--muted-foreground); }
 .article-body li + li { margin-top: 0.35em; }
 .article-body li > p { margin: 0; }
-.article-body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--muted); border-radius: 0.35em; padding: 0.1em 0.35em; }
-.article-body pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8em; line-height: 1.6; background: var(--muted); border-radius: 0.9rem; padding: 1em 1.2em; overflow-x: auto; }
+.article-body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78em; background: var(--muted); border-radius: 0.35em; padding: 0.1em 0.35em; }
+.article-body pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72em; line-height: 1.6; background: var(--muted); border-radius: var(--radius); padding: 1em 1.2em; overflow-x: auto; }
 .article-body pre code { background: none; padding: 0; font-size: 1em; }
 .article-body hr { border: 0; text-align: center; margin: 2.2em 0; }
-.article-body hr::after { content: "···"; letter-spacing: 0.6em; color: var(--muted-foreground); }
-.article-body img { display: block; max-width: 100%; height: auto; border-radius: 0.9rem; margin-left: auto; margin-right: auto; }
-.article-body figcaption { text-align: center; font-size: 0.8em; color: var(--muted-foreground); margin-top: 0.5em; }
+.article-body hr::after { content: "* * *"; letter-spacing: 0.5em; color: var(--muted-foreground); }
+.article-body img { display: block; max-width: 100%; height: auto; border-radius: var(--r-media); margin-left: auto; margin-right: auto; }
+.article-body figcaption { font-size: 0.72em; line-height: 1.45; font-style: italic; color: var(--ink-2); margin-top: 0.7em; }
+/* reading page only: a drop cap on the opening paragraph, an arch end mark on the last */
+.article-body.reading > p:first-child::first-letter {
+  float: left;
+  font-size: 4.9em;
+  line-height: 0.8;
+  padding: 0.08em 0.12em 0 0;
+  color: var(--highlight);
+}
+.article-body.reading > p:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 13px;
+  margin-left: 8px;
+  background: var(--highlight);
+  border-radius: 999px 999px 1px 1px;
+  vertical-align: -1px;
+}
 /* editor only */
 .article-body.tiptap { outline: none; min-height: 40vh; }
 .article-body.tiptap p.is-editor-empty:first-child::before {
@@ -336,7 +363,7 @@ button, a, [role="button"], input, textarea, select {
   color: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
 }
 .article-body.tiptap img.ProseMirror-selectednode,
-.article-body.tiptap figure.ProseMirror-selectednode img { outline: 3px solid var(--primary); outline-offset: 2px; }
+.article-body.tiptap figure.ProseMirror-selectednode img { outline: 3px solid var(--highlight); outline-offset: 2px; }
 
 /* image sizes in articles: normal = text width, wide = past the text, full = the window */
 .article-body figure { margin-left: 0; margin-right: 0; }
