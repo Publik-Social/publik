@@ -102,7 +102,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
       )}
       {image && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={image.url} alt={image.alt ?? ""} loading="lazy" className="mt-3 aspect-[4/3.3] w-full rounded-(--r-media) bg-muted object-cover" />
+        <img src={image.url} alt={image.alt ?? ""} loading="lazy" className="mt-3 aspect-[4/5] w-full rounded-(--r-media) bg-muted object-cover" />
       )}
       </div>
       {admin && (

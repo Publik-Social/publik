@@ -25,7 +25,7 @@ export function PhotoGrid({
         <Link
           key={post.id}
           href={`/posts/${post.id}`}
-          className="group relative aspect-square overflow-hidden bg-muted"
+          className="group relative aspect-[4/5] overflow-hidden bg-muted"
           aria-label={post.media.length > 1 ? `Open post with ${post.media.length} images` : "Open post"}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
