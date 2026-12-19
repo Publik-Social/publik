@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { followAction, unfollowAction } from "@/app/actions";
+import { unfollowAction } from "@/app/actions";
 import { FollowForm } from "@/components/follow-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 type Person = {
   actor_uri: string;
