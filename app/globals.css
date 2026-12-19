@@ -218,3 +218,17 @@ button, a, [role="button"], input, textarea, select {
     display: block;
   }
 }
+
+/* stories all watched: the ring stays as a quiet hint */
+.story-ring-seen {
+  background: var(--border);
+  padding: 2.5px;
+  border-radius: 9999px;
+}
+.story-ring-seen > * {
+  border: 2.5px solid var(--background);
+}
+/* backdrop for text-only stories */
+.story-text-bg {
+  background: linear-gradient(160deg, oklch(0.45 0.2 300), oklch(0.4 0.19 265) 55%, oklch(0.35 0.12 230));
+}

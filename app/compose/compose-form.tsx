@@ -98,8 +98,8 @@ async function uploadOne(file: File): Promise<string | null> {
   return uploadBlobAsImage(blob, "image.jpg");
 }
 
-export default function ComposeForm() {
-  const [kind, setKind] = useState<string>("note");
+export default function ComposeForm({ initialKind }: { initialKind?: string }) {
+  const [kind, setKind] = useState<string>(KINDS.some((k) => k.value === initialKind) ? initialKind! : "note");
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
   const [video, setVideo] = useState<StagedVideo | null>(null);

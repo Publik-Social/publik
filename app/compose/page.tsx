@@ -8,7 +8,8 @@ import { redirect } from "next/navigation";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 
-export default async function ComposePage() {
+export default async function ComposePage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  const { kind } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
@@ -26,7 +27,7 @@ export default async function ComposePage() {
             <h1 className="text-xl font-bold tracking-tight">New post</h1>
           </div>
           <section className="surface p-5 sm:p-6">
-            <ComposeForm />
+            <ComposeForm initialKind={kind} />
           </section>
         </div>
       </div>

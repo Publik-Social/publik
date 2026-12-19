@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Play, Plus } from "lucide-react";
 import { QuickNote } from "@/components/quick-note";
 import { PostCard } from "@/components/post-card";
+import { StoryAvatar } from "@/components/story-avatar";
 import { PhotoGrid } from "@/components/photo-grid";
 import { VideoGrid } from "@/components/video-grid";
 import { Stream } from "@/components/stream";
@@ -197,39 +197,26 @@ export default async function Home({
         }
         own={
           <>
+            <StoryAvatar
+              stories={stories
+                .map((st) => ({
+                  id: st.id,
+                  body: st.body,
+                  // older rows were saved without published_at
+                  published_at: st.published_at ?? st.created_at,
+                  expires_at: st.expires_at,
+                  media: st.media.map((m) => ({ path: m.path, media_type: m.media_type, alt_text: m.alt_text })),
+                }))
+                .sort((x, y) => x.published_at.localeCompare(y.published_at))}
+              name={config.actorName ?? config.handle}
+              handle={config.displayHandle}
+              now={now}
+            />
+
             <section aria-label="Publish" className="surface p-4">
               <QuickNote name={config.actorName ?? config.handle} />
             </section>
 
-            <nav className="no-scrollbar -mx-1 flex shrink-0 gap-3 overflow-x-auto px-1 py-1" aria-label="Stories">
-              <Link href="/compose" className="flex w-[68px] shrink-0 flex-col items-center gap-1.5" aria-label="New story">
-                <span className="flex size-[64px] items-center justify-center rounded-full border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary hover:text-primary">
-                  <Plus className="size-6" strokeWidth={2} />
-                </span>
-                <span className="w-full truncate text-center text-[11px] text-muted-foreground">New story</span>
-              </Link>
-              {stories.map((s) => {
-                const poster = s.media.find((m) => m.media_type !== "video");
-                const hasVideo = s.media.some((m) => m.media_type === "video");
-                return (
-                  <Link key={s.id} href={`/posts/${s.id}`} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
-                    <span className="story-ring block">
-                      {poster ? (
-                        <span className="block size-[59px] overflow-hidden rounded-full bg-muted">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={poster.path} alt="" className="h-full w-full object-cover" />
-                        </span>
-                      ) : (
-                        <span className="flex size-[59px] items-center justify-center rounded-full bg-muted text-muted-foreground">
-                          {hasVideo ? <Play className="ml-0.5 size-5 fill-current" /> : "···"}
-                        </span>
-                      )}
-                    </span>
-                    <span className="w-full truncate text-center text-[11px] text-foreground/80">{s.body || "Story"}</span>
-                  </Link>
-                );
-              })}
-            </nav>
 
             <FilterTabs items={formatTabs(active)} />
 

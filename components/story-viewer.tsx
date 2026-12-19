@@ -1,0 +1,243 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Maximize2, Pause, Play, X } from "lucide-react";
+import { ActorAvatar } from "@/components/actor-avatar";
+import { relative } from "@/lib/relative";
+
+export type StoryItem = {
+  id: string;
+  body: string;
+  published_at: string;
+  expires_at: string | null;
+  media: { path: string; media_type: string; alt_text: string | null }[];
+};
+
+const IMAGE_MS = 5000;
+/** text-only stories stay up long enough to read */
+const textMs = (body: string) => Math.min(12_000, Math.max(IMAGE_MS, body.length * 45));
+
+/**
+ * Full-screen story player: all live stories in order, with segmented
+ * progress. Images/text advance on a timer, videos when they end. Tap the
+ * left third for back and the rest for next. Hold to pause, ←/→ and Space
+ * work too, Esc closes. It closes itself after the last story.
+ */
+export function StoryViewer({
+  stories,
+  startAt,
+  name,
+  handle,
+  now,
+  onSeen,
+  onClose,
+}: {
+  stories: StoryItem[];
+  startAt: number;
+  name: string;
+  handle: string;
+  now: number;
+  onSeen: (story: StoryItem) => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [index, setIndex] = useState(startAt);
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const holdStart = useRef(0);
+  const story = stories[index];
+  const clip = story?.media.find((m) => m.media_type === "video");
+  const still = story?.media.find((m) => m.media_type !== "video");
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  const next = useCallback(() => {
+    setProgress(0);
+    if (index + 1 < stories.length) setIndex(index + 1);
+    else onClose();
+  }, [index, stories.length, onClose]);
+  const prev = useCallback(() => {
+    setProgress(0);
+    setIndex((i) => Math.max(0, i - 1));
+  }, []);
+
+  // mark each story seen as it is shown
+  useEffect(() => {
+    if (story) onSeen(story);
+  }, [story, onSeen]);
+
+  // timer for images / text (videos report their own progress)
+  useEffect(() => {
+    if (!story || clip || paused) return;
+    const duration = still ? IMAGE_MS : textMs(story.body);
+    let start = performance.now() - progress * duration;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = (t - start) / duration;
+      if (p >= 1) return next();
+      setProgress(p);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      start = 0;
+    };
+    // progress is read once to resume after a pause
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [story, clip, still, paused, next]);
+
+  // video: play/pause with the viewer, sound on (opened by a click, so allowed)
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (paused) v.pause();
+    else v.play().catch(() => {
+      v.muted = true; // autoplay policy fallback
+      v.play().catch(() => {});
+    });
+  }, [paused, index]);
+
+  // preload the next still
+  useEffect(() => {
+    const n = stories[index + 1]?.media.find((m) => m.media_type !== "video");
+    if (n) new Image().src = n.path;
+  }, [index, stories]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") next();
+      else if (e.key === "ArrowLeft") prev();
+      else if (e.key === " ") {
+        e.preventDefault();
+        setPaused((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [next, prev]);
+
+  if (!story) return null;
+  const left = story.expires_at ? Math.max(0, new Date(story.expires_at).getTime() - now) : null;
+  const leftLabel = left === null ? null : left >= 3_600_000 ? `${Math.floor(left / 3_600_000)}h left` : `${Math.max(1, Math.round(left / 60_000))}m left`;
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="Stories"
+      onClose={onClose}
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white backdrop:bg-black"
+    >
+      <div className="relative mx-auto flex h-full w-full max-w-[min(100vw,calc(100dvh*9/16))] flex-col">
+        {/* progress segments */}
+        <div className="absolute inset-x-0 top-0 z-20 flex gap-1 px-3 pt-3">
+          {stories.map((s, i) => (
+            <span key={s.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
+              <span
+                className="block h-full rounded-full bg-white"
+                style={{ width: `${i < index ? 100 : i === index ? Math.min(100, progress * 100) : 0}%` }}
+              />
+            </span>
+          ))}
+        </div>
+
+        {/* header */}
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center gap-2.5 bg-gradient-to-b from-black/60 to-transparent px-3 pt-7 pb-6">
+          <ActorAvatar name={name} handle={handle} size={32} />
+          <span className="text-[14px] font-semibold">{name}</span>
+          <span className="text-[13px] text-white/70">{relative(story.published_at, now)}</span>
+          {leftLabel && <span className="text-[12px] text-white/60">· {leftLabel}</span>}
+          <span className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={paused ? "Play" : "Pause"}
+              onClick={() => setPaused((p) => !p)}
+              className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
+            >
+              {paused ? <Play className="size-4 fill-current" /> : <Pause className="size-4 fill-current" />}
+            </button>
+            <Link
+              href={`/posts/${story.id}`}
+              aria-label="Open story page"
+              title="Open story page"
+              className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
+            >
+              <Maximize2 className="size-4" />
+            </Link>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
+            >
+              <X className="size-5" />
+            </button>
+          </span>
+        </div>
+
+        {/* the story */}
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+          {clip ? (
+            <video
+              key={story.id}
+              ref={video}
+              src={clip.path}
+              poster={still?.path}
+              playsInline
+              autoPlay
+              className="h-full w-full object-contain"
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                if (v.duration) setProgress(v.currentTime / v.duration);
+              }}
+              onEnded={next}
+            />
+          ) : still ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img key={story.id} src={still.path} alt={still.alt_text ?? ""} className="h-full w-full object-contain" />
+          ) : (
+            <div className="story-text-bg flex h-full w-full items-center justify-center p-8">
+              <p className="whitespace-pre-line text-center text-2xl font-semibold leading-snug">{story.body}</p>
+            </div>
+          )}
+
+          {/* tap zones: back (left third) / next; hold anywhere to pause */}
+          <div
+            className="absolute inset-0 z-10 flex"
+            onPointerDown={() => {
+              holdStart.current = performance.now();
+              setPaused(true);
+            }}
+            onPointerLeave={() => holdStart.current && setPaused(false)}
+          >
+            {[prev, next].map((go, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={i === 0 ? "Previous story" : "Next story"}
+                className={i === 0 ? "h-full w-1/3 cursor-w-resize" : "h-full flex-1 cursor-e-resize"}
+                onPointerUp={() => {
+                  const held = performance.now() - holdStart.current;
+                  holdStart.current = 0;
+                  setPaused(false);
+                  if (held < 250) go();
+                }}
+              />
+            ))}
+          </div>
+        </div>
+
+        {(clip || still) && story.body && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 to-transparent px-5 pt-10 pb-6 text-center text-[15px] leading-snug">
+            {story.body}
+          </p>
+        )}
+      </div>
+    </dialog>
+  );
+}
