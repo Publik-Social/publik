@@ -217,14 +217,15 @@ button, a, [role="button"], input, textarea, select {
   border-radius: calc(var(--radius) * 1.4);
 }
 
-/* story ring: gradient border around an avatar-shaped child */
+/* story ring: the one gradient, an arch around the arch avatar */
 .story-ring {
   background: var(--story-ring);
-  padding: 2.5px;
-  border-radius: 9999px;
+  padding: 2px;
+  border-radius: var(--av-ring-r);
 }
 .story-ring > * {
   border: 2.5px solid var(--background);
+  border-radius: var(--av-r);
 }
 
 /* thin, quiet scrollbars inside the split panes */
@@ -270,11 +271,12 @@ button, a, [role="button"], input, textarea, select {
 /* stories all watched: the ring stays as a quiet hint */
 .story-ring-seen {
   background: var(--border);
-  padding: 2.5px;
-  border-radius: 9999px;
+  padding: 2px;
+  border-radius: var(--av-ring-r);
 }
 .story-ring-seen > * {
   border: 2.5px solid var(--background);
+  border-radius: var(--av-r);
 }
 /* backdrop for text-only stories */
 .story-text-bg {

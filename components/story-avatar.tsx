@@ -66,9 +66,9 @@ export function StoryAvatar({
             type="button"
             onClick={() => setOpen(firstUnseen === -1 ? 0 : firstUnseen)}
             aria-label={`Watch your ${count === 1 ? "story" : `${count} stories`}${unseen ? " (new)" : ""}`}
-            className={`block rounded-full transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}
+            className={`block transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}
           >
-            <span className="block rounded-full">{avatar}</span>
+            <span className="block">{avatar}</span>
           </button>
         ) : (
           avatar

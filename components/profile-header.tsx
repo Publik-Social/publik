@@ -50,7 +50,7 @@ export function ProfileHeader(p: ProfileHeaderProps) {
       </div>
       <div className="px-4 pb-4">
         <div className="-mt-10 flex items-end justify-between gap-3">
-          <span className="rounded-full bg-background p-1">
+          <span className="bg-background p-1" style={{ borderRadius: "var(--av-ring-r)" }}>
             <ActorAvatar src={p.avatar} name={p.name} handle={p.handle} size={84} />
           </span>
           {p.action}

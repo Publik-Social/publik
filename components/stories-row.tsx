@@ -74,8 +74,8 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
             className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
             aria-label={`${g.name}: ${g.stories.length === 1 ? "1 story" : `${g.stories.length} stories`}${unseen ? " (new)" : ""}`}
           >
-            <span className={`block rounded-full transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}>
-              <span className="block rounded-full">
+            <span className={`block transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}>
+              <span className="block">
                 <ActorAvatar src={g.avatar} name={g.name} handle={g.handle} size={55} />
               </span>
             </span>
