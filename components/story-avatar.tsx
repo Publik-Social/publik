@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { StoryViewer, type StoryItem } from "@/components/story-viewer";
 
@@ -39,7 +39,7 @@ export function StoryAvatar({
   now: number;
   /** the counts between the rules (readers = her followers) */
   stats?: { posts: number; readers: number; following: number };
-  /** the public view: no story badge or Edit page; a Follow button that jumps to the follow box */
+  /** the public view: no story badge or settings cog; a Follow button that jumps to the follow box */
   visitor?: boolean;
 }) {
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function StoryAvatar({
 
   return (
     <div>
-      {/* the mock's .prof: avatar | kicker, name, address, bio; Edit page pinned top right */}
+      {/* the mock's .prof: avatar | kicker, name, address, bio; settings cog pinned top right */}
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 pt-1.5 pb-6 sm:gap-x-[26px] sm:pt-1">
         <div className="relative row-span-1 sm:row-span-2">
           {live ? (
@@ -114,11 +114,16 @@ export function StoryAvatar({
           >
             {name}
           </Link>
-          <p className="mt-2.5 flex items-baseline gap-3 text-[13.5px] font-medium text-foreground">
+          <p className="mt-2.5 flex items-center gap-2 text-[13.5px] font-medium text-foreground">
             {domain}
             {!visitor && (
-              <Link href="/settings" className="text-[13px] text-muted-foreground underline decoration-1 underline-offset-[3px] hover:text-foreground sm:hidden">
-                Edit page
+              <Link
+                href="/settings"
+                aria-label="Settings"
+                title="Settings"
+                className="-my-1.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:hidden"
+              >
+                <Settings className="size-[17px]" strokeWidth={1.5} />
               </Link>
             )}
           </p>
@@ -138,9 +143,11 @@ export function StoryAvatar({
         ) : (
           <Link
             href="/settings"
-            className="absolute top-0 right-0 flex h-[38px] items-center rounded-lg border border-foreground px-4 text-[14px] font-medium transition-colors hover:bg-muted max-sm:hidden"
+            aria-label="Settings"
+            title="Settings"
+            className="absolute top-0 right-0 flex size-[38px] items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground max-sm:hidden"
           >
-            Edit page
+            <Settings className="size-[19px]" strokeWidth={1.4} />
           </Link>
         )}
       </div>

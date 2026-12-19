@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { Archive, formatTabs } from "@/components/archive";
 import { FilterTabs } from "@/components/filter-tabs";
@@ -50,9 +50,11 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
             action={
               <Link
                 href="/settings"
-                className="h-[38px] rounded-lg border border-foreground bg-background px-4 text-[14px] leading-[36px] font-medium transition-colors hover:bg-muted"
+                aria-label="Settings"
+                title="Settings"
+                className="flex size-[38px] items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
               >
-                Edit page
+                <Settings className="size-[19px]" strokeWidth={1.4} />
               </Link>
             }
           />
