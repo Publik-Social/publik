@@ -119,6 +119,15 @@
   --sidebar-ring: oklch(0.98 0 0);
 }
 
+/* iOS tap reliability: no gestures swallowing taps, no 300ms delay */
+button, a, [role="button"], input, textarea, select {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
