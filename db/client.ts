@@ -63,8 +63,7 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
--- dev-only: recreated, no follower state worth migrating in the spike
-DROP TABLE IF EXISTS followers;
+-- her followers (written when a Follow arrives). Never dropped: this IS her audience.
 CREATE TABLE IF NOT EXISTS followers (
   follower_uri    TEXT PRIMARY KEY,
   inbox_uri       TEXT NOT NULL,
