@@ -94,21 +94,19 @@ export default async function Archive({
             </section>
 
             {stories.length > 0 && (
-              <nav className="flex gap-4 overflow-x-auto py-1" aria-label="Stories">
+              <nav className="flex shrink-0 gap-4 overflow-x-auto py-1" aria-label="Stories">
                 {stories.map((s) => {
                   const poster = s.media.find((m) => m.media_type !== "video");
                   const hasVideo = s.media.some((m) => m.media_type === "video");
                   return (
-                    <Link key={s.id} href={`/posts/${s.id}`} className="flex w-16 flex-col items-center gap-1">
+                    <Link key={s.id} href={`/posts/${s.id}`} className="flex w-16 shrink-0 flex-col items-center gap-1">
                       {poster ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={poster.path}
-                          alt=""
-                          className="size-14 rounded-full border-2 border-foreground/70 object-cover"
-                        />
+                        <span className="block size-14 overflow-hidden rounded-[9999px] border-2 border-foreground/70">
+                          <img src={poster.path} alt="" className="h-full w-full object-cover" />
+                        </span>
                       ) : (
-                        <span className="flex size-14 items-center justify-center rounded-full border-2 border-foreground/70 text-xs text-muted-foreground">
+                        <span className="flex size-14 items-center justify-center rounded-[9999px] border-2 border-foreground/70 text-xs text-muted-foreground">
                           {hasVideo ? "▶" : "···"}
                         </span>
                       )}
