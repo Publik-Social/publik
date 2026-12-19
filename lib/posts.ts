@@ -25,6 +25,8 @@ export type Post = {
   expires_at: string | null;
   created_at: string;
   delivery_state: string;
+  /** set when she edited the text after publishing */
+  edited_at: string | null;
   media: MediaRow[];
 };
 
@@ -76,6 +78,7 @@ function withMedia(row: Record<string, unknown>): Post {
     expires_at: (row.expires_at as string | null) ?? null,
     created_at: String(row.created_at ?? ""),
     delivery_state: String(row.delivery_state ?? "ok"),
+    edited_at: (row.edited_at as string | null) ?? null,
     media: media.map((m) => ({
       id: String(m.id),
       position: Number(m.position),
@@ -148,6 +151,17 @@ export function listPostsPaged(kind?: string, limit = FEED_LIMIT): { posts: Post
 }
 
 /** Remove a post and its media rows + files (issue #7: undo). */
+/**
+ * Replace a post's text (body, and title for articles). Media, kind, URL
+ * and publish time never change. Returns false for unknown posts.
+ */
+export function updatePostText(id: string, text: { body: string; title?: string | null }, now = new Date()): boolean {
+  const result = db
+    .prepare("UPDATE posts SET body = ?, title = COALESCE(?, title), edited_at = ? WHERE id = ?")
+    .run(text.body, text.title ?? null, now.toISOString(), id);
+  return Number(result.changes) > 0;
+}
+
 export function deletePostRows(id: string): void {
   const media = db.prepare("SELECT id, path FROM media WHERE post_id = ?").all(id) as { id: string; path: string }[];
   for (const m of media) {

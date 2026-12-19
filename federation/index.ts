@@ -177,6 +177,8 @@ export async function buildPostObject(
     to: PUBLIC_COLLECTION,
     cc: context.getFollowersUri(config.handle),
     published: safeInstant(post.published_at),
+    // servers show "edited" and replace their copy when this moves forward
+    updated: safeInstant(post.edited_at),
   };
   const content = post.body ? `<p>${escapeHtmlText(post.body)}</p>` : undefined;
 

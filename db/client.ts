@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS posts (
   expires_at    TEXT,
   federated_at  TEXT,
   delivery_state TEXT NOT NULL DEFAULT 'ok',
+  edited_at     TEXT,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -126,6 +127,9 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
 }
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "direct")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN direct INTEGER NOT NULL DEFAULT 0");
+}
+if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "edited_at")) {
+  db.exec("ALTER TABLE posts ADD COLUMN edited_at TEXT");
 }
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");

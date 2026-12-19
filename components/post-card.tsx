@@ -32,6 +32,14 @@ export function PostCard({
           <span className="text-[13px] text-muted-foreground">
             {relative(post.published_at ?? post.created_at, now)}
           </span>
+          {post.edited_at && (
+            <span
+              className="text-[12px] text-muted-foreground"
+              title={`Edited ${new Date(post.edited_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`}
+            >
+              · edited
+            </span>
+          )}
           {post.kind === "story" && post.expires_at && (
             <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
               <Clock className="size-3" />

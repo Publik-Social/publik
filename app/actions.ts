@@ -8,6 +8,7 @@ import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
 import { likePost, unlikePost } from "@/lib/likes";
 import { boostPost, unboostPost } from "@/lib/boosts";
+import { editPost, updateActivityFor } from "@/lib/edit";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
@@ -81,6 +82,16 @@ async function deliver(postId: string) {
       }),
       { preferSharedInbox: true },
     );
+    // an edited post: servers that already hold it ignore the repeat Create
+    // and take the text from the Update; new ones get both and end current
+    if (post.edited_at) {
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        "followers",
+        updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle)),
+        { preferSharedInbox: true },
+      );
+    }
     state = "ok";
   } catch (error) {
     console.error("outbox delivery failed:", error);
@@ -183,4 +194,15 @@ export async function toggleBoostAction(objectUri: string, boost: boolean): Prom
   if (!/^https?:\/\//.test(objectUri)) return { boosted: !boost, ok: false };
   const result = boost ? await boostPost(objectUri) : await unboostPost(objectUri);
   return result.ok ? { boosted: result.boosted, ok: true } : { boosted: !boost, ok: false };
+}
+
+export async function editPostAction(
+  id: string,
+  body: string,
+  title?: string,
+): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
+  await gate();
+  const result = await editPost(id, { body, title });
+  if (result.ok) revalidatePath("/");
+  return result;
 }

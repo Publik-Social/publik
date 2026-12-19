@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Heart, MessageCircle, Repeat2, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Heart, MessageCircle, Pencil, Repeat2, RotateCw, Trash2 } from "lucide-react";
 import { deletePostAction, retryDeliveryAction } from "@/app/actions";
-import { PostMoreMenu } from "@/components/post-more-menu";
+import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
+import { EditPostDialog } from "@/components/edit-post-dialog";
 import type { Post } from "@/lib/posts";
 import type { Reactions } from "@/lib/reactions";
 
@@ -14,6 +15,13 @@ import type { Reactions } from "@/lib/reactions";
  */
 export function PostAdmin({ post, url, reactions }: { post: Post; url: string; reactions: Reactions }) {
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // stories are ephemeral and never federated; drafts aren't out yet
+  const editable = post.kind !== "story" && post.published_at != null;
+  const menu: MenuItem[] = [
+    ...(editable ? [{ label: "Edit", icon: Pencil, onSelect: () => setEditing(true) }] : []),
+    { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
+  ];
   const stats = [
     { n: reactions.likes, icon: Heart, label: (n: number) => `${n} ${n === 1 ? "like" : "likes"}` },
     { n: reactions.boosts, icon: Repeat2, label: (n: number) => `${n} ${n === 1 ? "boost" : "boosts"}` },
@@ -76,10 +84,11 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
           <PostMoreMenu
             url={url}
             openOriginal={false}
-            items={[{ label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) }]}
+            items={menu}
           />
         </div>
       )}
+      {editable && <EditPostDialog post={post} open={editing} onClose={() => setEditing(false)} />}
     </div>
   );
 }
