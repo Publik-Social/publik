@@ -29,7 +29,7 @@ export function FollowPanel({ people }: { people: Person[] }) {
       <FollowForm />
       {people.length === 0 && (
         <p className="px-1 text-[13px] text-muted-foreground">
-          Nobody yet — paste a fediverse handle above (or a profile URL). Their posts arrive here once they accept.
+          Nobody yet. Paste someone&rsquo;s address above, or a link to their profile; their posts arrive here once they accept.
         </p>
       )}
       {people.length > 3 && (

@@ -1,13 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 
-export const metadata: Metadata = {
-  title: "Publik",
-  description: `Calm home on its own domain — ${config.displayHandle}`,
-  // feed readers find the articles from any page
-  alternates: { types: { "application/rss+xml": `${config.origin.replace(/\/$/, "")}/feed.xml` } },
-};
+/** The site is the person (design round 3): her name is the title, her bio the description. */
+export function generateMetadata(): Metadata {
+  const profile = getProfile();
+  return {
+    title: { default: profile.name, template: `%s · ${profile.name}` },
+    description: profile.bio || config.displayHandle,
+    // feed readers find the essays from any page
+    alternates: { types: { "application/rss+xml": `${config.origin.replace(/\/$/, "")}/feed.xml` } },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

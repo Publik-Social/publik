@@ -53,7 +53,7 @@ export async function GET() {
   <channel>
     <title>${xml(profile.name)}</title>
     <link>${xml(`${origin}/`)}</link>
-    <description>${xml(profile.bio || `Articles by ${profile.name}`)}</description>
+    <description>${xml(profile.bio || `Essays by ${profile.name}`)}</description>
     <atom:link href="${xml(self)}" rel="self" type="application/rss+xml" />
     <language>en</language>
 ${articles[0]?.published_at ? `    <lastBuildDate>${new Date(articles[0].edited_at ?? articles[0].published_at).toUTCString()}</lastBuildDate>\n` : ""}${

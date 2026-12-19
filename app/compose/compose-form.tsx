@@ -241,7 +241,7 @@ export default function ComposeForm({
         >
           <PenLine className="size-5 shrink-0 text-highlight" />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Write an article here</span>
+            <span className="block text-sm font-semibold">Write an essay here</span>
             <span className="block text-xs text-muted-foreground">
               The editor: cover, headings, images, drafts that save themselves. It lives on your own page.
             </span>
@@ -252,7 +252,7 @@ export default function ComposeForm({
 
       {kind === "article" && (
         <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4">
-          <p className="text-xs font-medium text-muted-foreground">Or share an article published elsewhere</p>
+          <p className="text-xs font-medium text-muted-foreground">Or share an essay published elsewhere</p>
           <div className="grid gap-2">
             <Label htmlFor="title">Title</Label>
             <Input id="title" name="title" placeholder="Owning the handle" />
@@ -424,7 +424,7 @@ export default function ComposeForm({
             ? "local-only · gone in 24h"
             : followersOnly
               ? "followers only · your profile is private"
-              : "publishes + federates to followers"}
+              : "publishes to your page and your readers"}
         </span>
       </div>
     </form>

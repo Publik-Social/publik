@@ -13,7 +13,7 @@ export function ActivityStrip({ counts }: { counts: ActivityCounts }) {
       [counts.requests, "follow request", "follow requests"],
       [counts.reply, "reply", "replies"],
       [counts.mention, "mention", "mentions"],
-      [counts.boost, "boost", "boosts"],
+      [counts.boost, "repost", "reposts"],
       [counts.like, "like", "likes"],
     ] as const
   )

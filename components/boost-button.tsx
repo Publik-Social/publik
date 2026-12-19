@@ -27,15 +27,15 @@ export function BoostButton({
     <button
       type="button"
       aria-pressed={boosted}
-      aria-label={boosted ? "Undo boost" : "Boost"}
+      aria-label={boosted ? "Undo repost" : "Repost"}
       title={
         !allowed
-          ? "Only public posts can be boosted"
+          ? "Only public posts can be reposted"
           : failed
             ? "Couldn't reach the network — try again"
             : boosted
-              ? "Undo boost"
-              : "Boost to your followers"
+              ? "Undo repost"
+              : "Repost to your readers"
       }
       disabled={pending || !allowed}
       onClick={(e) => {

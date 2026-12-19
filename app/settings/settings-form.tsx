@@ -231,7 +231,7 @@ export default function SettingsForm({
             <span className="inline-flex items-center gap-1.5 text-foreground/80">
               <UserRound className="size-3.5" /> {previewSrc ? "Tap the photo to replace it." : "Tap to add a photo."}
             </span>
-            <p>Square is best — it’s shown in a circle everywhere.</p>
+            <p>Square is best. It’s shown as an arch, so keep the face near the top.</p>
             {avatar.state !== "initial" && (
               <button
                 type="button"
@@ -271,7 +271,7 @@ export default function SettingsForm({
             maxLength={NAME_LIMIT}
             onChange={(e) => setName(e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">Shown with every post and on your fediverse profile.</p>
+          <p className="text-xs text-muted-foreground">Shown with every post and at the top of your page.</p>
         </div>
       </div>
 
@@ -365,7 +365,7 @@ export default function SettingsForm({
           Save changes
         </Button>
         {justSaved ? (
-          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and on the fediverse.</span>
+          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and in your readers&rsquo; apps.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
             {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate

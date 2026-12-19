@@ -68,7 +68,7 @@ export default async function PersonPage({
             <p className="mt-1 break-all text-sm text-muted-foreground">
               {result.error === "unreachable"
                 ? "It may be down or slow right now. Try again in a moment."
-                : `Couldn't find ${decoded} on the fediverse.`}
+                : `Couldn't find anyone at ${decoded}.`}
             </p>
           </div>
         </div>

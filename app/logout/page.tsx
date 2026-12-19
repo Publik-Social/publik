@@ -15,7 +15,7 @@ export default function LogoutPage() {
         <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <LogOut className="size-5" />
         </span>
-        <p className="text-sm font-semibold">Log out of Publik on this device?</p>
+        <p className="text-sm font-semibold">Log out on this device?</p>
         <button
           type="submit"
           className="h-10 w-full rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"

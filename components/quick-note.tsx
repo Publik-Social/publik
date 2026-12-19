@@ -23,7 +23,7 @@ export function QuickNote({
   /** unfinished article drafts (shown on the article button) */
   drafts?: number;
 }) {
-  const articleTitle = drafts > 0 ? `Write an article · ${drafts} draft${drafts === 1 ? "" : "s"}` : "Write an article";
+  const articleTitle = drafts > 0 ? `Write an essay · ${drafts} draft${drafts === 1 ? "" : "s"}` : "Write an essay";
   const formRef = useRef<HTMLFormElement>(null);
   const [length, setLength] = useState(0);
   const [focused, setFocused] = useState(false);

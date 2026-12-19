@@ -5,7 +5,7 @@ export type Kind = "note" | "photo" | "article" | "video" | "story";
 export const KINDS: { kind: Kind; label: string }[] = [
   { kind: "note", label: "Notes" },
   { kind: "photo", label: "Photos" },
-  { kind: "article", label: "Articles" },
+  { kind: "article", label: "Essays" },
   { kind: "video", label: "Videos" },
   { kind: "story", label: "Stories" },
 ];

@@ -127,7 +127,7 @@ export function ArticleEditor({
     ],
     content: initial.html,
     editorProps: {
-      attributes: { class: "article-body tiptap", "aria-label": "Article text" },
+      attributes: { class: "article-body tiptap", "aria-label": "Essay text" },
       handlePaste: (_view, event) => insertImageFiles(event.clipboardData?.files),
       handleDrop: (_view, event, _slice, moved) => !moved && insertImageFiles((event as DragEvent).dataTransfer?.files),
     },
@@ -235,7 +235,7 @@ export function ArticleEditor({
     setStatus(
       r.delivered
         ? { kind: "saved", at: new Date() }
-        : { kind: "error", message: "Saved here, but the update didn't reach the fediverse. Try Update again." },
+        : { kind: "error", message: "Saved here, but the update didn't reach your readers' apps. Try Update again." },
     );
   }
 
@@ -307,7 +307,7 @@ export function ArticleEditor({
                     <Lock className="size-3" /> To your followers only
                   </>
                 ) : (
-                  "Public · sent to your followers"
+                  "Public · sent to your readers"
                 )}
               </span>
               <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>

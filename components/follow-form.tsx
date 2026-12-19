@@ -27,7 +27,7 @@ export function FollowForm() {
       <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} />
       <input
         name="handle"
-        placeholder="Follow @someone@server.social or a profile URL"
+        placeholder="Follow someone by their address, like @mira@mira.blog"
         aria-label="Handle or profile URL to follow"
         autoComplete="off"
         spellCheck={false}

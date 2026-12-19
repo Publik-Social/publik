@@ -18,7 +18,7 @@ import { relative, requestClock } from "@/lib/relative";
 const REASON: Record<ActivityReason, { verb: string; icon: typeof LikeMark; tint: string }> = {
   reply: { verb: "replied to your post", icon: ReplyMark, tint: "bg-highlight" },
   mention: { verb: "mentioned you", icon: MentionMark, tint: "bg-highlight" },
-  boost: { verb: "boosted your post", icon: RepostMark, tint: "bg-highlight" },
+  boost: { verb: "reposted your post", icon: RepostMark, tint: "bg-highlight" },
   like: { verb: "liked your post", icon: LikeMark, tint: "bg-highlight" },
 };
 
@@ -52,7 +52,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </Link>
             <div>
               <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Activity</h1>
-              <p className="text-xs text-muted-foreground">Replies, mentions, boosts and likes of your posts</p>
+              <p className="text-xs text-muted-foreground">Replies, mentions, reposts and likes of your posts</p>
             </div>
           </div>
 
@@ -85,7 +85,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               </span>
               <p className="text-sm font-medium">No activity yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                When someone replies to, mentions, boosts or likes your posts, it shows up here.
+                When someone replies to, mentions, reposts or likes your posts, it shows up here.
               </p>
             </div>
           ) : items.length === 0 ? null : (

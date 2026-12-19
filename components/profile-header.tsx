@@ -37,7 +37,7 @@ export function ProfileHeader(p: ProfileHeaderProps) {
   const stats = [
     p.posts != null && { n: p.posts, label: p.posts === 1 ? "post" : "posts" },
     p.following != null && { n: p.following, label: "following" },
-    p.followers != null && { n: p.followers, label: p.followers === 1 ? "follower" : "followers" },
+    p.followers != null && { n: p.followers, label: p.followers === 1 ? "reader" : "readers" },
   ].filter(Boolean) as { n: number; label: string }[];
 
   return (

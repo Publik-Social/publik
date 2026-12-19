@@ -29,7 +29,7 @@ export function PostAdmin({ post, url, reactions }: { post: Post; url: string; r
   ];
   const stats = [
     { n: reactions.likes, icon: LikeMark, label: (n: number) => `${n} ${n === 1 ? "like" : "likes"}` },
-    { n: reactions.boosts, icon: RepostMark, label: (n: number) => `${n} ${n === 1 ? "boost" : "boosts"}` },
+    { n: reactions.boosts, icon: RepostMark, label: (n: number) => `${n} ${n === 1 ? "repost" : "reposts"}` },
     { n: reactions.replies, icon: ReplyMark, label: (n: number) => `${n} ${n === 1 ? "reply" : "replies"}` },
   ].filter((s) => s.n > 0);
 

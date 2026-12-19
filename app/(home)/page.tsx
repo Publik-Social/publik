@@ -146,7 +146,7 @@ export default async function Home({
               <section className="flex flex-col gap-2" aria-label="Follow someone">
                 <h2 className="font-serif text-[22px] leading-tight tracking-[-0.015em]">Fill your feed</h2>
                 <p className="text-sm text-muted-foreground">
-                  Follow people by their fediverse handle — their posts arrive here once they accept.
+                  Follow people by their address. Their posts arrive here once they accept.
                 </p>
                 <FollowPanel people={people} />
               </section>

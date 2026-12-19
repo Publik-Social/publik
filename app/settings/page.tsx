@@ -48,7 +48,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             />
           </section>
           <p className="px-1 text-xs text-muted-foreground">
-            Your handle, {config.displayHandle}, is the address the fediverse knows — it follows the install, not
+            Your address, {config.displayHandle}, is how people follow you from other apps. It comes with the install, not
             this form.
           </p>
         </div>
