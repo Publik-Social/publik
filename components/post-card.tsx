@@ -3,6 +3,7 @@ import { Clock, ExternalLink, Play } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
+import { VideoThumb } from "@/components/video-thumb";
 import { relative } from "@/lib/relative";
 import { type Post } from "@/lib/posts";
 import { config } from "@/lib/config";
@@ -93,14 +94,12 @@ export function PostCard({
                 className="group relative mt-2.5 block aspect-video w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
                 aria-label="Open video"
               >
-                {poster && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={poster.path}
-                    alt={poster.alt_text ?? ""}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                )}
+                <VideoThumb
+                  src={videoRow.path}
+                  poster={poster?.path}
+                  alt={poster?.alt_text ?? videoRow.alt_text}
+                  className="transition-transform duration-300 group-hover:scale-[1.02]"
+                />
                 <span className="absolute inset-0 flex items-center justify-center">
                   <span className="flex size-14 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-transform group-hover:scale-105">
                     <Play className="ml-0.5 size-6 fill-current" />

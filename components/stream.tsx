@@ -6,6 +6,7 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
+import { VideoThumb } from "@/components/video-thumb";
 import { FilterTabs } from "@/components/filter-tabs";
 import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
@@ -102,17 +103,15 @@ function Row({
         {item.kind === "video" ? (
           <div
             className="group relative mt-2.5 aspect-video w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
-            onClick={() => media[0] && onOpenMedia(media, 0, item)}
+            onClick={() => media.length > 0 && onOpenMedia(media, Math.max(0, media.findIndex((m) => m.type === "video")), item)}
           >
-            {media[0] && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={media[0].url}
-                alt={media[0].alt ?? ""}
-                loading="lazy"
-                className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-              />
-            )}
+            {/* the clip and its preview arrive as separate attachments, in any order — never put the clip in an <img> */}
+            <VideoThumb
+              src={media.find((m) => m.type === "video")?.url ?? null}
+              poster={media.find((m) => m.type === "image")?.url}
+              alt={media.find((m) => m.type === "image")?.alt ?? media[0]?.alt}
+              className="transition-transform duration-300 group-hover:scale-[1.02]"
+            />
             <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
                 <Play className="ml-0.5 size-5 fill-current" />
