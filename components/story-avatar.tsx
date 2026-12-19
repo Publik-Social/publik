@@ -12,10 +12,10 @@ const SEEN_KEY = "publik:stories-seen-until";
  * Her page's masthead in the Profile pane (design round 3): the arch
  * avatar, her name in the display face, domain, bio in the reading
  * serif, and the counts between two hairlines. The aurora ring on the
- * avatar means "live stories". It goes grey once
- * they've all been watched and disappears when none are live. Tapping
- * plays them; the + badge starts a new one.
- * Seen state is per browser (localStorage), since she is the only viewer.
+ * avatar means "live stories": it stays in colour while any is live, even
+ * once watched (a grey ring read as "no story"), and disappears when none
+ * are. Tapping plays from the first unwatched one; the + badge starts a
+ * new one. Seen state is per browser (localStorage).
  */
 export function StoryAvatar({
   stories,
@@ -81,7 +81,7 @@ export function StoryAvatar({
               type="button"
               onClick={watch}
               aria-label={`Watch your ${count === 1 ? "story" : `${count} stories`}${unseen ? " (new)" : ""}`}
-              className={`block transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}
+              className="story-ring block transition-transform active:scale-95"
               style={{ padding: 3 }}
             >
               <span className="block max-sm:hidden" style={{ borderWidth: 3 }}>
