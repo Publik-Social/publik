@@ -38,7 +38,6 @@ import {
   markFollowingAccepted,
   upsertInboxItem,
 } from "@/lib/social";
-import { stripHtml } from "@/lib/text";
 
 
 
@@ -332,7 +331,7 @@ federation
       objectUri: boosted?.id?.href ?? announce.objectId?.href ?? null,
       // a boost of her own post is an interaction with her -> inbox, not stream
       direct: false,
-      content: boosted instanceof Note ? stripHtml(boosted.content?.toString() ?? "") : null,
+      content: boosted instanceof Note ? (boosted.content?.toString() ?? null) : null, // recordInbox strips
       objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
     });
     revalidatePath("/inbox");

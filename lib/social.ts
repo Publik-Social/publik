@@ -1,5 +1,6 @@
 /** The reading model: inbox items, following, and the threaded stream. */
 import { db, newId } from "@/db/client";
+import { stripHtml } from "@/lib/text";
 
 export type InboxItem = {
   id: string;
@@ -124,7 +125,7 @@ export function upsertInboxItem(row: {
     row.objectUri ?? null,
     row.kind ?? null,
     row.summary ?? null,
-    (row.content ?? "").replace(/<[^>]*>/g, "").trim(),
+    stripHtml(row.content ?? ""),
     row.media && row.media.length > 0 ? JSON.stringify(row.media) : null,
     row.inReplyTo ?? null,
     row.isMention ? 1 : 0,
