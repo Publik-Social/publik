@@ -2,8 +2,8 @@ import Link from "next/link";
 
 /**
  * Format filters (All / Notes / Photos …) as quiet text tabs on a hairline;
- * the active one is underlined with a hand-drawn pencil mark in the accent
- * (design round 3, .pencil-tab in globals.css).
+ * the active one is in ink with a plain 2px ink line resting on the hairline
+ * (.tab-line in globals.css; it replaced the round-3 pencil stroke).
  */
 export function FilterTabs({
   items,
@@ -13,13 +13,13 @@ export function FilterTabs({
   label?: string;
 }) {
   return (
-    <nav aria-label={label} className="no-scrollbar flex gap-[26px] overflow-x-auto max-sm:gap-[18px] border-b px-1 pt-2 pb-[3px]">
+    <nav aria-label={label} className="no-scrollbar flex gap-[26px] overflow-x-auto max-sm:gap-[18px] border-b px-1 pt-2">
       {items.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
-          className={`pencil-tab relative shrink-0 pb-3 text-[13.5px] whitespace-nowrap transition-colors ${
+          className={`tab-line relative shrink-0 pb-3 text-[13.5px] whitespace-nowrap transition-colors ${
             item.active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
           }`}
         >
