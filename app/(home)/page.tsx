@@ -28,6 +28,7 @@ import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { listReposts } from "@/lib/reposts";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
 export default async function Home({
@@ -75,7 +76,6 @@ export default async function Home({
             avatarSrc={profile.avatarUrl}
             bio={profile.bio}
             tagline={profile.tagline}
-            fields={profile.fields}
             now={now}
             stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
           />
@@ -94,6 +94,7 @@ export default async function Home({
               <FilterTabs items={formatTabs(active, "/", visitorCounts)} />
               <section aria-label="Published posts" className="flex flex-col gap-3">
                 <Archive
+                  reposts={listReposts()}
                   since={firstPostAt({ visitor: true })}
                   domain={domainOf(config.displayHandle)}
                   total={visitorCounts[active] ?? posts.length}
@@ -216,7 +217,6 @@ export default async function Home({
               avatarSrc={profile.avatarUrl}
               bio={profile.bio}
               tagline={profile.tagline}
-            fields={profile.fields}
               now={now}
               stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
             />
@@ -230,6 +230,7 @@ export default async function Home({
 
             <section aria-label="Your archive" className="flex flex-col gap-3">
               <Archive
+                reposts={listReposts()}
                 since={firstPostAt()}
                 domain={domainOf(config.displayHandle)}
                 total={ownCounts[active] ?? posts.length}

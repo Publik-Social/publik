@@ -2,6 +2,10 @@ import { ArchiveItem } from "@/components/archive-item";
 import { PhotoGrid } from "@/components/photo-grid";
 import { VideoGrid } from "@/components/video-grid";
 import { type Post } from "@/lib/posts";
+import { RepostItem } from "@/components/repost-item";
+import type { Repost } from "@/lib/reposts";
+
+type Entry = { post: Post; repost?: undefined; at: string } | { repost: Repost; post?: undefined; at: string };
 
 /** The archive's own tab names (the stream's filters keep "All" and "Videos"). */
 const ARCHIVE_TABS: { kind: string; label: string }[] = [
@@ -39,6 +43,7 @@ export function Archive({
   since = null,
   domain,
   total,
+  reposts = [],
 }: {
   posts: Post[];
   active: string;
@@ -51,6 +56,8 @@ export function Archive({
   domain: string;
   /** all posts in this view, for "48 posts, all at loverus.se" */
   total?: number;
+  /** her reposts, woven into Everything by time */
+  reposts?: Repost[];
   avatarName?: string;
   avatarSrc?: string | null;
 }) {
@@ -65,10 +72,18 @@ export function Archive({
   if (active === "photo" || active === "video") {
     return active === "photo" ? <PhotoGrid posts={posts} /> : <VideoGrid posts={posts} />;
   }
-  const [first, ...rest] = posts;
-  const lead = first.full_article && first.slug ? first : null;
-  const others = lead ? rest : posts;
-  const pairs: Post[][] = [];
+  // Everything shows her reposts too, at the time she reposted. With more
+  // posts to come, only reposts as new as this page's oldest post fit in.
+  const oldest = posts[posts.length - 1];
+  const floor = hasMore ? (oldest.published_at ?? oldest.created_at) : "";
+  const entries: Entry[] = [
+    ...posts.map((p) => ({ post: p, at: p.published_at ?? p.created_at })),
+    ...(active === "all" ? reposts.filter((r) => r.at >= floor).map((r) => ({ repost: r, at: r.at })) : []),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const first = entries[0];
+  const lead = first.post?.full_article && first.post.slug ? first.post : null;
+  const others = lead ? entries.slice(1) : entries;
+  const pairs: Entry[][] = [];
   for (let i = 0; i < others.length; i += 2) pairs.push(others.slice(i, i + 2));
   const month = since ? new Date(since).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) : null;
   const count = total ?? posts.length;
@@ -78,16 +93,20 @@ export function Archive({
       {lead && <ArchiveItem post={lead} now={now} admin={admin} lead />}
       {pairs.map((pair) => (
         <div
-          key={pair[0].id}
+          key={pair[0].post?.id ?? pair[0].repost!.object_uri}
           className={`grid border-b ${pair.length === 2 ? "sm:grid-cols-[1.1fr_1fr]" : ""} max-sm:divide-y`}
         >
-          {pair.map((post, i) => (
+          {pair.map((entry, i) => (
             <div
-              key={post.id}
-              id={`post-${post.id}`}
+              key={entry.post?.id ?? entry.repost!.object_uri}
+              id={entry.post ? `post-${entry.post.id}` : undefined}
               className={`min-w-0 ${pair.length === 2 ? (i === 0 ? "sm:pr-6" : "sm:border-l sm:pl-6") : ""}`}
             >
-              <ArchiveItem post={post} now={now} admin={admin} />
+              {entry.post ? (
+                <ArchiveItem post={entry.post} now={now} admin={admin} />
+              ) : (
+                <RepostItem repost={entry.repost!} now={now} admin={admin} />
+              )}
             </div>
           ))}
         </div>

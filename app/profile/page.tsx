@@ -12,6 +12,7 @@ import { listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
 import { unreadCount } from "@/lib/social";
+import { listReposts } from "@/lib/reposts";
 import { unreadActivityCounts } from "@/lib/activity";
 
 /**
@@ -58,6 +59,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
           <FilterTabs items={formatTabs(active, "/profile", counts)} />
           <section aria-label="Published posts" className="flex flex-col gap-3">
             <Archive
+              reposts={listReposts()}
               since={firstPostAt()}
               domain={domainOf(config.displayHandle)}
               total={counts[active] ?? posts.length}
