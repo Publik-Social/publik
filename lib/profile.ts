@@ -10,7 +10,7 @@
  * fediverse look unchanged until she edits something.
  */
 import { db } from "@/db/client";
-import { getSetting, setSetting, PROFILE_AVATAR_KEY } from "@/lib/settings";
+import { getSetting, setSetting, PROFILE_AVATAR_KEY, PROFILE_HEADER_KEY } from "@/lib/settings";
 import { deleteMedia } from "@/lib/media";
 
 export const DEFAULT_NAME = "Anna Loverus";
@@ -18,6 +18,12 @@ export const DEFAULT_BIO = "Calm home on my own domain — notes, photos, essays
 
 export const NAME_MAX = 80;
 export const BIO_MAX = 500;
+export const FIELDS_MAX = 4;
+export const FIELD_NAME_MAX = 40;
+export const FIELD_VALUE_MAX = 200;
+
+/** A profile link / fact: "Website · loverus.se", "Pronouns · she/her". */
+export type ProfileField = { name: string; value: string };
 
 export type Profile = {
   /** display name; falls back to the pre-settings actor name */
@@ -28,7 +34,37 @@ export type Profile = {
   avatarUrl: string | null;
   /** the avatar's mime type when it is a media row (for Image in the actor JSON) */
   avatarMime: string | null;
+  /** wide header image, when set */
+  headerUrl: string | null;
+  headerMime: string | null;
+  /** up to 4 links / facts, shown on the profile and sent as PropertyValues */
+  fields: ProfileField[];
 };
+
+function mediaRow(id: string | undefined): { mime: string; path: string } | null {
+  if (!id) return null;
+  return (db.prepare("SELECT mime, path FROM media WHERE id = ?").get(id) as { mime: string; path: string } | undefined) ?? null;
+}
+
+/** Clean, bounded fields: trimmed, both parts required, at most 4. */
+export function cleanFields(raw: { name?: unknown; value?: unknown }[]): ProfileField[] {
+  return raw
+    .map((f) => ({
+      name: String(f.name ?? "").trim().slice(0, FIELD_NAME_MAX),
+      value: String(f.value ?? "").trim().slice(0, FIELD_VALUE_MAX),
+    }))
+    .filter((f) => f.name && f.value)
+    .slice(0, FIELDS_MAX);
+}
+
+function readFields(): ProfileField[] {
+  try {
+    const parsed = JSON.parse(getSetting("profile_fields") ?? "[]") as unknown;
+    return Array.isArray(parsed) ? cleanFields(parsed as { name?: unknown; value?: unknown }[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 const AVATAR_KEY = PROFILE_AVATAR_KEY;
 
@@ -47,7 +83,8 @@ export function getProfile(): Profile {
       avatarMime = row.mime;
     }
   }
-  return { name, bio, avatarUrl, avatarMime };
+  const header = mediaRow(getSetting(PROFILE_HEADER_KEY));
+  return { name, bio, avatarUrl, avatarMime, headerUrl: header?.path ?? null, headerMime: header?.mime ?? null, fields: readFields() };
 }
 
 /** The profile avatar's media id — the orphan sweep spares it (lib/media). */
@@ -62,7 +99,26 @@ export function avatarMediaId(): string | null {
  * A replaced uploaded avatar is deleted here — the key is cleared first,
  * since deleteMedia refuses to remove the live avatar row.
  */
-export function saveProfile(fields: { name?: string; bio?: string; mediaId?: string | null }): void {
+/** The profile header's media id (spared by the orphan sweep). */
+export function headerMediaId(): string | null {
+  return getSetting(PROFILE_HEADER_KEY) || null;
+}
+
+export function saveProfile(fields: {
+  name?: string;
+  bio?: string;
+  mediaId?: string | null;
+  headerId?: string | null;
+  links?: ProfileField[];
+}): void {
+  if (fields.links !== undefined) setSetting("profile_fields", JSON.stringify(cleanFields(fields.links)));
+  const prevHeader = headerMediaId();
+  if (fields.headerId !== undefined) setSetting(PROFILE_HEADER_KEY, fields.headerId ?? "");
+  if (prevHeader && fields.headerId !== undefined && fields.headerId !== prevHeader) {
+    try {
+      deleteMedia(prevHeader);
+    } catch {}
+  }
   const prevId = avatarMediaId();
   if (fields.name !== undefined) setSetting("profile_name", fields.name);
   if (fields.bio !== undefined) setSetting("profile_bio", fields.bio);

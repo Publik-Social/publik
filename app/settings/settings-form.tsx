@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, UserRound } from "lucide-react";
+import { Camera, ImageIcon, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,9 @@ const NAME_LIMIT = 80;
 /** Avatars are shown at ≤ 96 px — compress harder than photo posts. */
 const AVATAR_MAX_PX = 800;
 const AVATAR_MAX_MB = 20; // the server's upload cap
+/** Headers are wide (shown ~600 px across, 2x for retina). */
+const HEADER_MAX_PX = 1500;
+const FIELDS = 4;
 
 type AvatarEdit =
   | { state: "initial" } // keep the saved avatar
@@ -30,13 +33,20 @@ export default function SettingsForm({
   initialName,
   initialBio,
   initialAvatarUrl,
+  initialHeaderUrl = null,
+  initialFields = [],
   handle,
   justSaved,
   avatarError,
+  headerError,
 }: {
   initialName: string;
   initialBio: string;
   initialAvatarUrl: string | null;
+  initialHeaderUrl?: string | null;
+  initialFields?: { name: string; value: string }[];
+  /** the action rejected the staged header media */
+  headerError?: boolean;
   handle: string;
   /** the action redirected back after a save */
   justSaved?: boolean;
@@ -49,6 +59,46 @@ export default function SettingsForm({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const headerFileRef = useRef<HTMLInputElement>(null);
+  const [header, setHeader] = useState<AvatarEdit>({ state: "initial" });
+  const [headerUploading, setHeaderUploading] = useState(false);
+  const [headerUploadError, setHeaderUploadError] = useState<string | null>(null);
+  const blankFields = () =>
+    Array.from({ length: FIELDS }, (_, i) => ({ name: initialFields[i]?.name ?? "", value: initialFields[i]?.value ?? "" }));
+  const [fields, setFields] = useState(blankFields);
+  const fieldsChanged = JSON.stringify(fields) !== JSON.stringify(blankFields());
+  const headerSrc: string | null =
+    header.state === "staged" ? header.url : header.state === "initial" ? initialHeaderUrl : null;
+
+  const pickHeader = async (file: File | undefined | null) => {
+    setHeaderUploadError(null);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setHeaderUploadError("Headers are images.");
+    if (file.size > AVATAR_MAX_MB * 1024 * 1024) {
+      return setHeaderUploadError(`That image is ${Math.round(file.size / 1024 / 1024)} MB — the cap is ${AVATAR_MAX_MB} MB.`);
+    }
+    setHeaderUploading(true);
+    try {
+      const blob = await compressAvatar(file, HEADER_MAX_PX);
+      const form = new FormData();
+      form.append("file", new File([blob], "header.jpg", { type: blob.type || "image/jpeg" }));
+      const res = await fetch("/api/media", { method: "POST", body: form });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "upload failed");
+      const { id } = (await res.json()) as { id: string };
+      if (header.state === "staged") await fetch(`/api/media/${header.id}`, { method: "DELETE" }).catch(() => {});
+      setHeader({ state: "staged", id, url: `/api/media/${id}` });
+    } catch (e) {
+      setHeaderUploadError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setHeaderUploading(false);
+    }
+  };
+
+  const clearHeader = async () => {
+    setHeaderUploadError(null);
+    if (header.state === "staged") await fetch(`/api/media/${header.id}`, { method: "DELETE" }).catch(() => {});
+    setHeader({ state: "removed" });
+  };
 
   const previewSrc: string | null =
     avatar.state === "staged" ? avatar.url : avatar.state === "initial" ? initialAvatarUrl : null;
@@ -94,6 +144,58 @@ export default function SettingsForm({
     <form action={updateProfileAction} className="flex flex-col gap-6">
       <input type="hidden" name="avatar_id" value={avatar.state === "staged" ? avatar.id : ""} />
       <input type="hidden" name="avatar_remove" value={avatar.state === "removed" ? "1" : ""} />
+      <input type="hidden" name="header_id" value={header.state === "staged" ? header.id : ""} />
+      <input type="hidden" name="header_remove" value={header.state === "removed" ? "1" : ""} />
+
+      <div className="grid gap-3">
+        <Label>Header image</Label>
+        <button
+          type="button"
+          onClick={() => headerFileRef.current?.click()}
+          disabled={headerUploading}
+          aria-label={headerSrc ? "Change header image" : "Upload a header image"}
+          className="group relative aspect-[3/1] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-primary/30 via-primary/10 to-accent ring-1 ring-border"
+        >
+          {headerSrc && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={headerSrc} alt="" className="h-full w-full object-cover" />
+          )}
+          <span className="absolute inset-0 flex items-center justify-center gap-2 bg-black/0 text-sm font-medium text-white transition-colors group-hover:bg-black/40">
+            <span className={`flex items-center gap-2 rounded-full bg-black/45 px-3 py-1.5 ${headerSrc ? "opacity-0 group-hover:opacity-100" : ""}`}>
+              <ImageIcon className="size-4" /> {headerSrc ? "Replace" : "Add a header"}
+            </span>
+          </span>
+        </button>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span>Wide images work best (3:1). Shown at the top of your profile.</span>
+          {header.state !== "initial" || initialHeaderUrl ? (
+            header.state !== "removed" && (
+              <button
+                type="button"
+                onClick={() => void clearHeader()}
+                className="font-medium underline underline-offset-2 hover:text-foreground"
+              >
+                Remove header
+              </button>
+            )
+          ) : null}
+          {headerUploading && <span aria-live="polite">compressing & uploading…</span>}
+          {headerUploadError && <span className="font-medium text-destructive">{headerUploadError}</span>}
+          {headerError && !headerUploadError && (
+            <span className="font-medium text-destructive">That header upload didn’t stick — try picking it again.</span>
+          )}
+        </div>
+        <input
+          ref={headerFileRef}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => {
+            void pickHeader(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
 
       <div className="grid gap-3">
         <Label>Avatar</Label>
@@ -177,15 +279,49 @@ export default function SettingsForm({
         </div>
       </div>
 
+      <div className="border-t pt-5">
+        <div className="grid gap-2">
+          <Label>Links</Label>
+          <p className="text-xs text-muted-foreground">
+            Up to four, like Website · loverus.se or Pronouns · she/her. Addresses become links. A site that links back
+            to your profile with <code className="rounded bg-muted px-1">rel=&quot;me&quot;</code> shows as verified on Mastodon.
+          </p>
+          <div className="grid gap-2">
+            {fields.map((f, i) => (
+              <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                <Input
+                  name={`field_name_${i}`}
+                  placeholder={["Website", "Pronouns", "Bluesky", "Location"][i]}
+                  value={f.name}
+                  maxLength={40}
+                  aria-label={`Link ${i + 1} label`}
+                  onChange={(e) => setFields((all) => all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                />
+                <Input
+                  name={`field_value_${i}`}
+                  placeholder={["loverus.se", "she/her", "bsky.app/profile/…", "Stockholm"][i]}
+                  value={f.value}
+                  maxLength={200}
+                  aria-label={`Link ${i + 1} value`}
+                  onChange={(e) => setFields((all) => all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <div className="flex items-center gap-3 border-t pt-5">
-        <Button type="submit" className="h-10 px-6 font-semibold" disabled={uploading}>
+        <Button type="submit" className="h-10 px-6 font-semibold" disabled={uploading || headerUploading}>
           Save changes
         </Button>
         {justSaved ? (
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and on the fediverse.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || bio !== initialBio || avatar.state !== "initial" ? "Unsaved edits" : " "}
+            {name !== initialName || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged
+              ? "Unsaved edits"
+              : " "}
           </span>
         )}
       </div>
@@ -194,10 +330,10 @@ export default function SettingsForm({
 }
 
 /** Avatars only: rotate-aware, capped at 800px, JPEG q≈0.85 (see compose-form's 1600px variant). */
-async function compressAvatar(file: File): Promise<Blob> {
+async function compressAvatar(file: File, maxPx = AVATAR_MAX_PX): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, AVATAR_MAX_PX / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxPx / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);

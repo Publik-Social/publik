@@ -20,6 +20,7 @@ export function StoryAvatar({
   name,
   handle,
   avatarSrc,
+  bio = "",
   now,
 }: {
   /** live stories, oldest first */
@@ -27,6 +28,8 @@ export function StoryAvatar({
   name: string;
   handle: string;
   avatarSrc?: string | null;
+  /** shown as a one-line preview; the full profile is one tap away */
+  bio?: string;
   now: number;
 }) {
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
@@ -79,19 +82,28 @@ export function StoryAvatar({
           <Plus className="size-3.5" strokeWidth={3} />
         </Link>
       </div>
-      <div className="min-w-0">
-        <p className="truncate text-[17px] font-bold leading-tight tracking-tight">{name}</p>
+      <div className="min-w-0 flex-1">
+        <Link href="/profile" className="block truncate text-[17px] font-bold leading-tight tracking-tight hover:underline">
+          {name}
+        </Link>
         <p className="truncate text-[13px] text-muted-foreground">{handle}</p>
+        {bio && <p className="mt-0.5 truncate text-[13px] text-foreground/80">{bio.split("\n")[0]}</p>}
         <p className="mt-0.5 text-[12px] text-muted-foreground">
           {live ? (
             <button type="button" onClick={() => setOpen(firstUnseen === -1 ? 0 : firstUnseen)} className="hover:text-foreground">
-              {count === 1 ? "1 story" : `${count} stories`} live · only you can see {count === 1 ? "it" : "them"}
+              {count === 1 ? "1 story" : `${count} stories`} live · for your followers
             </button>
           ) : (
             "No story right now"
           )}
         </p>
       </div>
+      <Link
+        href="/settings"
+        className="shrink-0 self-start rounded-full bg-card px-3.5 py-1.5 text-[13px] font-semibold ring-1 ring-border transition-colors hover:bg-muted"
+      >
+        Edit profile
+      </Link>
       {open !== null && (
         <StoryViewer
           stories={stories}

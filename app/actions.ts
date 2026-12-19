@@ -13,7 +13,7 @@ import { prepareReply } from "@/lib/reply";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
-import { NAME_MAX, BIO_MAX, saveProfile, avatarMediaId } from "@/lib/profile";
+import { NAME_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience } from "@/federation";
@@ -62,7 +62,26 @@ export async function updateProfileAction(formData: FormData) {
     }
     mediaId = avatarRaw;
   }
-  saveProfile({ name, bio, mediaId });
+  // header: same rules as the avatar (an unattached image upload)
+  const headerRaw = String(formData.get("header_id") ?? "").trim();
+  let headerId: string | null | undefined;
+  if (String(formData.get("header_remove") ?? "") === "1") {
+    headerId = null;
+  } else if (headerRaw && headerRaw !== headerMediaId()) {
+    const row = db
+      .prepare("SELECT mime, post_id FROM media WHERE id = ?")
+      .get(headerRaw) as { mime: string; post_id: string | null } | undefined;
+    if (!row || !row.mime.startsWith("image/") || row.post_id != null) {
+      redirect("/settings?error=header");
+    }
+    headerId = headerRaw;
+  }
+  // links / facts: field_name_N + field_value_N (cleaned + capped in lib/profile)
+  const links = Array.from({ length: FIELDS_MAX }, (_, i) => ({
+    name: String(formData.get(`field_name_${i}`) ?? ""),
+    value: String(formData.get(`field_value_${i}`) ?? ""),
+  }));
+  saveProfile({ name, bio, mediaId, headerId, links });
   revalidatePath("/");
   revalidatePath("/settings");
 

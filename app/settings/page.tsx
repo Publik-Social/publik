@@ -34,6 +34,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               initialName={profile.name}
               initialBio={profile.bio}
               initialAvatarUrl={profile.avatarUrl}
+              initialHeaderUrl={profile.headerUrl}
+              initialFields={profile.fields}
+              headerError={error === "header"}
               handle={config.displayHandle}
               justSaved={saved === "1"}
               avatarError={error === "avatar"}

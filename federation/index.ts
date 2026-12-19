@@ -22,6 +22,7 @@ import {
   Note,
   Object as APObject,
   Person,
+  PropertyValue,
   PUBLIC_COLLECTION,
   Undo,
   Update,
@@ -47,6 +48,7 @@ import {
 } from "@/lib/social";
 import { localPostIdOf } from "@/lib/activity";
 import { isFollower, liveStories } from "@/lib/stories";
+import { fieldValueHtml } from "@/lib/profile-links";
 import { countPosts } from "@/lib/posts";
 
 
@@ -83,6 +85,16 @@ federation
             }),
           }
         : {}),
+      // the wide header image, and her links/facts (Mastodon's profile fields)
+      ...(profile.headerUrl
+        ? {
+            image: new Image({
+              url: new URL(profile.headerUrl, context.url),
+              ...(profile.headerMime ? { mediaType: profile.headerMime } : {}),
+            }),
+          }
+        : {}),
+      attachments: profile.fields.map((f) => new PropertyValue({ name: f.name, value: fieldValueHtml(f.value) })),
       inbox: context.getInboxUri(identifier),
       outbox: context.getOutboxUri(identifier),
       followers: context.getFollowersUri(identifier),

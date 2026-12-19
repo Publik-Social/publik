@@ -3,6 +3,13 @@ import { db } from "@/db/client";
 
 /** The current profile avatar, as a media row id (lib/profile, lib/media). */
 export const PROFILE_AVATAR_KEY = "profile_avatar_media_id";
+/** The current profile header image, as a media row id. */
+export const PROFILE_HEADER_KEY = "profile_header_media_id";
+
+/** Media rows the profile uses: never swept, never deleted from under it. */
+export function profileMediaIds(): string[] {
+  return [getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY)].filter((v): v is string => Boolean(v));
+}
 
 export function getSetting(key: string): string | undefined {
   const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as

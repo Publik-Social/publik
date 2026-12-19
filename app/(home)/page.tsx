@@ -1,20 +1,19 @@
 import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
-import { PostCard } from "@/components/post-card";
 import { StoryAvatar } from "@/components/story-avatar";
-import { PhotoGrid } from "@/components/photo-grid";
-import { VideoGrid } from "@/components/video-grid";
 import { Stream } from "@/components/stream";
+import { Archive, formatTabs } from "@/components/archive";
+import { ProfileHeader } from "@/components/profile-header";
+import { myProfileHeader } from "@/lib/my-profile";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
 import { FilterTabs } from "@/components/filter-tabs";
-import { ActorAvatar } from "@/components/actor-avatar";
 import { Brand } from "@/components/app-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
-import { TAB_KINDS, listPosts, listPostsPaged, type Post } from "@/lib/posts";
+import { TAB_KINDS, listPosts, listPostsPaged } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
 import { feedVisit } from "@/lib/visit";
 import { likedUris } from "@/lib/likes";
@@ -28,66 +27,6 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
-
-function formatTabs(active: string) {
-  return [{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
-    href: k === "all" ? "/" : `/?kind=${k}`,
-    label,
-    active: active === k,
-  }));
-}
-
-/** The archive body shared by the public page and the signed-in "Profile" pane. */
-function Archive({
-  posts,
-  active,
-  now,
-  hasMore,
-  admin = false,
-  empty,
-  avatarName,
-  avatarSrc,
-}: {
-  posts: Post[];
-  active: string;
-  now: number;
-  hasMore: boolean;
-  admin?: boolean;
-  empty: string;
-  avatarName: string;
-  avatarSrc: string | null;
-}) {
-  if (posts.length === 0) {
-    return (
-      <div className="surface px-6 py-14 text-center">
-        <p className="text-sm font-medium">No posts yet</p>
-        <p className="mt-1 text-sm text-muted-foreground">{empty}</p>
-      </div>
-    );
-  }
-  return (
-    <>
-      {active === "photo" ? (
-        <PhotoGrid posts={posts} />
-      ) : active === "video" ? (
-        <VideoGrid posts={posts} />
-      ) : (
-        <div className="surface divide-y overflow-hidden">
-          {posts.map((post) => (
-            <div key={post.id} id={`post-${post.id}`} className="px-4">
-              <PostCard post={post} now={now} admin={admin} avatarName={avatarName} avatarSrc={avatarSrc} />
-            </div>
-          ))}
-        </div>
-      )}
-      {hasMore && (
-        <p className="py-2 text-center text-xs text-muted-foreground">
-          Older posts stay in the vault — pagination comes with the cutover.
-        </p>
-      )}
-    </>
-  );
-}
 
 export default async function Home({
   searchParams,
@@ -123,17 +62,7 @@ export default async function Home({
         </header>
 
         <div className="mx-auto flex max-w-[600px] flex-col gap-4 px-3 pt-4 sm:px-4">
-          <section className="surface overflow-hidden" aria-label="Profile">
-            <div className="brand-mark h-28 opacity-90 sm:h-36" />
-            <div className="px-4 pb-4">
-              <div className="relative -mt-10 mb-2 w-fit rounded-full bg-card ring-4 ring-card">
-                <ActorAvatar src={profile.avatarUrl} name={profile.name} handle={config.displayHandle} size={84} />
-              </div>
-              <h1 className="text-xl font-bold tracking-tight">{profile.name}</h1>
-              <p className="text-sm text-muted-foreground select-all">{config.displayHandle}</p>
-              {profile.bio && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{profile.bio}</p>}
-            </div>
-          </section>
+          <ProfileHeader {...myProfileHeader()} />
 
           <FollowCta handle={config.displayHandle} />
           <FilterTabs items={formatTabs(active)} />
@@ -245,6 +174,7 @@ export default async function Home({
               name={profile.name}
               handle={config.displayHandle}
               avatarSrc={profile.avatarUrl}
+              bio={profile.bio}
               now={now}
             />
 
