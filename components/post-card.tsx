@@ -146,7 +146,8 @@ export function postUrl(post: Pick<Post, "id" | "full_article" | "slug">): strin
 
 /** An article in a feed: cover, title, subtitle (or the opening lines), reading time. */
 function ArticleCard({ post, slug }: { post: Post; slug: string }) {
-  const teaser = post.subtitle ?? post.body.slice(0, 320);
+  // the subtitle, or else the opening paragraph (not captions run together)
+  const teaser = post.subtitle ?? post.body.split(/\n\s*\n/)[0].slice(0, 320);
   return (
     <Link
       href={`/a/${slug}`}
