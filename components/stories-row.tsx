@@ -80,7 +80,7 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
               </span>
             </span>
             <span className={`w-full truncate text-center text-[11.5px] ${unseen ? "text-ink-2" : "text-muted-foreground"}`}>
-              {g.name}
+              {firstName(g.name)}
             </span>
           </button>
         );
@@ -106,4 +106,9 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
       )}
     </nav>
   );
+}
+
+/** "Kevin Beaumont :verified:" → "Kevin": the row is first names, as drawn. */
+function firstName(name: string): string {
+  return name.replace(/:[\w-]+:/g, "").trim().split(/\s+/)[0] || name;
 }
