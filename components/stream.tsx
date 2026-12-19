@@ -104,6 +104,7 @@ function Row({
         {item.article ? (
           <RemoteArticleCard
             article={item.article}
+            readHref={objectUri ? `/read?uri=${encodeURIComponent(objectUri)}` : null}
             teaser={item.summary ?? item.content}
             image={item.article.image ?? media.find((m) => m.type === "image")?.url ?? null}
           />
@@ -382,8 +383,18 @@ export function Stream({
   );
 }
 
-/** Someone's article in the feed: read on their site (a new tab), like a link card. */
-function RemoteArticleCard({ article, teaser, image }: { article: RemoteArticle; teaser: string | null; image: string | null }) {
+/** Someone's article in the feed: opens in Publik's reader (/read), or on their site when we can't. */
+function RemoteArticleCard({
+  article,
+  readHref,
+  teaser,
+  image,
+}: {
+  article: RemoteArticle;
+  readHref: string | null;
+  teaser: string | null;
+  image: string | null;
+}) {
   const host = (() => {
     try {
       return new URL(article.url).host;
@@ -391,13 +402,9 @@ function RemoteArticleCard({ article, teaser, image }: { article: RemoteArticle;
       return null;
     }
   })();
-  return (
-    <a
-      href={article.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group mt-2 block overflow-hidden rounded-2xl ring-1 ring-border transition-colors hover:bg-muted/40"
-    >
+  const className = "group mt-2 block overflow-hidden rounded-2xl ring-1 ring-border transition-colors hover:bg-muted/40";
+  const body = (
+    <>
       {image && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img src={image} alt="" loading="lazy" className="aspect-[2/1] w-full bg-muted object-cover" />
@@ -408,9 +415,20 @@ function RemoteArticleCard({ article, teaser, image }: { article: RemoteArticle;
         <span className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
           <BookOpen className="size-3.5" />
           {host}
-          <span className="ml-auto font-semibold text-primary group-hover:underline dark:text-accent-foreground">Read article ↗</span>
+          <span className="ml-auto font-semibold text-primary group-hover:underline dark:text-accent-foreground">
+            {readHref ? "Read article" : "Read article ↗"}
+          </span>
         </span>
       </span>
+    </>
+  );
+  return readHref ? (
+    <Link href={readHref} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <a href={article.url} target="_blank" rel="noopener noreferrer" className={className}>
+      {body}
     </a>
   );
 }
