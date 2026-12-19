@@ -17,6 +17,7 @@ import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS, listPosts, listPostsPaged, type Post } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
 import { feedVisit } from "@/lib/visit";
+import { likedUris } from "@/lib/likes";
 import { ActivityStrip } from "@/components/activity-strip";
 import { PeopleSheet } from "@/components/people-sheet";
 import { ThreadParticipants } from "@/components/thread-participants";
@@ -171,12 +172,15 @@ export default async function Home({
               rows={streamRows}
               filter={streamFilter}
               admin={true}
+              liked={likedUris()}
               followed={followed}
               since={since}
               sinceLabel={since ? relative(since, now) : null}
               toolbar={
                 people.length > 0 && (
-                  <PeopleSheet count={followed.length}>
+                  // keyed: a server element passed as a client prop and rendered beside
+                  // siblings trips React 19's dev key check otherwise
+                  <PeopleSheet key="people" count={followed.length}>
                     <FollowPanel people={people} />
                     <ThreadParticipants people={participants} />
                   </PeopleSheet>

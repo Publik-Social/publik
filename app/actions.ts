@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
+import { likePost, unlikePost } from "@/lib/likes";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
@@ -162,4 +163,16 @@ export async function markInboxReadAction() {
 export async function markActivityReadAction() {
   await gate();
   markActivityRead();
+}
+
+/**
+ * Like / un-like a post in her stream. Returns the resulting state for the
+ * optimistic heart — no redirect and no revalidate, so the feed keeps its
+ * scroll position.
+ */
+export async function toggleLikeAction(objectUri: string, like: boolean): Promise<{ liked: boolean; ok: boolean }> {
+  await gate();
+  if (!/^https?:\/\//.test(objectUri)) return { liked: !like, ok: false };
+  const result = like ? await likePost(objectUri) : await unlikePost(objectUri);
+  return result.ok ? { liked: result.liked, ok: true } : { liked: !like, ok: false };
 }

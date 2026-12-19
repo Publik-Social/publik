@@ -101,6 +101,13 @@ CREATE TABLE IF NOT EXISTS inbox_items (
 );
 CREATE INDEX IF NOT EXISTS idx_inbox_occurred ON inbox_items(occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_inbox_type ON inbox_items(activity_type);
+-- posts SHE liked (outbound Like); activity_id is what an Undo references
+CREATE TABLE IF NOT EXISTS likes_sent (
+  object_uri  TEXT PRIMARY KEY,
+  author_uri  TEXT NOT NULL,
+  activity_id TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
 `;
 
 db.exec(SCHEMA);
