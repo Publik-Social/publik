@@ -6,11 +6,10 @@
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { db, newId } from "@/db/client";
+import { db, newId, UPLOAD_DIR } from "@/db/client";
 import { getSetting, setSetting, profileMediaIds } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB clip cap (no server transcoding — brief §5)
 const EXT: Record<string, string> = {

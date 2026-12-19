@@ -1,6 +1,6 @@
 /** Query + insert helpers over the canonical store. UI and federation both read through these. */
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
-import { db, newId } from "@/db/client";
+import { db, newId, UPLOAD_DIR } from "@/db/client";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import type { Kind } from "@/lib/formats";
@@ -228,7 +228,7 @@ export function deletePostRows(id: string): void {
 
 function unlinkMediaFile(pathValue: string): void {
   if (!pathValue.startsWith("/api/media/")) return; // seed rows use data URIs
-  const dir = path.join(process.cwd(), "data", "uploads");
+  const dir = UPLOAD_DIR;
   const base = path.basename(pathValue);
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {

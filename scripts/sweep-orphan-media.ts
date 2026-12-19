@@ -6,15 +6,16 @@
  *   node scripts/sweep-orphan-media.ts            # dry run: list what would go
  *   node scripts/sweep-orphan-media.ts --apply    # delete
  *
- * DB_PATH is honoured (default ./data/publik.db); uploads live in ./data/uploads.
+ * DB_PATH is honoured (default ./data/publik.db); uploads live in "uploads" next to it.
  */
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { sweepOrphanMedia } from "../lib/media-sweep.ts";
 
 const apply = process.argv.includes("--apply");
-const db = new DatabaseSync(process.env.DB_PATH ?? "./data/publik.db");
-const dir = path.join(process.cwd(), "data", "uploads");
+const dbPath = process.env.DB_PATH ?? "./data/publik.db";
+const db = new DatabaseSync(dbPath);
+const dir = path.join(path.dirname(path.resolve(dbPath)), "uploads");
 
 // spare the profile avatar (an unattached media row by design, like lib/media does)
 const avatarRow = db.prepare("SELECT value FROM settings WHERE key = 'profile_avatar_media_id'").get() as
