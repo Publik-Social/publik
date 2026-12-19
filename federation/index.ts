@@ -26,6 +26,7 @@ import {
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
+import { backfillParent } from "@/lib/threading";
 import { config } from "@/lib/config";
 import { getPost, getPostByUrl, type Post } from "@/lib/posts";
 import { type RequestContext as FedifyRequestContext } from "@fedify/fedify";
@@ -296,40 +297,9 @@ federation
     revalidatePath("/following");
     revalidatePath("/inbox");
 
-    // Threading (2026-12-19): when the replied-to post is unknown, fetch it
-    // once and store a context row so replies gather under something.
-    if (inReplyTo?.href && !findInboxByObjectUri(inReplyTo.href) && !getPostByUrl(inReplyTo.href)) {
-      try {
-        const parent = await context.lookupObject(inReplyTo.href, {
-          documentLoader: context.documentLoader,
-        });
-        if (parent != null) {
-          const author = await parent
-            .getAttribution(context)
-            .then((a) => (Array.isArray(a) ? a[0] : a))
-            .catch(() => null);
-          const authorUri = author?.id ?? createAuthorFallback(inReplyTo.href);
-          const authorId = authorUri instanceof URL ? authorUri : null;
-          upsertInboxItem({
-            activityType: "Create",
-            actorUri: authorId?.href ?? inReplyTo.href,
-            actorName: author?.name?.toString(),
-            actorHandle:
-              authorId == null
-                ? undefined
-                : `@${author?.preferredUsername?.toString() ?? "?"}@${authorId.host}`,
-            objectUri: inReplyTo.href,
-            kind: deriveKind({ hasMedia: false, summary: parent.summary != null }),
-            summary: parent.summary?.toString() ?? null,
-            content: parent.content?.toString() ?? null,
-            occurredAt: parent.published?.toString() ?? null,
-            objectJson: JSON.stringify(await parent.toJsonLd()),
-          });
-          revalidatePath("/following");
-        }
-      } catch (error) {
-        console.error("[thread] parent backfill failed:", error);
-      }
+    // Threading (2026-12-19): unknown parent of an arriving reply -> fetch it once.
+    if (inReplyTo?.href) {
+      await backfillParent(context, inReplyTo.href);
     }
   })
   .on(Announce, async (context, announce) => {
