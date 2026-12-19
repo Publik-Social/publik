@@ -1,15 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
 import { config } from "@/lib/config";
-
-/** Inter variable, self-hosted — one voice, native fallbacks (design direction 2026-12-19). */
-const inter = localFont({
-  src: "../public/fonts/InterVariable.woff2",
-  variable: "--font-inter",
-  display: "swap",
-  weight: "100 900",
-});
 
 export const metadata: Metadata = {
   title: "Publik",
@@ -32,8 +23,11 @@ export default function RootLayout({
   modal: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* the two faces every page paints first; the rest load on demand (globals.css) */}
+        <link rel="preload" href="/fonts/Geist-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/Newsreader-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
         <script
           dangerouslySetInnerHTML={{
             __html:
