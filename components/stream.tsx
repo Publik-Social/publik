@@ -92,11 +92,3 @@ export function Stream({ items, now }: { items: FollowingItem[]; now: number }) 
   );
 }
 
-/** Link so the split header can jump back to the stream. */
-export function StreamLink() {
-  return (
-    <Link href="/following" className="text-sm underline-offset-4 hover:underline">
-      open stream ↗
-    </Link>
-  );
-}

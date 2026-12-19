@@ -12,7 +12,7 @@ import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { getSetting, setSetting } from "@/lib/settings";
 import { TAB_KINDS, listPosts } from "@/lib/posts";
-import { listFollowingRows, summarySince, unreadCount } from "@/lib/social";
+import { listFollowing, listFollowingRows, summarySince, unreadCount } from "@/lib/social";
 import { config } from "@/lib/config";
 
 export default async function Archive({
@@ -28,6 +28,7 @@ export default async function Archive({
   const since = summarySince(getSetting("home_last_seen") ?? null);
   setSetting("home_last_seen", new Date().toISOString());
   const items = listFollowingRows();
+  const people = listFollowing().map((p) => ({ ...p }));
   const unread = unreadCount();
 
   // (2) your own home → right pane
@@ -44,7 +45,7 @@ export default async function Archive({
         unread={unread}
         following={
           <>
-            <FollowPanel />
+            <FollowPanel people={people} />
 
             <section aria-label="Since your last visit">
               <h2 className="text-[11px] tracking-wide text-muted-foreground uppercase">

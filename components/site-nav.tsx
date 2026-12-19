@@ -4,7 +4,6 @@ import { config } from "@/lib/config";
 
 const LINKS = [
   { href: "/", label: "Archive" },
-  { href: "/following", label: "Following" },
   { href: "/inbox", label: "Inbox" },
 ];
 
