@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { FollowButton } from "@/components/follow-button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { StreamRow } from "@/lib/social";
 import { requestClock, relative } from "@/lib/relative";
@@ -44,11 +43,6 @@ function Meta({
       {showFollow != null && <FollowButton handle={showFollow} />}
       <span>·</span>
       <span>{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
-      {item.kind && (
-        <Badge variant="outline" className="font-normal text-muted-foreground">
-          {TAB_KINDS.find((k) => k.kind === item.kind)?.label ?? item.kind}
-        </Badge>
-      )}
     </div>
   );
 }

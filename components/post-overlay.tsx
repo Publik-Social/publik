@@ -3,8 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { Badge } from "@/components/ui/badge";
-import { TAB_KINDS } from "@/lib/formats";
 import type { Post } from "@/lib/posts";
 import { relative, requestClock } from "@/lib/relative";
 
@@ -30,7 +28,6 @@ export function PostOverlay({ post }: { post: Post }) {
 
   const videoRow = post.media.find((m) => m.media_type === "video");
   const poster = post.media.find((m) => m.media_type !== "video");
-  const kindLabel = TAB_KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
 
   return (
     <div
@@ -46,9 +43,6 @@ export function PostOverlay({ post }: { post: Post }) {
       >
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>{relative(post.published_at ?? post.created_at, now)}</span>
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            {kindLabel}
-          </Badge>
           {post.kind === "story" && post.expires_at && (
             <span>gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
           )}

@@ -177,6 +177,10 @@ export function getPostByUrl(uri: string): Post | null {
   return m ? getPost(m[1]) : null;
 }
 
+export function updateDeliveryState(postId: string, state: "ok" | "failed"): void {
+  db.prepare("UPDATE posts SET delivery_state = ? WHERE id = ?").run(state, postId);
+}
+
 export function countPosts(): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM posts").get() as { n: number }).n;
 }

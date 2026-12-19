@@ -1,6 +1,7 @@
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions";
+import Link from "next/link";
 import { config } from "@/lib/config";
 
 export default async function LoginPage({
@@ -36,9 +37,11 @@ export default async function LoginPage({
           Log in
         </button>
       </form>
-      <a href="/" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
-        ← back to the public archive
-      </a>
+      <p className="text-xs">
+        <Link href="/" className="text-muted-foreground underline-offset-4 hover:underline">
+          ← back to the public archive
+        </Link>
+      </p>
     </main>
   );
 }

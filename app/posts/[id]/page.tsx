@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { isAuthed } from "@/lib/auth";
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { getPost, KINDS } from "@/lib/posts";
 import { repliesToObject } from "@/lib/social";
@@ -24,7 +23,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const replies = authed
     ? repliesToObject(`${config.origin.replace(/\/$/, "")}/posts/${id}`)
     : [];
-  const kindLabel = KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-[520px] flex-col gap-4 px-5 pt-10 pb-24">
@@ -91,9 +89,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>{relative(post.published_at ?? post.created_at, now)}</span>
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            {kindLabel}
-          </Badge>
           {post.kind === "story" && post.expires_at && (
             <span>gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
           )}

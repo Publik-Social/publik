@@ -62,8 +62,6 @@ export type StreamRow = {
   replyingToMine: boolean;
 };
 
-const PUBLIC_ID = "https://www.w3.org/ns/activitystreams#Public";
-
 export function deriveKind(
   input: { types?: string[]; hasMedia?: boolean; summary?: boolean },
 ): "note" | "photo" | "article" | "video" | "story" {

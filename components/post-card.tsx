@@ -1,35 +1,22 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
-import { relative } from "@/lib/relative";
-import { KINDS, type Post } from "@/lib/posts";
-
-function differs(post: Post, now: number) {
-  const kindLabel = KINDS.find((k) => k.kind === post.kind)?.label ?? post.kind;
-  return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      <span>{relative(post.published_at ?? post.created_at, now)}</span>
-      {post.kind !== "note" && (
-        <Badge variant="outline" className="font-normal text-muted-foreground">
-          {kindLabel}
-        </Badge>
-      )}
-      {post.kind === "story" && post.expires_at && (
-        <span className="text-[11px]">gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
-      )}
-    </div>
-  );
-}
+import { requestClock, relative } from "@/lib/relative";
+import { type Post } from "@/lib/posts";
 
 export function PostCard({ post, now, admin = false }: { post: Post; now: number; admin?: boolean }) {
-  const isPhoto = post.kind === "photo";
-
   return (
     <Card className="py-0">
       <CardContent className="flex flex-col gap-3 px-6 py-5">
-        {differs(post, now)}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{relative(post.published_at ?? post.created_at, now)}</span>
+          {post.kind === "story" && post.expires_at && (
+            <span className="text-[11px]">
+              gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m
+            </span>
+          )}
+        </div>
         {post.kind === "article" && (
           <h2 className="text-xl font-semibold leading-snug">
             {post.url ? (
@@ -52,7 +39,11 @@ export function PostCard({ post, now, admin = false }: { post: Post; now: number
             if (!playable) {
               return (
                 /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={poster!.path} alt={poster?.alt_text ?? ""} className="aspect-video w-full border object-cover" />
+                <img
+                  src={poster?.path ?? ""}
+                  alt={poster?.alt_text ?? ""}
+                  className="aspect-video w-full border object-cover"
+                />
               );
             }
             return (
@@ -71,7 +62,7 @@ export function PostCard({ post, now, admin = false }: { post: Post; now: number
               </Link>
             );
           })()}
-        {isPhoto && <PhotoCarousel postId={post.id} media={post.media} />}
+        {post.kind === "photo" && <PhotoCarousel postId={post.id} media={post.media} />}
         {admin && <PostAdmin post={post} />}
       </CardContent>
     </Card>

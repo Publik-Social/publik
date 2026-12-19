@@ -1,7 +1,6 @@
 import { AppHeader } from "@/components/app-header";
 import { markInboxReadAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
@@ -59,9 +58,6 @@ function InboxCard({ item, now }: { item: InboxItem; now: number }) {
           {item.actor_handle && <span className="select-all">{item.actor_handle}</span>}
           <span>·</span>
           <span>{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            direct
-          </Badge>
         </div>
         {item.summary && <p className="text-sm font-medium">{item.summary}</p>}
         {item.content && (

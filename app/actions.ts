@@ -3,12 +3,11 @@
 import { Create, Delete, Note, PUBLIC_COLLECTION } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
-import { getPost, deletePostRows } from "@/lib/posts";
+import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject } from "@/federation";
 
@@ -87,8 +86,7 @@ async function deliver(postId: string) {
 }
 
 function markDelivery(postId: string, state: "ok" | "failed") {
-  const { db } = require("@/db/client") as typeof import("@/db/client");
-  db.prepare("UPDATE posts SET delivery_state = ? WHERE id = ?").run(state, postId);
+  updateDeliveryState(postId, state);
 }
 
 /** Send the same Create again (issue #7: retry after a failed delivery). */
@@ -130,13 +128,6 @@ export async function deletePostAction(formData: FormData) {
   redirect("/");
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\n/g, "<br/>");
-}
 
 export async function followAction(formData: FormData) {
   await gate();
