@@ -49,7 +49,6 @@ export function SplitHome({
           className="pane-scroll lg:block lg:h-full lg:overflow-y-auto"
         >
           <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-            <PaneTitle title="Profile" />
             {own}
           </div>
         </section>
@@ -58,10 +57,11 @@ export function SplitHome({
   );
 }
 
+/** A section head set like a magazine department: display serif over an ink rule. */
 function PaneTitle({ title }: { title: string }) {
   return (
-    <div className="hidden px-1 lg:flex">
-      <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+    <div className="border-b border-foreground pt-1 pb-3">
+      <h1 className="font-display text-[34px] leading-none tracking-[-0.022em]">{title}</h1>
     </div>
   );
 }

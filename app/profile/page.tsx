@@ -48,9 +48,9 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
             action={
               <Link
                 href="/settings"
-                className="h-9 rounded-full bg-card px-4 text-[14px] leading-9 font-semibold ring-1 ring-border transition-colors hover:bg-muted"
+                className="h-[38px] rounded-lg border border-foreground bg-background px-4 text-[14px] leading-[36px] font-medium transition-colors hover:bg-muted"
               >
-                Edit profile
+                Edit page
               </Link>
             }
           />

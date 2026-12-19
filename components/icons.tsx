@@ -144,3 +144,23 @@ export function PlusIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Media: a picture in an arch. */
+export function MediaIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4.5 19.5V10a7.5 7.5 0 0 1 15 0v9.5Z" />
+      <circle cx="14.5" cy="10" r="1.4" />
+      <path d="m4.8 17.5 4.7-4.5 4 3.6 2-1.8 4 3.2" />
+    </Svg>
+  );
+}
+
+/** Essay: lines of text, the last ones short. */
+export function EssayIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 5.5h14M5 10h14M5 14.5h9M5 19h6" />
+    </Svg>
+  );
+}

@@ -41,12 +41,12 @@ export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: s
             else setFailed(true);
           });
         }}
-        className={`h-9 min-w-[7.5rem] rounded-full px-4 text-[14px] font-semibold transition-colors disabled:opacity-60 ${
+        className={`h-[38px] min-w-[7.5rem] rounded-lg px-4 text-[14px] font-medium transition-colors disabled:opacity-60 ${
           state === "none"
             ? "bg-primary text-primary-foreground hover:bg-primary/90"
             : hover
               ? "bg-destructive/10 text-destructive ring-1 ring-destructive/30"
-              : "bg-card text-foreground ring-1 ring-border"
+              : "border border-foreground bg-transparent text-foreground"
         }`}
       >
         {pending ? "…" : label}

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Images, Lock, PenLine } from "lucide-react";
+import { Lock } from "lucide-react";
+import { EssayIcon, MediaIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { createPostAction } from "@/app/actions";
 
@@ -81,9 +82,9 @@ export function QuickNote({
           name="body"
           rows={1}
           required
-          placeholder="Write something…"
+          placeholder="Say it once, say it well."
           aria-label="Write a note"
-          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[1.45] outline-none placeholder:text-muted-foreground/80 ${open ? "min-h-[76px]" : "min-h-0"}`}
+          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[1.45] outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted-foreground placeholder:italic ${open ? "min-h-[76px]" : "min-h-0"}`}
           onChange={(e) => setLength(e.target.value.length)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -93,45 +94,37 @@ export function QuickNote({
           }}
         />
         {!open && (
-          <span className="flex shrink-0 items-center">
-            <Link
-              href="/write"
-              aria-label={articleTitle}
-              title={articleTitle}
-              className="relative flex size-9 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
-            >
-              <PenLine className="size-[18px]" strokeWidth={2} />
-              {drafts > 0 && <DraftBadge n={drafts} />}
+          <span className="flex shrink-0 items-center gap-2">
+            <Link href="/compose" aria-label="Photos, video, stories" title="Photos, video, stories" className={chip}>
+              <Tile>
+                <MediaIcon className="size-[15px]" />
+              </Tile>
+              <span className="max-sm:hidden">Media</span>
             </Link>
-            <Link
-              href="/compose"
-              aria-label="Photos, video, stories"
-              title="Photos, video, stories"
-              className="flex size-9 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
-            >
-              <Images className="size-[18px]" strokeWidth={2} />
+            <Link href="/write" aria-label={articleTitle} title={articleTitle} className={`relative ${chip}`}>
+              <Tile>
+                <EssayIcon className="size-[15px]" />
+              </Tile>
+              <span className="max-sm:hidden">Essay</span>
+              {drafts > 0 && <DraftBadge n={drafts} />}
             </Link>
           </span>
         )}
       </div>
       {open && (
         <div className="mt-2 flex items-center justify-between border-t pt-2.5">
-          <span className="-ml-1.5 flex items-center">
-            <Link
-              href="/compose"
-              className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
-              title="Photos, video, stories"
-            >
-              <Images className="size-4" strokeWidth={2} />
+          <span className="flex items-center gap-2">
+            <Link href="/compose" className={chip} title="Photos, video, stories">
+              <Tile>
+                <MediaIcon className="size-[15px]" />
+              </Tile>
               Media
             </Link>
-            <Link
-              href="/write"
-              className="relative flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
-              title={articleTitle}
-            >
-              <PenLine className="size-4" strokeWidth={2} />
-              Article
+            <Link href="/write" className={chip} title={articleTitle}>
+              <Tile>
+                <EssayIcon className="size-[15px]" />
+              </Tile>
+              Essay
               {drafts > 0 && <span className="text-muted-foreground">· {drafts}</span>}
             </Link>
           </span>
@@ -143,7 +136,7 @@ export function QuickNote({
               </span>
             )}
             <span className="hidden text-[11px] text-muted-foreground sm:inline">⌘↵</span>
-            <Button type="submit" size="sm" className="h-8 px-4 font-semibold" disabled={length === 0}>
+            <Button type="submit" className="h-9 rounded-lg px-4" disabled={length === 0}>
               Post
             </Button>
           </div>
@@ -153,10 +146,18 @@ export function QuickNote({
   );
 }
 
-/** How many article drafts wait, on the closed composer's article button. */
+/** Media / Essay: a quiet bordered chip with a tinted icon tile (design round 3). */
+const chip =
+  "flex h-9 items-center gap-2 rounded-lg border bg-card pr-3 pl-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-muted max-sm:pr-1.5";
+
+function Tile({ children }: { children: React.ReactNode }) {
+  return <span className="flex size-6 items-center justify-center rounded-[9px] bg-tile text-highlight">{children}</span>;
+}
+
+/** How many article drafts wait, on the closed composer's essay button. */
 function DraftBadge({ n }: { n: number }) {
   return (
-    <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
+    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-highlight px-1 text-[10px] font-semibold leading-none text-highlight-foreground ring-2 ring-card">
       {n > 9 ? "9+" : n}
     </span>
   );

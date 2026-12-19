@@ -9,8 +9,10 @@ import { StoryViewer, type StoryItem } from "@/components/story-viewer";
 const SEEN_KEY = "publik:stories-seen-until";
 
 /**
- * Her identity at the top of the Profile pane, Instagram-style: the
- * gradient ring on the avatar means "live stories". It goes grey once
+ * Her page's masthead in the Profile pane (design round 3): the arch
+ * avatar, her name in the display face, domain, bio in the reading
+ * serif, and the counts between two hairlines. The aurora ring on the
+ * avatar means "live stories". It goes grey once
  * they've all been watched and disappears when none are live. Tapping
  * plays them; the + badge starts a new one.
  * Seen state is per browser (localStorage), since she is the only viewer.
@@ -22,15 +24,17 @@ export function StoryAvatar({
   avatarSrc,
   bio = "",
   now,
+  stats,
 }: {
   /** live stories, oldest first */
   stories: StoryItem[];
   name: string;
   handle: string;
   avatarSrc?: string | null;
-  /** shown as a one-line preview; the full profile is one tap away */
   bio?: string;
   now: number;
+  /** the counts between the rules (readers = her followers) */
+  stats?: { posts: number; readers: number; following: number };
 }) {
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -56,54 +60,82 @@ export function StoryAvatar({
   const unseen = live && (!ready || firstUnseen !== -1);
   const count = stories.length;
 
-  const avatar = <ActorAvatar src={avatarSrc} name={name} handle={handle} size={live ? 59 : 64} />;
+  const avatar = <ActorAvatar src={avatarSrc} name={name} handle={handle} size={live ? 100 : 108} />;
+  const watch = () => setOpen(firstUnseen === -1 ? 0 : firstUnseen);
+  const domain = handle.split("@").filter(Boolean).pop() ?? handle;
 
   return (
-    <div className="flex items-center gap-3.5 px-1">
-      <div className="relative shrink-0">
-        {live ? (
-          <button
-            type="button"
-            onClick={() => setOpen(firstUnseen === -1 ? 0 : firstUnseen)}
-            aria-label={`Watch your ${count === 1 ? "story" : `${count} stories`}${unseen ? " (new)" : ""}`}
-            className={`block transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}
-          >
-            <span className="block">{avatar}</span>
-          </button>
-        ) : (
-          avatar
-        )}
-        <Link
-          href="/compose?kind=story"
-          aria-label="New story"
-          title="New story"
-          className="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground transition-transform hover:scale-110"
-        >
-          <Plus className="size-3.5" strokeWidth={3} />
-        </Link>
-      </div>
-      <div className="min-w-0 flex-1">
-        <Link href="/profile" className="block truncate text-[17px] font-bold leading-tight tracking-tight hover:underline">
-          {name}
-        </Link>
-        <p className="truncate text-[13px] text-muted-foreground">{handle}</p>
-        {bio && <p className="mt-0.5 truncate text-[13px] text-foreground/80">{bio.split("\n")[0]}</p>}
-        <p className="mt-0.5 text-[12px] text-muted-foreground">
+    <div className="flex flex-col gap-6 pt-2">
+      <div className="flex items-start gap-5 sm:gap-6">
+        <div className="relative shrink-0">
           {live ? (
-            <button type="button" onClick={() => setOpen(firstUnseen === -1 ? 0 : firstUnseen)} className="hover:text-foreground">
-              {count === 1 ? "1 story" : `${count} stories`} live · for your followers
+            <button
+              type="button"
+              onClick={watch}
+              aria-label={`Watch your ${count === 1 ? "story" : `${count} stories`}${unseen ? " (new)" : ""}`}
+              className={`block transition-transform active:scale-95 ${unseen ? "story-ring" : "story-ring-seen"}`}
+            >
+              <span className="block">{avatar}</span>
             </button>
           ) : (
-            "No story right now"
+            avatar
           )}
-        </p>
+          <Link
+            href="/compose?kind=story"
+            aria-label="New story"
+            title="New story"
+            className="absolute -right-1.5 -bottom-1.5 flex size-[26px] items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground transition-transform hover:scale-110"
+          >
+            <Plus className="size-3.5" strokeWidth={2.4} />
+          </Link>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-3">
+            <Link
+              href="/profile"
+              className="min-w-0 flex-1 font-display text-[42px] leading-[0.98] tracking-[-0.022em] text-balance hover:underline hover:decoration-1 hover:underline-offset-[6px] sm:text-[52px]"
+            >
+              {name}
+            </Link>
+            <Link
+              href="/settings"
+              className="shrink-0 rounded-lg border border-foreground px-3.5 py-2 text-[13.5px] font-medium transition-colors hover:bg-muted max-sm:hidden"
+            >
+              Edit page
+            </Link>
+          </div>
+          <p className="mt-2.5 text-[13px] font-medium text-ink-2">{domain}</p>
+        </div>
       </div>
-      <Link
-        href="/settings"
-        className="shrink-0 self-start rounded-full bg-card px-3.5 py-1.5 text-[13px] font-semibold ring-1 ring-border transition-colors hover:bg-muted"
-      >
-        Edit profile
-      </Link>
+      {bio && <p className="font-serif text-[18px] leading-[1.45] text-ink-2 text-pretty whitespace-pre-line">{bio}</p>}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-y py-3 text-[13px] text-muted-foreground">
+        {stats && (
+          <>
+            <span>
+              <b className="font-semibold text-foreground tabular-nums">{stats.posts}</b> {stats.posts === 1 ? "post" : "posts"}
+            </span>
+            <span>
+              <b className="font-semibold text-foreground tabular-nums">{stats.readers}</b> {stats.readers === 1 ? "reader" : "readers"}
+            </span>
+            <span>
+              <b className="font-semibold text-foreground tabular-nums">{stats.following}</b> following
+            </span>
+          </>
+        )}
+        <span className="ml-auto flex items-center gap-3">
+          {live ? (
+            <button type="button" onClick={watch} className="flex items-center gap-1.5 font-medium text-highlight hover:underline">
+              <span aria-hidden className="size-1.5 rounded-full" style={{ background: "var(--story-ring)" }} />
+              {count === 1 ? "1 story today" : `${count} stories today`}
+            </button>
+          ) : (
+            <span>No story today</span>
+          )}
+          <Link href="/settings" className="font-medium text-foreground sm:hidden">
+            Edit page
+          </Link>
+        </span>
+      </div>
       {open !== null && (
         <StoryViewer
           stories={stories}

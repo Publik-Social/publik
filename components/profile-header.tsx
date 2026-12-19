@@ -41,39 +41,39 @@ export function ProfileHeader(p: ProfileHeaderProps) {
   ].filter(Boolean) as { n: number; label: string }[];
 
   return (
-    <section className="surface overflow-hidden" aria-label="Profile">
-      <div className="h-32 w-full bg-gradient-to-br from-primary/30 via-primary/10 to-accent sm:h-40">
+    <section aria-label="Profile">
+      <div className="h-32 w-full overflow-hidden rounded-(--r-media) bg-muted sm:h-40">
         {p.header && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={p.header} alt="" className="h-full w-full object-cover" {...(p.remote ? { referrerPolicy: "no-referrer" } : {})} />
         )}
       </div>
-      <div className="px-4 pb-4">
-        <div className="-mt-10 flex items-end justify-between gap-3">
+      <div className="px-1 pb-1">
+        <div className="-mt-12 flex items-end justify-between gap-3 pl-3">
           <span className="bg-background p-1" style={{ borderRadius: "var(--av-ring-r)" }}>
             <ActorAvatar src={p.avatar} name={p.name} handle={p.handle} size={84} />
           </span>
           {p.action}
         </div>
-        <div className="mt-2">
-          <h1 className="flex items-center gap-1.5 text-[20px] font-bold leading-tight tracking-tight">
+        <div className="mt-3">
+          <h1 className="flex items-center gap-2 font-display text-[38px] leading-[1.02] tracking-[-0.022em]">
             <span className="truncate">{p.name}</span>
-            {p.locked && <Lock className="size-4 shrink-0 text-muted-foreground" aria-label="Approves followers" />}
+            {p.locked && <Lock className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-label="Approves followers" />}
             {p.bot && (
-              <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-sans text-[11px] font-medium tracking-normal text-muted-foreground">
                 <Bot className="size-3" /> Bot
               </span>
             )}
           </h1>
-          <p className="truncate text-[14px] text-muted-foreground select-all">{p.handle}</p>
+          <p className="mt-1.5 truncate text-[13px] font-medium text-ink-2 select-all">{p.handle}</p>
         </div>
-        {p.bio && <p className="mt-3 whitespace-pre-line break-words text-[15px] leading-[1.5]">{p.bio}</p>}
+        {p.bio && <p className="mt-3 font-serif text-[18px] leading-[1.45] text-pretty whitespace-pre-line break-words text-ink-2">{p.bio}</p>}
         {p.fields.length > 0 && (
-          <dl className="mt-3 divide-y overflow-hidden rounded-xl ring-1 ring-border">
+          <dl className="mt-4 divide-y border-y">
             {p.fields.map((f, i) => {
               const link = fieldLink(f.value);
               return (
-                <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 py-2 text-[13px]">
+                <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2 text-[13px]">
                   <dt className="truncate font-medium text-muted-foreground">{f.name}</dt>
                   <dd className="break-words">
                     {link ? (
@@ -81,7 +81,7 @@ export function ProfileHeader(p: ProfileHeaderProps) {
                         href={link.href}
                         rel="me nofollow noopener noreferrer"
                         target="_blank"
-                        className="font-medium text-primary underline-offset-2 hover:underline dark:text-accent-foreground"
+                        className="font-medium text-highlight underline-offset-2 hover:underline"
                       >
                         {link.label}
                       </a>
@@ -95,10 +95,10 @@ export function ProfileHeader(p: ProfileHeaderProps) {
           </dl>
         )}
         {(stats.length > 0 || p.joined || p.external) && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-y py-3 text-[13px] text-muted-foreground">
             {stats.map((s) => (
               <span key={s.label}>
-                <span className="font-semibold text-foreground">{compact(s.n)}</span> {s.label}
+                <span className="font-semibold text-foreground tabular-nums">{compact(s.n)}</span> {s.label}
               </span>
             ))}
             {p.joined && (

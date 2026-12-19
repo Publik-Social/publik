@@ -143,8 +143,8 @@ export default async function Home({
             <ActivityStrip counts={activityCounts} />
 
             {people.length === 0 && (
-              <section className="surface flex flex-col gap-2 p-4" aria-label="Follow someone">
-                <h2 className="text-[15px] font-semibold">Fill your feed</h2>
+              <section className="flex flex-col gap-2" aria-label="Follow someone">
+                <h2 className="font-serif text-[22px] leading-tight tracking-[-0.015em]">Fill your feed</h2>
                 <p className="text-sm text-muted-foreground">
                   Follow people by their fediverse handle — their posts arrive here once they accept.
                 </p>
@@ -196,9 +196,10 @@ export default async function Home({
               avatarSrc={profile.avatarUrl}
               bio={profile.bio}
               now={now}
+              stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
             />
 
-            <section aria-label="Publish" className="surface px-4 py-2.5">
+            <section aria-label="Publish" className="rounded-(--r-panel) border bg-card py-2 pr-2 pl-4">
               <QuickNote followersOnly={isPrivate()} drafts={listArticleDrafts().length} />
             </section>
 
