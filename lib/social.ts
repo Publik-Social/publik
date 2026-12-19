@@ -20,6 +20,7 @@ export type InboxItem = {
   media_json: string | null;
   in_reply_to: string | null;
   is_mention: number;
+  direct: number;
   occurred_at: string | null;
   read_at: string | null;
 };
@@ -58,6 +59,7 @@ export function upsertInboxItem(row: {
   media?: unknown[] | null;
   inReplyTo?: string | null;
   isMention?: boolean;
+  direct?: boolean;
   occurredAt?: string | null;
   objectJson?: string | null;
 }): void {
@@ -70,8 +72,8 @@ export function upsertInboxItem(row: {
     `INSERT INTO inbox_items
        (id, activity_type, activity_id, actor_uri, actor_name, actor_handle,
         object_uri, kind, summary, content, media_json, in_reply_to,
-        is_mention, occurred_at, object_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        is_mention, direct, occurred_at, object_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        activity_id=excluded.activity_id,
        actor_name=excluded.actor_name,
@@ -96,6 +98,7 @@ export function upsertInboxItem(row: {
     row.media && row.media.length > 0 ? JSON.stringify(row.media) : null,
     row.inReplyTo ?? null,
     row.isMention ? 1 : 0,
+    row.direct ? 1 : 0,
     row.occurredAt ?? new Date().toISOString(),
     row.objectJson ?? null,
   );
@@ -114,6 +117,7 @@ export function listInboxItems(): InboxItem[] {
 
 export type FollowingItem = {
   id: string;
+  activity_type: string;
   actor_uri: string;
   actor_name: string | null;
   actor_handle: string | null;
@@ -132,10 +136,10 @@ export type FollowingItem = {
 export function listFollowingRows(): FollowingItem[] {
   const rows = db
     .prepare(
-      `SELECT id, actor_uri, actor_name, actor_handle, object_uri, kind, summary,
+      `SELECT id, activity_type, direct, actor_uri, actor_name, actor_handle, object_uri, kind, summary,
               content, media_json, in_reply_to, is_mention, occurred_at, read_at
        FROM inbox_items
-       WHERE activity_type = 'Create'
+       WHERE activity_type IN ('Create', 'Announce') AND direct = 0
        ORDER BY COALESCE(occurred_at, created_at) DESC
        LIMIT 120`,
     )
@@ -220,6 +224,36 @@ export function listStreamThreaded(origin: string, handle: string): StreamRow[] 
     seen.add(r.id);
   }
   return out;
+}
+
+export type ThreadParticipant = {
+  actorUri: string;
+  actorHandle: string | null;
+  actorName: string | null;
+  lastSeen: string;
+};
+
+/**
+ * Conversation discovery (Anna, 2026-12-19): the strangers your followed
+ * people talk with are the natural people to follow. Everyone who appears
+ * in arrived threads, minus you and everyone already followed/pending.
+ */
+export function listThreadParticipants(displayHandle: string, handle: string): ThreadParticipant[] {
+  const rows = db
+    .prepare(
+      `SELECT actor_uri, actor_name, actor_handle, MAX(COALESCE(occurred_at, created_at)) AS last_seen
+       FROM inbox_items
+       WHERE activity_type = 'Create'
+         AND actor_uri IS NOT NULL
+         AND (actor_handle IS NULL OR actor_handle != ?)
+         AND (actor_uri NOT LIKE '%' || '/users/' || ?)
+         AND actor_uri NOT IN (SELECT actor_uri FROM following)
+       GROUP BY actor_uri
+       ORDER BY last_seen DESC
+       LIMIT 12`,
+    )
+    .all(displayHandle, handle) as ThreadParticipant[];
+  return rows.map((r) => ({ ...r }));
 }
 
 export function markInboxRead(): void {

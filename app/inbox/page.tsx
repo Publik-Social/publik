@@ -9,15 +9,17 @@ import { config } from "@/lib/config";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { listInboxItems, type InboxItem } from "@/lib/social";
+import { getPostByUrl } from "@/lib/posts";
 
 export default async function InboxPage() {
   if (!(await isAuthed())) redirect("/login");
   const now = requestClock();
   const items = listInboxItems();
   const groups = {
-    Mentions: items.filter((i) => i.is_mention > 0),
-    Replies: items.filter((i) => i.is_mention === 0 && i.in_reply_to != null),
-    Boosts: items.filter((i) => i.activity_type === "Announce"),
+    Direct: items.filter((i) => i.direct === 1),
+    Replies: items.filter((i) => i.direct === 0 && i.in_reply_to != null),
+    Mentions: items.filter((i) => i.direct === 0 && i.is_mention > 0),
+    Boosts: items.filter((i) => i.activity_type === "Announce" && i.object_uri != null && getPostByUrl(i.object_uri) != null),
   };
   const unread = items.filter((i) => i.read_at == null).length;
 
@@ -27,7 +29,7 @@ export default async function InboxPage() {
       <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-6">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">Calm catch-up — grouped, then it stays quiet.</p>
+            <p className="text-sm text-muted-foreground">Direct messages, replies and mentions — things addressed to you.</p>
             {unread > 0 && (
               <form action={markInboxReadAction}>
                 <Button type="submit" variant="outline" size="sm" className="h-8 px-3">

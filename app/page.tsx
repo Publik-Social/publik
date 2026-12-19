@@ -9,11 +9,12 @@ import { Stream } from "@/components/stream";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
+import { ThreadParticipants } from "@/components/thread-participants";
 import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { getSetting, setSetting } from "@/lib/settings";
 import { TAB_KINDS, listPosts, listPostsPaged } from "@/lib/posts";
-import { listFollowing, listStreamThreaded, summarySince, unreadCount } from "@/lib/social";
+import { listFollowing, listStreamThreaded, listThreadParticipants, summarySince, unreadCount } from "@/lib/social";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 
@@ -86,6 +87,7 @@ export default async function Archive({
   const people = listFollowing().map((p) => ({ ...p }));
   const unread = unreadCount();
   const streamRows = authed ? listStreamThreaded(config.origin, config.handle) : [];
+  const participants = authed ? listThreadParticipants(config.displayHandle, config.handle) : [];
   const { posts, hasMore } = listPostsPaged(kind);
   const stories = listPosts("story");
 
@@ -137,7 +139,9 @@ export default async function Archive({
               )}
             </section>
 
-            <Stream rows={streamRows} admin={true} />
+            <ThreadParticipants people={participants} />
+
+            <Stream rows={streamRows} admin={true} notFollowed={participants.map((p) => p.actorUri)} />
             {streamRows.length >= 120 && (
               <p className="text-center text-[11px] text-muted-foreground">&hellip;and older arrivals stay in the vault.</p>
             )}

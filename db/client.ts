@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS inbox_items (
   media_json    TEXT,
   in_reply_to   TEXT,
   is_mention    INTEGER NOT NULL DEFAULT 0,
+  direct        INTEGER NOT NULL DEFAULT 0,
   occurred_at   TEXT,
   object_json   TEXT,
   read_at       TEXT,
@@ -106,6 +107,9 @@ db.exec(SCHEMA);
 // One-time migrations
 if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "delivery_state")) {
   db.exec("ALTER TABLE posts ADD COLUMN delivery_state TEXT NOT NULL DEFAULT 'ok'");
+}
+if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "direct")) {
+  db.exec("ALTER TABLE inbox_items ADD COLUMN direct INTEGER NOT NULL DEFAULT 0");
 }
 
 // (2026-12-18) media.post_id -> nullable (upload before attach)

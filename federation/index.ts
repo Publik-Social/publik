@@ -272,8 +272,18 @@ federation
       }
     }
     const myUri = context.getActorUri(config.handle).href;
-    const addressed =
-      create.toIds?.map(String).includes(myUri) || create.ccIds?.map(String).includes(myUri);
+    const PUBLIC_ID = "https://www.w3.org/ns/activitystreams#Public";
+    const outgoingPublic = (u: string) => u === PUBLIC_ID;
+    const followersUri = context.getFollowersUri(config.handle).href;
+    const allAddressing = [
+      ...(create.toIds ?? []).map(String),
+      ...(create.ccIds ?? []).map(String),
+      ...(object.toIds ?? []).map(String),
+      ...(object.ccIds ?? []).map(String),
+    ];
+    const addressed = allAddressing.includes(myUri);
+    // a direct message: addressed to her, with no public or follower audience
+    const direct = addressed && !allAddressing.some(outgoingPublic);
     const inReplyTo = object.replyTargetId;
     upsertInboxItem({
       activityType: "Create",
@@ -291,6 +301,7 @@ federation
       media,
       inReplyTo: inReplyTo?.href ?? null,
       isMention: addressed === true,
+      direct: direct,
       occurredAt: object.published?.toString() ?? null,
       objectJson,
     });
@@ -316,6 +327,8 @@ federation
           ? undefined
           : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
       objectUri: boosted?.id?.href ?? announce.objectId?.href ?? null,
+      // a boost of her own post is an interaction with her -> inbox, not stream
+      direct: false,
       content: boosted instanceof Note ? stripHtml(boosted.content?.toString() ?? "") : null,
       objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
     });
