@@ -50,7 +50,7 @@ export function FollowForm({ shortcut = false }: { shortcut?: boolean }) {
       <input
         ref={input}
         name="handle"
-        placeholder="Follow someone by their address, like @mira@mira.blog"
+        placeholder="Follow someone by their address, like @anna@loverus.se"
         aria-label="Address or profile link to follow"
         autoComplete="off"
         spellCheck={false}
