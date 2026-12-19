@@ -87,6 +87,7 @@ export function AppHeader({
   authed?: boolean;
 }) {
   return (
+    <>
     <header className="app-blur-header flex h-[54px] items-center gap-2 border-b px-4 sm:h-[60px] sm:gap-4 sm:px-7">
       <Brand name={me?.name} domain={domainOf(handle)} />
       <div className="ml-auto flex items-center gap-0.5">
@@ -111,7 +112,6 @@ export function AppHeader({
               <Dot n={activity} />
             </Link>
             <ThemeToggle className="max-lg:hidden" />
-            <TabBar me={me} unread={unread} activity={activity} current={current} panes={panes} />
           </>
         ) : (
           <>
@@ -127,6 +127,10 @@ export function AppHeader({
         )}
       </div>
     </header>
+    {/* beside the header, never inside it: the header's backdrop-filter makes it the
+        containing block for fixed children (Safari), which pinned the bar to the top */}
+    {authed && <TabBar me={me} unread={unread} activity={activity} current={current} panes={panes} />}
+    </>
   );
 }
 
