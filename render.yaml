@@ -1,0 +1,30 @@
+# Render blueprint for Publik on loverus.se.
+# New > Blueprint in the Render dashboard, pick this repo; Render asks for
+# AUTH_PASSWORD (never stored here) and creates the service and its disk.
+services:
+  - type: web
+    name: publik
+    runtime: node
+    plan: starter          # the free plan has no disk and sleeps; inboxes must always answer
+    region: frankfurt      # closest Render region to Stockholm
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    # The database and uploads live here (DB_PATH's folder). Render keeps the
+    # disk across deploys and snapshots it daily. Mounted over the repo's
+    # data/ folder, so the build can still create a throwaway one.
+    disk:
+      name: publik-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    domains:
+      - loverus.se
+    envVars:
+      - key: PUBLIC_ORIGIN
+        value: https://loverus.se
+      - key: ACTOR_HANDLE
+        value: anna
+      - key: DB_PATH
+        value: /opt/render/project/src/data/publik.db
+      - key: AUTH_PASSWORD
+        sync: false        # asked for when the blueprint is created
