@@ -1,6 +1,10 @@
 import Link from "next/link";
 
-/** Horizontally scrolling pill chips for format filters (All / Notes / Photos …). */
+/**
+ * Format filters (All / Notes / Photos …) as quiet text tabs on a hairline;
+ * the active one is underlined with a hand-drawn pencil mark in the accent
+ * (design round 3, .pencil-tab in globals.css).
+ */
 export function FilterTabs({
   items,
   label = "Format filters",
@@ -9,16 +13,14 @@ export function FilterTabs({
   label?: string;
 }) {
   return (
-    <nav aria-label={label} className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
+    <nav aria-label={label} className="no-scrollbar flex gap-[26px] overflow-x-auto border-b px-1 pt-2 pb-[3px]">
       {items.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
-          className={`flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium transition-colors ${
-            item.active
-              ? "bg-foreground text-background"
-              : "bg-card text-muted-foreground ring-1 ring-border hover:bg-muted hover:text-foreground"
+          className={`pencil-tab relative shrink-0 pb-3 text-[13.5px] whitespace-nowrap transition-colors ${
+            item.active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {item.label}

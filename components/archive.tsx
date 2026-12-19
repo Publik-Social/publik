@@ -34,8 +34,8 @@ export function Archive({
 }) {
   if (posts.length === 0) {
     return (
-      <div className="surface px-6 py-14 text-center">
-        <p className="text-sm font-medium">No posts yet</p>
+      <div className="border-b px-6 py-14 text-center">
+        <p className="font-serif text-[22px] tracking-[-0.015em]">No posts yet</p>
         <p className="mt-1 text-sm text-muted-foreground">{empty}</p>
       </div>
     );
@@ -47,9 +47,9 @@ export function Archive({
       ) : active === "video" ? (
         <VideoGrid posts={posts} />
       ) : (
-        <div className="surface divide-y overflow-hidden">
+        <div className="-mt-3 divide-y border-b">
           {posts.map((post) => (
-            <div key={post.id} id={`post-${post.id}`} className="px-4">
+            <div key={post.id} id={`post-${post.id}`}>
               <PostCard post={post} now={now} admin={admin} avatarName={avatarName} avatarSrc={avatarSrc} />
             </div>
           ))}

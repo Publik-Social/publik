@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -18,6 +18,7 @@ import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 import { profileHref } from "@/lib/people-href";
+import { isShortNote, SHORT_NOTE_CLASS } from "@/lib/short-note";
 
 type DirectRow = StreamRow["item"];
 
@@ -32,23 +33,24 @@ function displayName(item: DirectRow): string {
   }
 }
 
-/** Actor line: name, handle, follow (when unknown), time — compact, scannable. */
+/** Actor line: name, handle, time on the right — compact, scannable. */
 function Meta({ item, now }: { item: DirectRow; now: number }) {
   const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] leading-5">
+    <div className="flex min-w-0 items-baseline gap-2 leading-5">
       {href ? (
-        <Link href={href} className="truncate font-semibold text-foreground hover:underline">
+        <Link href={href} className="max-w-[60%] shrink-0 truncate text-[14.5px] font-semibold text-foreground hover:underline">
           {displayName(item)}
         </Link>
       ) : (
-        <span className="truncate font-semibold text-foreground">{displayName(item)}</span>
+        <span className="max-w-[60%] shrink-0 truncate text-[14.5px] font-semibold text-foreground">{displayName(item)}</span>
       )}
       {item.actor_handle && item.actor_handle !== item.actor_name && (
-        <span className="truncate text-[13px] text-muted-foreground">{item.actor_handle}</span>
+        <span className="min-w-0 truncate text-[13px] text-muted-foreground">{item.actor_handle}</span>
       )}
-      <span className="text-muted-foreground/60">·</span>
-      <span className="text-[13px] text-muted-foreground">{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
+      <span className="ml-auto shrink-0 pl-2 text-[12.5px] whitespace-nowrap text-muted-foreground">
+        {item.occurred_at ? relative(item.occurred_at, now) : ""}
+      </span>
     </div>
   );
 }
@@ -82,12 +84,12 @@ function Row({
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
 
   return (
-    <article className="relative flex gap-3 py-3">
+    <article className={`relative flex gap-3.5 ${isReply ? "py-3" : "py-5"}`}>
       {(() => {
-        const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 42} />;
+        const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 40} />;
         const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
         return href ? (
-          <Link href={href} aria-label={`${displayName(item)}'s profile`} className="h-fit shrink-0 rounded-full">
+          <Link href={href} aria-label={`${displayName(item)}'s profile`} className="h-fit shrink-0" style={{ borderRadius: "var(--av-r)" }}>
             {avatar}
           </Link>
         ) : (
@@ -96,9 +98,9 @@ function Row({
       })()}
       <div className="min-w-0 flex-1">
         {item.activity_type === "Announce" && (
-          <span className="mb-0.5 flex items-center gap-1 text-[12px] font-medium text-muted-foreground">
+          <span className="mb-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
             <RepostMark className="size-3.5" strokeWidth={1.6} />
-            boosted
+            reposted
           </span>
         )}
         <Meta item={item} now={now} />
@@ -112,16 +114,21 @@ function Row({
         ) : (
           <>
           <div className="mt-1">
-            {item.summary && <p className="text-[15px] font-semibold leading-[1.45]">{item.summary}</p>}
-            {item.content && (
-              <p className={`whitespace-pre-line break-words text-foreground ${isReply ? "text-[14px]" : "text-[15px]"} leading-[1.5]`}>
-                {item.content}
-              </p>
-            )}
+            {item.summary && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
+            {item.content &&
+              (!isReply && !item.summary && media.length === 0 && item.kind === "note" && isShortNote(item.content) ? (
+                <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{item.content}</p>
+              ) : (
+                <p
+                  className={`whitespace-pre-line break-words text-pretty text-foreground ${isReply ? "text-[14.5px]" : "text-[15.5px]"} leading-[1.55]`}
+                >
+                  {item.content}
+                </p>
+              ))}
           </div>
           {item.kind === "video" ? (
             <div
-              className="group relative mt-2.5 aspect-video w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
+              className="group relative mt-3 aspect-video w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted"
               onClick={() => media.length > 0 && onOpenMedia(media, Math.max(0, media.findIndex((m) => m.type === "video")), item)}
             >
               {/* the clip and its preview arrive as separate attachments, in any order — never put the clip in an <img> */}
@@ -140,7 +147,7 @@ function Row({
           ) : (
             item.kind === "photo" &&
             media.length > 0 && (
-              <div className="mt-2.5">
+              <div className="mt-3">
                 <PhotoCarousel
                   media={media.map((m) => ({ path: m.url, alt_text: m.alt ?? "" }))}
                   onSelect={(idx) => onOpenMedia(media, idx, item)}
@@ -157,7 +164,7 @@ function Row({
           </div>
         )}
         {objectUri && !item.mine && (
-          <div className="-ml-2 mt-1 flex items-center gap-1">
+          <div className="-ml-2 mt-2 flex items-center gap-3">
             <button
               type="button"
               aria-label="Reply"
@@ -225,7 +232,7 @@ function ThreadGroup({
   return (
     <div className="relative">
       {children.length > 0 && (
-        <span aria-hidden className="absolute top-[58px] bottom-6 left-[20px] w-0.5 rounded-full bg-border" />
+        <span aria-hidden className="absolute top-[74px] bottom-6 left-[19.5px] w-px bg-border" />
       )}
       <Row row={parent} now={now} admin={admin} liked={liked} boosted={boosted} onOpenMedia={onOpenMedia} />
       {children.length > 0 && (
@@ -325,7 +332,7 @@ export function Stream({
         <p className="flex items-center gap-2 px-1 text-[13px] text-muted-foreground">
           {newCount > 0 ? (
             <>
-              <span className="size-2 rounded-full bg-primary" />
+              <span className="size-1.5 rounded-full bg-highlight" />
               <span>
                 <span className="font-semibold text-foreground">
                   {newCount} new {newCount === 1 ? "post" : "posts"}
@@ -339,23 +346,20 @@ export function Stream({
         </p>
       )}
       {visible.length === 0 ? (
-        <div className="surface px-6 py-14 text-center">
-          <p className="text-sm font-medium">{empty.title}</p>
+        <div className="border-b px-6 py-14 text-center">
+          <p className="font-serif text-[22px] tracking-[-0.015em]">{empty.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{empty.text}</p>
         </div>
       ) : (
-        <div className="surface divide-y overflow-hidden">
+        <div className="-mt-3 divide-y border-b">
           {groups.map((group, gi) => (
             <Fragment key={group[0].rootId + gi}>
             {gi === dividerAt && (
-              <div className="flex items-center gap-3 bg-muted/40 px-4 py-2.5 text-[13px] text-muted-foreground" role="separator">
-                <CheckCircle2 className="size-4 text-primary dark:text-accent-foreground" />
-                <span>
-                  <span className="font-medium text-foreground">You&rsquo;re all caught up</span> · earlier posts
-                </span>
+              <div className="py-3 text-center text-[10.5px] font-medium tracking-[0.16em] text-muted-foreground uppercase" role="separator">
+                You&rsquo;re up to date · earlier posts
               </div>
             )}
-            <div className="px-4 py-1 transition-colors hover:bg-muted/30">
+            <div>
               <ThreadGroup
                 group={group}
                 now={now}
@@ -403,24 +407,25 @@ function RemoteArticleCard({
       return null;
     }
   })();
-  const className = "group mt-2 block overflow-hidden rounded-2xl ring-1 ring-border transition-colors hover:bg-muted/40";
+  const className = "group mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-t pt-3.5";
   const body = (
     <>
+      <span className="min-w-0">
+        <span className="block text-[10.5px] font-medium tracking-[0.16em] text-highlight uppercase">
+          Essay{host ? ` · ${host}` : ""}
+        </span>
+        <span className="mt-1.5 line-clamp-3 block font-serif text-[25px] leading-[1.06] tracking-[-0.02em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
+          {article.title}
+          {!readHref && <span className="text-muted-foreground"> ↗</span>}
+        </span>
+        {teaser && (
+          <span className="mt-1.5 line-clamp-3 block font-serif text-[14.5px] leading-[1.45] text-muted-foreground italic">{teaser}</span>
+        )}
+      </span>
       {image && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={image} alt="" loading="lazy" className="aspect-[2/1] w-full bg-muted object-cover" />
+        <img src={image} alt="" loading="lazy" className="h-[96px] w-[92px] rounded-[10px] bg-muted object-cover" />
       )}
-      <span className="block px-4 py-3.5">
-        <span className="line-clamp-2 block text-[18px] font-bold leading-snug tracking-tight text-foreground">{article.title}</span>
-        {teaser && <span className="mt-1 line-clamp-3 block text-[14px] leading-[1.5] text-muted-foreground">{teaser}</span>}
-        <span className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-          <BookOpen className="size-3.5" />
-          {host}
-          <span className="ml-auto font-semibold text-primary group-hover:underline dark:text-accent-foreground">
-            {readHref ? "Read article" : "Read article ↗"}
-          </span>
-        </span>
-      </span>
     </>
   );
   return readHref ? (
