@@ -38,7 +38,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
-import { type RequestContext as FedifyRequestContext } from "@fedify/fedify";
+import { type Context as FedifyContext, type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
   deleteInboxItem,
@@ -352,13 +352,24 @@ federation
  * Activities of unregistered types are ignored by design.
  * ------------------------------------------------------------------ */
 
+/**
+ * Loaders for fetching remote actors and objects from the inbox, signed
+ * with her key. Servers with "authorized fetch" (mastodon.social and many
+ * others) answer unsigned requests with 401. A handler that threw on that
+ * was retried until Fedify gave up, so their posts, likes and follows
+ * never arrived.
+ */
+async function signed(context: FedifyContext<unknown>) {
+  return { documentLoader: await context.getDocumentLoader({ identifier: config.handle }), contextLoader: context.contextLoader };
+}
+
 federation
   .setInboxListeners("/users/{identifier}/inbox", "/inbox")
   .on(Follow, async (context, follow) => {
     if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
     const result = context.parseUri(follow.objectId);
     if (result?.type !== "actor" || result.identifier !== config.handle) return;
-    const follower = await follow.getActor(context);
+    const follower = await follow.getActor(await signed(context));
     if (follower == null) throw new Error("follower not found");
     const row = {
       actor_uri: follow.actorId.href,
@@ -413,7 +424,7 @@ federation
     // the Reject on theirs), so trust it here; we only read its type.
     const aboutOurFollow =
       (row.follow_activity != null && reject.objectId?.href === row.follow_activity) ||
-      (await reject.getObject({ documentLoader: context.documentLoader, contextLoader: context.contextLoader, crossOrigin: "trust" }).catch(() => null)) instanceof Follow;
+      (await reject.getObject({ ...(await signed(context)), crossOrigin: "trust" }).catch(() => null)) instanceof Follow;
     if (!aboutOurFollow) return;
     removeFollowing(reject.actorId.href);
     revalidatePath("/following");
@@ -421,8 +432,8 @@ federation
   })
   .on(Create, async (context, create) => {
     if (create.actorId == null) return;
-    const actor = await create.getActor(context);
-    const object = await create.getObject(context);
+    const actor = await create.getActor(await signed(context));
+    const object = await create.getObject(await signed(context));
     if (object == null) return;
     const objectJson = JSON.stringify(await object.toJsonLd());
     const content = object.content?.toString();
@@ -488,8 +499,8 @@ federation
   })
   .on(Announce, async (context, announce) => {
     if (announce.actorId == null) return;
-    const actor = await announce.getActor(context);
-    const boosted = await announce.getObject(context);
+    const actor = await announce.getActor(await signed(context));
+    const boosted = await announce.getObject(await signed(context));
     upsertInboxItem({
       activityType: "Announce",
       activityId: announce.id?.href,
@@ -509,7 +520,7 @@ federation
   })
   .on(Update, async (context, update) => {
     // Content edits overwrite the stored copy of the same object.
-    const object = await update.getObject(context);
+    const object = await update.getObject(await signed(context));
     if (object == null || update.actorId == null) return;
     const isCreate = object instanceof Note;
     if (!isCreate) return;
@@ -530,7 +541,7 @@ federation
     // Only likes of HER posts are kept — they are Activity, nothing else reads them.
     if (like.actorId == null || like.objectId == null) return;
     if (localPostIdOf(like.objectId.href) == null) return;
-    const actor = await like.getActor(context);
+    const actor = await like.getActor(await signed(context));
     upsertInboxItem({
       activityType: "Like",
       activityId: like.id?.href,
@@ -551,7 +562,7 @@ federation
     if (undo.actorId == null) return;
     const actorUri = undo.actorId.href;
     // Mastodon embeds the undone activity; if it only names it, fall back to its id.
-    const undone = await undo.getObject(context).catch(() => null);
+    const undone = await undo.getObject(await signed(context)).catch(() => null);
     // nobody can undo someone else's activity
     const ownedBy = (a: { actorId: URL | null }) => a.actorId == null || a.actorId.href === actorUri;
     if (undone instanceof Follow) {
