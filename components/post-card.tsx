@@ -7,6 +7,7 @@ import { VideoThumb } from "@/components/video-thumb";
 import { relative } from "@/lib/relative";
 import { type Post } from "@/lib/posts";
 import { config } from "@/lib/config";
+import { reactionsFor } from "@/lib/reactions";
 
 export function PostCard({
   post,
@@ -99,7 +100,9 @@ export function PostCard({
             <PhotoCarousel postId={post.id} media={post.media} />
           </div>
         )}
-        {admin && <PostAdmin post={post} />}
+        {admin && (
+          <PostAdmin post={post} url={`${config.origin}/posts/${post.id}`} reactions={reactionsFor(post.id)} />
+        )}
       </div>
     </article>
   );

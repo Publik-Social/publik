@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Check, ExternalLink, Link2, MoreHorizontal } from "lucide-react";
+
+export type MenuItem = {
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  onSelect: () => void;
+  destructive?: boolean;
+};
 
 /**
  * The ⋯ menu on a post: Open original, Copy link, plus any extra items
@@ -10,12 +17,12 @@ import { Check, ExternalLink, Link2, MoreHorizontal } from "lucide-react";
 export function PostMoreMenu({
   url,
   openOriginal = true,
-  children,
+  items = [],
 }: {
   url: string;
   /** remote posts: offer "Open original" in a new tab */
   openOriginal?: boolean;
-  children?: ReactNode;
+  items?: MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -83,7 +90,21 @@ export function PostMoreMenu({
             {copied ? <Check className="size-4 text-emerald-600" /> : <Link2 className="size-4 text-muted-foreground" />}
             {copied ? "Copied" : "Copy link"}
           </button>
-          {children}
+          {items.map(({ label, icon: Icon, onSelect, destructive }) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              className={`${item} ${destructive ? "text-destructive hover:bg-destructive/10" : ""}`}
+              onClick={() => {
+                setOpen(false);
+                onSelect();
+              }}
+            >
+              <Icon className={`size-4 ${destructive ? "" : "text-muted-foreground"}`} />
+              {label}
+            </button>
+          ))}
         </div>
       )}
     </div>
