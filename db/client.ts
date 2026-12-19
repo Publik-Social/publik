@@ -13,6 +13,10 @@ declare global {
 export const db: DatabaseSync = globalThis.__publikDb ?? new DatabaseSync(config.dbPath);
 globalThis.__publikDb = db;
 
+// several processes open the same file (next build's page-data workers,
+// a build next to the running server): wait for a lock instead of failing
+// at once with "database is locked"
+db.exec("PRAGMA busy_timeout = 5000");
 db.exec("PRAGMA journal_mode = WAL");
 db.exec("PRAGMA foreign_keys = ON");
 
