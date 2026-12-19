@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useCallback } from "react";
 import { ExternalLink, X } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
+import { OverlayShell } from "@/components/overlay-shell";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import type { Post } from "@/lib/posts";
 import { relative } from "@/lib/relative";
@@ -25,32 +26,13 @@ export function PostOverlay({
   now: number;
 }) {
   const router = useRouter();
-  const close = () => router.back();
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const close = useCallback(() => router.back(), [router]);
 
   const videoRow = post.media.find((m) => m.media_type === "video");
   const poster = post.media.find((m) => m.media_type !== "video");
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Post from ${post.created_at.slice(0, 10)}`}
-      onClick={close}
-    >
-      <article
-        className="mx-auto my-[6vh] flex w-[min(94vw,540px)] flex-col gap-3 rounded-3xl bg-card p-4 shadow-2xl ring-1 ring-border animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <OverlayShell label={`Post from ${post.created_at.slice(0, 10)}`} onClose={close}>
         <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
           <ActorAvatar name={author.name} handle={author.handle} size={36} />
           <span className="flex min-w-0 flex-col leading-tight">
@@ -99,8 +81,7 @@ export function PostOverlay({
           </a>
         )}
         <LinkToFullPage id={post.id} onClose={close} />
-      </article>
-    </div>
+    </OverlayShell>
   );
 }
 
