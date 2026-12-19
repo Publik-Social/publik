@@ -82,11 +82,17 @@ function Row({
   boosted,
   onOpenMedia,
   replyTo = null,
+  followsAbove = false,
+  inThread = { above: false, below: false },
 }: {
   row: StreamRow;
   now: number;
   /** who this reply answers, when that post is in the stream */
   replyTo?: string | null;
+  /** directly under the post it answers: the inset rule says so, no context line */
+  followsAbove?: boolean;
+  /** thread neighbours sit closer than separate posts */
+  inThread?: { above: boolean; below: boolean };
   admin?: boolean;
   liked: Set<string>;
   boosted: Set<string>;
@@ -103,24 +109,24 @@ function Row({
   })();
   // a reply's leading @mentions become the context line, as the mock's "X reposted"
   const { mentions, rest: text } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
-  const answering = replyTo ?? (mentions[0] ? mentions[0].replace(/^@/, "").split("@")[0] : null);
+  const answering = followsAbove ? null : (replyTo ?? (mentions[0] ? mentions[0].replace(/^@/, "").split("@")[0] : null));
   const [replying, setReplying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
 
   return (
-    <article className="relative flex flex-wrap gap-x-3.5 py-5">
+    <article className={`relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`}>
       {reposter ? (
         <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
           <RepostMark className="size-3.5" strokeWidth={1.6} />
           <span className="truncate">{reposter} reposted</span>
         </span>
       ) : (
-        answering && (
+        (answering || (inThread.above && item.in_reply_to && !followsAbove)) && (
           <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
             <ReplyMark className="size-3.5" strokeWidth={1.6} />
             <span className="truncate">
-              Replying to {answering}
+              {answering ? `Replying to ${answering}` : "Replying in this thread"}
               {mentions.length > 1 && ` and ${mentions.length - 1} ${mentions.length === 2 ? "other" : "others"}`}
             </span>
           </span>
@@ -247,10 +253,17 @@ function Row({
   );
 }
 
+/** Threads this long fold to their first post, "N more replies", and the latest reply. */
+const FOLD_AT = 4;
+
 /**
- * A thread group: the parent and its replies kept together, but drawn as
- * the mock draws every post: one row each between hairlines, no connector
- * line or indent. A reply says who it answers in its context line.
+ * A thread group in the mock's row style: every post keeps its 40px
+ * avatar and type, replies sit one step in (under the first post's text
+ * column, one level only), the hairlines inside a thread are inset to
+ * match, and threads are parted by full-width rules. So a
+ * conversation reads as one block without a connector line. A reply
+ * directly under the post it answers needs no "Replying to" line. Long
+ * threads fold until opened.
  */
 function ThreadGroup({
   group,
@@ -267,21 +280,52 @@ function ThreadGroup({
   boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const nameOf = new Map(group.map((r) => [r.item.object_uri, displayName(authorOf(r.item))]));
+  const folded = !open && group.length >= FOLD_AT;
+  const shown = folded ? [group[0], group[group.length - 1]] : group;
+  const hidden = group.length - shown.length;
+  // replies sit one step in, under the first post's text column (less on phones)
+  const indent = "pl-7 sm:pl-[54px]";
+  const inset = <div aria-hidden className="ml-7 border-t sm:ml-[54px]" />;
   return (
-    <div className="divide-y">
-      {group.map((row) => (
-        <Row
-          key={row.item.id}
-          row={row}
-          now={now}
-          admin={admin}
-          liked={liked}
-          boosted={boosted}
-          onOpenMedia={onOpenMedia}
-          replyTo={row.item.in_reply_to ? (nameOf.get(row.item.in_reply_to) ?? null) : null}
-        />
-      ))}
+    <div>
+      {shown.map((row, i) => {
+        const prev = shown[i - 1];
+        // across the fold the parent is no longer visibly "right above"
+        const follows = !(folded && i === 1) && Boolean(prev && row.item.in_reply_to && prev.item.object_uri === row.item.in_reply_to);
+        return (
+          <Fragment key={row.item.id}>
+            {i > 0 && inset}
+            {folded && i === 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOpen(true)}
+                  className="flex w-full items-center gap-1.5 py-2 pl-7 sm:pl-[54px] text-left text-[12.5px] text-muted-foreground transition-colors hover:text-highlight"
+                >
+                  <ReplyMark className="size-3.5" strokeWidth={1.6} />
+                  {hidden === 1 ? "1 more reply" : `${hidden} more replies`}
+                </button>
+                {inset}
+              </>
+            )}
+            <div className={i > 0 ? indent : undefined}>
+            <Row
+              row={row}
+              now={now}
+              admin={admin}
+              liked={liked}
+              boosted={boosted}
+              onOpenMedia={onOpenMedia}
+              replyTo={row.item.in_reply_to ? (nameOf.get(row.item.in_reply_to) ?? null) : null}
+              followsAbove={follows}
+              inThread={{ above: i > 0, below: i < shown.length - 1 }}
+            />
+            </div>
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
