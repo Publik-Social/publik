@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Inbox, LogIn, LogOut, SquarePen } from "lucide-react";
+import { Bell, Inbox, LogIn, LogOut, Settings, SquarePen } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 /** Count badge on a header icon. */
@@ -78,6 +78,9 @@ export function AppHeader({
             >
               <Bell className="size-[19px]" strokeWidth={1.9} />
               <Badge n={activity} />
+            </Link>
+            <Link href="/settings" className={iconButton} aria-label="Settings" title="Settings">
+              <Settings className="size-[18px]" strokeWidth={1.9} />
             </Link>
             <Link href="/logout" className={iconButton} aria-label="Log out" title="Log out">
               <LogOut className="size-[18px]" strokeWidth={1.9} />

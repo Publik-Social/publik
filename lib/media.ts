@@ -7,7 +7,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { db, newId } from "@/db/client";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, PROFILE_AVATAR_KEY } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
 
 const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
@@ -63,7 +63,8 @@ function maybeSweepOrphans(): void {
     const last = Date.parse(getSetting("media_swept_at") ?? "");
     if (Number.isFinite(last) && Date.now() - last < SWEEP_EVERY_MS) return;
     setSetting("media_swept_at", new Date().toISOString());
-    const swept = sweepOrphanMedia(db, UPLOAD_DIR);
+    const avatarId = getSetting(PROFILE_AVATAR_KEY) || null;
+    const swept = sweepOrphanMedia(db, UPLOAD_DIR, { excludeIds: avatarId ? [avatarId] : [] });
     if (swept.rows.length + swept.strays.length > 0) {
       console.info(
         `[media] swept ${swept.rows.length} orphan upload(s) + ${swept.strays.length} stray file(s), ${Math.round(swept.bytes / 1024)} KB`,
@@ -92,6 +93,9 @@ export function findMedia(id: string): { row: { mime: string; path: string }; fi
 }
 
 export function deleteMedia(id: string): boolean {
+  // the live profile avatar is needed elsewhere — settings clears the key
+  // before saving a replacement, and this route stays out of its way
+  if (getSetting(PROFILE_AVATAR_KEY) === id) return false;
   const found = findMedia(id);
   if (!found) return false;
   // only detachable if not yet attached to a published post

@@ -29,6 +29,7 @@ export function StoryViewer({
   startAt,
   name,
   handle,
+  avatarSrc,
   now,
   onSeen,
   onClose,
@@ -37,6 +38,7 @@ export function StoryViewer({
   startAt: number;
   name: string;
   handle: string;
+  avatarSrc?: string | null;
   now: number;
   onSeen: (story: StoryItem) => void;
   onClose: () => void;
@@ -148,7 +150,7 @@ export function StoryViewer({
 
         {/* header */}
         <div className="absolute inset-x-0 top-0 z-20 flex items-center gap-2.5 bg-gradient-to-b from-black/60 to-transparent px-3 pt-7 pb-6">
-          <ActorAvatar name={name} handle={handle} size={32} />
+          <ActorAvatar src={avatarSrc} name={name} handle={handle} size={32} />
           <span className="text-[14px] font-semibold">{name}</span>
           <span className="text-[13px] text-white/70">{relative(story.published_at, now)}</span>
           {leftLabel && <span className="text-[12px] text-white/60">· {leftLabel}</span>}

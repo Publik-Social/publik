@@ -1,0 +1,50 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { AppHeader } from "@/components/app-header";
+import SettingsForm from "./settings-form";
+import { config } from "@/lib/config";
+import { isAuthed } from "@/lib/auth";
+import { getProfile } from "@/lib/profile";
+import { unreadCount } from "@/lib/social";
+import { unreadActivityCounts } from "@/lib/activity";
+
+/** The wrench drawer: her identity (name, bio, avatar) — the actor behind the handle. */
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+  const { saved, error } = await searchParams;
+  if (!(await isAuthed())) redirect("/login");
+  const profile = getProfile();
+  return (
+    <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+      <AppHeader handle={config.displayHandle} unread={unreadCount()} activity={unreadActivityCounts().total} authed />
+      <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              aria-label="Back home"
+              className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
+            <h1 className="text-xl font-bold tracking-tight">Settings</h1>
+          </div>
+          <section className="surface p-5 sm:p-6">
+            <SettingsForm
+              initialName={profile.name}
+              initialBio={profile.bio}
+              initialAvatarUrl={profile.avatarUrl}
+              handle={config.displayHandle}
+              justSaved={saved === "1"}
+              avatarError={error === "avatar"}
+            />
+          </section>
+          <p className="px-1 text-xs text-muted-foreground">
+            Your handle, {config.displayHandle}, is the address the fediverse knows — it follows the install, not
+            this form.
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}

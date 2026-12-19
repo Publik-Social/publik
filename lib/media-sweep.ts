@@ -42,12 +42,19 @@ function sizeOf(file: string): number {
 export function sweepOrphanMedia(
   db: DatabaseSync,
   dir: string,
-  { minAgeMs = ORPHAN_MIN_AGE_MS, now = Date.now(), dryRun = false } = {},
+  {
+    minAgeMs = ORPHAN_MIN_AGE_MS,
+    now = Date.now(),
+    dryRun = false,
+    /** media ids to spare even though unattached — the profile avatar */
+    excludeIds = [] as string[],
+  } = {},
 ): SweepResult {
   // created_at is 'YYYY-MM-DDTHH:MM:SSZ'; compare in the same shape
   const cutoff = new Date(now - minAgeMs).toISOString().slice(0, 19) + "Z";
   const names = listUploads(dir);
   const result: SweepResult = { rows: [], strays: [], bytes: 0 };
+  const spared = new Set(excludeIds);
 
   // 1. unattached rows past the cutoff (data: URI seeds never match the path filter)
   const orphans = db
@@ -56,6 +63,7 @@ export function sweepOrphanMedia(
   const deleteRow = db.prepare("DELETE FROM media WHERE id = ? AND post_id IS NULL");
 
   for (const { id } of orphans) {
+    if (spared.has(id)) continue;
     const files = names.filter((n) => UPLOAD_NAME.exec(n)?.[1] === id).map((n) => path.join(dir, n));
     const bytes = files.reduce((sum, f) => sum + sizeOf(f), 0);
     if (!dryRun) {

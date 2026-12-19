@@ -1,6 +1,6 @@
 "use server";
 
-import { Create, Delete, Note, PUBLIC_COLLECTION } from "@fedify/vocab";
+import { Create, Delete, Note, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { config } from "@/lib/config";
@@ -13,6 +13,8 @@ import { prepareReply } from "@/lib/reply";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
+import { NAME_MAX, BIO_MAX, saveProfile, avatarMediaId } from "@/lib/profile";
+import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience } from "@/federation";
 
@@ -30,6 +32,62 @@ export async function loginAction(formData: FormData) {
 export async function logoutAction() {
   await signOut();
   redirect("/login");
+}
+
+/**
+ * Save the profile from /settings: display name, bio, avatar (an already-
+ * uploaded media id — the form compresses and stages it via /api/media like
+ * the composer). Then an Update(Person) to followers, so remote servers
+ * refresh their copy of her; a failed delivery logs and moves on (no retry
+ * UI — the next profile edit re-sends everything).
+ */
+export async function updateProfileAction(formData: FormData) {
+  await gate();
+  const name = String(formData.get("name") ?? "").trim().slice(0, NAME_MAX);
+  const bio = String(formData.get("bio") ?? "").trim().slice(0, BIO_MAX);
+  const avatarRaw = String(formData.get("avatar_id") ?? "").trim();
+  const avatarRemove = String(formData.get("avatar_remove") ?? "") === "1";
+
+  // new avatar: "" means no change; otherwise the staged media row must be
+  // an unattached image upload
+  let mediaId: string | null | undefined;
+  if (avatarRemove) {
+    mediaId = null;
+  } else if (avatarRaw && avatarRaw !== avatarMediaId()) {
+    const row = db
+      .prepare("SELECT mime, post_id FROM media WHERE id = ?")
+      .get(avatarRaw) as { mime: string; post_id: string | null } | undefined;
+    if (!row || !row.mime.startsWith("image/") || row.post_id != null) {
+      redirect("/settings?error=avatar");
+    }
+    mediaId = avatarRaw;
+  }
+  saveProfile({ name, bio, mediaId });
+  revalidatePath("/");
+  revalidatePath("/settings");
+
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const person = await ctx.getActor(config.handle);
+    if (person) {
+      const me = ctx.getActorUri(config.handle);
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        "followers",
+        new Update({
+          id: new URL(`#update-profile-${Date.now()}`, me),
+          actor: me,
+          to: PUBLIC_COLLECTION,
+          ccs: [ctx.getFollowersUri(config.handle)],
+          object: person,
+        }),
+        { preferSharedInbox: true },
+      );
+    }
+  } catch (error) {
+    console.error("[profile] update delivery failed (continuing):", error);
+  }
+  redirect("/settings?saved=1");
 }
 
 function parseMedia(formData: FormData): { id: string; alt_text?: string }[] {

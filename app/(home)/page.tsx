@@ -24,6 +24,7 @@ import { PeopleSheet } from "@/components/people-sheet";
 import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
 function formatTabs(active: string) {
@@ -42,6 +43,8 @@ function Archive({
   hasMore,
   admin = false,
   empty,
+  avatarName,
+  avatarSrc,
 }: {
   posts: Post[];
   active: string;
@@ -49,6 +52,8 @@ function Archive({
   hasMore: boolean;
   admin?: boolean;
   empty: string;
+  avatarName: string;
+  avatarSrc: string | null;
 }) {
   if (posts.length === 0) {
     return (
@@ -68,7 +73,7 @@ function Archive({
         <div className="surface divide-y overflow-hidden">
           {posts.map((post) => (
             <div key={post.id} id={`post-${post.id}`} className="px-4">
-              <PostCard post={post} now={now} admin={admin} avatarName={config.actorName ?? config.handle} />
+              <PostCard post={post} now={now} admin={admin} avatarName={avatarName} avatarSrc={avatarSrc} />
             </div>
           ))}
         </div>
@@ -92,6 +97,7 @@ export default async function Home({
   const now = requestClock();
   const authed = await isAuthed();
   const active = kind && kind !== "all" ? kind : "all";
+  const profile = getProfile();
 
   // --- the public archive: the brief's all-formatsPublished feed, no tool around it ---
   if (!authed) {
@@ -118,17 +124,26 @@ export default async function Home({
             <div className="brand-mark h-28 opacity-90 sm:h-36" />
             <div className="px-4 pb-4">
               <div className="relative -mt-10 mb-2 w-fit rounded-full bg-card ring-4 ring-card">
-                <ActorAvatar name={config.actorName} handle={config.displayHandle} size={84} />
+                <ActorAvatar src={profile.avatarUrl} name={profile.name} handle={config.displayHandle} size={84} />
               </div>
-              <h1 className="text-xl font-bold tracking-tight">{config.actorName ?? config.handle}</h1>
+              <h1 className="text-xl font-bold tracking-tight">{profile.name}</h1>
               <p className="text-sm text-muted-foreground select-all">{config.displayHandle}</p>
+              {profile.bio && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{profile.bio}</p>}
             </div>
           </section>
 
           <FollowCta handle={config.displayHandle} />
           <FilterTabs items={formatTabs(active)} />
           <section aria-label="Published posts" className="flex flex-col gap-3">
-            <Archive posts={posts} active={active} now={now} hasMore={hasMore} empty="Nothing published yet." />
+            <Archive
+              posts={posts}
+              active={active}
+              now={now}
+              hasMore={hasMore}
+              avatarName={profile.name}
+              avatarSrc={profile.avatarUrl}
+              empty="Nothing published yet."
+            />
           </section>
         </div>
       </main>
@@ -208,13 +223,14 @@ export default async function Home({
                   media: st.media.map((m) => ({ path: m.path, media_type: m.media_type, alt_text: m.alt_text })),
                 }))
                 .sort((x, y) => x.published_at.localeCompare(y.published_at))}
-              name={config.actorName ?? config.handle}
+              name={profile.name}
               handle={config.displayHandle}
+              avatarSrc={profile.avatarUrl}
               now={now}
             />
 
             <section aria-label="Publish" className="surface p-4">
-              <QuickNote name={config.actorName ?? config.handle} />
+              <QuickNote name={profile.name} avatarSrc={profile.avatarUrl} />
             </section>
 
 
@@ -227,6 +243,8 @@ export default async function Home({
                 now={now}
                 hasMore={hasMore}
                 admin={true}
+                avatarName={profile.name}
+                avatarSrc={profile.avatarUrl}
                 empty="Nothing here yet — the calm is intentional."
               />
             </section>

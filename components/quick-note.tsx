@@ -8,7 +8,7 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { createPostAction } from "@/app/actions";
 
 /** One-keystroke publishing: a quick note from the home page (full composer for photos/articles). */
-export function QuickNote({ name }: { name?: string }) {
+export function QuickNote({ name, avatarSrc }: { name?: string; avatarSrc?: string | null }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [length, setLength] = useState(0);
 
@@ -28,7 +28,7 @@ export function QuickNote({ name }: { name?: string }) {
       }}
       className="flex gap-3"
     >
-      <ActorAvatar name={name ?? "me"} size={42} />
+      <ActorAvatar src={avatarSrc} name={name ?? "me"} size={42} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <input type="hidden" name="kind" value="note" />
         <input type="hidden" name="media" defaultValue="[]" />

@@ -14,17 +14,19 @@ export function PostCard({
   now,
   admin = false,
   avatarName,
+  avatarSrc,
 }: {
   post: Post;
   now: number;
   admin?: boolean;
   avatarName?: string;
+  avatarSrc?: string | null;
 }) {
   const name = avatarName ?? config.actorName ?? config.handle;
 
   return (
     <article className="flex gap-3 py-3.5">
-      <ActorAvatar name={name} handle={config.displayHandle} size={42} />
+      <ActorAvatar src={avatarSrc} name={name} handle={config.displayHandle} size={42} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[14px] leading-5">
           <span className="truncate font-semibold text-foreground">{name}</span>

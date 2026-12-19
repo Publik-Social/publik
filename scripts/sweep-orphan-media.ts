@@ -16,7 +16,13 @@ const apply = process.argv.includes("--apply");
 const db = new DatabaseSync(process.env.DB_PATH ?? "./data/publik.db");
 const dir = path.join(process.cwd(), "data", "uploads");
 
-const result = sweepOrphanMedia(db, dir, { dryRun: !apply });
+// spare the profile avatar (an unattached media row by design, like lib/media does)
+const avatarRow = db.prepare("SELECT value FROM settings WHERE key = 'profile_avatar_media_id'").get() as
+  | { value: string }
+  | undefined;
+const excludeIds = avatarRow?.value ? [avatarRow.value] : [];
+
+const result = sweepOrphanMedia(db, dir, { dryRun: !apply, excludeIds });
 const kb = (n: number) => `${Math.round(n / 1024)} KB`;
 
 for (const r of result.rows) console.log(`- orphan row ${r.id}  ${r.files.map((f) => path.basename(f)).join(", ") || "(no file)"}  ${kb(r.bytes)}`);

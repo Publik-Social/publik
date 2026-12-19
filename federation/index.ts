@@ -33,6 +33,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { backfillParent, avatarFromActor } from "@/lib/threading";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
 import { type RequestContext as FedifyRequestContext } from "@fedify/fedify";
@@ -60,13 +61,23 @@ export const federation = createFederation({
 federation
   .setActorDispatcher("/users/{identifier}", async (context, identifier) => {
     if (identifier !== config.handle) return null; // 404 for anyone else
+    const profile = getProfile();
     const keyPairs = await context.getActorKeyPairs(identifier);
     return new Person({
       id: context.getActorUri(identifier),
-      name: "Anna Loverus",
-      summary: "Calm home on my own domain — notes, photos, essays at loverus.se.",
+      name: profile.name,
+      summary: profile.bio,
       preferredUsername: identifier,
       url: new URL("/", context.url),
+      // the avatar: her uploaded image served from the app, absolute for the fediverse
+      ...(profile.avatarUrl
+        ? {
+            icon: new Image({
+              url: new URL(profile.avatarUrl, context.url),
+              ...(profile.avatarMime ? { mediaType: profile.avatarMime } : {}),
+            }),
+          }
+        : {}),
       inbox: context.getInboxUri(identifier),
       outbox: context.getOutboxUri(identifier),
       followers: context.getFollowersUri(identifier),

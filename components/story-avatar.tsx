@@ -19,12 +19,14 @@ export function StoryAvatar({
   stories,
   name,
   handle,
+  avatarSrc,
   now,
 }: {
   /** live stories, oldest first */
   stories: StoryItem[];
   name: string;
   handle: string;
+  avatarSrc?: string | null;
   now: number;
 }) {
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function StoryAvatar({
   const unseen = live && (!ready || firstUnseen !== -1);
   const count = stories.length;
 
-  const avatar = <ActorAvatar name={name} handle={handle} size={live ? 59 : 64} />;
+  const avatar = <ActorAvatar src={avatarSrc} name={name} handle={handle} size={live ? 59 : 64} />;
 
   return (
     <div className="flex items-center gap-3.5 px-1">
@@ -96,6 +98,7 @@ export function StoryAvatar({
           startAt={open}
           name={name}
           handle={handle}
+          avatarSrc={avatarSrc}
           now={now}
           onSeen={onSeen}
           onClose={() => setOpen(null)}

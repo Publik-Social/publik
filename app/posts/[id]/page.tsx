@@ -7,6 +7,7 @@ import { PhotoCarousel } from "@/components/photo-carousel";
 import { getPost } from "@/lib/posts";
 import { repliesToObject } from "@/lib/social";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { relative, requestClock } from "@/lib/relative";
 
 /**
@@ -22,6 +23,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   if (post.kind === "story" && !(await isAuthed())) notFound();
   const now = requestClock();
   const authed = await isAuthed();
+  const profile = getProfile();
   const replies = authed
     ? repliesToObject(`${config.origin.replace(/\/$/, "")}/posts/${id}`)
     : [];
@@ -40,9 +42,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       </div>
       <article className="surface flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2.5">
-        <ActorAvatar name={config.actorName} handle={config.displayHandle} size={42} />
+        <ActorAvatar src={profile.avatarUrl} name={profile.name} handle={config.displayHandle} size={42} />
         <span className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-[15px] font-semibold">{config.actorName ?? config.handle}</span>
+          <span className="truncate text-[15px] font-semibold">{profile.name}</span>
           <span className="truncate text-[13px] text-muted-foreground">{config.displayHandle}</span>
         </span>
       </div>
