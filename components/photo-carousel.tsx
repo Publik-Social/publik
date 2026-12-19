@@ -13,10 +13,14 @@ export function PhotoCarousel({
   postId,
   media,
   linked = true,
+  onSelect,
 }: {
-  postId: string;
+  postId?: string;
   media: { path: string; alt_text: string | null }[];
+  /** navigation affordance; ignored when onSelect is provided */
   linked?: boolean;
+  /** when set, a slide tap hands back the tapped index (lightbox) instead of navigating */
+  onSelect?: (index: number) => void;
 }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
@@ -39,7 +43,8 @@ export function PhotoCarousel({
   };
 
   const open = () => {
-    if (linked) router.push(`/posts/${postId}`);
+    if (onSelect) onSelect(index);
+    else if (linked && postId) router.push(`/posts/${postId}`);
   };
 
   return (
@@ -52,7 +57,7 @@ export function PhotoCarousel({
         role="group"
         aria-label={`Images for this post, ${count} image${count === 1 ? "" : "s"}`}
         aria-roledescription="carousel"
-        className="no-scrollbar flex h-full w-full cursor-pointer overflow-x-auto snap-x snap-mandatory"
+        className="no-scrollbar flex h-full w-full cursor-zoom-in overflow-x-auto snap-x snap-mandatory"
         onScroll={onScroll}
         onClick={open}
       >

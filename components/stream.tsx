@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import type { StreamRow } from "@/lib/social";
 import { MediaLightbox } from "@/components/media-lightbox";
+import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
 import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
@@ -48,6 +48,9 @@ function followTarget(item: DirectRow, notFollowed: string[]): string | null {
 function Meta({ item, now, showFollow }: { item: DirectRow; now: number; showFollow?: string | null }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-none">
+      {item.activity_type === "Announce" && (
+        <span className="border px-1 text-[10px] leading-4">↻ boosted</span>
+      )}
       <span className="font-semibold text-foreground">{item.actor_name ?? item.actor_handle}</span>
       {item.actor_handle && item.actor_handle !== item.actor_name && (
         <span className="text-xs text-muted-foreground">{item.actor_handle}</span>
@@ -63,20 +66,7 @@ function ThreadChip({ label }: { label: string }) {
   return <span className="text-[11px] text-muted-foreground">{label}</span>;
 }
 
-function Body({ item }: { item: DirectRow }) {
-  return (
-    <>
-      {item.content && (
-        <p className="whitespace-pre-line text-[15px] leading-[1.45] text-foreground/95">{item.content}</p>
-      )}
-      {item.summary && (
-        <p className="whitespace-pre-line text-[15px] leading-[1.45] font-medium text-foreground/95">{item.summary}</p>
-      )}
-    </>
-  );
-}
-
-/** A single row: avatar + meta + body + media. variant decides scale. */
+/** A single row: avatar + meta + body + media. */
 function Row({
   row,
   now,
@@ -91,7 +81,7 @@ function Row({
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const item = row.item;
-  const media: { url: string; alt: string }[] = (() => {
+  const media: ExtractedMedia[] = (() => {
     try {
       return item.media_json ? JSON.parse(item.media_json) : [];
     } catch {
@@ -120,7 +110,10 @@ function Row({
           )}
         </div>
         {item.kind === "video" ? (
-          <div className="relative mt-2 overflow-hidden rounded-lg border bg-muted">
+          <div
+            className="relative mt-2 aspect-video w-full cursor-zoom-in overflow-hidden border bg-muted"
+            onClick={() => media[0] && onOpenMedia(media, 0, item)}
+          >
             {media[0] && (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img src={media[0].url} alt={media[0].alt ?? ""} loading="lazy" className="aspect-video w-full object-cover" />
@@ -131,8 +124,8 @@ function Row({
           item.kind === "photo" && media.length > 0 && (
             <div className="mt-2">
               <PhotoCarousel
-                postId={String(item.object_uri ?? item.id)}
-                media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
+                media={media.map((m) => ({ path: m.url, alt_text: m.alt ?? "" }))}
+                onSelect={(idx) => onOpenMedia(media, idx, item)}
               />
             </div>
           )
@@ -160,22 +153,24 @@ function ThreadGroup({
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const [parent, ...children] = group;
-  const chip = parent.unknownParent ? "↳ reply to a post we haven't seen" : parent.replyingToMine ? "↳ reply to your post" : null;
+  const chip = parent.unknownParent
+    ? "↳ reply to a post we haven't seen"
+    : parent.replyingToMine
+      ? "↳ reply to your post"
+      : null;
 
   return (
     <div className="relative">
-      {parent.unknownParent && (
-        <div className="px-12 pb-0">
-          <ThreadChip label={chip ?? ""} />
+      {chip && (
+        <div className="pb-0 pl-12">
+          <ThreadChip label={chip} />
         </div>
       )}
       <Row row={parent} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
       {children.length > 0 && (
-        <div className="relative ml-[14px] border-l-2 border-muted-foreground/15 pl-4">
+        <div className="relative ml-[14px] flex flex-col border-l-2 border-muted-foreground/15 pl-4">
           {children.map((child) => (
-            <Fragment key={child.item.id}>
-              <Row row={child} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
-            </Fragment>
+            <Row key={child.item.id} row={child} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
           ))}
         </div>
       )}
@@ -196,7 +191,12 @@ export function Stream({
   notFollowed?: string[];
 }) {
   const now = requestClock();
-  const [lightbox, setLightbox] = useState<{ items: ExtractedMedia[]; index: number; caption: string | null; objectUri: string | null } | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    items: ExtractedMedia[];
+    index: number;
+    caption: string | null;
+    objectUri: string | null;
+  } | null>(null);
   const visible = rows.filter((r) => filter === "all" || r.item.kind === filter);
 
   // group consecutive rows by their thread root so replies hang together
@@ -234,12 +234,21 @@ export function Stream({
                 admin={admin}
                 notFollowed={notFollowed}
                 onOpenMedia={(items, index, item) =>
-                  setLightbox({ items, index, caption: item.content ?? item.summary, objectUri: item.object_uri ?? null })
+                  setLightbox({ items, index, caption: item.content ?? item.summary ?? null, objectUri: item.object_uri ?? null })
                 }
               />
             </div>
           ))}
         </div>
+      )}
+      {lightbox && (
+        <MediaLightbox
+          items={lightbox.items}
+          index={lightbox.index}
+          caption={lightbox.caption}
+          objectUri={lightbox.objectUri}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </section>
   );
