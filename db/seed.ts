@@ -118,6 +118,9 @@ const insertMedia = db.prepare(
 );
 
 export function seedIfEmpty(): void {
+  // demo rows are for a fresh dev checkout only; a real install starts empty
+  // (a production home page would otherwise publish them on her domain)
+  if (process.env.NODE_ENV === "production") return;
   const { n } = db.prepare("SELECT COUNT(*) AS n FROM posts").get() as { n: number };
   if (n > 0) return;
   for (const row of ROWS) {
