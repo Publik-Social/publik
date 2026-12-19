@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, ExternalLink, Play } from "lucide-react";
+import { Clock, CornerDownRight, ExternalLink, Play } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
@@ -48,6 +48,17 @@ export function PostCard({
           )}
         </div>
 
+        {post.in_reply_to && (
+          <a
+            href={post.in_reply_to}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-0.5 flex w-fit max-w-full items-center gap-1 truncate text-[12px] text-muted-foreground hover:text-foreground"
+          >
+            <CornerDownRight className="size-3.5 shrink-0" />
+            Replying to <span className="truncate font-medium text-primary dark:text-accent-foreground">{post.reply_to_handle ?? "a post"}</span>
+          </a>
+        )}
         {post.kind === "article" && post.url === null && post.title && (
           <h2 className="mt-1 text-xl font-bold leading-snug tracking-tight">{post.title}</h2>
         )}

@@ -27,6 +27,10 @@ export type Post = {
   delivery_state: string;
   /** set when she edited the text after publishing */
   edited_at: string | null;
+  /** a reply: the remote post it answers, its author, and "@user@host" */
+  in_reply_to: string | null;
+  reply_to_actor: string | null;
+  reply_to_handle: string | null;
   media: MediaRow[];
 };
 
@@ -79,6 +83,9 @@ function withMedia(row: Record<string, unknown>): Post {
     created_at: String(row.created_at ?? ""),
     delivery_state: String(row.delivery_state ?? "ok"),
     edited_at: (row.edited_at as string | null) ?? null,
+    in_reply_to: (row.in_reply_to as string | null) ?? null,
+    reply_to_actor: (row.reply_to_actor as string | null) ?? null,
+    reply_to_handle: (row.reply_to_handle as string | null) ?? null,
     media: media.map((m) => ({
       id: String(m.id),
       position: Number(m.position),
@@ -98,14 +105,15 @@ export type NewPost = {
   url?: string;
   body: string;
   media?: NewMediaRef[];
+  replyTo?: { objectUri: string; actorUri: string; handle: string };
 };
 
 export function createPost(input: NewPost, publish = true): string {
   const id = newId();
   const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -114,6 +122,9 @@ export function createPost(input: NewPost, publish = true): string {
     input.url ?? null,
     publish ? now : null,
     input.kind === "story" ? new Date(Date.now() + 24 * 3600_000).toISOString() : null,
+    input.replyTo?.objectUri ?? null,
+    input.replyTo?.actorUri ?? null,
+    input.replyTo?.handle ?? null,
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {

@@ -9,11 +9,12 @@ import { markActivityRead } from "@/lib/activity";
 import { likePost, unlikePost } from "@/lib/likes";
 import { boostPost, unboostPost } from "@/lib/boosts";
 import { editPost, updateActivityFor } from "@/lib/edit";
+import { prepareReply } from "@/lib/reply";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
-import { federation, buildPostObject } from "@/federation";
+import { federation, buildPostObject, sendToAudience } from "@/federation";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -63,33 +64,31 @@ export async function createPostAction(formData: FormData) {
  * the SQLite queue. The object is built exactly as the dispatcher serves it.
  * The post carries the resulting state — a failed delivery is visible (issue #7).
  */
-async function deliver(postId: string) {
+async function deliver(postId: string): Promise<"ok" | "failed" | "skipped"> {
   const post = getPost(postId);
-  if (!post || post.kind === "story" || post.published_at == null) return;
+  if (!post || post.kind === "story" || post.published_at == null) return "skipped";
   let state: "ok" | "failed" = "failed";
   try {
     const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
     const object = await buildPostObject(ctx, post);
-    await ctx.sendActivity(
-      { identifier: config.handle },
-      "followers",
+    await sendToAudience(
+      ctx,
+      post,
       new Create({
         id: new URL("#create", object.id ?? new URL("/", config.origin)),
         actor: ctx.getActorUri(config.handle),
         to: PUBLIC_COLLECTION,
-        cc: ctx.getFollowersUri(config.handle),
+        ccs: object.ccIds,
         object,
       }),
-      { preferSharedInbox: true },
     );
     // an edited post: servers that already hold it ignore the repeat Create
     // and take the text from the Update; new ones get both and end current
     if (post.edited_at) {
-      await ctx.sendActivity(
-        { identifier: config.handle },
-        "followers",
-        updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle)),
-        { preferSharedInbox: true },
+      await sendToAudience(
+        ctx,
+        post,
+        updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle), object.ccIds),
       );
     }
     state = "ok";
@@ -97,6 +96,7 @@ async function deliver(postId: string) {
     console.error("outbox delivery failed:", error);
   }
   markDelivery(postId, state);
+  return state;
 }
 
 function markDelivery(postId: string, state: "ok" | "failed") {
@@ -122,16 +122,15 @@ export async function deletePostAction(formData: FormData) {
     try {
       const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
       const objectUri = ctx.getObjectUri(Note, { id: post.id });
-      await ctx.sendActivity(
-        { identifier: config.handle },
-        "followers",
+      await sendToAudience(
+        ctx,
+        post,
         new Delete({
           id: new URL("#delete", objectUri),
           actor: ctx.getActorUri(config.handle),
           to: PUBLIC_COLLECTION,
           object: objectUri,
         }),
-        { preferSharedInbox: true },
       );
     } catch (error) {
       console.error("delete delivery failed (continuing with local delete):", error);
@@ -205,4 +204,22 @@ export async function editPostAction(
   const result = await editPost(id, { body, title });
   if (result.ok) revalidatePath("/");
   return result;
+}
+
+/**
+ * Reply to a post in her stream: stored as her note, then delivered like
+ * any post (followers + the author). A failed delivery keeps the reply
+ * with the usual Retry on her profile.
+ */
+export async function replyAction(
+  objectUri: string,
+  body: string,
+): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
+  await gate();
+  if (!/^https?:\/\//.test(objectUri)) return { ok: false, error: "unknown-post" };
+  const prepared = await prepareReply(objectUri, body);
+  if (!prepared.ok) return prepared;
+  const state = await deliver(prepared.postId);
+  revalidatePath("/");
+  return { ok: true, delivered: state === "ok" };
 }

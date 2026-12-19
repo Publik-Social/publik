@@ -18,6 +18,7 @@ import {
   Follow,
   Image,
   Like,
+  Mention,
   Note,
   Object as APObject,
   Person,
@@ -25,6 +26,8 @@ import {
   Undo,
   Update,
   Video,
+  isActor,
+  type Activity,
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
@@ -171,16 +174,27 @@ export async function buildPostObject(
   post: Post,
 ): Promise<APObject> {
   const objectId = context.getObjectUri(APObject, { id: post.id });
+  // a reply names its parent, mentions the author (so it lands in their
+  // notifications) and copies them in; everyone else is the usual audience
+  const replyAuthor = post.in_reply_to && post.reply_to_actor ? new URL(post.reply_to_actor) : null;
   const base = {
     id: objectId,
     attribution: context.getActorUri(config.handle),
     to: PUBLIC_COLLECTION,
-    cc: context.getFollowersUri(config.handle),
+    ccs: replyAuthor ? [context.getFollowersUri(config.handle), replyAuthor] : [context.getFollowersUri(config.handle)],
     published: safeInstant(post.published_at),
     // servers show "edited" and replace their copy when this moves forward
     updated: safeInstant(post.edited_at),
+    ...(replyAuthor && {
+      replyTarget: new URL(post.in_reply_to!),
+      tags: [new Mention({ href: replyAuthor, name: post.reply_to_handle ?? undefined })],
+    }),
   };
-  const content = post.body ? `<p>${escapeHtmlText(post.body)}</p>` : undefined;
+  const mention =
+    replyAuthor && post.reply_to_handle
+      ? `<span class="h-card" translate="no"><a href="${escapeHtmlText(replyAuthor.href)}" class="u-url mention">@<span>${escapeHtmlText(post.reply_to_handle.replace(/^@/, "").split("@")[0])}</span></a></span> `
+      : "";
+  const content = post.body || mention ? `<p>${mention}${escapeHtmlText(post.body)}</p>` : undefined;
 
   if (post.kind === "video") {
     const video = post.media.find((m) => m.media_type === "video");
@@ -210,6 +224,22 @@ export async function buildPostObject(
       }),
   );
   return new Note({ ...base, content, attachments }) as unknown as APObject;
+}
+
+/**
+ * Deliver one of her post activities (Create / Update / Delete) to its
+ * whole audience: her followers via shared inboxes, plus, for a reply,
+ * the author being answered (they may not follow her). An unreachable
+ * reply author is a failure, because reaching them is the point of a reply.
+ */
+export async function sendToAudience(context: FedifyRequestContext<unknown>, post: Post, activity: Activity) {
+  await context.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
+  if (post.reply_to_actor) {
+    const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
+    const author = await context.lookupObject(post.reply_to_actor, { documentLoader });
+    if (!isActor(author) || author.id == null) throw new Error(`reply author not found: ${post.reply_to_actor}`);
+    await context.sendActivity({ identifier: config.handle }, author, activity);
+  }
 }
 
 federation.setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {

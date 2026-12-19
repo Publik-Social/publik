@@ -2,6 +2,7 @@
 import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
 import { isPublicObject } from "@/lib/addressing";
+import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 
 export type InboxItem = {
@@ -58,6 +59,8 @@ export type FollowingItem = {
   read_at: string | null;
   /** addressed to Public — only these may be boosted */
   boostable?: boolean;
+  /** her own reply (from posts), merged in so it nests under its parent */
+  mine?: boolean;
 };
 
 export type StreamRow = {
@@ -281,10 +284,46 @@ export function unreadCount(): number {
  * /posts/{id} tail on any host — the public origin changes (tunnels), see
  * repliesToObject.
  */
+/**
+ * Her replies as stream rows. They are read from posts every time (never
+ * copied into inbox_items), so edits and deletes show up at once.
+ */
+export function myReplyRows(): FollowingItem[] {
+  const rows = db
+    .prepare(
+      `SELECT id, body, in_reply_to, published_at FROM posts
+       WHERE in_reply_to IS NOT NULL AND published_at IS NOT NULL`,
+    )
+    .all() as { id: string; body: string; in_reply_to: string; published_at: string }[];
+  return rows.map((r) => ({
+    id: `mine:${r.id}`,
+    activity_type: "Create",
+    actor_uri: `${config.origin}/users/${config.handle}`,
+    actor_name: config.actorName ?? config.handle,
+    actor_avatar: null,
+    actor_handle: config.displayHandle,
+    object_uri: `${config.origin}/posts/${r.id}`,
+    kind: "note",
+    summary: null,
+    content: String(r.body),
+    media_json: null,
+    in_reply_to: String(r.in_reply_to),
+    is_mention: 0,
+    direct: 0,
+    occurred_at: String(r.published_at),
+    read_at: null,
+    boostable: false,
+    mine: true,
+  }));
+}
+
 export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
   // boosts of HER posts are Activity, not stream — drop them before threading,
   // or a reply to her post could nest under someone's boost of it
-  const rows = listFollowingRows().filter((r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)));
+  const rows = [
+    ...listFollowingRows().filter((r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri))),
+    ...myReplyRows(),
+  ].sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
   const minePathRe = new RegExp("/posts/([a-f0-9]{1,12})$");
   const byObject = new Map<string, FollowingItem>();
   for (const r of rows) if (r.object_uri) byObject.set(r.object_uri, r);
@@ -306,9 +345,14 @@ export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
   const pushWithChildren = (item: FollowingItem, depth: 0 | 1 | 2, rootId: string) => {
     seen.add(item.id);
     out.push({ item, depth, unknownParent: false, replyingToMine: false, rootId });
-    if (depth >= 2) return;
     for (const child of childrenOf(item.object_uri ?? "")) {
-      if (!seen.has(child.id)) pushWithChildren(child, (depth + 1) as 1 | 2, rootId);
+      if (seen.has(child.id)) continue;
+      if (depth < 2) pushWithChildren(child, (depth + 1) as 1 | 2, rootId);
+      else if (child.mine) {
+        // past the depth cap, keep only her own answer, flat at the last level
+        seen.add(child.id);
+        out.push({ item: child, depth: 2, unknownParent: false, replyingToMine: false, rootId });
+      }
     }
   };
 

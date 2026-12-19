@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { CheckCircle2, Play, Repeat2 } from "lucide-react";
+import { CheckCircle2, MessageCircle, Play, Repeat2 } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
@@ -9,6 +9,7 @@ import { VideoThumb } from "@/components/video-thumb";
 import { LikeButton } from "@/components/like-button";
 import { BoostButton } from "@/components/boost-button";
 import { PostMoreMenu } from "@/components/post-more-menu";
+import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
 import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
@@ -66,6 +67,9 @@ function Row({
     }
   })();
   const isReply = row.depth > 0;
+  const [replying, setReplying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
 
   return (
     <article className="relative flex gap-3 py-3">
@@ -115,20 +119,52 @@ function Row({
             </div>
           )
         )}
-        {/* a boost's object_uri is the boosted post — that's what gets liked/boosted */}
-        {item.object_uri && /^https?:\/\//.test(item.object_uri) && (
+        {/* a boost's object_uri is the boosted post — that's what gets liked/boosted/answered */}
+        {objectUri && item.mine && (
+          <div className="-ml-2 mt-1 flex items-center justify-end">
+            <PostMoreMenu url={objectUri} openOriginal={false} />
+          </div>
+        )}
+        {objectUri && !item.mine && (
           <div className="-ml-2 mt-1 flex items-center gap-1">
-            <LikeButton objectUri={item.object_uri} initialLiked={liked.has(item.object_uri)} />
+            <button
+              type="button"
+              aria-label="Reply"
+              aria-expanded={replying}
+              title="Reply"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReplying((r) => !r);
+                setNotice(null);
+              }}
+              className={`flex h-8 items-center rounded-full px-2 transition-colors ${
+                replying ? "text-primary dark:text-accent-foreground" : "text-muted-foreground hover:bg-primary/10 hover:text-primary dark:hover:text-accent-foreground"
+              }`}
+            >
+              <MessageCircle className="size-[18px]" strokeWidth={2} />
+            </button>
+            <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} />
             <BoostButton
-              objectUri={item.object_uri}
-              initialBoosted={boosted.has(item.object_uri)}
+              objectUri={objectUri}
+              initialBoosted={boosted.has(objectUri)}
               boostable={item.boostable ?? false}
             />
             <div className="ml-auto">
-              <PostMoreMenu url={item.object_uri} />
+              <PostMoreMenu url={objectUri} />
             </div>
           </div>
         )}
+        {replying && objectUri && (
+          <ReplyBox
+            objectUri={objectUri}
+            handle={item.activity_type === "Announce" ? null : item.actor_handle}
+            onDone={({ delivered }) => {
+              setReplying(false);
+              setNotice(delivered ? null : "Reply saved to your profile, but their server didn't answer. Retry from there.");
+            }}
+          />
+        )}
+        {notice && <p className="mt-1.5 text-[12px] font-medium text-destructive">{notice}</p>}
       </div>
     </article>
   );

@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS posts (
   federated_at  TEXT,
   delivery_state TEXT NOT NULL DEFAULT 'ok',
   edited_at     TEXT,
+  in_reply_to   TEXT,
+  reply_to_actor TEXT,
+  reply_to_handle TEXT,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -128,8 +131,11 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "direct")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN direct INTEGER NOT NULL DEFAULT 0");
 }
-if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "edited_at")) {
-  db.exec("ALTER TABLE posts ADD COLUMN edited_at TEXT");
+{
+  const postCols = (db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).map((c) => c.name);
+  for (const col of ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle"]) {
+    if (!postCols.includes(col)) db.exec(`ALTER TABLE posts ADD COLUMN ${col} TEXT`);
+  }
 }
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");

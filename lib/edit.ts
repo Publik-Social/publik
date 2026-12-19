@@ -15,19 +15,18 @@ import { getPost, updatePostText, updateDeliveryState, type Post } from "@/lib/p
 export type EditDeps = {
   /** the post as an ActivityPub object (federation/buildPostObject) */
   buildObject: (post: Post) => Promise<APObject>;
-  /** deliver to all her followers (shared inboxes) */
-  sendToFollowers: (activity: Activity) => Promise<void>;
+  /** deliver to the post's audience: followers, plus the author a reply answers */
+  deliver: (post: Post, activity: Activity) => Promise<void>;
   me: () => URL;
   followers: () => URL;
 };
 
 async function defaultDeps(): Promise<EditDeps> {
-  const { federation, buildPostObject } = await import("@/federation");
+  const { federation, buildPostObject, sendToAudience } = await import("@/federation");
   const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
   return {
     buildObject: (post) => buildPostObject(ctx, post),
-    sendToFollowers: (activity) =>
-      ctx.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true }),
+    deliver: (post, activity) => sendToAudience(ctx, post, activity),
     me: () => ctx.getActorUri(config.handle),
     followers: () => ctx.getFollowersUri(config.handle),
   };
@@ -42,13 +41,20 @@ export function isEditable(post: Pick<Post, "kind" | "published_at">): boolean {
 }
 
 /** The Update wrapping a post's current object; the id is unique per edit. */
-export function updateActivityFor(object: APObject, editedAt: string | null, me: URL, followers: URL): Update {
+export function updateActivityFor(
+  object: APObject,
+  editedAt: string | null,
+  me: URL,
+  followers: URL,
+  /** the object's own cc (a reply also copies its author); defaults to followers */
+  ccs: URL[] = [followers],
+): Update {
   const stamp = (editedAt ?? new Date().toISOString()).replace(/[^0-9]/g, "");
   return new Update({
     id: new URL(`#update-${stamp}`, object.id ?? me),
     actor: me,
     to: PUBLIC_COLLECTION,
-    cc: followers,
+    ccs,
     object,
   });
 }
@@ -74,7 +80,8 @@ export async function editPost(
   const edited = getPost(id)!;
   const d = deps ?? (await defaultDeps());
   try {
-    await d.sendToFollowers(updateActivityFor(await d.buildObject(edited), edited.edited_at, d.me(), d.followers()));
+    const object = await d.buildObject(edited);
+    await d.deliver(edited, updateActivityFor(object, edited.edited_at, d.me(), d.followers(), object.ccIds));
     updateDeliveryState(id, "ok");
     return { ok: true, delivered: true };
   } catch (e) {
