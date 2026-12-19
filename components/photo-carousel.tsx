@@ -1,0 +1,131 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
+/**
+ * Instagram-style 4:5 media frame: one image fills the frame; several become
+ * a carousel (scroll-snap swipe on touch, arrows on desktop, dot indicators).
+ * A click on the frame opens the post — in the overlay when browsing, or the
+ * permalink page on direct loads (linked=false inside the overlay).
+ */
+export function PhotoCarousel({
+  postId,
+  media,
+  linked = true,
+  onSelect,
+}: {
+  postId?: string;
+  media: { path: string; alt_text: string | null }[];
+  /** navigation affordance; ignored when onSelect is provided */
+  linked?: boolean;
+  /** when set, a slide tap hands back the tapped index (lightbox) instead of navigating */
+  onSelect?: (index: number) => void;
+}) {
+  const router = useRouter();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const count = media.length;
+
+  const goTo = (i: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    const target = Math.max(0, Math.min(count - 1, i));
+    el.scrollTo({ left: target * el.clientWidth, behavior: "smooth" });
+    setIndex(target);
+  };
+
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el || el.clientWidth === 0) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== index) setIndex(i);
+  };
+
+  const open = () => {
+    if (onSelect) onSelect(index);
+    else if (linked && postId) router.push(`/posts/${postId}`);
+  };
+
+  const arrow =
+    "absolute top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow-md backdrop-blur transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:opacity-0 sm:group-hover/carousel:opacity-100 sm:disabled:opacity-0";
+
+  return (
+    <div
+      className="group/carousel relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
+      data-slot="photo-carousel"
+    >
+      <div
+        ref={scroller}
+        role="group"
+        aria-label={`Images for this post, ${count} image${count === 1 ? "" : "s"}`}
+        aria-roledescription="carousel"
+        className="no-scrollbar flex h-full w-full cursor-zoom-in overflow-x-auto snap-x snap-mandatory"
+        onScroll={onScroll}
+        onClick={open}
+      >
+        {media.map((m, i) => (
+          <div key={i} className="h-full w-full shrink-0 snap-center" aria-hidden={i !== index}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={m.path}
+              alt={m.alt_text ?? ""}
+              loading="lazy"
+              draggable={false}
+              className="h-full w-full object-cover select-none"
+            />
+          </div>
+        ))}
+      </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous image"
+            className={`${arrow} left-2.5`}
+            onClick={(e) => {
+              e.stopPropagation();
+              goTo(index - 1);
+            }}
+            disabled={index === 0}
+          >
+            <ChevronLeft className="size-4" strokeWidth={2.5} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next image"
+            className={`${arrow} right-2.5`}
+            onClick={(e) => {
+              e.stopPropagation();
+              goTo(index + 1);
+            }}
+            disabled={index === count - 1}
+          >
+            <ChevronRight className="size-4" strokeWidth={2.5} />
+          </button>
+          <div className="absolute top-2.5 right-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+            {index + 1}/{count}
+          </div>
+          <div className="absolute inset-x-0 bottom-2.5 flex justify-center">
+            <div className="flex gap-1.5 rounded-full bg-black/30 px-2 py-1.5 backdrop-blur-sm">
+              {media.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`Go to image ${i + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${i === index ? "w-4 bg-white" : "w-1.5 bg-white/55"}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goTo(i);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

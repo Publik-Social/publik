@@ -1,0 +1,108 @@
+/**
+ * Minimal media pipeline (issue #2): browser compresses, uploads binary here
+ * (route handlers have no server-action body limit), files live until a real
+ * volume/S3 backend lands. Alt text is attached at publish time.
+ */
+import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { db, newId } from "@/db/client";
+import { getSetting, setSetting } from "@/lib/settings";
+import { sweepOrphanMedia } from "@/lib/media-sweep";
+
+const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB clip cap (no server transcoding — brief §5)
+const EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+};
+
+export async function uploadMedia(file: File): Promise<{ id: string } | { error: string; status: number }> {
+  const isVideo = file.type.startsWith("video/");
+  const isImage = file.type.startsWith("image/");
+  if (!isImage && !isVideo) {
+    return { error: `unsupported media type: ${file.type || "unknown"}`, status: 415 };
+  }
+  const cap = isVideo ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES;
+  if (file.size > cap) {
+    return {
+      error: `file is ${Math.round(file.size / 1024 / 1024)}MB — the cap is ${Math.round(cap / 1024 / 1024)}MB`,
+      status: 413,
+    };
+  }
+  if (!(file.type in EXT)) {
+    return { error: `unsupported ${isVideo ? "video" : "image"} format: ${file.type}`, status: 415 };
+  }
+  const id = newId();
+  const ext = EXT[file.type];
+  await mkdir(UPLOAD_DIR, { recursive: true });
+  await writeFile(path.join(UPLOAD_DIR, `${id}.${ext}`), Buffer.from(await file.arrayBuffer()));
+  db.prepare(
+    "INSERT INTO media (id, media_type, mime, path) VALUES (?, ?, ?, ?)",
+  ).run(id, isVideo ? "video" : "image", file.type, `/api/media/${id}`);
+  maybeSweepOrphans();
+  return { id };
+}
+
+const SWEEP_EVERY_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Opportunistic cleanup of abandoned composer uploads (no cron in v1):
+ * runs after an upload, at most every 6 hours, and never fails the upload.
+ * Only rows unattached for 24 h+ go — see lib/media-sweep.
+ */
+function maybeSweepOrphans(): void {
+  try {
+    const last = Date.parse(getSetting("media_swept_at") ?? "");
+    if (Number.isFinite(last) && Date.now() - last < SWEEP_EVERY_MS) return;
+    setSetting("media_swept_at", new Date().toISOString());
+    const swept = sweepOrphanMedia(db, UPLOAD_DIR);
+    if (swept.rows.length + swept.strays.length > 0) {
+      console.info(
+        `[media] swept ${swept.rows.length} orphan upload(s) + ${swept.strays.length} stray file(s), ${Math.round(swept.bytes / 1024)} KB`,
+      );
+    }
+  } catch (e) {
+    console.warn("[media] orphan sweep failed:", e);
+  }
+}
+
+/**
+ * Serve an uploaded file by id (seed rows with data: URIs never pass through
+ * here). Disk files carry an extension; the URL doesn't — match by prefix.
+ */
+export function findMedia(id: string): { row: { mime: string; path: string }; file: string } | null {
+  const row = db
+    .prepare("SELECT mime, path FROM media WHERE id = ?")
+    .get(id) as { mime: string; path: string } | undefined;
+  if (!row || !row.path.startsWith("/api/media/")) return null;
+  const base = path.basename(id); // id is the filename stem
+  const names = existsSync(UPLOAD_DIR) ? readdirSync(UPLOAD_DIR).filter((f) => f.startsWith(`${base}.`)) : [];
+  if (names.length === 0) return null;
+  const file = path.join(UPLOAD_DIR, names[0]);
+  if (!file.startsWith(UPLOAD_DIR)) return null;
+  return { row, file };
+}
+
+export function deleteMedia(id: string): boolean {
+  const found = findMedia(id);
+  if (!found) return false;
+  // only detachable if not yet attached to a published post
+  const attached = db.prepare("SELECT post_id FROM media WHERE id = ?").get(id) as { post_id: string | null };
+  if (attached.post_id != null) return false;
+  void unlink(found.file).catch(() => {});
+  db.prepare("DELETE FROM media WHERE id = ?").run(id);
+  return true;
+}
+
+export function uploadDirForDebug(): string {
+  return UPLOAD_DIR;
+}
+void uploadDirForDebug;

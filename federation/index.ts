@@ -11,20 +11,26 @@ import { SqliteKvStore, SqliteMessageQueue } from "@fedify/sqlite";
 import {
   Accept,
   Announce,
+  Article,
   Create,
   Delete,
   Endpoints,
   Follow,
   Image,
   Note,
+  Object as APObject,
   Person,
   PUBLIC_COLLECTION,
   Update,
+  Video,
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
+import { backfillParent, avatarFromActor } from "@/lib/threading";
 import { config } from "@/lib/config";
-import { getPost } from "@/lib/posts";
+import { isDirectMessage } from "@/lib/addressing";
+import { getPost, type Post } from "@/lib/posts";
+import { type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
   deleteInboxItem,
@@ -32,7 +38,8 @@ import {
   markFollowingAccepted,
   upsertInboxItem,
 } from "@/lib/social";
-import { stripHtml } from "@/lib/text";
+
+
 
 export const federation = createFederation({
   kv: new SqliteKvStore(db),
@@ -137,29 +144,72 @@ federation.setOutboxDispatcher("/users/{identifier}/outbox", async (_context, id
 });
 
 /* ------------------------------------------------------------------ *
- * Canonical store -> ActivityPub mapping (brief §5).
+ * Canonical store -> ActivityPub mapping (brief §5). One dispatcher,
+ * one URL per post: Note (note), Note + Image attachments (photo),
+ * Article (canonical url), Video + poster (video, no server transcoding).
+ * Stories never federate.
  * ------------------------------------------------------------------ */
 
-federation.setObjectDispatcher(Note, "/posts/{id}", async (context, { id }) => {
-  const post = await getPost(id);
-  if (!post || (post.kind !== "note" && post.kind !== "photo")) return null;
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>");
+}
+
+function safeInstant(iso: string | null): Temporal.Instant | undefined {
+  try {
+    return iso ? Temporal.Instant.from(iso) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function buildPostObject(
+  context: FedifyRequestContext<unknown>,
+  post: Post,
+): Promise<APObject> {
+  const objectId = context.getObjectUri(APObject, { id: post.id });
+  const base = {
+    id: objectId,
+    attribution: context.getActorUri(config.handle),
+    to: PUBLIC_COLLECTION,
+    cc: context.getFollowersUri(config.handle),
+    published: safeInstant(post.published_at),
+  };
+  const content = post.body ? `<p>${escapeHtmlText(post.body)}</p>` : undefined;
+
+  if (post.kind === "video") {
+    const video = post.media.find((m) => m.media_type === "video");
+    const poster = post.media.find((m) => m.media_type !== "video");
+    return new Video({
+      ...base,
+      url: video ? new URL(video.path, context.url) : undefined,
+      mediaType: video ? video.mime : undefined,
+      content,
+      image: poster ? new Image({ url: new URL(poster.path, context.url), mediaType: poster.mime }) : undefined,
+    }) as unknown as APObject;
+  }
+  if (post.kind === "article") {
+    return new Article({
+      ...base,
+      name: post.title ?? undefined,
+      url: post.url ? new URL(post.url) : undefined,
+      content,
+    }) as unknown as APObject;
+  }
   const attachments = post.media.map(
     (m) =>
       new Image({
-        url: new URL(m.path),
+        url: new URL(m.path, context.url),
         mediaType: m.mime.includes("/") ? m.mime : undefined,
         name: m.alt_text ?? undefined,
       }),
   );
-  return new Note({
-    id: context.getObjectUri(Note, { id }),
-    attribution: context.getActorUri(config.handle),
-    content: post.body,
-    to: PUBLIC_COLLECTION,
-    cc: context.getFollowersUri(config.handle),
-    published: post.published_at ? Temporal.Instant.from(post.published_at) : Temporal.Now.instant(),
-    attachments,
-  });
+  return new Note({ ...base, content, attachments }) as unknown as APObject;
+}
+
+federation.setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
+  const post = await getPost(id);
+  if (!post || post.kind === "story" || post.published_at == null) return null;
+  return buildPostObject(context, post);
 });
 
 /* ------------------------------------------------------------------ *
@@ -223,14 +273,26 @@ federation
       }
     }
     const myUri = context.getActorUri(config.handle).href;
-    const addressed =
-      create.toIds?.map(String).includes(myUri) || create.ccIds?.map(String).includes(myUri);
+    const allAddressing = [
+      ...(create.toIds ?? []).map(String),
+      ...(create.ccIds ?? []).map(String),
+      ...(object.toIds ?? []).map(String),
+      ...(object.ccIds ?? []).map(String),
+    ];
+    const addressed = allAddressing.includes(myUri);
+    // a direct message: addressed to her, with no public or follower audience
+    const direct = isDirectMessage({
+      recipient: myUri,
+      addressing: allAddressing,
+      senderFollowers: actor?.followersId?.href ?? null,
+    });
     const inReplyTo = object.replyTargetId;
     upsertInboxItem({
       activityType: "Create",
       activityId: create.id?.href,
       actorUri: create.actorId.href,
       actorName: actor?.name?.toString(),
+      actorAvatar: actor ? await avatarFromActor(context, actor) : null,
       actorHandle:
         actor?.id == null
           ? undefined
@@ -242,11 +304,17 @@ federation
       media,
       inReplyTo: inReplyTo?.href ?? null,
       isMention: addressed === true,
+      direct: direct,
       occurredAt: object.published?.toString() ?? null,
       objectJson,
     });
     revalidatePath("/following");
     revalidatePath("/inbox");
+
+    // Threading (2026-12-19): unknown parent of an arriving reply -> fetch it once.
+    if (inReplyTo?.href) {
+      await backfillParent(context, inReplyTo.href);
+    }
   })
   .on(Announce, async (context, announce) => {
     if (announce.actorId == null) return;
@@ -262,7 +330,9 @@ federation
           ? undefined
           : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
       objectUri: boosted?.id?.href ?? announce.objectId?.href ?? null,
-      content: boosted instanceof Note ? stripHtml(boosted.content?.toString() ?? "") : null,
+      // a boost of her own post is an interaction with her -> inbox, not stream
+      direct: false,
+      content: boosted instanceof Note ? (boosted.content?.toString() ?? null) : null, // recordInbox strips
       objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
     });
     revalidatePath("/inbox");

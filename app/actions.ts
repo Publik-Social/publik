@@ -1,105 +1,154 @@
 "use server";
 
-import { Create, Note, PUBLIC_COLLECTION } from "@fedify/vocab";
+import { Create, Delete, Note, PUBLIC_COLLECTION } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createPost, type Kind } from "@/lib/posts";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { followHandle, unfollowHandle } from "@/lib/follow";
-import { federation } from "@/federation";
+import { publishPost } from "@/lib/publish";
+import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
+import { signIn, signOut, isAuthed } from "@/lib/auth";
+import { federation, buildPostObject } from "@/federation";
 
-type NewMedia = { path: string; mime?: string; alt_text?: string; media_type?: string };
+/** Sessions gate every write. Actions redirect to /login when not signed in. */
+async function gate() {
+  if (!(await isAuthed())) redirect("/login");
+}
 
-/** A Context for sending outside federation callbacks (server actions). */
-function federationContext() {
-  return federation.createContext(new Request(config.origin + "/"), undefined);
+export async function loginAction(formData: FormData) {
+  const ok = await signIn(String(formData.get("password") ?? ""));
+  if (!ok) redirect("/login?error=1");
+  redirect("/");
+}
+
+export async function logoutAction() {
+  await signOut();
+  redirect("/login");
+}
+
+function parseMedia(formData: FormData): { id: string; alt_text?: string }[] {
+  try {
+    const parsed = JSON.parse(String(formData.get("media") ?? "[]"));
+    return Array.isArray(parsed) ? parsed.filter((m) => typeof m?.id === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 export async function createPostAction(formData: FormData) {
-  const kind = String(formData.get("kind") ?? "note") as Kind;
+  await gate();
+  const kind = String(formData.get("kind") ?? "note") as "note" | "photo" | "article" | "video" | "story";
   const body = String(formData.get("body") ?? "").trim();
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
-  let media: NewMedia[] = [];
-  try {
-    media = JSON.parse(String(formData.get("media") ?? "[]"));
-  } catch {
-    // composer sends hand-built JSON; ignore anything odd in the spike
+  const media = parseMedia(formData);
+
+  if (body.length === 0 && media.length === 0 && title.length === 0) redirect("/compose");
+
+  const { id } = await publishPost({ kind, body, title, url, media });
+  if (kind !== "story") {
+    await deliver(id);
   }
-
-  const hasContent = body.length > 0 || media.length > 0 || title.length > 0;
-  if (!hasContent) redirect("/compose");
-
-  // Stories stay local-first (brief §5); everything public federates.
-  const publish = kind !== "story";
-  const id = createPost({
-    kind,
-    body,
-    title: title || undefined,
-    url: url || undefined,
-    media: kind === "story" ? [] : media,
-  });
-
-  if (publish) {
-    try {
-      const ctx = federationContext();
-      const noteId = ctx.getObjectUri(Note, { id });
-      const note = new Note({
-        id: noteId,
-        attribution: ctx.getActorUri(config.handle),
-        content: title ? `<h2>${title}</h2><p>${escapeHtml(body)}</p>` : `<p>${escapeHtml(body)}</p>`,
-        to: PUBLIC_COLLECTION,
-        cc: ctx.getFollowersUri(config.handle),
-        published: Temporal.Now.instant(),
-      });
-      await ctx.sendActivity(
-        { identifier: config.handle },
-        "followers",
-        new Create({
-          id: new URL("#create", noteId),
-          actor: ctx.getActorUri(config.handle),
-          to: PUBLIC_COLLECTION,
-          cc: ctx.getFollowersUri(config.handle),
-          object: note,
-        }),
-        { preferSharedInbox: true },
-      );
-    } catch (error) {
-      // Publishing must not fail because delivery did — the queue retries.
-      console.error("outbox delivery failed:", error);
-    }
-  }
-
   revalidatePath("/");
   redirect("/");
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\n/g, "<br/>");
+/**
+ * Outbox delivery for a just-published post: signed Create to followers via
+ * the SQLite queue. The object is built exactly as the dispatcher serves it.
+ * The post carries the resulting state — a failed delivery is visible (issue #7).
+ */
+async function deliver(postId: string) {
+  const post = getPost(postId);
+  if (!post || post.kind === "story" || post.published_at == null) return;
+  let state: "ok" | "failed" = "failed";
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const object = await buildPostObject(ctx, post);
+    await ctx.sendActivity(
+      { identifier: config.handle },
+      "followers",
+      new Create({
+        id: new URL("#create", object.id ?? new URL("/", config.origin)),
+        actor: ctx.getActorUri(config.handle),
+        to: PUBLIC_COLLECTION,
+        cc: ctx.getFollowersUri(config.handle),
+        object,
+      }),
+      { preferSharedInbox: true },
+    );
+    state = "ok";
+  } catch (error) {
+    console.error("outbox delivery failed:", error);
+  }
+  markDelivery(postId, state);
 }
 
+function markDelivery(postId: string, state: "ok" | "failed") {
+  updateDeliveryState(postId, state);
+}
+
+/** Send the same Create again (issue #7: retry after a failed delivery). */
+export async function retryDeliveryAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("id") ?? "");
+  await deliver(id);
+  revalidatePath("/");
+}
+
+/** Delete a post everywhere it lives: rows, attached media files, and the fediverse (Delete activity). */
+export async function deletePostAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("id") ?? "");
+  const post = getPost(id);
+  if (!post) redirect("/");
+
+  if (post.kind !== "story" && post.published_at != null) {
+    try {
+      const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+      const objectUri = ctx.getObjectUri(Note, { id: post.id });
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        "followers",
+        new Delete({
+          id: new URL("#delete", objectUri),
+          actor: ctx.getActorUri(config.handle),
+          to: PUBLIC_COLLECTION,
+          object: objectUri,
+        }),
+        { preferSharedInbox: true },
+      );
+    } catch (error) {
+      console.error("delete delivery failed (continuing with local delete):", error);
+    }
+  }
+  deletePostRows(id);
+  revalidatePath("/");
+  redirect("/");
+}
+
+
 export async function followAction(formData: FormData) {
+  await gate();
   const result = await followHandle(String(formData.get("handle") ?? ""));
   revalidatePath("/following");
   if (!result.ok) {
     redirect(`/following?error=${result.error}`);
   }
-  redirect("/following");
+  redirect("/");
 }
 
 export async function unfollowAction(formData: FormData) {
+  await gate();
   await unfollowHandle(String(formData.get("actor_uri") ?? ""));
-  revalidatePath("/following");
+  revalidatePath("/");
   redirect("/following");
 }
 
 export async function markInboxReadAction() {
+  await gate();
   markInboxRead();
   revalidatePath("/inbox");
-  revalidatePath("/following");
+  revalidatePath("/");
 }

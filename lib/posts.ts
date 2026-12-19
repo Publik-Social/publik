@@ -1,15 +1,10 @@
 /** Query + insert helpers over the canonical store. UI and federation both read through these. */
 import { db, newId } from "@/db/client";
+import { existsSync, readdirSync, unlinkSync } from "node:fs";
+import path from "node:path";
+import type { Kind } from "@/lib/formats";
 
-export type Kind = "note" | "photo" | "article" | "video" | "story";
-
-export const KINDS: { kind: Kind; label: string }[] = [
-  { kind: "note", label: "Notes" },
-  { kind: "photo", label: "Photos" },
-  { kind: "article", label: "Articles" },
-  { kind: "video", label: "Videos" },
-  { kind: "story", label: "Stories" },
-];
+export { KINDS, TAB_KINDS, type Kind } from "@/lib/formats";
 
 export type MediaRow = {
   id: string;
@@ -29,24 +24,27 @@ export type Post = {
   published_at: string | null;
   expires_at: string | null;
   created_at: string;
+  delivery_state: string;
   media: MediaRow[];
 };
 
-const EXPIRED_STORY = "kind = 'story' AND expires_at <= strftime('%Y-%m-%dT%H:%M:%SZ','now')";
+
+const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
 
 export function listPosts(kind?: string): Post[] {
   let where: string;
   const params: string[] = [];
   if (kind && kind !== "all") {
     if (kind === "story") {
-      where = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
+      where = STORY_VISIBLE;
     } else {
       where = "kind = ?";
       params.push(kind);
     }
   } else {
-    // "All" hides expired stories but keeps unexpired ones (brief §4 Stories strip)
-    where = `NOT (${EXPIRED_STORY})`;
+    // "All" (and the default archive) hides stories — they live in the strip
+    // above, the way ephemerals should: opened as rings, not read as feed items
+    where = "kind != 'story'";
   }
   const rows = db
     .prepare(
@@ -66,15 +64,37 @@ function withMedia(row: Record<string, unknown>): Post {
   const media = db
     .prepare("SELECT id, position, media_type, mime, path, alt_text FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
-  return { ...(row as unknown as Post), media };
+  // node:sqlite rows have null prototypes — rebuild as plain literals so they
+  // can cross the Server -> Client Component boundary.
+  return {
+    id: String(row.id),
+    kind: row.kind as Post["kind"],
+    title: (row.title as string | null) ?? null,
+    body: String(row.body ?? ""),
+    url: (row.url as string | null) ?? null,
+    published_at: (row.published_at as string | null) ?? null,
+    expires_at: (row.expires_at as string | null) ?? null,
+    created_at: String(row.created_at ?? ""),
+    delivery_state: String(row.delivery_state ?? "ok"),
+    media: media.map((m) => ({
+      id: String(m.id),
+      position: Number(m.position),
+      media_type: String(m.media_type),
+      mime: String(m.mime),
+      path: String(m.path),
+      alt_text: (m.alt_text as string | null) ?? null,
+    })),
+  };
 }
+
+export type NewMediaRef = { id: string; alt_text?: string };
 
 export type NewPost = {
   kind: Kind;
   title?: string;
   url?: string;
   body: string;
-  media?: { path: string; mime?: string; alt_text?: string; media_type?: string }[];
+  media?: NewMediaRef[];
 };
 
 export function createPost(input: NewPost, publish = true): string {
@@ -92,13 +112,73 @@ export function createPost(input: NewPost, publish = true): string {
     publish ? now : null,
     input.kind === "story" ? new Date(Date.now() + 24 * 3600_000).toISOString() : null,
   );
+  // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {
     db.prepare(
-      `INSERT INTO media (id, post_id, position, media_type, mime, path, alt_text)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(newId(), id, i + 1, m.media_type ?? "image", m.mime ?? "image/*", m.path, m.alt_text ?? null);
+      "UPDATE media SET post_id = ?, position = ?, alt_text = COALESCE(?, alt_text) WHERE id = ? AND post_id IS NULL",
+    ).run(id, i + 1, m.alt_text ?? null, m.id);
   }
   return id;
+}
+
+export const FEED_LIMIT = 50;
+
+export function listPostsPaged(kind?: string, limit = FEED_LIMIT): { posts: Post[]; hasMore: boolean } {
+  let where: string;
+  const params: string[] = [];
+  if (kind && kind !== "all") {
+    if (kind === "story") {
+      where = STORY_VISIBLE;
+    } else {
+      where = "kind = ?";
+      params.push(kind);
+    }
+  } else {
+    where = "kind != 'story'";
+  }
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`).get(...params) as { n: number }).n;
+  const rows = db
+    .prepare(
+      `SELECT p.* FROM posts p WHERE ${where}
+       ORDER BY COALESCE(p.published_at, p.created_at) DESC
+       LIMIT ?`,
+    )
+    .all(...params, limit) as Record<string, unknown>[];
+  return { posts: rows.map(withMedia), hasMore: total > limit };
+}
+
+/** Remove a post and its media rows + files (issue #7: undo). */
+export function deletePostRows(id: string): void {
+  const media = db.prepare("SELECT id, path FROM media WHERE post_id = ?").all(id) as { id: string; path: string }[];
+  for (const m of media) {
+    try {
+      unlinkMediaFile(m.path);
+    } catch {
+      // a missing file should not block the delete
+    }
+  }
+  db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
+  db.prepare("DELETE FROM posts WHERE id = ?").run(id);
+}
+
+function unlinkMediaFile(pathValue: string): void {
+  if (!pathValue.startsWith("/api/media/")) return; // seed rows use data URIs
+  const dir = path.join(process.cwd(), "data", "uploads");
+  const base = path.basename(pathValue);
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith(base + ".")) unlinkSync(path.join(dir, name));
+  }
+}
+
+/** A post of hers by its public /posts/{id} URL (threading lookups). */
+export function getPostByUrl(uri: string): Post | null {
+  const m = /\/posts\/([a-f0-9]{1,12})$/.exec(uri);
+  return m ? getPost(m[1]) : null;
+}
+
+export function updateDeliveryState(postId: string, state: "ok" | "failed"): void {
+  db.prepare("UPDATE posts SET delivery_state = ? WHERE id = ?").run(state, postId);
 }
 
 export function countPosts(): number {

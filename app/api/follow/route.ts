@@ -1,5 +1,6 @@
 import { db } from "@/db/client";
 import { followHandle } from "@/lib/follow";
+import { authedRequest } from "@/lib/auth";
 
 /**
  * Diagnostic route for the subscribe flow: GET /api/follow?handle=@user@host[&wait=2000]
@@ -8,6 +9,7 @@ import { followHandle } from "@/lib/follow";
  * inspected without the browser.
  */
 export async function GET(request: Request) {
+  if (!(await authedRequest(request))) return Response.json({ error: "log in first" }, { status: 401 });
   const url = new URL(request.url);
   const handle = url.searchParams.get("handle");
   if (!handle) {

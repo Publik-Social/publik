@@ -1,23 +1,48 @@
-import type { Metadata } from "next";
-import { Inter, Source_Serif_4 } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
-import { cn } from "@/lib/utils";
 import { config } from "@/lib/config";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif" });
+/** Inter variable, self-hosted — one voice, native fallbacks (design direction 2026-12-19). */
+const inter = localFont({
+  src: "../public/fonts/InterVariable.woff2",
+  variable: "--font-inter",
+  display: "swap",
+  weight: "100 900",
+});
 
 export const metadata: Metadata = {
   title: "Publik",
   description: `Calm home on its own domain — ${config.displayHandle}`,
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  modal,
+}: Readonly<{
+  children: React.ReactNode;
+  modal: React.ReactNode;
+}>) {
   return (
-    <html lang="en" className={cn(inter.variable, serif.variable)}>
-      <body className="font-sans antialiased">{children}</body>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{if(localStorage.getItem("publik-theme")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}',
+          }}
+        />
+      </head>
+      <body className="font-sans antialiased">
+        {children}
+        {modal}
+      </body>
     </html>
   );
 }
