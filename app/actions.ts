@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
+import { markActivityRead } from "@/lib/activity";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
@@ -151,4 +152,14 @@ export async function markInboxReadAction() {
   markInboxRead();
   revalidatePath("/inbox");
   revalidatePath("/");
+}
+
+/**
+ * Opening Activity reads it. Called once from the page after mount — never
+ * during render (a GET or a link prefetch must not mark anything read). No
+ * revalidatePath: the open page keeps its "new" highlights until you leave.
+ */
+export async function markActivityReadAction() {
+  await gate();
+  markActivityRead();
 }

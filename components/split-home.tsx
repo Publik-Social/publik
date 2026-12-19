@@ -11,12 +11,14 @@ import { AppHeader } from "@/components/app-header";
 export function SplitHome({
   handle,
   unread,
+  activity = 0,
   authed = false,
   following,
   own,
 }: {
   handle: string;
   unread: number;
+  activity?: number;
   authed?: boolean;
   following: React.ReactNode;
   own: React.ReactNode;
@@ -28,6 +30,7 @@ export function SplitHome({
       <AppHeader
         handle={handle}
         unread={unread}
+        activity={activity}
         authed={authed}
         center={
           <nav aria-label="Choose pane" className="flex rounded-full bg-muted p-1 lg:hidden">

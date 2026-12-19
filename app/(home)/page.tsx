@@ -17,6 +17,7 @@ import { requestClock, relative } from "@/lib/relative";
 import { getSetting, setSetting } from "@/lib/settings";
 import { TAB_KINDS, listPosts, listPostsPaged, type Post } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
+import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { listFollowing, listThreadParticipants, listStreamThreaded, summarySince, unreadCount } from "@/lib/social";
 
@@ -134,6 +135,7 @@ export default async function Home({
   setSetting("home_last_seen", new Date().toISOString());
   const people = listFollowing().map((p) => ({ ...p }));
   const unread = unreadCount();
+  const activityCounts = unreadActivityCounts();
   const streamRows = listStreamThreaded();
   const notFollowed = listThreadParticipants(config.displayHandle, config.handle).map((p) => p.actorUri);
   const { posts, hasMore } = listPostsPaged(kind);
@@ -145,6 +147,7 @@ export default async function Home({
       <SplitHome
         handle={config.displayHandle}
         unread={unread}
+        activity={activityCounts.total}
         authed={true}
         following={
           <>

@@ -1,6 +1,16 @@
 import Link from "next/link";
-import { Inbox, LogIn, LogOut, SquarePen } from "lucide-react";
+import { Bell, Inbox, LogIn, LogOut, SquarePen } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+
+/** Count badge on a header icon. */
+function Badge({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground ring-2 ring-background">
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
 
 /** Round icon button used across the header chrome. */
 export const iconButton =
@@ -28,11 +38,15 @@ export function Brand({ href = "/", compact = false }: { href?: string; compact?
 export function AppHeader({
   handle,
   unread = 0,
+  activity = 0,
   center,
   authed = false,
 }: {
   handle: string;
+  /** unread direct messages (Inbox) */
   unread?: number;
+  /** unread replies/mentions/boosts/likes of hers (Activity) */
+  activity?: number;
   center?: React.ReactNode;
   authed?: boolean;
 }) {
@@ -54,11 +68,16 @@ export function AppHeader({
               title="Inbox"
             >
               <Inbox className="size-[19px]" strokeWidth={1.9} />
-              {unread > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground ring-2 ring-background">
-                  {unread > 99 ? "99+" : unread}
-                </span>
-              )}
+              <Badge n={unread} />
+            </Link>
+            <Link
+              href="/activity"
+              className={iconButton}
+              aria-label={`Activity${activity > 0 ? `, ${activity} new` : ""}`}
+              title="Activity"
+            >
+              <Bell className="size-[19px]" strokeWidth={1.9} />
+              <Badge n={activity} />
             </Link>
             <Link href="/logout" className={iconButton} aria-label="Log out" title="Log out">
               <LogOut className="size-[18px]" strokeWidth={1.9} />
