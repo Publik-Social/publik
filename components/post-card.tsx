@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
 import { requestClock, relative } from "@/lib/relative";
@@ -7,8 +6,7 @@ import { type Post } from "@/lib/posts";
 
 export function PostCard({ post, now, admin = false }: { post: Post; now: number; admin?: boolean }) {
   return (
-    <Card className="py-0">
-      <CardContent className="flex flex-col gap-3 px-6 py-5">
+    <article className="flex flex-col gap-2 py-4">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>{relative(post.published_at ?? post.created_at, now)}</span>
           {post.kind === "story" && post.expires_at && (
@@ -64,7 +62,6 @@ export function PostCard({ post, now, admin = false }: { post: Post; now: number
           })()}
         {post.kind === "photo" && <PhotoCarousel postId={post.id} media={post.media} />}
         {admin && <PostAdmin post={post} />}
-      </CardContent>
-    </Card>
+    </article>
   );
 }

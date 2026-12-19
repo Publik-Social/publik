@@ -1,10 +1,25 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 import { config } from "@/lib/config";
+
+/** Inter variable, self-hosted — one voice, native fallbacks (design direction 2026-12-19). */
+const inter = localFont({
+  src: "../public/fonts/InterVariable.woff2",
+  variable: "--font-inter",
+  display: "swap",
+  weight: "100 900",
+});
 
 export const metadata: Metadata = {
   title: "Publik",
   description: `Calm home on its own domain — ${config.displayHandle}`,
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -15,14 +30,8 @@ export default function RootLayout({
   modal: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        {/* without JS the mobile pane toggle can't switch — show both panes instead */}
-        <noscript>
-          <style dangerouslySetInnerHTML={{ __html: "[data-pane]{display:flex !important;}" }} />
-        </noscript>
-      </head>
-      <body className="font-mono antialiased">
+    <html lang="en" className={inter.variable}>
+      <body className="font-sans antialiased">
         {children}
         {modal}
       </body>

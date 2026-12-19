@@ -19,7 +19,7 @@ export function AppHeader({
   authed?: boolean;
 }) {
   return (
-    <header className="flex items-center gap-3 border-b px-4 py-3">
+    <header className="app-blur-header flex items-center gap-3 border-b px-4 py-3">
       <Link href="/" className="font-semibold leading-none">
         publik
       </Link>

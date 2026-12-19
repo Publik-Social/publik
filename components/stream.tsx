@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { FollowButton } from "@/components/follow-button";
-import { Card, CardContent } from "@/components/ui/card";
-import type { StreamRow } from "@/lib/social";
+import { Badge } from "@/components/ui/badge";
 import { requestClock, relative } from "@/lib/relative";
+import type { StreamRow } from "@/lib/social";
 import { TAB_KINDS } from "@/lib/formats";
 
 type DirectRow = StreamRow["item"];
@@ -23,9 +23,9 @@ function Media({ media, max = 4 }: { media: { url: string; alt: string }[]; max?
 }
 
 /**
- * Actor line: name, handle, time, kind — with the follow button directly
- * next to the handle when the person isn't followed yet (Anna, 2026-12-19:
- * threads are the natural place to find people).
+ * Actor line: name, handle, time — with the follow button directly next to
+ * the handle when the person isn't followed yet (Anna, 2026-12-19: threads
+ * are the natural place to find people).
  */
 function Meta({
   item,
@@ -38,6 +38,9 @@ function Meta({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {item.activity_type === "Announce" && (
+        <span className="border px-1 text-[10px] leading-4">↻ boosted</span>
+      )}
       <span className="font-medium text-foreground">{item.actor_name ?? item.actor_handle}</span>
       {item.actor_handle && <span className="select-all">{item.actor_handle}</span>}
       {showFollow != null && <FollowButton handle={showFollow} />}
@@ -49,6 +52,12 @@ function Meta({
 
 function followTarget(item: DirectRow, notFollowed: string[]): string | null {
   return notFollowed.includes(item.actor_uri) ? (item.actor_handle ?? item.actor_uri) : null;
+}
+
+function contextChip(row: StreamRow) {
+  if (row.replyingToMine) return "↳ reply to your post";
+  if (row.unknownParent) return "↳ reply to a post we haven't seen";
+  return null;
 }
 
 export function StreamCard({
@@ -63,6 +72,7 @@ export function StreamCard({
   notFollowed?: string[];
 }) {
   const item = row.item;
+  const chip = contextChip(row);
   const media: { url: string; alt: string }[] = (() => {
     try {
       return item.media_json ? JSON.parse(item.media_json) : [];
@@ -71,7 +81,6 @@ export function StreamCard({
     }
   })();
   const showFollow = followTarget(item, notFollowed);
-  const isBoost = item.activity_type === "Announce";
 
   if (row.depth > 0) {
     // a reply in a thread — lighter, tucked under its parent
@@ -89,64 +98,51 @@ export function StreamCard({
     );
   }
 
-  if (row.unknownParent || row.replyingToMine) {
-    // a reply stood on its own: state the context instead of faking it
+  if (chip) {
+    // a reply that stands on its own: state the context instead of faking it
     return (
-      <Card className="py-5">
-        <CardContent className="flex flex-col gap-2 px-5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {row.replyingToMine ? (
-              <span className="border px-1.5 py-0.5 text-[11px]">↳ reply to your post</span>
-            ) : (
-              <span className="border px-1.5 py-0.5 text-[11px]">↳ reply to a post we haven&rsquo;t seen</span>
-            )}
-          </div>
-          <Meta item={item} now={now} showFollow={showFollow} />
-          {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
-          {item.content && (
-            <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
-          )}
-          <Media media={media} />
-          {admin && item.object_uri && (
-            <span className="text-[11px] text-muted-foreground/70 select-all">{item.object_uri}</span>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // an original: her people's own thoughts, links, photos and clips
-  return (
-    <Card className="py-5">
-      <CardContent className="flex flex-col gap-2 px-5">
+      <div className="flex flex-col gap-2 py-4">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="border px-1.5 py-0.5 text-[11px]">{chip}</span>
+        </div>
         <Meta item={item} now={now} showFollow={showFollow} />
-        {isBoost && item.object_uri && (
-          <a href={item.object_uri} className="w-fit text-xs text-muted-foreground underline-offset-2 hover:underline">
-            view the boosted post ↗
-          </a>
-        )}
         {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
         {item.content && (
           <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
         )}
-        {item.kind === "video" ? (
-          <div className="relative aspect-video w-full overflow-hidden border bg-muted">
-            {media[0] && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={media[0].url} alt={media[0].alt ?? ""} loading="lazy" className="h-full w-full object-cover" />
-            )}
-            <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">▶</span>
-          </div>
-        ) : item.kind === "photo" && media.length > 0 ? (
-          <PhotoCarousel
-            postId={String(item.object_uri ?? item.id)}
-            media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
-          />
-        ) : (
-          media.length > 0 && <Media media={media} />
+        <Media media={media} />
+        {admin && item.object_uri && (
+          <span className="text-[11px] text-muted-foreground/70 select-all">{item.object_uri}</span>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    );
+  }
+
+  // an original: her people's own posts, photos, video clips — hairline canvas
+  return (
+    <article className="flex flex-col gap-2 py-4">
+      <Meta item={item} now={now} showFollow={showFollow} />
+      {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
+      {item.content && (
+        <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
+      )}
+      {item.kind === "video" ? (
+        <div className="relative aspect-video w-full overflow-hidden border bg-muted">
+          {media[0] && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={media[0].url} alt={media[0].alt ?? ""} loading="lazy" className="h-full w-full object-cover" />
+          )}
+          <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">▶</span>
+        </div>
+      ) : item.kind === "photo" && media.length > 0 ? (
+        <PhotoCarousel
+          postId={String(item.object_uri ?? item.id)}
+          media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
+        />
+      ) : (
+        media.length > 0 && <Media media={media} />
+      )}
+    </article>
   );
 }
 
@@ -172,7 +168,7 @@ export function Stream({
             key={k}
             type="button"
             onClick={() => setFilter(k)}
-            className={`h-7 border px-3 text-xs ${filter === k ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-accent"}`}
+            className={`h-8 px-2 text-xs ${filter === k ? "font-semibold text-foreground underline underline-offset-4" : "text-muted-foreground hover:text-foreground"}`}
           >
             {label}
           </button>
@@ -183,7 +179,7 @@ export function Stream({
           Nothing from the people you follow yet.
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="divide-y">
           {visible.map((row) => (
             <StreamCard key={row.item.id} row={row} now={now} admin={admin} notFollowed={notFollowed} />
           ))}

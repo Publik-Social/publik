@@ -56,7 +56,7 @@ export default async function Archive({
             </Button>
           ))}
         </nav>
-        <section className="flex flex-col gap-5" aria-label="Published posts">
+        <section className="divide-y" aria-label="Published posts">
           {posts.length === 0 ? (
             <p className="py-16 text-center text-sm text-muted-foreground">Nothing published yet.</p>
           ) : active === "photo" ? (
@@ -192,7 +192,7 @@ export default async function Archive({
               ))}
             </nav>
 
-            <section className="flex flex-col gap-5" aria-label="Your archive">
+            <section className="divide-y" aria-label="Your archive">
               {posts.length === 0 ? (
                 <p className="py-16 text-center text-sm text-muted-foreground">
                   Nothing here yet — the calm is intentional.
@@ -203,7 +203,7 @@ export default async function Archive({
                 <VideoGrid posts={posts} />
               ) : (
                 posts.map((post) => (
-                  <div key={post.id} id={`post-${post.id}`}>
+                  <div key={post.id} id={`post-${post.id}`} className="py-1">
                     <PostCard post={post} now={now} admin={true} />
                   </div>
                 ))

@@ -9,7 +9,7 @@ function Submit({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="h-6 shrink-0 border px-2 text-xs leading-none hover:bg-accent disabled:opacity-50"
+      className="shrink-0 px-2 text-xs font-medium underline-offset-2 hover:underline disabled:opacity-50"
     >
       {pending ? "…" : label}
     </button>
