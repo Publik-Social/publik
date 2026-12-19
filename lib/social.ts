@@ -1,6 +1,7 @@
 /** The reading model: inbox items, following, and the threaded stream. */
 import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
+import { isPublicObject } from "@/lib/addressing";
 import { localPostIdOf } from "@/lib/activity";
 
 export type InboxItem = {
@@ -55,6 +56,8 @@ export type FollowingItem = {
   direct: number;
   occurred_at: string | null;
   read_at: string | null;
+  /** addressed to Public — only these may be boosted */
+  boostable?: boolean;
 };
 
 export type StreamRow = {
@@ -205,14 +208,15 @@ export function listFollowingRows(): FollowingItem[] {
   const rows = db
     .prepare(
       `SELECT id, direct, activity_type, actor_uri, actor_name, actor_avatar, actor_handle, object_uri, kind, summary,
-              content, media_json, in_reply_to, is_mention, occurred_at, read_at
+              content, media_json, in_reply_to, is_mention, occurred_at, read_at, object_json
        FROM inbox_items
        WHERE activity_type IN ('Create', 'Announce') AND direct = 0
        ORDER BY COALESCE(occurred_at, created_at) DESC
        LIMIT 120`,
     )
-    .all() as unknown as FollowingItem[];
-  return rows.map((r) => ({ ...r }));
+    .all() as unknown as (FollowingItem & { object_json: string | null })[];
+  // the raw object stays server-side; the client only needs the verdict
+  return rows.map(({ object_json, ...r }) => ({ ...r, boostable: isPublicObject(object_json) }));
 }
 
 /** Conversation discovery: strangers present in threads, not followed yet. */

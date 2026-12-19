@@ -7,6 +7,7 @@ import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
 import { likePost, unlikePost } from "@/lib/likes";
+import { boostPost, unboostPost } from "@/lib/boosts";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
@@ -175,4 +176,11 @@ export async function toggleLikeAction(objectUri: string, like: boolean): Promis
   if (!/^https?:\/\//.test(objectUri)) return { liked: !like, ok: false };
   const result = like ? await likePost(objectUri) : await unlikePost(objectUri);
   return result.ok ? { liked: result.liked, ok: true } : { liked: !like, ok: false };
+}
+
+export async function toggleBoostAction(objectUri: string, boost: boolean): Promise<{ boosted: boolean; ok: boolean }> {
+  await gate();
+  if (!/^https?:\/\//.test(objectUri)) return { boosted: !boost, ok: false };
+  const result = boost ? await boostPost(objectUri) : await unboostPost(objectUri);
+  return result.ok ? { boosted: result.boosted, ok: true } : { boosted: !boost, ok: false };
 }

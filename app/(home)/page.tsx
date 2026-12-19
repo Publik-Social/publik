@@ -18,6 +18,7 @@ import { TAB_KINDS, listPosts, listPostsPaged, type Post } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
 import { feedVisit } from "@/lib/visit";
 import { likedUris } from "@/lib/likes";
+import { boostedUris } from "@/lib/boosts";
 import { ActivityStrip } from "@/components/activity-strip";
 import { PeopleSheet } from "@/components/people-sheet";
 import { ThreadParticipants } from "@/components/thread-participants";
@@ -173,6 +174,7 @@ export default async function Home({
               filter={streamFilter}
               admin={true}
               liked={likedUris()}
+              boosted={boostedUris()}
               followed={followed}
               since={since}
               sinceLabel={since ? relative(since, now) : null}

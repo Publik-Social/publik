@@ -7,6 +7,8 @@ import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
 import { VideoThumb } from "@/components/video-thumb";
 import { LikeButton } from "@/components/like-button";
+import { BoostButton } from "@/components/boost-button";
+import { PostMoreMenu } from "@/components/post-more-menu";
 import { FilterTabs } from "@/components/filter-tabs";
 import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
@@ -45,12 +47,14 @@ function Row({
   row,
   now,
   liked,
+  boosted,
   onOpenMedia,
 }: {
   row: StreamRow;
   now: number;
   admin?: boolean;
   liked: Set<string>;
+  boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const item = row.item;
@@ -111,10 +115,18 @@ function Row({
             </div>
           )
         )}
-        {/* a boost's object_uri is the boosted post — that's what gets liked */}
+        {/* a boost's object_uri is the boosted post — that's what gets liked/boosted */}
         {item.object_uri && /^https?:\/\//.test(item.object_uri) && (
-          <div className="mt-1.5">
+          <div className="-ml-2 mt-1 flex items-center gap-1">
             <LikeButton objectUri={item.object_uri} initialLiked={liked.has(item.object_uri)} />
+            <BoostButton
+              objectUri={item.object_uri}
+              initialBoosted={boosted.has(item.object_uri)}
+              boostable={item.boostable ?? false}
+            />
+            <div className="ml-auto">
+              <PostMoreMenu url={item.object_uri} />
+            </div>
           </div>
         )}
       </div>
@@ -131,12 +143,14 @@ function ThreadGroup({
   now,
   admin,
   liked,
+  boosted,
   onOpenMedia,
 }: {
   group: StreamRow[];
   now: number;
   admin?: boolean;
   liked: Set<string>;
+  boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const [parent, ...children] = group;
@@ -146,11 +160,11 @@ function ThreadGroup({
       {children.length > 0 && (
         <span aria-hidden className="absolute top-[58px] bottom-6 left-[20px] w-0.5 rounded-full bg-border" />
       )}
-      <Row row={parent} now={now} admin={admin} liked={liked} onOpenMedia={onOpenMedia} />
+      <Row row={parent} now={now} admin={admin} liked={liked} boosted={boosted} onOpenMedia={onOpenMedia} />
       {children.length > 0 && (
         <div className="relative ml-[54px] flex flex-col">
           {children.map((child) => (
-            <Row key={child.item.id} row={child} now={now} admin={admin} liked={liked} onOpenMedia={onOpenMedia} />
+            <Row key={child.item.id} row={child} now={now} admin={admin} liked={liked} boosted={boosted} onOpenMedia={onOpenMedia} />
           ))}
         </div>
       )}
@@ -164,6 +178,7 @@ export function Stream({
   filter = "all",
   admin = false,
   liked = [],
+  boosted = [],
   followed = [],
   since = null,
   sinceLabel = null,
@@ -174,6 +189,8 @@ export function Stream({
   admin?: boolean;
   /** object URIs she has liked */
   liked?: string[];
+  /** object URIs she has boosted */
+  boosted?: string[];
   /** actor URIs she follows — only their posts count as "new" (never thread context) */
   followed?: string[];
   /** ISO start of "new" for this visit (lib/visit); null on the first visit */
@@ -191,6 +208,7 @@ export function Stream({
     objectUri: string | null;
   } | null>(null);
   const likedSet = new Set(liked);
+  const boostedSet = new Set(boosted);
   const visible = rows.filter((r) => filter === "all" || r.item.kind === filter);
 
   // group consecutive rows by their thread root so replies hang together
@@ -267,7 +285,7 @@ export function Stream({
                 now={now}
                 admin={admin}
                 liked={likedSet}
-               
+                boosted={boostedSet}
                 onOpenMedia={(items, index, item) =>
                   setLightbox({ items, index, caption: item.content ?? item.summary ?? null, objectUri: item.object_uri ?? null })
                 }

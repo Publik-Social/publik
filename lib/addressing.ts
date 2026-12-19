@@ -36,3 +36,26 @@ export function isDirectMessage({
   );
   return !hasWiderAudience;
 }
+
+/** Every to/cc/bto/bcc/audience URI of a stored ActivityPub object (strings or {id} objects). */
+export function audienceOf(object: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const key of ["to", "cc", "bto", "bcc", "audience"]) {
+    const v = object[key];
+    for (const x of Array.isArray(v) ? v : v == null ? [] : [v]) {
+      const uri = typeof x === "string" ? x : typeof (x as { id?: unknown })?.id === "string" ? (x as { id: string }).id : null;
+      if (uri) out.push(uri);
+    }
+  }
+  return out;
+}
+
+/** Public = addressed to the Public collection (to or cc — unlisted counts). Boostable only then. */
+export function isPublicObject(objectJson: string | null | undefined): boolean {
+  if (!objectJson) return false;
+  try {
+    return audienceOf(JSON.parse(objectJson) as Record<string, unknown>).some((u) => PUBLIC.has(u));
+  } catch {
+    return false;
+  }
+}

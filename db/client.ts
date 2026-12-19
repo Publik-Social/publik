@@ -108,6 +108,14 @@ CREATE TABLE IF NOT EXISTS likes_sent (
   activity_id TEXT NOT NULL,
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- her outbound boosts (Announce), kept so Undo can embed the same id
+CREATE TABLE IF NOT EXISTS boosts_sent (
+  object_uri  TEXT PRIMARY KEY,
+  author_uri  TEXT NOT NULL,
+  activity_id TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
 `;
 
 db.exec(SCHEMA);
