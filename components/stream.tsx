@@ -5,30 +5,11 @@ import { PhotoCarousel } from "@/components/photo-carousel";
 import { FollowButton } from "@/components/follow-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import type { StreamRow } from "@/lib/social";
 import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 
-type DirectRow = {
-  id: string;
-  activity_type: string;
-  object_uri: string | null;
-  actor_uri: string;
-  actor_name: string | null;
-  actor_handle: string | null;
-  kind: string | null;
-  summary: string | null;
-  content: string | null;
-  media_json: string | null;
-  in_reply_to: string | null;
-  occurred_at: string | null;
-  read_at: string | null;
-};
-
-export type StreamRow = {
-  item: DirectRow;
-  depth: 0 | 1 | 2;
-  unknownParent: boolean;
-};
+type DirectRow = StreamRow["item"];
 
 function Media({ media, max = 4 }: { media: { url: string; alt: string }[]; max?: number }) {
   if (media.length === 0) return null;
@@ -58,12 +39,9 @@ function Meta({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      {item.activity_type === "Announce" && <span className="border px-1 text-[10px] leading-4">↻ boosted</span>}
       <span className="font-medium text-foreground">{item.actor_name ?? item.actor_handle}</span>
       {item.actor_handle && <span className="select-all">{item.actor_handle}</span>}
-      {showFollow != null && (
-        <FollowButton handle={item.actor_handle ?? String(showFollow)} />
-      )}
+      {showFollow != null && <FollowButton handle={showFollow} />}
       <span>·</span>
       <span>{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
       {item.kind && (
@@ -98,6 +76,8 @@ export function StreamCard({
       return [];
     }
   })();
+  const showFollow = followTarget(item, notFollowed);
+  const isBoost = item.activity_type === "Announce";
 
   if (row.depth > 0) {
     // a reply in a thread — lighter, tucked under its parent
@@ -106,7 +86,7 @@ export function StreamCard({
         className={`${row.depth === 1 ? "ml-8" : "ml-14"} border-l-2 border-dashed border-muted-foreground/40 pl-4`}
         aria-label={`Reply by ${item.actor_name ?? item.actor_handle ?? "someone"}`}
       >
-        <Meta item={item} now={now} showFollow={followTarget(item, notFollowed)} />
+        <Meta item={item} now={now} showFollow={showFollow} />
         {item.content && (
           <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground/90">{item.content}</p>
         )}
@@ -115,15 +95,19 @@ export function StreamCard({
     );
   }
 
-  if (row.unknownParent) {
-    // a reply to a post we haven't placed: top level, context stated
+  if (row.unknownParent || row.replyingToMine) {
+    // a reply stood on its own: state the context instead of faking it
     return (
       <Card className="py-5">
         <CardContent className="flex flex-col gap-2 px-5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="border px-1.5 py-0.5 text-[11px]">↳ reply to a post we haven&rsquo;t seen</span>
+            {row.replyingToMine ? (
+              <span className="border px-1.5 py-0.5 text-[11px]">↳ reply to your post</span>
+            ) : (
+              <span className="border px-1.5 py-0.5 text-[11px]">↳ reply to a post we haven&rsquo;t seen</span>
+            )}
           </div>
-          <Meta item={item} now={now} showFollow={followTarget(item, notFollowed)} />
+          <Meta item={item} now={now} showFollow={showFollow} />
           {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
           {item.content && (
             <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
@@ -137,11 +121,16 @@ export function StreamCard({
     );
   }
 
-  // an original post
+  // an original: her people's own thoughts, links, photos and clips
   return (
     <Card className="py-5">
       <CardContent className="flex flex-col gap-2 px-5">
-        <Meta item={item} now={now} showFollow={followTarget(item, notFollowed)} />
+        <Meta item={item} now={now} showFollow={showFollow} />
+        {isBoost && item.object_uri && (
+          <a href={item.object_uri} className="w-fit text-xs text-muted-foreground underline-offset-2 hover:underline">
+            view the boosted post ↗
+          </a>
+        )}
         {item.summary && <h3 className="font-semibold leading-snug">{item.summary}</h3>}
         {item.content && (
           <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{item.content}</p>
@@ -155,7 +144,12 @@ export function StreamCard({
             <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">▶</span>
           </div>
         ) : (
-          item.kind === "photo" && <PhotoCarousel postId={String(item.object_uri ?? item.id)} media={media.map((m) => ({ path: m.url, alt_text: m.alt }))} />
+          item.kind === "photo" && (
+            <PhotoCarousel
+              postId={String(item.object_uri ?? item.id)}
+              media={media.map((m) => ({ path: m.url, alt_text: m.alt }))}
+            />
+          )
         )}
       </CardContent>
     </Card>

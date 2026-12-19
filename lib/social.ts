@@ -1,10 +1,5 @@
-/**
- * Reading model (brief §4 + 2026-12-18 decision): /following is the private
- * chronological read of followed actors; /inbox is grouped catch-up
- * (replies, mentions, boosts). Federation writes here; pages read.
- */
+/** The reading model: inbox items, following, and the threaded stream. */
 import { db, newId } from "@/db/client";
-import { stripHtml } from "@/lib/text";
 
 export type InboxItem = {
   id: string;
@@ -33,19 +28,53 @@ export type FollowingRow = {
   followed_at: string;
 };
 
-/** Derive a Publik kind for a remote object. */
-export function deriveKind(input: {
-  types?: string[];
-  hasMedia?: boolean;
-  summary?: boolean;
-}): "note" | "photo" | "article" | "video" | "story" {
+export type ThreadParticipant = {
+  actorUri: string;
+  actorHandle: string | null;
+  actorName: string | null;
+  lastSeen: string;
+};
+
+export type FollowingItem = {
+  id: string;
+  activity_type: string;
+  actor_uri: string;
+  actor_name: string | null;
+  actor_handle: string | null;
+  object_uri: string | null;
+  kind: string | null;
+  summary: string | null;
+  content: string | null;
+  media_json: string | null;
+  in_reply_to: string | null;
+  is_mention: number;
+  direct: number;
+  occurred_at: string | null;
+  read_at: string | null;
+};
+
+export type StreamRow = {
+  item: FollowingItem;
+  depth: 0 | 1 | 2;
+  /** we have never seen the parent post */
+  unknownParent: boolean;
+  /** the parent is one of her own posts */
+  replyingToMine: boolean;
+};
+
+const PUBLIC_ID = "https://www.w3.org/ns/activitystreams#Public";
+
+export function deriveKind(
+  input: { types?: string[]; hasMedia?: boolean; summary?: boolean },
+): "note" | "photo" | "article" | "video" | "story" {
   if (input.types?.includes("Video")) return "video";
-  if (input.types?.includes("Article") || input.hasMedia !== true && input.summary === true) return "article";
+  if (input.types?.includes("Article") || (input.hasMedia !== true && input.summary === true)) return "article";
   if (input.types?.includes("Image")) return "photo";
   if (input.hasMedia) return "photo";
   return "note";
 }
 
+/** One row per object per activity type — re-deliveries and updates overwrite. */
 export function upsertInboxItem(row: {
   activityType: string;
   activityId?: string | null;
@@ -63,7 +92,6 @@ export function upsertInboxItem(row: {
   occurredAt?: string | null;
   objectJson?: string | null;
 }): void {
-  // One row per object per activity type — re-deliveries and updates overwrite.
   const id =
     row.objectUri != null
       ? `${row.activityType}:${row.objectUri}`
@@ -94,7 +122,7 @@ export function upsertInboxItem(row: {
     row.objectUri ?? null,
     row.kind ?? null,
     row.summary ?? null,
-    stripHtml(row.content ?? ""),
+    (row.content ?? "").replace(/<[^>]*>/g, "").trim(),
     row.media && row.media.length > 0 ? JSON.stringify(row.media) : null,
     row.inReplyTo ?? null,
     row.isMention ? 1 : 0,
@@ -104,47 +132,10 @@ export function upsertInboxItem(row: {
   );
 }
 
-export function deleteInboxItem(objectUri: string): void {
-  db.prepare("DELETE FROM inbox_items WHERE object_uri = ?").run(objectUri);
-}
-
 export function listInboxItems(): InboxItem[] {
   const rows = db
     .prepare("SELECT * FROM inbox_items ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 200")
     .all() as unknown as InboxItem[];
-  return rows.map((r) => ({ ...r }));
-}
-
-export type FollowingItem = {
-  id: string;
-  activity_type: string;
-  actor_uri: string;
-  actor_name: string | null;
-  actor_handle: string | null;
-  object_uri: string | null;
-  kind: string | null;
-  summary: string | null;
-  content: string | null;
-  media_json: string | null;
-  in_reply_to: string | null;
-  is_mention: number;
-  occurred_at: string | null;
-  read_at: string | null;
-};
-
-/** Following-stream rows for the split home — trimmed (no object_json payloads). */
-export function listFollowingRows(): FollowingItem[] {
-  const rows = db
-    .prepare(
-      `SELECT id, activity_type, direct, actor_uri, actor_name, actor_handle, object_uri, kind, summary,
-              content, media_json, in_reply_to, is_mention, occurred_at, read_at
-       FROM inbox_items
-       WHERE activity_type IN ('Create', 'Announce') AND direct = 0
-       ORDER BY COALESCE(occurred_at, created_at) DESC
-       LIMIT 120`,
-    )
-    .all() as unknown as FollowingItem[];
-  // null-prototype rows cannot cross the Server→Client boundary — plain literals
   return rows.map((r) => ({ ...r }));
 }
 
@@ -155,9 +146,14 @@ export function findInboxByObjectUri(objectUri: string): InboxItem | null {
   return row ? { ...row } : null;
 }
 
+export function deleteInboxItem(objectUri: string): void {
+  db.prepare("DELETE FROM inbox_items WHERE object_uri = ?").run(objectUri);
+}
+
 export function repliesToObject(objectUri: string): InboxItem[] {
   // replies cite whatever origin the post was published under — match by tail
   const postId = objectUri.split("/posts/")[1];
+  if (!postId) return [];
   const rows = db
     .prepare(
       "SELECT * FROM inbox_items WHERE activity_type = 'Create' AND in_reply_to LIKE '%' || ? ORDER BY COALESCE(occurred_at, created_at) ASC",
@@ -166,17 +162,80 @@ export function repliesToObject(objectUri: string): InboxItem[] {
   return rows.map((r) => ({ ...r }));
 }
 
-export type StreamRow = {
-  item: FollowingItem;
-  depth: 0 | 1 | 2;
-  /** set when we have never seen the parent — the stream explains the context */
-  unknownParent: boolean;
-};
+/** The followed-people stream rows: public Create + Announce, DMs excluded. */
+export function listFollowingRows(): FollowingItem[] {
+  const rows = db
+    .prepare(
+      `SELECT id, direct, activity_type, actor_uri, actor_name, actor_handle, object_uri, kind, summary,
+              content, media_json, in_reply_to, is_mention, occurred_at, read_at
+       FROM inbox_items
+       WHERE activity_type IN ('Create', 'Announce') AND direct = 0
+       ORDER BY COALESCE(occurred_at, created_at) DESC
+       LIMIT 120`,
+    )
+    .all() as unknown as FollowingItem[];
+  return rows.map((r) => ({ ...r }));
+}
+
+/** Conversation discovery: strangers present in threads, not followed yet. */
+export function listThreadParticipants(displayHandle: string, handle: string): ThreadParticipant[] {
+  const rows = db
+    .prepare(
+      `SELECT actor_uri AS "actorUri", MAX(actor_name) AS "actorName",
+              MAX(CASE WHEN actor_handle IS NOT NULL THEN actor_handle END) AS actor_handle,
+              MAX(COALESCE(occurred_at, created_at)) AS last_seen
+       FROM inbox_items
+       WHERE activity_type = 'Create'
+         AND (actor_handle IS NULL OR actor_handle != ?)
+         AND (actor_uri NOT LIKE '%' || '/users/' || ?)
+         AND actor_uri NOT IN (SELECT actor_uri FROM following)
+       GROUP BY actor_uri
+       ORDER BY last_seen DESC
+       LIMIT 12`,
+    )
+    .all(`@${displayHandle}@`, handle) as unknown as ThreadParticipant[];
+  return rows.map((r) => ({ ...r }));
+}
+
+/** The following list. */
+export function listFollowing(): FollowingRow[] {
+  const rows = db
+    .prepare("SELECT actor_uri, handle, name, state, followed_at FROM following ORDER BY followed_at DESC")
+    .all() as unknown as FollowingRow[];
+  return rows.map((r) => ({ ...r }));
+}
+
+export function markFollowingAccepted(actorUri: string): void {
+  db.prepare("UPDATE following SET state = 'accepted' WHERE actor_uri = ?").run(actorUri);
+}
+
+export function removeFollowing(actorUri: string): void {
+  db.prepare("DELETE FROM following WHERE actor_uri = ?").run(actorUri);
+}
+
+export function countFollowers(): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM followers").get() as { n: number }).n;
+}
+
+/** Marking read is an inbox-of-DMs affordance — direct items only. */
+export function markInboxRead(): void {
+  db.prepare(
+    "UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE read_at IS NULL AND direct = 1",
+  ).run();
+}
+
+/** Unread = unread direct messages (the inbox badge). */
+export function unreadCount(): number {
+  return (db
+    .prepare("SELECT COUNT(*) AS n FROM inbox_items WHERE direct = 1 AND read_at IS NULL")
+    .get() as { n: number }).n;
+}
+
 
 /**
- * Thread the followed-people stream (2026-12-19, Anna's report): replies nest
- * under the parent when we have it; replies to her own posts stay out of the
- * stream entirely (they surface in the inbox and under her permalink).
+ * Thread the followed-people stream: replies nest under the parent when we
+ * have it; replies to her own posts stay in the stream WITH their context
+ * flag (the inbox is direct messages only).
  */
 export function listStreamThreaded(origin: string, handle: string): StreamRow[] {
   const rows = listFollowingRows();
@@ -200,7 +259,7 @@ export function listStreamThreaded(origin: string, handle: string): StreamRow[] 
   const seen = new Set<string>();
   const pushWithChildren = (item: FollowingItem, depth: 0 | 1 | 2) => {
     seen.add(item.id);
-    out.push({ item, depth, unknownParent: false });
+    out.push({ item, depth, unknownParent: false, replyingToMine: false });
     if (depth >= 2) return;
     for (const child of childrenOf(item.object_uri ?? "")) {
       if (!seen.has(child.id)) pushWithChildren(child, (depth + 1) as 1 | 2);
@@ -209,77 +268,21 @@ export function listStreamThreaded(origin: string, handle: string): StreamRow[] 
 
   for (const r of rows) {
     if (seen.has(r.id)) continue;
-    // a reply to her own post: inbox shows it, the stream does not
-    if (isReplyToMine(r.in_reply_to ?? null)) {
-      seen.add(r.id);
-      continue;
-    }
+    const replyingToMine = isReplyToMine(r.in_reply_to ?? null);
     const parent = r.in_reply_to ? byObject.get(r.in_reply_to) : undefined;
     if (r.in_reply_to && parent) {
-      pushWithChildren(parent, 0); // parent comes first even if it arrived later
+      pushWithChildren(parent, 0);
       continue;
     }
-    // a reply we cannot place: keep it at top level, say so
-    out.push({ item: r, depth: 0, unknownParent: Boolean(r.in_reply_to) });
+    out.push({
+      item: r,
+      depth: 0,
+      unknownParent: Boolean(r.in_reply_to) && !replyingToMine,
+      replyingToMine,
+    });
     seen.add(r.id);
   }
   return out;
-}
-
-export type ThreadParticipant = {
-  actorUri: string;
-  actorHandle: string | null;
-  actorName: string | null;
-  lastSeen: string;
-};
-
-/**
- * Conversation discovery (Anna, 2026-12-19): the strangers your followed
- * people talk with are the natural people to follow. Everyone who appears
- * in arrived threads, minus you and everyone already followed/pending.
- */
-export function listThreadParticipants(displayHandle: string, handle: string): ThreadParticipant[] {
-  const rows = db
-    .prepare(
-      `SELECT actor_uri, actor_name, actor_handle, MAX(COALESCE(occurred_at, created_at)) AS last_seen
-       FROM inbox_items
-       WHERE activity_type = 'Create'
-         AND actor_uri IS NOT NULL
-         AND (actor_handle IS NULL OR actor_handle != ?)
-         AND (actor_uri NOT LIKE '%' || '/users/' || ?)
-         AND actor_uri NOT IN (SELECT actor_uri FROM following)
-       GROUP BY actor_uri
-       ORDER BY last_seen DESC
-       LIMIT 12`,
-    )
-    .all(displayHandle, handle) as ThreadParticipant[];
-  return rows.map((r) => ({ ...r }));
-}
-
-export function markInboxRead(): void {
-  db.prepare("UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE read_at IS NULL").run();
-}
-
-export function unreadCount(): number {
-  return (db.prepare("SELECT COUNT(*) AS n FROM inbox_items WHERE read_at IS NULL").get() as { n: number }).n;
-}
-
-export function listFollowing(): FollowingRow[] {
-  return db
-    .prepare("SELECT actor_uri, handle, name, state, followed_at FROM following ORDER BY followed_at DESC")
-    .all() as unknown as FollowingRow[];
-}
-
-export function markFollowingAccepted(actorUri: string): void {
-  db.prepare("UPDATE following SET state = 'accepted' WHERE actor_uri = ?").run(actorUri);
-}
-
-export function removeFollowing(actorUri: string): void {
-  db.prepare("DELETE FROM following WHERE actor_uri = ?").run(actorUri);
-}
-
-export function countFollowers(): number {
-  return (db.prepare("SELECT COUNT(*) AS n FROM followers").get() as { n: number }).n;
 }
 
 export type SinceSummary = {
@@ -309,9 +312,9 @@ export function summarySince(lastSeenIso: string | null): SinceSummary {
   const unread = (type: "mentions" | "replies" | "boosts") => {
     const where =
       type === "mentions"
-        ? "is_mention = 1"
+        ? "is_mention = 1 AND direct = 0"
         : type === "replies"
-          ? "is_mention = 0 AND in_reply_to IS NOT NULL"
+          ? "is_mention = 0 AND direct = 0 AND in_reply_to IS NOT NULL"
           : "activity_type = 'Announce'";
     return (db
       .prepare(`SELECT COUNT(*) AS n FROM inbox_items WHERE read_at IS NULL AND ${where}`)
