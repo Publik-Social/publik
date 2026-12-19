@@ -196,8 +196,8 @@ export default async function Home({
               now={now}
             />
 
-            <section aria-label="Publish" className="surface p-4">
-              <QuickNote name={profile.name} avatarSrc={profile.avatarUrl} followersOnly={isPrivate()} />
+            <section aria-label="Publish" className="surface px-4 py-2.5">
+              <QuickNote followersOnly={isPrivate()} />
             </section>
 
 

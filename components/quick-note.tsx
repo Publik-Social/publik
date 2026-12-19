@@ -4,22 +4,24 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Images, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ActorAvatar } from "@/components/actor-avatar";
 import { createPostAction } from "@/app/actions";
 
-/** One-keystroke publishing: a quick note from the home page (full composer for photos/articles). */
+/**
+ * One-keystroke publishing from the home page. It sits right under her
+ * profile header, so no avatar of its own: one quiet line until she
+ * clicks in, then it grows and shows Post. Photos, video, articles and
+ * stories go through the full composer ("Media & more" / New post).
+ */
 export function QuickNote({
-  name,
-  avatarSrc,
   followersOnly = false,
 }: {
-  name?: string;
-  avatarSrc?: string | null;
   /** her profile is private: posts go to followers only */
   followersOnly?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [length, setLength] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const open = focused || length > 0;
 
   return (
     <form
@@ -35,19 +37,23 @@ export function QuickNote({
           }, 50);
         }
       }}
-      className="flex gap-3"
+      // stays open while focus moves between its own controls
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+      }}
+      className="flex flex-col"
     >
-      <ActorAvatar src={avatarSrc} name={name ?? "me"} size={42} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <input type="hidden" name="kind" value="note" />
-        <input type="hidden" name="media" defaultValue="[]" />
+      <input type="hidden" name="kind" value="note" />
+      <input type="hidden" name="media" defaultValue="[]" />
+      <div className="flex items-start gap-2">
         <textarea
           name="body"
-          rows={2}
+          rows={1}
           required
-          placeholder="What's happening?"
+          placeholder="Write something…"
           aria-label="Write a note"
-          className="field-sizing-content min-h-[52px] w-full resize-none bg-transparent pt-2.5 text-[16px] leading-[1.45] outline-none placeholder:text-muted-foreground/80"
+          className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[1.45] outline-none placeholder:text-muted-foreground/80 ${open ? "min-h-[76px]" : "min-h-0"}`}
           onChange={(e) => setLength(e.target.value.length)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -56,7 +62,19 @@ export function QuickNote({
             }
           }}
         />
-        <div className="flex items-center justify-between border-t pt-2.5">
+        {!open && (
+          <Link
+            href="/compose"
+            aria-label="Photos, video, articles, stories"
+            title="Photos, video, articles, stories"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
+          >
+            <Images className="size-[18px]" strokeWidth={2} />
+          </Link>
+        )}
+      </div>
+      {open && (
+        <div className="mt-2 flex items-center justify-between border-t pt-2.5">
           <Link
             href="/compose"
             className="-ml-1.5 flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-primary transition-colors hover:bg-primary/10 dark:text-accent-foreground"
@@ -78,7 +96,7 @@ export function QuickNote({
             </Button>
           </div>
         </div>
-      </div>
+      )}
     </form>
   );
 }
