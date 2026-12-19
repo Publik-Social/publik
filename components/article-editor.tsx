@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { EditorContent, Extension, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import {
@@ -22,6 +22,7 @@ import {
   Quote,
   Redo2,
   Strikethrough,
+  TextQuote,
   Underline,
   Undo2,
   X,
@@ -123,6 +124,7 @@ export function ArticleEditor({
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
       }),
       ArticleImage.configure({ inline: false }),
+      PullQuote,
       Placeholder.configure({ placeholder: "Tell your story…" }),
     ],
     content: initial.html,
@@ -436,7 +438,8 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
             underline: e.isActive("underline"),
             strike: e.isActive("strike"),
             link: e.isActive("link"),
-            quote: e.isActive("blockquote"),
+            quote: e.isActive("blockquote") && !e.isActive("blockquote", { pull: true }),
+            pull: e.isActive("blockquote", { pull: true }),
             bullet: e.isActive("bulletList"),
             ordered: e.isActive("orderedList"),
             code: e.isActive("codeBlock"),
@@ -453,7 +456,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
   // before the first edit the hook has nothing yet: show the toolbar at rest
   const state = live ?? {
     h2: false, h3: false, bold: false, italic: false, underline: false, strike: false, link: false,
-    quote: false, bullet: false, ordered: false, code: false, image: false, alt: "", caption: "", size: "normal" as ImageSize,
+    quote: false, pull: false, bullet: false, ordered: false, code: false, image: false, alt: "", caption: "", size: "normal" as ImageSize,
     canUndo: false, canRedo: false,
   };
   const c = () => editor.chain().focus();
@@ -488,7 +491,24 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
           icon={Link2}
         />
         <Sep />
-        <Tool label="Quote" active={state.quote} onClick={() => c().toggleBlockquote().run()} icon={Quote} />
+        <Tool
+          label="Quote"
+          active={state.quote}
+          onClick={() => (state.pull ? c().updateAttributes("blockquote", { pull: false }).run() : c().toggleBlockquote().run())}
+          icon={Quote}
+        />
+        <Tool
+          label="Pull quote: a line from this piece, set large"
+          active={state.pull}
+          onClick={() =>
+            state.pull
+              ? c().lift("blockquote").run()
+              : state.quote
+                ? c().updateAttributes("blockquote", { pull: true }).run()
+                : c().wrapIn("blockquote", { pull: true }).run()
+          }
+          icon={TextQuote}
+        />
         <Tool label="Bulleted list" active={state.bullet} onClick={() => c().toggleBulletList().run()} icon={List} />
         <Tool label="Numbered list" active={state.ordered} onClick={() => c().toggleOrderedList().run()} icon={ListOrdered} />
         <Tool label="Code block" active={state.code} onClick={() => c().toggleCodeBlock().run()} icon={Code2} />
@@ -625,3 +645,22 @@ function Tool({
 function Sep() {
   return <span aria-hidden className="mx-1 h-5 w-px bg-border" />;
 }
+
+/** A pull quote is a blockquote marked data-pull="true" (lib/articles keeps only that value). */
+const PullQuote = Extension.create({
+  name: "pullQuote",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["blockquote"],
+        attributes: {
+          pull: {
+            default: false,
+            parseHTML: (el) => el.getAttribute("data-pull") === "true",
+            renderHTML: (attrs) => (attrs.pull ? { "data-pull": "true" } : {}),
+          },
+        },
+      },
+    ];
+  },
+});

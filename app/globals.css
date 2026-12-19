@@ -315,7 +315,7 @@ button, a, [role="button"], input, textarea, select {
   .article-body { font-size: 1.3125rem; }
 }
 .article-body > * + * { margin-top: 1.15em; }
-.article-body h2 { font-size: 1.75em; line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin-top: 1.6em; text-wrap: balance; }
+.article-body h2 { font-size: 1.8em; line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin-top: 1.6em; text-wrap: balance; }
 .article-body h3 { font-size: 1.3em; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; margin-top: 1.5em; }
 .article-body h4 { font-family: var(--font-sans); font-size: 0.62em; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1.8em; }
 .article-body h2 + *, .article-body h3 + *, .article-body h4 + * { margin-top: 0.6em; }
@@ -336,14 +336,61 @@ button, a, [role="button"], input, textarea, select {
 .article-body hr { border: 0; text-align: center; margin: 2.2em 0; }
 .article-body hr::after { content: "* * *"; letter-spacing: 0.5em; color: var(--muted-foreground); }
 .article-body img { display: block; max-width: 100%; height: auto; border-radius: var(--r-media); margin-left: auto; margin-right: auto; }
-.article-body figcaption { font-size: 0.72em; line-height: 1.45; font-style: italic; color: var(--ink-2); margin-top: 0.7em; }
-/* reading page only: a drop cap on the opening paragraph, an arch end mark on the last */
-.article-body.reading > p:first-child::first-letter {
+.article-body figcaption { font-size: 15px; line-height: 1.45; font-style: italic; color: var(--ink-2); margin-top: 10px; }
+/* reading page only (lib/article-page marks p.first on a long enough opening):
+   a drop cap, 104px at 21px text and 84px at 19, the first words in small caps,
+   and an arch end mark on the last paragraph */
+/* the cap sits inside span.lede, so it resets the lede's face, weight, caps and size */
+.article-body.reading > p.first::first-letter {
   float: left;
-  font-size: 4.9em;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 84px;
   line-height: 0.8;
-  padding: 0.08em 0.12em 0 0;
+  padding: 8px 12px 0 0;
   color: var(--highlight);
+  font-variation-settings: "opsz" 72;
+}
+@media (min-width: 640px) {
+  .article-body.reading > p.first::first-letter { font-size: 104px; }
+}
+.article-body.reading .lede {
+  font-family: var(--font-sans);
+  font-size: 0.7em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* a pull quote: display size, reaching past the text column on the right */
+.article-body blockquote[data-pull] {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  margin-top: 24px;
+  margin-bottom: 40px;
+  padding: 6px 0 6px 26px;
+}
+.article-body blockquote[data-pull] cite {
+  display: block;
+  margin-top: 14px;
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+@media (min-width: 640px) {
+  .article-body blockquote[data-pull] { font-size: 46px; }
+}
+@media (min-width: 1024px) {
+  .article-body.reading blockquote[data-pull] { margin-right: calc((660px - min(1064px, 100vw - 56px)) / 2); }
 }
 .article-body.reading > p:last-child::after {
   content: "";
@@ -376,6 +423,20 @@ button, a, [role="button"], input, textarea, select {
 }
 @media (min-width: 1024px) {
   .article-body figure[data-size="wide"] { margin-left: -7rem; margin-right: -7rem; }
+  /* on the reading page a wide image takes the full 1120 frame, as drawn */
+  .article-body.reading figure[data-size="wide"] {
+    margin-left: calc((660px - min(1064px, 100vw - 56px)) / 2);
+    margin-right: calc((660px - min(1064px, 100vw - 56px)) / 2);
+    margin-top: 12px;
+    margin-bottom: 36px;
+  }
+  /* the mock crops wide images to a band; a tall photo is capped rather than cropped to 16:7 */
+  .article-body.reading figure[data-size="wide"] img { max-height: 560px; object-fit: cover; }
+}
+@media (max-width: 639px) {
+  .article-body.reading figure[data-size="wide"] { margin-left: -18px; margin-right: -18px; }
+  .article-body.reading figure[data-size="wide"] img { border-radius: 0; }
+  .article-body.reading figure[data-size="wide"] figcaption { padding: 0 18px; }
 }
 .article-body figure[data-size="full"] { width: 100vw; margin-left: calc(50% - 50vw); }
 .article-body figure[data-size="full"] img { border-radius: 0; max-height: 90vh; object-fit: cover; }

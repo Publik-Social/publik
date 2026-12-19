@@ -9,6 +9,7 @@ import { likedUris } from "@/lib/likes";
 import { profileHref } from "@/lib/people-href";
 import { readingMinutesOfText } from "@/lib/posts";
 import { getRemoteArticle } from "@/lib/remote-article";
+import { withOpening } from "@/lib/article-page";
 
 export const metadata = { title: "Read" };
 
@@ -104,7 +105,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
 
           {article.html ? (
             // sanitized with the strict allowlist for other people's HTML (lib/remote-article)
-            <div className="article-body reading mx-auto mt-10 max-w-[660px] sm:mt-12" dangerouslySetInnerHTML={{ __html: article.html }} />
+            <div className="article-body reading mx-auto mt-10 max-w-[660px] sm:mt-12" dangerouslySetInnerHTML={{ __html: withOpening(article.html) }} />
           ) : (
             <p className="mx-auto mt-10 max-w-[660px] font-serif text-[19px] text-muted-foreground">Only the title arrived here. The article itself is on {host}.</p>
           )}

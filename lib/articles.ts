@@ -36,6 +36,8 @@ export function sanitizeArticleHtml(html: string): string {
       img: ["src", "alt", "title"],
       // image size in an article (components/article-image): only these values
       figure: ["data-size"],
+      // a pull quote (her own line, set large) vs a plain quote
+      blockquote: ["data-pull"],
       ol: ["start"],
     },
     allowedSchemes: ["http", "https", "mailto"],
@@ -58,6 +60,10 @@ export function sanitizeArticleHtml(html: string): string {
       a: (tagName, attribs) => ({
         tagName,
         attribs: { ...attribs, rel: "noopener noreferrer nofollow" },
+      }),
+      blockquote: (tagName, attribs) => ({
+        tagName,
+        attribs: (attribs["data-pull"] === "true" ? { "data-pull": "true" } : {}) as Record<string, string>,
       }),
     },
     exclusiveFilter: (frame) =>

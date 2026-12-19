@@ -417,3 +417,14 @@ export async function toggleFollowAction(
   revalidatePath("/");
   return { ok: true, state: "none" };
 }
+
+/**
+ * A visitor's "Follow" in the follow box: find their own app's follow page
+ * for her address (lib/remote-follow). Open to everyone, like the page.
+ */
+export async function remoteFollowAction(address: string): Promise<{ url: string } | { error: "address" | "unreachable" }> {
+  const { parseAddress, subscribeUrl } = await import("@/lib/remote-follow");
+  if (typeof address !== "string" || address.length > 320 || !parseAddress(address)) return { error: "address" };
+  const url = await subscribeUrl(address, config.displayHandle.replace(/^@/, ""));
+  return url ? { url } : { error: "unreachable" };
+}
