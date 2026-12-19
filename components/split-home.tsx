@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Home, User } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 
 /**
@@ -30,18 +30,20 @@ export function SplitHome({
         unread={unread}
         authed={authed}
         center={
-          <nav aria-label="Choose pane" className="flex gap-1 lg:hidden">
+          <nav aria-label="Choose pane" className="flex rounded-full bg-muted p-1 lg:hidden">
             <label
               htmlFor="pane-following"
-              className="flex h-9 w-14 cursor-pointer items-center justify-center border text-sm leading-none peer-checked/f:border-foreground peer-checked/f:bg-foreground peer-checked/f:text-background"
+              className="pane-tab flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-all"
             >
-              ≡
+              <Home className="size-4" strokeWidth={2} />
+              <span className="max-[420px]:sr-only">Feed</span>
             </label>
             <label
               htmlFor="pane-own"
-              className="flex h-9 w-14 cursor-pointer items-center justify-center border text-sm leading-none peer-checked/m:border-foreground peer-checked/m:bg-foreground peer-checked/m:text-background"
+              className="pane-tab flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-all"
             >
-              @
+              <User className="size-4" strokeWidth={2} />
+              <span className="max-[420px]:sr-only">Profile</span>
             </label>
           </nav>
         }
@@ -50,18 +52,33 @@ export function SplitHome({
         <section
           aria-label="People you follow"
           data-pane="following"
-          className="max-lg:hidden max-lg:peer-checked/f:flex lg:flex lg:h-full lg:overflow-y-auto flex-col gap-5 border-b px-5 py-6 lg:border-b-0 lg:border-r"
+          className="pane-scroll lg:block lg:h-full lg:overflow-y-auto lg:border-r"
         >
-          {following}
+          <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
+            <PaneTitle title="Feed" subtitle="People you follow" />
+            {following}
+          </div>
         </section>
         <section
           aria-label="Your home"
           data-pane="own"
-          className="max-lg:hidden max-lg:peer-checked/m:flex lg:flex lg:h-full lg:overflow-y-auto flex-col gap-5 px-5 py-6"
+          className="pane-scroll lg:block lg:h-full lg:overflow-y-auto"
         >
-          {own}
+          <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
+            <PaneTitle title="Profile" subtitle={handle} />
+            {own}
+          </div>
         </section>
       </div>
     </>
+  );
+}
+
+function PaneTitle({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="hidden items-baseline gap-2 px-1 lg:flex">
+      <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+      <span className="truncate text-sm text-muted-foreground">{subtitle}</span>
+    </div>
   );
 }

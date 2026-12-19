@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { unfollowAction } from "@/app/actions";
+import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowForm } from "@/components/follow-form";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 type Person = {
   actor_uri: string;
@@ -24,10 +24,10 @@ export function FollowPanel({ people }: { people: Person[] }) {
   const pending = people.length - accepted;
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="surface flex flex-col gap-3 p-4">
       <FollowForm />
       {people.length === 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="px-1 text-[13px] text-muted-foreground">
           Nobody yet — paste a fediverse handle above (or a profile URL). Their posts arrive here once they accept.
         </p>
       )}
@@ -35,28 +35,52 @@ export function FollowPanel({ people }: { people: Person[] }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="w-fit text-left text-xs text-muted-foreground underline-offset-4 hover:underline"
+          className="flex w-fit items-center gap-2 rounded-full px-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
+          aria-expanded={expanded}
         >
-          following {accepted}
-          {pending > 0 ? ` · ${pending} pending` : ""} — {expanded ? "hide list" : "show list"}
+          <span className="flex -space-x-2">
+            {people.slice(0, 4).map((p) => (
+              <span key={p.actor_uri} className="rounded-full ring-2 ring-card">
+                <ActorAvatar name={p.name} handle={p.handle} size={22} />
+              </span>
+            ))}
+          </span>
+          <span>
+            <span className="font-semibold text-foreground">{accepted}</span> following
+            {pending > 0 ? ` · ${pending} pending` : ""}
+          </span>
+          <ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
         </button>
       )}
       {(expanded || people.length <= 3) && people.length > 0 && (
-        <ul className="flex flex-col">
+        <ul className="-mx-1 flex flex-col">
           {people.map((p) => (
-            <li key={p.actor_uri} className="flex items-center justify-between gap-2 border-b border-dashed py-1.5 text-sm">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-medium">{p.name ?? p.handle}</span>
-                <span className="truncate text-xs text-muted-foreground select-all">{p.handle}</span>
-                <Badge variant={p.state === "accepted" ? "secondary" : "outline"} className="shrink-0 text-[10px]">
-                  {p.state === "accepted" ? "following" : "pending"}
-                </Badge>
+            <li
+              key={p.actor_uri}
+              className="flex items-center justify-between gap-2 rounded-xl px-1 py-1.5 text-sm transition-colors hover:bg-muted/50"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <ActorAvatar name={p.name} handle={p.handle} size={32} />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-medium">{p.name ?? p.handle}</span>
+                    {p.state !== "accepted" && (
+                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+                        pending
+                      </span>
+                    )}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground select-all">{p.handle}</span>
+                </span>
               </span>
               <form action={unfollowAction}>
                 <input type="hidden" name="actor_uri" value={p.actor_uri} />
-                <Button type="submit" variant="ghost" size="sm" className="h-7 shrink-0 text-muted-foreground">
-                  unfollow
-                </Button>
+                <button
+                  type="submit"
+                  className="h-7 shrink-0 rounded-full px-3 text-xs font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-destructive/10 hover:text-destructive hover:ring-destructive/30"
+                >
+                  {p.state === "accepted" ? "Unfollow" : "Cancel request"}
+                </button>
               </form>
             </li>
           ))}

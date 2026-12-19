@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { CornerDownRight, Play, Repeat2 } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { MediaLightbox } from "@/components/media-lightbox";
+import { FilterTabs } from "@/components/filter-tabs";
 import type { StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
 import { requestClock, relative } from "@/lib/relative";
@@ -13,64 +14,49 @@ import { TAB_KINDS } from "@/lib/formats";
 
 type DirectRow = StreamRow["item"];
 
-function Media({
-  media,
-  max = 4,
-  onOpen,
-}: {
-  media: ExtractedMedia[];
-  max?: number;
-  onOpen?: (index: number) => void;
-}) {
-  if (media.length === 0) return null;
-  return (
-    <div className="mt-2 grid gap-2">
-      {media.slice(0, max).map((m, i) => (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          key={i}
-          src={m.url}
-          alt={m.alt ?? ""}
-          loading="lazy"
-          onClick={() => onOpen?.(i)}
-          className="max-h-80 w-auto cursor-zoom-in border object-cover"
-        />
-      ))}
-    </div>
-  );
-}
-
 function followTarget(item: DirectRow, notFollowed: string[]): string | null {
   return notFollowed.includes(item.actor_uri) ? (item.actor_handle ?? item.actor_uri) : null;
+}
+
+/** Name, else handle, else the actor's server — never a blank author line. */
+function displayName(item: DirectRow): string {
+  if (item.actor_name) return item.actor_name;
+  if (item.actor_handle) return item.actor_handle;
+  try {
+    return new URL(item.actor_uri).hostname;
+  } catch {
+    return "Unknown";
+  }
 }
 
 /** Actor line: name, handle, follow (when unknown), time — compact, scannable. */
 function Meta({ item, now, showFollow }: { item: DirectRow; now: number; showFollow?: string | null }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-none">
-      {item.activity_type === "Announce" && (
-        <span className="border px-1 text-[10px] leading-4">↻ boosted</span>
-      )}
-      <span className="font-semibold text-foreground">{item.actor_name ?? item.actor_handle}</span>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] leading-5">
+      <span className="truncate font-semibold text-foreground">{displayName(item)}</span>
       {item.actor_handle && item.actor_handle !== item.actor_name && (
-        <span className="text-xs text-muted-foreground">{item.actor_handle}</span>
+        <span className="truncate text-[13px] text-muted-foreground">{item.actor_handle}</span>
       )}
+      <span className="text-muted-foreground/60">·</span>
+      <span className="text-[13px] text-muted-foreground">{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
       {showFollow != null && <FollowButton handle={showFollow} />}
-      <span className="text-muted-foreground">·</span>
-      <span className="text-muted-foreground">{item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
     </div>
   );
 }
 
 function ThreadChip({ label }: { label: string }) {
-  return <span className="text-[11px] text-muted-foreground">{label}</span>;
+  return (
+    <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted-foreground">
+      <CornerDownRight className="size-3" strokeWidth={2} />
+      {label}
+    </span>
+  );
 }
 
 /** A single row: avatar + meta + body + media. */
 function Row({
   row,
   now,
-  admin,
   notFollowed,
   onOpenMedia,
 }: {
@@ -92,37 +78,51 @@ function Row({
   const isReply = row.depth > 0;
 
   return (
-    <article className="flex gap-3 py-3">
-      <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 28 : 40} />
+    <article className="relative flex gap-3 py-3">
+      <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={isReply ? 32 : 42} />
       <div className="min-w-0 flex-1">
-        <Meta item={item} now={now} showFollow={showFollow} />
-        {row.unknownParent && <ThreadChip label="↳ reply to a post we haven't seen" />}
-        {row.replyingToMine && <ThreadChip label="↳ reply to your post" />}
-        {isReply && item.in_reply_to && !row.replyingToMine && !row.unknownParent && (
-          <ThreadChip label="↳ in a thread" />
+        {item.activity_type === "Announce" && (
+          <span className="mb-0.5 flex items-center gap-1 text-[12px] font-medium text-muted-foreground">
+            <Repeat2 className="size-3.5" strokeWidth={2} />
+            boosted
+          </span>
         )}
+        <Meta item={item} now={now} showFollow={showFollow} />
+        {row.unknownParent && <ThreadChip label="reply to a post we haven't seen" />}
+        {row.replyingToMine && <ThreadChip label="reply to your post" />}
+        {isReply && item.in_reply_to && !row.replyingToMine && !row.unknownParent && <ThreadChip label="in a thread" />}
         <div className="mt-1">
           {item.summary && <p className="text-[15px] font-semibold leading-[1.45]">{item.summary}</p>}
           {item.content && (
-            <p className={`whitespace-pre-line text-foreground/95 ${isReply ? "text-[14px]" : "text-[15px]"} leading-[1.45]`}>
+            <p className={`whitespace-pre-line break-words text-foreground ${isReply ? "text-[14px]" : "text-[15px]"} leading-[1.5]`}>
               {item.content}
             </p>
           )}
         </div>
         {item.kind === "video" ? (
           <div
-            className="relative mt-2 aspect-video w-full cursor-zoom-in overflow-hidden border bg-muted"
+            className="group relative mt-2.5 aspect-video w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
             onClick={() => media[0] && onOpenMedia(media, 0, item)}
           >
             {media[0] && (
               /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={media[0].url} alt={media[0].alt ?? ""} loading="lazy" className="aspect-video w-full object-cover" />
+              <img
+                src={media[0].url}
+                alt={media[0].alt ?? ""}
+                loading="lazy"
+                className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
             )}
-            <span className="absolute right-1.5 top-1.5 border bg-background/85 px-1.5 text-[10px] leading-4">▶</span>
+            <span className="absolute inset-0 flex items-center justify-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+                <Play className="ml-0.5 size-5 fill-current" />
+              </span>
+            </span>
           </div>
         ) : (
-          item.kind === "photo" && media.length > 0 && (
-            <div className="mt-2">
+          item.kind === "photo" &&
+          media.length > 0 && (
+            <div className="mt-2.5">
               <PhotoCarousel
                 media={media.map((m) => ({ path: m.url, alt_text: m.alt ?? "" }))}
                 onSelect={(idx) => onOpenMedia(media, idx, item)}
@@ -154,21 +154,24 @@ function ThreadGroup({
 }) {
   const [parent, ...children] = group;
   const chip = parent.unknownParent
-    ? "↳ reply to a post we haven't seen"
+    ? "reply to a post we haven't seen"
     : parent.replyingToMine
-      ? "↳ reply to your post"
+      ? "reply to your post"
       : null;
 
   return (
     <div className="relative">
       {chip && (
-        <div className="pb-0 pl-12">
+        <div className="pl-[54px]">
           <ThreadChip label={chip} />
         </div>
       )}
+      {children.length > 0 && (
+        <span aria-hidden className="absolute top-[58px] bottom-6 left-[20px] w-0.5 rounded-full bg-border" />
+      )}
       <Row row={parent} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
       {children.length > 0 && (
-        <div className="relative ml-[14px] flex flex-col border-l-2 border-muted-foreground/15 pl-4">
+        <div className="relative ml-[54px] flex flex-col">
           {children.map((child) => (
             <Row key={child.item.id} row={child} now={now} admin={admin} notFollowed={notFollowed} onOpenMedia={onOpenMedia} />
           ))}
@@ -208,26 +211,24 @@ export function Stream({
   }
 
   return (
-    <section className="flex flex-col gap-4" aria-label="People you follow">
-      <div className="flex flex-wrap items-center gap-1">
-        {[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => (
-          <Link
-            key={k}
-            href={k === "all" ? "?stream=all" : `/?stream=${k}`}
-            className={`flex h-9 items-center px-2 text-xs ${filter === k ? "font-semibold text-foreground underline underline-offset-4" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            {label}
-          </Link>
-        ))}
-      </div>
+    <section className="flex flex-col gap-3" aria-label="People you follow">
+      <FilterTabs
+        label="Stream filters"
+        items={[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
+          href: k === "all" ? "?stream=all" : `/?stream=${k}`,
+          label,
+          active: filter === k,
+        }))}
+      />
       {visible.length === 0 ? (
-        <p className="py-14 text-center text-sm text-muted-foreground">
-          Nothing from the people you follow yet.
-        </p>
+        <div className="surface px-6 py-14 text-center">
+          <p className="text-sm font-medium">Your feed is quiet</p>
+          <p className="mt-1 text-sm text-muted-foreground">Nothing from the people you follow yet.</p>
+        </div>
       ) : (
-        <div className="divide-y">
+        <div className="surface divide-y overflow-hidden">
           {groups.map((group, gi) => (
-            <div key={group[0].rootId + gi} className="py-3 first:pt-0">
+            <div key={group[0].rootId + gi} className="px-4 py-1 transition-colors hover:bg-muted/30">
               <ThreadGroup
                 group={group}
                 now={now}

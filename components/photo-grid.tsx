@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Layers } from "lucide-react";
 
 /**
  * The Photos tab on the archive: an Instagram-profile-style grid of the
@@ -19,7 +20,7 @@ export function PhotoGrid({
     );
   }
   return (
-    <div className="grid grid-cols-3 gap-[2px]" aria-label="Photo grid">
+    <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-2xl" aria-label="Photo grid">
       {cells.map((post) => (
         <Link
           key={post.id}
@@ -32,11 +33,11 @@ export function PhotoGrid({
             src={post.media[0].path}
             alt={post.media[0].alt_text ?? ""}
             loading="lazy"
-            className="h-full w-full object-cover transition-opacity group-hover:opacity-85"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
           {post.media.length > 1 && (
-            <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">
-              ×{post.media.length}
+            <span className="absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm"><Layers className="size-3" />
+              {post.media.length}
             </span>
           )}
         </Link>

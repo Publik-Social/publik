@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
 import type { ThreadParticipant } from "@/lib/social";
 
@@ -11,29 +11,26 @@ export function ThreadParticipants({ people }: { people: ThreadParticipant[] }) 
   if (people.length === 0) return null;
 
   return (
-    <section aria-label="People in your threads">
-      <h2 className="text-[11px] tracking-wide text-muted-foreground uppercase">
-        people in your threads
-      </h2>
-      <ul className="mt-2 flex flex-col">
+    <section aria-label="People in your threads" className="surface p-4">
+      <h2 className="text-[15px] font-semibold">People in your threads</h2>
+      <p className="text-xs text-muted-foreground">They appear because people you follow reply to them.</p>
+      <ul className="-mx-1 mt-2 flex flex-col">
         {people.map((p) => (
           <li
             key={p.actorUri}
-            className="flex items-center justify-between gap-2 border-b border-dashed py-1.5 text-sm"
+            className="flex items-center justify-between gap-2 rounded-xl px-1 py-1.5 text-sm hover:bg-muted/50"
           >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-medium">{p.actorName ?? p.actorHandle}</span>
-              <span className="truncate text-xs text-muted-foreground select-all">
-                {p.actorHandle ?? p.actorUri}
+            <span className="flex min-w-0 items-center gap-2.5">
+              <ActorAvatar name={p.actorName} handle={p.actorHandle} size={32} />
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate font-medium">{p.actorName ?? p.actorHandle}</span>
+                <span className="truncate text-xs text-muted-foreground select-all">{p.actorHandle ?? p.actorUri}</span>
               </span>
             </span>
             <FollowButton handle={p.actorHandle ?? p.actorUri} />
           </li>
         ))}
       </ul>
-      <p className="mt-1.5 text-[11px] text-muted-foreground">
-        they appear because people you follow reply to them.
-      </p>
     </section>
   );
 }

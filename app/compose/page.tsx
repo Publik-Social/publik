@@ -1,4 +1,5 @@
-import { Card, CardContent } from "@/components/ui/card";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import ComposeForm from "./compose-form";
 import { config } from "@/lib/config";
@@ -9,15 +10,22 @@ export default async function ComposePage() {
   if (!(await isAuthed())) redirect("/login");
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
-      <AppHeader handle={config.displayHandle} />
-      <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 py-6">
-          <h1 className="text-lg font-semibold">New post</h1>
-          <Card>
-            <CardContent className="py-6">
-              <ComposeForm />
-            </CardContent>
-          </Card>
+      <AppHeader handle={config.displayHandle} authed />
+      <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              aria-label="Back home"
+              className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
+            <h1 className="text-xl font-bold tracking-tight">New post</h1>
+          </div>
+          <section className="surface p-5 sm:p-6">
+            <ComposeForm />
+          </section>
         </div>
       </div>
     </main>

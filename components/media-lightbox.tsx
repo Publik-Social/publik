@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 
 type LightboxMedia = { url: string; type: "image" | "video"; mime?: string; alt: string };
 
@@ -59,14 +60,14 @@ export function MediaLightbox({
       role="dialog"
       aria-modal="true"
       aria-label="Media viewer"
-      className="fixed inset-0 z-50 flex flex-col bg-black/90"
+      className="fixed inset-0 z-50 flex flex-col bg-black/95 backdrop-blur-sm animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div className="flex items-center justify-between px-4 py-3 text-xs text-white/70" onClick={(e) => e.stopPropagation()}>
-        <button type="button" onClick={onClose} aria-label="Close" className="border border-white/30 px-2 py-1 hover:bg-white/10">
-          ✕
+        <button type="button" onClick={onClose} aria-label="Close" className="flex size-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20">
+          <X className="size-5" />
         </button>
-        <span>
+        <span className="text-[13px] font-medium text-white/80">
           {count > 1 ? `${i + 1} / ${count}` : ""}
         </span>
         {objectUri && /^https?:\/\//.test(objectUri) ? (
@@ -74,13 +75,13 @@ export function MediaLightbox({
             href={objectUri}
             target="_blank"
             rel="noopener noreferrer"
-            className="border border-white/30 px-2 py-1 hover:bg-white/10"
+            className="flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-[13px] font-medium text-white backdrop-blur hover:bg-white/20"
           >
-            open original ↗
+            Open original <ExternalLink className="size-3.5" />
           </a>
         ) : objectUri ? (
-          <Link href={objectUri} className="border border-white/30 px-2 py-1 hover:bg-white/10">
-            view post ↗
+          <Link href={objectUri} className="flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-[13px] font-medium text-white backdrop-blur hover:bg-white/20">
+            View post <ExternalLink className="size-3.5" />
           </Link>
         ) : null}
       </div>
@@ -93,11 +94,11 @@ export function MediaLightbox({
           <button
             type="button"
             aria-label="Previous"
-            className="absolute left-2 z-10 flex h-11 w-11 items-center justify-center border border-white/30 text-white/90 hover:bg-white/10 disabled:opacity-30"
+            className="absolute left-3 z-10 flex size-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20 disabled:opacity-0"
             onClick={() => go(i - 1)}
             disabled={i === 0}
           >
-            ‹
+            <ChevronLeft className="size-6" />
           </button>
         )}
         {current == null ? null : isVideo ? (
@@ -107,7 +108,7 @@ export function MediaLightbox({
             controls
             autoPlay
             playsInline
-            className="max-h-[80vh] max-w-full"
+            className="max-h-[80vh] max-w-full rounded-xl"
           />
         ) : (
           /* eslint-disable-next-line @next/next/no-img-element */
@@ -115,24 +116,24 @@ export function MediaLightbox({
             key={current.url}
             src={current.url}
             alt={current.alt ?? ""}
-            className="max-h-[80vh] max-w-full select-none object-contain"
+            className="max-h-[80vh] max-w-full select-none rounded-xl object-contain"
           />
         )}
         {count > 1 && (
           <button
             type="button"
             aria-label="Next"
-            className="absolute right-2 z-10 flex h-11 w-11 items-center justify-center border border-white/30 text-white/90 hover:bg-white/10 disabled:opacity-30"
+            className="absolute right-3 z-10 flex size-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20 disabled:opacity-0"
             onClick={() => go(i + 1)}
             disabled={i >= count - 1}
           >
-            ›
+            <ChevronRight className="size-6" />
           </button>
         )}
       </div>
 
       <div className="px-4 pb-4" onClick={(e) => e.stopPropagation()}>
-        <p className="mx-auto max-w-xl whitespace-pre-line font-serif text-sm leading-relaxed text-white/85">
+        <p className="mx-auto max-w-xl whitespace-pre-line text-sm leading-relaxed text-white/85">
           {caption ?? current?.alt ?? ""}
         </p>
         {count > 1 && (
@@ -143,7 +144,7 @@ export function MediaLightbox({
                 type="button"
                 aria-label={`Media ${di + 1}`}
                 onClick={() => setI(di)}
-                className={`h-1.5 w-4 ${di === i ? "bg-white" : "bg-white/30"}`}
+                className={`h-1.5 rounded-full transition-all ${di === i ? "w-5 bg-white" : "w-1.5 bg-white/35"}`}
               />
             ))}
           </div>

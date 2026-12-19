@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Play } from "lucide-react";
 
 type GridPost = {
   id: string;
@@ -28,7 +29,7 @@ export function VideoGrid({ posts }: { posts: GridPost[] }) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-[2px]" aria-label="Video grid">
+    <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl" aria-label="Video grid">
       {cells.map(({ post, poster }) => (
         <Link
           key={post.id}
@@ -41,9 +42,9 @@ export function VideoGrid({ posts }: { posts: GridPost[] }) {
             src={poster.path}
             alt={poster.alt_text ?? ""}
             loading="lazy"
-            className="h-full w-full object-cover transition-opacity group-hover:opacity-85"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
-          <span className="absolute top-1 right-1 border bg-background/80 px-1 text-[10px] leading-4">▶</span>
+          <span className="absolute inset-0 flex items-center justify-center"><span className="flex size-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"><Play className="ml-0.5 size-4 fill-current" /></span></span>
         </Link>
       ))}
     </div>

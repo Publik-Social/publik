@@ -1,26 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { config } from "@/lib/config";
+import { Check, Copy } from "lucide-react";
 
 /**
  * The visitor follow CTA (issue #6): Publik is single-actor, so following
- * means copying the handle into your own fediverse app.
+ * means copying the handle into your own fediverse app. The handle comes
+ * from the server: PUBLIC_ORIGIN is not exposed to client bundles.
  */
-export function FollowCta() {
+export function FollowCta({ handle }: { handle: string }) {
   const [copied, setCopied] = useState(false);
-  const handle = config.displayHandle;
 
   return (
-    <section aria-label="Follow" className="flex flex-col gap-2 border p-4">
+    <section aria-label="Follow" className="surface flex flex-col gap-3 p-4">
       <p className="text-sm">
-        You can follow <span className="select-all font-medium">{handle}</span> from your own fediverse app.
+        Follow <span className="select-all font-semibold">{handle}</span> from your own fediverse app.
       </p>
-      <div className="flex items-center gap-2">
-        <code className="flex-1 truncate border bg-muted px-2 py-1.5 text-xs select-all">{handle}</code>
+      <div className="flex items-center gap-2 rounded-full bg-muted py-1 pr-1 pl-4">
+        <code className="flex-1 truncate font-sans text-[13px] select-all">{handle}</code>
         <button
           type="button"
-          className="h-8 shrink-0 border px-3 text-sm hover:bg-accent"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.97]"
           onClick={() => {
             navigator.clipboard?.writeText(handle).then(
               () => {
@@ -31,7 +31,8 @@ export function FollowCta() {
             );
           }}
         >
-          {copied ? "copied ✓" : "copy handle"}
+          {copied ? <Check className="size-3.5" strokeWidth={2.5} /> : <Copy className="size-3.5" strokeWidth={2} />}
+          {copied ? "Copied" : "Copy handle"}
         </button>
       </div>
       <p className="text-xs text-muted-foreground">

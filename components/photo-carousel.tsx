@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 /**
  * Instagram-style 4:5 media frame: one image fills the frame; several become
@@ -47,9 +48,12 @@ export function PhotoCarousel({
     else if (linked && postId) router.push(`/posts/${postId}`);
   };
 
+  const arrow =
+    "absolute top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow-md backdrop-blur transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:opacity-0 sm:group-hover/carousel:opacity-100 sm:disabled:opacity-0";
+
   return (
     <div
-      className="relative aspect-[4/5] w-full overflow-hidden border bg-muted"
+      className="group/carousel relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
       data-slot="photo-carousel"
     >
       <div
@@ -80,43 +84,45 @@ export function PhotoCarousel({
           <button
             type="button"
             aria-label="Previous image"
-            className="absolute top-1/2 left-1 -translate-y-1/2 border bg-background/80 px-2 py-1 text-sm leading-none hover:bg-background disabled:opacity-0"
+            className={`${arrow} left-2.5`}
             onClick={(e) => {
               e.stopPropagation();
               goTo(index - 1);
             }}
             disabled={index === 0}
           >
-            ‹
+            <ChevronLeft className="size-4" strokeWidth={2.5} />
           </button>
           <button
             type="button"
             aria-label="Next image"
-            className="absolute top-1/2 right-1 -translate-y-1/2 border bg-background/80 px-2 py-1 text-sm leading-none hover:bg-background disabled:opacity-0"
+            className={`${arrow} right-2.5`}
             onClick={(e) => {
               e.stopPropagation();
               goTo(index + 1);
             }}
             disabled={index === count - 1}
           >
-            ›
+            <ChevronRight className="size-4" strokeWidth={2.5} />
           </button>
-          <div className="absolute top-2 right-2 border bg-background/80 px-1.5 text-[11px]">
+          <div className="absolute top-2.5 right-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
             {index + 1}/{count}
           </div>
-          <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
-            {media.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Go to image ${i + 1}`}
-                className={`size-1.5 ${i === index ? "bg-foreground" : "bg-muted-foreground/40"}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  goTo(i);
-                }}
-              />
-            ))}
+          <div className="absolute inset-x-0 bottom-2.5 flex justify-center">
+            <div className="flex gap-1.5 rounded-full bg-black/30 px-2 py-1.5 backdrop-blur-sm">
+              {media.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`Go to image ${i + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${i === index ? "w-4 bg-white" : "w-1.5 bg-white/55"}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goTo(i);
+                  }}
+                />
+              ))}
+            </div>
           </div>
         </>
       )}

@@ -4,13 +4,6 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createPostAction } from "@/app/actions";
 
@@ -243,24 +236,30 @@ export default function ComposeForm() {
       <input type="hidden" name="kind" value={kind} />
 
       <div className="grid gap-2">
-        <Label htmlFor="format">Format</Label>
-        <Select value={kind} onValueChange={setKind}>
-          <SelectTrigger id="format" className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {KINDS.map((k) => (
-              <SelectItem key={k.value} value={k.value}>
-                {k.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <span className="text-sm font-medium">Format</span>
+        <div id="format" role="radiogroup" aria-label="Format" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
+          {KINDS.map((k) => (
+            <button
+              key={k.value}
+              type="button"
+              role="radio"
+              aria-checked={kind === k.value}
+              onClick={() => setKind(k.value)}
+              className={`flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors ${
+                kind === k.value
+                  ? "bg-foreground text-background"
+                  : "bg-card text-muted-foreground ring-1 ring-border hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
 
       {kind === "article" && (
-        <div className="grid gap-4 border p-4">
+        <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4">
           <div className="grid gap-2">
             <Label htmlFor="title">Title</Label>
             <Input id="title" name="title" placeholder="Owning the handle" />
@@ -300,9 +299,9 @@ export default function ComposeForm() {
               e.target.value = "";
             }}
           />
-          {videoError && <p className="text-xs font-medium">{videoError}</p>}
+          {videoError && <p className="text-xs font-medium text-destructive">{videoError}</p>}
           {video && (
-            <div className="grid gap-2 border p-3">
+            <div className="grid gap-2 rounded-2xl border bg-muted/30 p-3">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="truncate">{video.fileName}</span>
                 <span>{video.sizeMB} MB</span>
@@ -349,14 +348,14 @@ export default function ComposeForm() {
               e.target.value = "";
             }}
           />
-          {storyError && <p className="text-xs font-medium">{storyError}</p>}
+          {storyError && <p className="text-xs font-medium text-destructive">{storyError}</p>}
           {story && (
-            <div className="grid gap-2 border p-3">
+            <div className="grid gap-2 rounded-2xl border bg-muted/30 p-3">
               {story.thumb ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={story.thumb} alt="" className="h-32 w-20 border object-cover" />
+                <img src={story.thumb} alt="" className="h-32 w-20 rounded-xl object-cover ring-1 ring-border" />
               ) : (
-                <div className="flex h-20 w-20 items-center justify-center border text-xs text-muted-foreground">
+                <div className="flex h-20 w-20 items-center justify-center rounded-xl border text-xs text-muted-foreground">
                   clip ready
                 </div>
               )}
@@ -393,9 +392,9 @@ export default function ComposeForm() {
           />
           {uploading > 0 && <p className="text-xs text-muted-foreground">compressing & uploading…</p>}
           {images.map((img) => (
-            <div key={img.id} className="grid gap-2 border p-3">
+            <div key={img.id} className="grid gap-2 rounded-2xl border bg-muted/30 p-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/media/${img.id}`} alt="" className="h-24 w-24 border object-cover" />
+              <img src={`/api/media/${img.id}`} alt="" className="h-24 w-24 rounded-xl object-cover ring-1 ring-border" />
               <Input
                 value={img.alt}
                 onChange={(e) => setAlt(img.id, e.target.value)}
@@ -414,14 +413,15 @@ export default function ComposeForm() {
             </div>
           ))}
           {images.length > 0 && images.some((img) => !img.alt) && (
-            <p className="text-xs">Some images have no alt text — please describe them.</p>
+            <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">Some images have no alt text — please describe them.</p>
           )}
         </div>
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 border-t pt-5">
         <Button
           type="submit"
+          className="h-10 px-6 font-semibold"
           disabled={uploading > 0 || (kind === "story" && (!story || story.refs.length === 0)) || (kind === "video" && !video?.videoId)}
         >
           Publish
