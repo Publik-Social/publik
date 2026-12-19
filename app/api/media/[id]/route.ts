@@ -1,5 +1,7 @@
 import { findMedia, deleteMedia } from "@/lib/media";
 import { authedRequest } from "@/lib/auth";
+import { storyOfMedia } from "@/lib/stories";
+import { mayViewStoryMedia } from "@/lib/story-access";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -14,6 +16,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const found = findMedia(id);
   if (!found) return new Response("Not found", { status: 404 });
+  // story media: her, or a follower's server while the story is live; never cached publicly
+  const story = storyOfMedia(id);
+  if (story && !(await mayViewStoryMedia(request, story))) return new Response("Not found", { status: 404 });
+  const cacheControl = story ? "private, no-store" : "public, max-age=31536000, immutable";
 
   const size = (await stat(found.file)).size;
   const range = request.headers.get("range");
@@ -34,7 +40,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           "Content-Length": String(end - start + 1),
           "Content-Range": `bytes ${start}-${end}/${size}`,
           "Accept-Ranges": "bytes",
-          "Cache-Control": "public, max-age=31536000, immutable",
+          "Cache-Control": cacheControl,
         },
       });
     }
@@ -46,7 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       "Content-Type": found.row.mime,
       "Content-Length": String(size),
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": cacheControl,
     },
   });
 }

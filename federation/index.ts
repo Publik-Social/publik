@@ -46,12 +46,17 @@ import {
   upsertInboxItem,
 } from "@/lib/social";
 import { localPostIdOf } from "@/lib/activity";
+import { isFollower, liveStories } from "@/lib/stories";
+import { countPosts } from "@/lib/posts";
 
 
 
 export const federation = createFederation({
   kv: new SqliteKvStore(db),
   queue: new SqliteMessageQueue(db),
+  // local two-instance testing only (e.g. stories between localhost:3200 and
+  // :3201). Off by default: fetching private addresses is an SSRF risk.
+  allowPrivateAddress: process.env.PUBLIK_ALLOW_PRIVATE_ADDRESS === "1",
 });
 
 /* ------------------------------------------------------------------ *
@@ -84,6 +89,8 @@ federation
       following: context.getFollowingUri(identifier),
       endpoints: new Endpoints({ sharedInbox: context.getInboxUri() }),
       publicKey: keyPairs[0].cryptographicKey,
+      // her stories, for other Publik servers (followers only; see lib/stories)
+      streams: [context.getCollectionUri("stories", { identifier })],
     });
   })
   /**
@@ -252,6 +259,49 @@ export async function sendToAudience(context: FedifyRequestContext<unknown>, pos
     await context.sendActivity({ identifier: config.handle }, author, activity);
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Publik-to-Publik: who we are, and her stories for her followers.
+ * ------------------------------------------------------------------ */
+
+federation.setNodeInfoDispatcher("/nodeinfo/2.1", () => ({
+  software: { name: "publik", version: "0.1.0" },
+  protocols: ["activitypub"],
+  usage: { users: { total: 1, activeMonth: 1, activeHalfyear: 1 }, localPosts: countPosts(), localComments: 0 },
+  // other Publik servers read this to know they can ask for stories
+  metadata: { publik: { stories: true } },
+}));
+
+/** A story as a Note for her followers' servers: never Public, with endTime = expiry. */
+export function buildStoryObject(context: FedifyRequestContext<unknown>, post: Post): Note {
+  return new Note({
+    id: context.getObjectUri(APObject, { id: post.id }),
+    attribution: context.getActorUri(config.handle),
+    to: context.getFollowersUri(config.handle),
+    content: post.body ? `<p>${escapeHtmlText(post.body)}</p>` : undefined,
+    published: safeInstant(post.published_at ?? post.created_at),
+    endTime: safeInstant(post.expires_at),
+    attachments: post.media.map((m) =>
+      m.media_type === "video"
+        ? new Video({ url: new URL(m.path, context.url), mediaType: m.mime, name: m.alt_text ?? undefined })
+        : new Image({ url: new URL(m.path, context.url), mediaType: m.mime.includes("/") ? m.mime : undefined, name: m.alt_text ?? undefined }),
+    ),
+  });
+}
+
+federation
+  .setOrderedCollectionDispatcher("stories", Note, "/users/{identifier}/stories", async (context, values) => {
+    if (values.identifier !== config.handle) return null;
+    return { items: liveStories().map((post) => buildStoryObject(context, post)) };
+  })
+  .setCounter((_context, values) => (values.identifier === config.handle ? liveStories().length : null))
+  .authorize(async (context, values) => {
+    if (values.identifier !== config.handle) return false;
+    // one person per Publik install: the signing actor is the viewer
+    const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
+    const owner = await context.getSignedKeyOwner({ documentLoader }).catch(() => null);
+    return isFollower(owner?.id?.href);
+  });
 
 federation.setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
   const post = await getPost(id);
