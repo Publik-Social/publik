@@ -64,7 +64,7 @@ export function BoostButton({
               : "text-muted-foreground/35"
       }`}
     >
-      <RepostMark className="size-[18px] transition-transform group-active/boost:scale-125" strokeWidth={boosted ? 2.2 : 1.5} />
+      <RepostMark className="size-[18px] transition-transform group-active/boost:scale-125" strokeWidth={boosted ? 1.8 : 1.5} />
       {failed ? <span>Not sent</span> : shown > 0 && <span className="tabular-nums">{shown}</span>}
     </button>
   );

@@ -5,7 +5,7 @@ import { LikeMark } from "@/components/icons";
 import { toggleLikeAction } from "@/app/actions";
 
 /**
- * Like (the asterisk mark) for a post in the stream. Optimistic: fills at once, reverts if
+ * Like (the arched heart) for a post in the stream. Optimistic: fills at once, reverts if
  * the Like couldn't be sent. Shows only HER like state — no counts.
  */
 export function LikeButton({
@@ -46,7 +46,7 @@ export function LikeButton({
         liked ? "text-highlight" : failed ? "text-destructive" : "text-muted-foreground hover:bg-tile hover:text-highlight"
       }`}
     >
-      <LikeMark className="size-[18px] transition-transform group-active/like:scale-125" strokeWidth={liked ? 2.2 : 1.5} />
+      <LikeMark className="size-[18px] transition-transform group-active/like:scale-125" strokeWidth={1.5} fill={liked ? "currentColor" : "none"} />
       {failed ? <span>Not sent</span> : shown > 0 && <span className="tabular-nums">{shown}</span>}
     </button>
   );

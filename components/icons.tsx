@@ -1,13 +1,15 @@
 import type { SVGProps } from "react";
 
 /**
- * Publik's own icons (design round 3, set B "Marks", chosen 2026-12-19).
+ * Publik's own icons (design round 3, set A "Arch"; switched from set B
+ * "Marks" on 2026-12-19).
  *
- * The actions are editorial proof marks instead of the speech bubble, loop
- * and heart every other app uses: a closing quote to reply, exchange arrows
- * to repost, an asterisk to like, a corner arrow to share and a crop-mark
- * plus for a story. The header set (bell, moon, sun, search) is drawn to
- * match: thin 1.4 strokes, round ends. lucide stays for utility icons only.
+ * The actions are built from the same arch as the avatars, the home door
+ * and the media icon: an arched speech bubble to reply, two arcs to repost,
+ * a heart with arched lobes to like, an arch with an arrow leaving it to
+ * share, and an arch with a plus for a story. The header set (bell, moon,
+ * sun, search) matches: thin 1.4 strokes, round ends. lucide stays for
+ * utility icons only.
  *
  * Same call shape as lucide (`className`, `strokeWidth`), sized by class.
  */
@@ -32,53 +34,53 @@ function Svg({ strokeWidth = 1.4, className, children, ...rest }: IconProps & { 
   );
 }
 
-/** Reply: a closing quotation mark. */
+/** Reply: a speech bubble shaped like an arch. */
 export function ReplyMark(props: IconProps) {
   return (
     <Svg {...props}>
-      <circle cx="8" cy="9" r="2.3" fill="currentColor" stroke="none" />
-      <path d="M10.3 9c0 3.6-1.9 6.2-5.3 7.6" />
-      <circle cx="16.5" cy="9" r="2.3" fill="currentColor" stroke="none" />
-      <path d="M18.8 9c0 3.6-1.9 6.2-5.3 7.6" />
+      <path d="M5 20.5V11a7 7 0 0 1 14 0v4a2.5 2.5 0 0 1-2.5 2.5H8.6Z" />
     </Svg>
   );
 }
 
-/** Repost: exchange arrows, up and down. */
+/** Repost: two arcs passing it round. */
 export function RepostMark(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M8 19.5v-15M4.8 7.7 8 4.5l3.2 3.2" />
-      <path d="M16 4.5v15M12.8 16.3l3.2 3.2 3.2-3.2" />
+      <path d="M4.5 13v-1.5a6.5 6.5 0 0 1 11.3-4.4" />
+      <path d="m16.4 3.8-.3 3.6-3.6-.3" />
+      <path d="M19.5 11v1.5a6.5 6.5 0 0 1-11.3 4.4" />
+      <path d="m7.6 20.2.3-3.6 3.6.3" />
     </Svg>
   );
 }
 
-/** Like: an asterisk. "On" is shown with a heavier stroke and the accent colour. */
+/** Like: a heart with arched lobes. "On" is filled in the accent colour (pass fill="currentColor"). */
 export function LikeMark(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8" />
+      <path d="M12 20 5.3 13.1A4.3 4.3 0 0 1 4 10V9.5a4 4 0 0 1 8 0 4 4 0 0 1 8 0v.5a4.3 4.3 0 0 1-1.3 3.1Z" />
     </Svg>
   );
 }
 
-/** Share: a corner arrow leaving the frame. */
+/** Share: an arrow leaving an arch. */
 export function ShareMark(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M10.5 4.5h-6v15h15v-6" />
-      <path d="M14 4.5h5.5V10M19.5 4.5 11 13" />
+      <path d="M4.5 20.5V13a5.5 5.5 0 0 1 5.5-5.5" />
+      <path d="M15.5 16.5v4M3 20.5h14" />
+      <path d="m10.5 13.5 9-9M14 4.5h5.5V10" />
     </Svg>
   );
 }
 
-/** Story: a plus inside crop marks. */
+/** Story: a plus inside an arch. */
 export function StoryMark(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M12 4.5v15M4.5 12h15" />
-      <path d="M4.5 4.5h3M16.5 4.5h3M4.5 19.5h3M16.5 19.5h3" opacity=".55" />
+      <path d="M5 20.5V11a7 7 0 0 1 14 0v9.5Z" />
+      <path d="M12 10.5v6.5M8.75 13.75h6.5" />
     </Svg>
   );
 }
