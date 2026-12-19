@@ -277,7 +277,7 @@ export function unreadCount(): number {
  * /posts/{id} tail on any host — the public origin changes (tunnels), see
  * repliesToObject.
  */
-export function listStreamThreaded(): StreamRow[] {
+export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
   // boosts of HER posts are Activity, not stream — drop them before threading,
   // or a reply to her post could nest under someone's boost of it
   const rows = listFollowingRows().filter((r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)));
@@ -316,6 +316,11 @@ export function listStreamThreaded(): StreamRow[] {
       pushWithChildren(parent, 0, parent.id ?? r.id);
       continue;
     }
+    // The stream is people she follows. Someone she doesn't follow only
+    // appears as context inside a followed thread (pulled in above via a
+    // parent/child) — never as a post of their own. Their replies and
+    // mentions to her are Activity.
+    if (followed && !followed.has(r.actor_uri)) continue;
     out.push({
       item: r,
       depth: 0,
@@ -328,40 +333,3 @@ export function listStreamThreaded(): StreamRow[] {
   return out;
 }
 
-export type SinceSummary = {
-  byActor: { actorUri: string; name: string | null; handle: string | null; count: number; latest: string }[];
-  mentions: number;
-  replies: number;
-  boosts: number;
-};
-
-/** "Who published anything?" — everything stored since the given point. */
-export function summarySince(lastSeenIso: string | null): SinceSummary {
-  const since = lastSeenIso ?? "1970-01-01T00:00:00Z";
-  const byActor = (
-    db
-      .prepare(
-        `SELECT actor_uri AS actorUri, actor_name AS name, actor_handle AS handle,
-                COUNT(*) AS count, MAX(COALESCE(occurred_at, created_at)) AS latest
-         FROM inbox_items
-         WHERE activity_type = 'Create' AND created_at > ?
-         GROUP BY actor_uri
-         ORDER BY latest DESC`,
-      )
-      .all(since) as SinceSummary["byActor"]
-  )
-    .slice(0, 8)
-    .map((a) => ({ ...a }));
-  const unread = (type: "mentions" | "replies" | "boosts") => {
-    const where =
-      type === "mentions"
-        ? "is_mention = 1 AND direct = 0"
-        : type === "replies"
-          ? "is_mention = 0 AND direct = 0 AND in_reply_to IS NOT NULL"
-          : "activity_type = 'Announce'";
-    return (db
-      .prepare(`SELECT COUNT(*) AS n FROM inbox_items WHERE read_at IS NULL AND ${where}`)
-      .get() as { n: number }).n;
-  };
-  return { byActor, mentions: unread("mentions"), replies: unread("replies"), boosts: unread("boosts") };
-}

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { CornerDownRight, Play, Repeat2 } from "lucide-react";
+import { Fragment, useState } from "react";
+import { CheckCircle2, CornerDownRight, Play, Repeat2 } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { FollowButton } from "@/components/follow-button";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -152,19 +152,9 @@ function ThreadGroup({
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const [parent, ...children] = group;
-  const chip = parent.unknownParent
-    ? "reply to a post we haven't seen"
-    : parent.replyingToMine
-      ? "reply to your post"
-      : null;
 
   return (
     <div className="relative">
-      {chip && (
-        <div className="pl-[54px]">
-          <ThreadChip label={chip} />
-        </div>
-      )}
       {children.length > 0 && (
         <span aria-hidden className="absolute top-[58px] bottom-6 left-[20px] w-0.5 rounded-full bg-border" />
       )}
@@ -186,11 +176,23 @@ export function Stream({
   filter = "all",
   admin = false,
   notFollowed = [],
+  followed = [],
+  since = null,
+  sinceLabel = null,
+  toolbar,
 }: {
   rows: StreamRow[];
   filter?: string;
   admin?: boolean;
   notFollowed?: string[];
+  /** actor URIs she follows — only their posts count as "new" (never thread context) */
+  followed?: string[];
+  /** ISO start of "new" for this visit (lib/visit); null on the first visit */
+  since?: string | null;
+  /** server-formatted "2h ago" for since */
+  sinceLabel?: string | null;
+  /** extra controls on the filter row (the People button) */
+  toolbar?: React.ReactNode;
 }) {
   const now = requestClock();
   const [lightbox, setLightbox] = useState<{
@@ -209,16 +211,49 @@ export function Stream({
     else groups.push([row]);
   }
 
+  // "new since your last visit": groups with a post from someone she follows after `since`
+  const sinceMs = since ? Date.parse(since) : NaN;
+  const followedSet = new Set(followed);
+  const isNew = (group: StreamRow[]) =>
+    Number.isFinite(sinceMs) &&
+    group.some((r) => followedSet.has(r.item.actor_uri) && r.item.occurred_at != null && Date.parse(r.item.occurred_at) > sinceMs);
+  const newFlags = groups.map(isNew);
+  const newCount = newFlags.filter(Boolean).length;
+  // the caught-up divider goes before the first old group that follows a new one
+  const dividerAt = newCount > 0 ? newFlags.findIndex((n, i) => !n && newFlags.slice(0, i).some(Boolean)) : -1;
+
   return (
     <section className="flex flex-col gap-3" aria-label="People you follow">
-      <FilterTabs
-        label="Stream filters"
-        items={[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
-          href: k === "all" ? "?stream=all" : `/?stream=${k}`,
-          label,
-          active: filter === k,
-        }))}
-      />
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <FilterTabs
+            label="Stream filters"
+            items={[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
+              href: k === "all" ? "/" : `/?stream=${k}`,
+              label,
+              active: filter === k,
+            }))}
+          />
+        </div>
+        {toolbar}
+      </div>
+      {Number.isFinite(sinceMs) && visible.length > 0 && (
+        <p className="flex items-center gap-2 px-1 text-[13px] text-muted-foreground">
+          {newCount > 0 ? (
+            <>
+              <span className="size-2 rounded-full bg-primary" />
+              <span>
+                <span className="font-semibold text-foreground">
+                  {newCount} new {newCount === 1 ? "post" : "posts"}
+                </span>{" "}
+                since your last visit{sinceLabel ? ` · ${sinceLabel} ago` : ""}
+              </span>
+            </>
+          ) : (
+            <span>No new posts since your last visit{sinceLabel ? ` · ${sinceLabel} ago` : ""}</span>
+          )}
+        </p>
+      )}
       {visible.length === 0 ? (
         <div className="surface px-6 py-14 text-center">
           <p className="text-sm font-medium">Your feed is quiet</p>
@@ -227,7 +262,16 @@ export function Stream({
       ) : (
         <div className="surface divide-y overflow-hidden">
           {groups.map((group, gi) => (
-            <div key={group[0].rootId + gi} className="px-4 py-1 transition-colors hover:bg-muted/30">
+            <Fragment key={group[0].rootId + gi}>
+            {gi === dividerAt && (
+              <div className="flex items-center gap-3 bg-muted/40 px-4 py-2.5 text-[13px] text-muted-foreground" role="separator">
+                <CheckCircle2 className="size-4 text-primary dark:text-accent-foreground" />
+                <span>
+                  <span className="font-medium text-foreground">You&rsquo;re all caught up</span> · earlier posts
+                </span>
+              </div>
+            )}
+            <div className="px-4 py-1 transition-colors hover:bg-muted/30">
               <ThreadGroup
                 group={group}
                 now={now}
@@ -238,8 +282,14 @@ export function Stream({
                 }
               />
             </div>
+            </Fragment>
           ))}
         </div>
+      )}
+      {visible.length > 0 && (
+        <p className="flex items-center justify-center gap-1.5 py-3 text-[13px] text-muted-foreground">
+          <CheckCircle2 className="size-4" /> That&rsquo;s everything for now
+        </p>
       )}
       {lightbox && (
         <MediaLightbox

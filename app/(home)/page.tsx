@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Play, Plus, Sparkles } from "lucide-react";
+import { Play, Plus } from "lucide-react";
 import { QuickNote } from "@/components/quick-note";
 import { PostCard } from "@/components/post-card";
 import { PhotoGrid } from "@/components/photo-grid";
@@ -14,12 +14,15 @@ import { Brand } from "@/components/app-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
-import { getSetting, setSetting } from "@/lib/settings";
 import { TAB_KINDS, listPosts, listPostsPaged, type Post } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
+import { feedVisit } from "@/lib/visit";
+import { ActivityStrip } from "@/components/activity-strip";
+import { PeopleSheet } from "@/components/people-sheet";
+import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
-import { listFollowing, listThreadParticipants, listStreamThreaded, summarySince, unreadCount } from "@/lib/social";
+import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
 function formatTabs(active: string) {
   return [{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
@@ -80,9 +83,9 @@ function Archive({
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string }>;
+  searchParams: Promise<{ kind?: string; stream?: string }>;
 }) {
-  const { kind } = await searchParams;
+  const { kind, stream } = await searchParams;
   seedIfEmpty();
   const now = requestClock();
   const authed = await isAuthed();
@@ -131,16 +134,17 @@ export default async function Home({
   }
 
   // --- the signed-in split: others left, yours right ---
-  const since = summarySince(getSetting("home_last_seen") ?? null);
-  setSetting("home_last_seen", new Date().toISOString());
+  const since = feedVisit();
   const people = listFollowing().map((p) => ({ ...p }));
+  const followed = people.filter((p) => p.state === "accepted").map((p) => p.actor_uri);
   const unread = unreadCount();
   const activityCounts = unreadActivityCounts();
-  const streamRows = listStreamThreaded();
-  const notFollowed = listThreadParticipants(config.displayHandle, config.handle).map((p) => p.actorUri);
+  const streamRows = listStreamThreaded(new Set(followed));
+  const participants = listThreadParticipants(config.displayHandle, config.handle).map((p) => ({ ...p }));
+  const notFollowed = participants.map((p) => p.actorUri);
+  const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
   const { posts, hasMore } = listPostsPaged(kind);
   const stories = listPosts("story");
-  const hasNews = since.byActor.length > 0 || since.mentions + since.replies + since.boosts > 0;
 
   return (
     <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
@@ -149,64 +153,38 @@ export default async function Home({
         unread={unread}
         activity={activityCounts.total}
         authed={true}
+        initialPane={kind && kind !== "all" ? "own" : "following"}
         following={
           <>
-            <FollowPanel people={people} />
+            <ActivityStrip counts={activityCounts} />
 
-            <section aria-label="Since your last visit" className="surface p-4">
-              <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">
-                <Sparkles className="size-4 text-primary dark:text-accent-foreground" />
-                Since your last visit
-              </h2>
-              {hasNews ? (
-                <ul className="-mx-1 mt-2 flex flex-col">
-                  {since.byActor.map((a) => (
-                    <li
-                      key={a.actorUri}
-                      className="flex items-center justify-between gap-2 rounded-xl px-1 py-1.5 text-sm"
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <ActorAvatar name={a.name} handle={a.handle} size={30} />
-                        <span className="flex min-w-0 flex-col leading-tight">
-                          <span className="truncate font-medium">{a.name ?? a.handle}</span>
-                          <span className="truncate text-xs text-muted-foreground">{a.handle}</span>
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                        {a.latest ? relative(a.latest, now) : ""}
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
-                          {a.count} new
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                  {(since.mentions > 0 || since.replies > 0 || since.boosts > 0) && (
-                    <li>
-                      <Link
-                        href="/inbox"
-                        className="mt-1 flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm transition-colors hover:bg-accent"
-                      >
-                        <span className="font-medium">Inbox catch-up</span>
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          {[
-                            since.mentions && `${since.mentions} mentions`,
-                            since.replies && `${since.replies} replies`,
-                            since.boosts && `${since.boosts} boosts`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                          <ChevronRight className="size-4" />
-                        </span>
-                      </Link>
-                    </li>
-                  )}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-muted-foreground">Nothing new — everyone&rsquo;s quiet.</p>
-              )}
-            </section>
+            {people.length === 0 && (
+              <section className="surface flex flex-col gap-2 p-4" aria-label="Follow someone">
+                <h2 className="text-[15px] font-semibold">Fill your feed</h2>
+                <p className="text-sm text-muted-foreground">
+                  Follow people by their fediverse handle — their posts arrive here once they accept.
+                </p>
+                <FollowPanel people={people} />
+              </section>
+            )}
 
-            <Stream rows={streamRows} admin={true} notFollowed={notFollowed} />
+            <Stream
+              rows={streamRows}
+              filter={streamFilter}
+              admin={true}
+              notFollowed={notFollowed}
+              followed={followed}
+              since={since}
+              sinceLabel={since ? relative(since, now) : null}
+              toolbar={
+                people.length > 0 && (
+                  <PeopleSheet count={followed.length}>
+                    <FollowPanel people={people} />
+                    <ThreadParticipants people={participants} />
+                  </PeopleSheet>
+                )
+              }
+            />
             {streamRows.length >= 120 && (
               <p className="text-center text-xs text-muted-foreground">&hellip;and older arrivals stay in the vault.</p>
             )}

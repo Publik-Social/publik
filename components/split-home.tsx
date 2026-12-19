@@ -13,6 +13,7 @@ export function SplitHome({
   unread,
   activity = 0,
   authed = false,
+  initialPane = "following",
   following,
   own,
 }: {
@@ -20,13 +21,15 @@ export function SplitHome({
   unread: number;
   activity?: number;
   authed?: boolean;
+  /** which pane a phone shows first — "own" after filtering the archive, so the page doesn't jump back to Feed */
+  initialPane?: "following" | "own";
   following: React.ReactNode;
   own: React.ReactNode;
 }) {
   return (
     <>
-      <input type="radio" name="pane" id="pane-following" defaultChecked className="peer/f sr-only" />
-      <input type="radio" name="pane" id="pane-own" className="peer/m sr-only" />
+      <input type="radio" name="pane" id="pane-following" defaultChecked={initialPane === "following"} className="sr-only" />
+      <input type="radio" name="pane" id="pane-own" defaultChecked={initialPane === "own"} className="sr-only" />
       <AppHeader
         handle={handle}
         unread={unread}
