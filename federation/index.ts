@@ -69,6 +69,9 @@ export const federation = createFederation({
   // local two-instance testing only (e.g. stories between localhost:3200 and
   // :3201). Off by default: fetching private addresses is an SSRF risk.
   allowPrivateAddress: process.env.PUBLIK_ALLOW_PRIVATE_ADDRESS === "1",
+  // behind a host proxy (Render) the request may arrive on an internal
+  // address; her actor and post ids must always be minted on PUBLIC_ORIGIN
+  origin: process.env.NODE_ENV === "production" ? config.origin : undefined,
 });
 
 /* ------------------------------------------------------------------ *
