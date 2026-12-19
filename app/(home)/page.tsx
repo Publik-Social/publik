@@ -6,7 +6,7 @@ import { Archive, formatTabs } from "@/components/archive";
 import { ProfileHeader } from "@/components/profile-header";
 import { myProfileHeader } from "@/lib/my-profile";
 import { isPrivate } from "@/lib/privacy";
-import { FileText, Lock, PenLine } from "lucide-react";
+import { Lock } from "lucide-react";
 import { listArticleDrafts } from "@/lib/articles";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
@@ -198,9 +198,8 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="surface px-4 py-2.5">
-              <QuickNote followersOnly={isPrivate()} />
+              <QuickNote followersOnly={isPrivate()} drafts={listArticleDrafts().length} />
             </section>
-            <WriteRow drafts={listArticleDrafts().length} />
 
 
             <FilterTabs items={formatTabs(active)} />
@@ -224,20 +223,3 @@ export default async function Home({
   );
 }
 
-/** Long form, one tap from the composer: a new article, and unfinished drafts when there are any. */
-function WriteRow({ drafts }: { drafts: number }) {
-  const chip =
-    "flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground";
-  return (
-    <nav aria-label="Articles" className="-mt-1 flex flex-wrap items-center gap-2">
-      <Link href="/write" className={chip}>
-        <PenLine className="size-3.5" /> Write an article
-      </Link>
-      {drafts > 0 && (
-        <Link href="/write" className={chip}>
-          <FileText className="size-3.5" /> Drafts <span className="text-foreground">{drafts}</span>
-        </Link>
-      )}
-    </nav>
-  );
-}
