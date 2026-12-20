@@ -1,3 +1,4 @@
+import { isPortrait } from "@/lib/media-shape";
 import Link from "next/link";
 import { ExternalLink, Lock } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
@@ -206,7 +207,10 @@ function Media({ post }: { post: Post }) {
   const poster = post.media.find((m) => m.media_type !== "video") ?? (!playable ? video : null);
   return (
     <div className="mt-8 max-sm:-mx-(--gutter)">
-      {playable ? (
+      {playable && isPortrait(video) ? (
+        // a portrait clip at its own shape, centred, no black bars
+        <video controls preload="metadata" className="mx-auto max-h-[80vh] w-auto max-w-full sm:rounded-(--r-media)" src={video.path} poster={poster?.path} />
+      ) : playable ? (
         <video controls preload="metadata" className="max-h-[80vh] w-full bg-black sm:rounded-(--r-media)" src={video.path} poster={poster?.path} />
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */

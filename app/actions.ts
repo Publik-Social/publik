@@ -13,7 +13,7 @@ import { editPost, updateActivityFor } from "@/lib/edit";
 import { prepareReply } from "@/lib/reply";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
-import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
+import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
@@ -150,10 +150,19 @@ export async function answerFollowRequestAction(formData: FormData) {
   revalidatePath("/");
 }
 
-function parseMedia(formData: FormData): { id: string; alt_text?: string }[] {
+function parseMedia(formData: FormData): NewMediaRef[] {
+  const size = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v < 20000 ? v : undefined);
   try {
     const parsed = JSON.parse(String(formData.get("media") ?? "[]"));
-    return Array.isArray(parsed) ? parsed.filter((m) => typeof m?.id === "string") : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((m) => typeof m?.id === "string")
+      .map((m) => ({
+        id: m.id as string,
+        alt_text: typeof m.alt_text === "string" ? m.alt_text : undefined,
+        width: size(m.width),
+        height: size(m.height),
+      }));
   } catch {
     return [];
   }

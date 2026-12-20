@@ -255,6 +255,14 @@ if (mediaCols.find((c) => c.name === "post_id")?.notnull) {
   db.exec("DROP TABLE media_v1");
 }
 
+// (2026-12-20) a clip's width and height, so portrait video shows as portrait
+{
+  const cols = (db.prepare("PRAGMA table_info(media)").all() as { name: string }[]).map((c) => c.name);
+  for (const col of ["width", "height"]) {
+    if (!cols.includes(col)) db.exec(`ALTER TABLE media ADD COLUMN ${col} INTEGER`);
+  }
+}
+
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
 }

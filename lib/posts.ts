@@ -14,6 +14,9 @@ export type MediaRow = {
   mime: string;
   path: string;
   alt_text: string | null;
+  /** pixel size, when known (videos since 2026-12-20): portrait clips show as portrait */
+  width: number | null;
+  height: number | null;
 };
 
 export type Post = {
@@ -79,7 +82,7 @@ export function getPost(id: string): Post | null {
 
 function withMedia(row: Record<string, unknown>): Post {
   const media = db
-    .prepare("SELECT id, position, media_type, mime, path, alt_text FROM media WHERE post_id = ? ORDER BY position")
+    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
   const plain: MediaRow[] = media.map((m) => ({
     id: String(m.id),
@@ -88,6 +91,8 @@ function withMedia(row: Record<string, unknown>): Post {
     mime: String(m.mime),
     path: String(m.path),
     alt_text: (m.alt_text as string | null) ?? null,
+    width: m.width == null ? null : Number(m.width),
+    height: m.height == null ? null : Number(m.height),
   }));
   // node:sqlite rows have null prototypes — rebuild as plain literals so they
   // can cross the Server -> Client Component boundary.
@@ -120,7 +125,7 @@ export function readingMinutesOfText(text: string): number {
   return Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 230));
 }
 
-export type NewMediaRef = { id: string; alt_text?: string };
+export type NewMediaRef = { id: string; alt_text?: string; width?: number; height?: number };
 
 export type NewPost = {
   kind: Kind;
@@ -155,8 +160,8 @@ export function createPost(input: NewPost, publish = true): string {
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {
     db.prepare(
-      "UPDATE media SET post_id = ?, position = ?, alt_text = COALESCE(?, alt_text) WHERE id = ? AND post_id IS NULL",
-    ).run(id, i + 1, m.alt_text ?? null, m.id);
+      "UPDATE media SET post_id = ?, position = ?, alt_text = COALESCE(?, alt_text), width = COALESCE(?, width), height = COALESCE(?, height) WHERE id = ? AND post_id IS NULL",
+    ).run(id, i + 1, m.alt_text ?? null, m.width ?? null, m.height ?? null, m.id);
   }
   return id;
 }

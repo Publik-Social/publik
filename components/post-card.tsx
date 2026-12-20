@@ -1,3 +1,4 @@
+import { videoFrame } from "@/lib/media-shape";
 import Link from "next/link";
 import { Clock, CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
@@ -112,7 +113,7 @@ export function PostCard({
             return (
               <Link
                 href={`/posts/${post.id}`}
-                className="group relative mt-3 block aspect-video w-full overflow-hidden rounded-(--r-media) bg-muted"
+                className={`group relative mt-3 block w-full overflow-hidden rounded-(--r-media) bg-muted ${videoFrame(videoRow)}`}
                 aria-label="Open video"
               >
                 <VideoThumb

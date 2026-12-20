@@ -1,3 +1,4 @@
+import { videoFrame } from "@/lib/media-shape";
 import Link from "next/link";
 import { CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
 import { PostAdmin } from "@/components/post-admin";
@@ -133,7 +134,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
     const poster = post.media.find((m) => m.media_type !== "video");
     return (
       <>
-        <Link href={href} className="group relative mt-3 block aspect-video w-full overflow-hidden rounded-(--r-media) bg-muted" aria-label="Open video">
+        <Link href={href} className={`group relative mt-3 block w-full overflow-hidden rounded-(--r-media) bg-muted ${videoFrame(video)}`} aria-label="Open video">
           {video && !video.mime.startsWith("image/") ? (
             <VideoThumb src={video.path} poster={poster?.path} alt={poster?.alt_text ?? video.alt_text} />
           ) : (

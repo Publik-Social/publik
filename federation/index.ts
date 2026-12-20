@@ -256,6 +256,9 @@ export async function buildPostObject(
       ...base,
       url: video ? new URL(video.path, context.url) : undefined,
       mediaType: video ? video.mime : undefined,
+      // servers use these to show a portrait clip at its shape
+      width: video?.width ?? undefined,
+      height: video?.height ?? undefined,
       content,
       image: poster ? new Image({ url: new URL(poster.path, context.url), mediaType: poster.mime }) : undefined,
     }) as unknown as APObject;
