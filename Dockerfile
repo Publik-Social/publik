@@ -15,9 +15,11 @@ RUN npm ci --no-audit --no-fund
 
 FROM deps AS build
 COPY . .
-# the build opens the database to collect page data; give it a throwaway one
+# the build opens the database to collect page data; give it a throwaway one.
+# .next/cache is the build's own cache (over 500 MB) and isn't needed to run
 RUN DB_PATH=/tmp/build/publik.db npm run build \
- && npm prune --omit=dev --no-audit --no-fund
+ && npm prune --omit=dev --no-audit --no-fund \
+ && rm -rf .next/cache
 
 FROM node:${NODE_VERSION}-slim
 WORKDIR /app
