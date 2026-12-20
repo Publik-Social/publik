@@ -209,7 +209,11 @@ export function StoryEditor({ author }: { author: string }) {
             guides={Boolean(media)}
             editable={{
               onChange: setBody,
-              placeholder: media ? "Add a caption (optional)" : "Write something. It fills the page.",
+              placeholder: media
+                ? "Add a caption (optional)"
+                : look === "list"
+                  ? "A title on the first line\nThen one thing per line\nPress Return for the next"
+                  : "Write something. It fills the page.",
               autoFocus: true,
             }}
           />

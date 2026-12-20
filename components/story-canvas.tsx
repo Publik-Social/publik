@@ -327,7 +327,8 @@ function FitText({
               "aria-label": "Story text",
               onClick: () => setWriting(true),
               onFocus: () => setWriting(true),
-              children: body ? render!(body) : <span className="opacity-45">{editable!.placeholder}</span>,
+              // empty: the placeholder drawn as a list, faint, so the shape shows
+              children: <div className={body ? "" : "opacity-45"}>{render!(body || editable!.placeholder)}</div>,
             }
           : editable
           ? {
