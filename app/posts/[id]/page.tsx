@@ -1,20 +1,33 @@
 import Link from "next/link";
-import { ArrowLeft, ExternalLink } from "lucide-react";
-import { ActorAvatar } from "@/components/actor-avatar";
-import { isAuthed } from "@/lib/auth";
+import { ExternalLink, Lock } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
+import { ActorAvatar } from "@/components/actor-avatar";
+import { AppHeader, domainOf } from "@/components/app-header";
+import { FollowCta } from "@/components/follow-cta";
+import { frame, measure } from "@/components/page-frame";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { getPost } from "@/lib/posts";
-import { repliesToObject } from "@/lib/social";
+import { ReactionBar, ReplyList } from "@/components/reading-footer";
+import { ShareButton } from "@/components/share-button";
+import { repliesTo } from "@/lib/article-page";
+import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
+import { getPost, type Post } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
+import { reactionsFor } from "@/lib/reactions";
 import { relative, requestClock } from "@/lib/relative";
-import { NOTE_CLASS } from "@/lib/short-note";
+import { isShortNote } from "@/lib/short-note";
 
 /**
  * Permalink page for a post. Same URL as the ActivityPub object:
  * browsers get this HTML, federation clients get the JSON — content
  * negotiation through Fedify's proxy decides.
+ *
+ * Set as a one-paragraph essay (pages workshop, 2026-12-20), because
+ * shared links land here and it should read as her publication, not a
+ * status permalink: the shared header, a mono kicker, the note itself in
+ * Newsreader at headline size, photos and video at frame width, the
+ * essay's byline rule, then the essay's reaction bar, replies and
+ * follow box in the reading measure. No card, no handle.
  */
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,152 +42,176 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const now = requestClock();
   const authed = await isAuthed();
   const profile = getProfile();
-  const replies = authed
-    ? repliesToObject(`${config.origin.replace(/\/$/, "")}/posts/${id}`)
-    : [];
+  const domain = domainOf(config.displayHandle);
+  const first = profile.name.split(/\s+/)[0];
+  const url = `${config.origin.replace(/\/$/, "")}/posts/${id}`;
+  const replies = repliesTo(id, { publicOnly: !authed });
+  const counts = reactionsFor(id);
+  const at = post.published_at ?? post.created_at;
+  const text = post.body?.trim() ?? "";
+  const short = isShortNote(text);
+  const shareTitle = post.title ?? (text ? text.slice(0, 80) : `${KIND[post.kind] ?? "Post"} by ${profile.name}`);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[600px] flex-col gap-4 px-3 pt-4 pb-24 sm:px-5">
-      <div className="flex items-center gap-2">
-        <Link
-          href="/"
-          aria-label="Back"
-          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <ArrowLeft className="size-5" />
-        </Link>
-        <h1 className="text-lg font-bold tracking-tight">Post</h1>
-      </div>
-      <article className="surface flex flex-col gap-3 p-4">
-      <div className="flex items-center gap-2.5">
-        <ActorAvatar src={profile.avatarUrl} name={profile.name} handle={config.displayHandle} size={42} />
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-[15px] font-semibold">{profile.name}</span>
-          <span className="truncate text-[13.5px] text-muted-foreground">{config.displayHandle}</span>
-        </span>
-      </div>
+    <div className="min-h-screen overflow-x-clip pb-24">
+      <AppHeader
+        handle={config.displayHandle}
+        me={profile}
+        authed={authed}
+        tabs={false}
+        back="/"
+        action={
+          authed ? undefined : (
+            <a
+              href="#follow"
+              className="flex h-[34px] items-center rounded-lg bg-primary px-3 text-[14px] font-medium whitespace-nowrap text-primary-foreground transition hover:bg-primary/90 sm:h-[38px] sm:px-4 sm:text-sm"
+            >
+              Follow {first}
+            </a>
+          )
+        }
+      />
 
-      {post.kind === "story" ? (
-        post.media.find((m) => m.media_type === "video") ? (
-          <video
-            controls
-            autoPlay
-            playsInline
-            className="max-h-[70vh] w-full rounded-2xl bg-black object-contain"
-            src={post.media.find((m) => m.media_type === "video")!.path}
-          />
-        ) : (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={post.media[0]?.path}
-            alt={post.media[0]?.alt_text ?? ""}
-            className="max-h-[70vh] w-full rounded-2xl object-contain bg-black"
-          />
-        )
-      ) : (
-        <>
-          {post.kind === "photo" ? (
-            <PhotoCarousel postId={post.id} media={post.media} linked={false} whole />
-          ) : (
-            post.kind === "video" &&
-            (() => {
-              const videoRow = post.media.find((m) => m.media_type === "video");
-              if (!videoRow) return null;
-              // Spike-era seeds store the poster as an image-mime "video" row.
-              const playable = !videoRow.mime.startsWith("image/");
-              const poster =
-                post.media.find((m) => m.media_type !== "video") ?? (!playable ? videoRow : null);
-              if (!playable) {
-                return (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={poster?.path ?? ""}
-                    alt={poster?.alt_text ?? ""}
-                    className="aspect-video w-full rounded-2xl object-cover ring-1 ring-border"
-                  />
-                );
-              }
-              return (
-                <video
-                  controls
-                  preload="metadata"
-                  className="aspect-video w-full rounded-2xl bg-black"
-                  src={videoRow.path}
-                  poster={poster?.path}
-                />
-              );
-            })()
-          )}
-        </>
-      )}
-
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-[13.5px] text-muted-foreground">
-          <span>{relative(post.published_at ?? post.created_at, now)}</span>
-          {post.kind === "story" && post.expires_at && (
-            <span>gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
-          )}
-        </div>
-
-        {post.kind === "article" && (
-          <h2 className="text-2xl font-bold leading-snug tracking-tight">
-            {post.url ? (
-              <a href={post.url} className="underline-offset-4 hover:underline">
-                {post.title ?? "Untitled"}
-              </a>
-            ) : (
-              post.title ?? "Untitled"
+      <main>
+        <article className={`${frame} pt-7 sm:pt-[60px]`}>
+          <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
+            <span className="text-highlight">
+              {KIND[post.kind] ?? "Post"} · <time dateTime={at}>{longDate(at)}</time>
+            </span>
+            {post.visibility === "private" && (
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <Lock className="size-3" strokeWidth={2} /> Followers only
+              </span>
             )}
-          </h2>
-        )}
+            {post.kind === "story" && post.expires_at && (
+              <span className="text-muted-foreground">
+                Gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))} min
+              </span>
+            )}
+          </p>
 
-        {post.body && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
+          {post.kind === "article" && (
+            <h1 className="mt-3.5 max-w-[920px] font-serif text-[40px] leading-[1] tracking-[-0.022em] text-balance sm:mt-[18px] sm:text-[56px]">
+              {post.url ? (
+                <a href={post.url} className="hover:underline hover:decoration-1 hover:underline-offset-[6px]">
+                  {post.title ?? "Untitled"}
+                </a>
+              ) : (
+                (post.title ?? "Untitled")
+              )}
+            </h1>
+          )}
 
-        {post.kind === "photo" && post.media.some((m) => m.alt_text) && (
-          <div className="mt-2 rounded-2xl bg-muted/60 p-3">
-            <p className="text-xs font-semibold text-muted-foreground">Alt text</p>
-            <ul className="mt-2 flex flex-col gap-1">
+          {text &&
+            (short && post.kind !== "article" ? (
+              <h1 className="mt-3.5 max-w-[760px] font-serif text-[27px] leading-[1.2] tracking-[-0.018em] text-pretty whitespace-pre-line break-words sm:mt-[18px] sm:text-[34px]">
+                {text}
+              </h1>
+            ) : (
+              <div className="mt-3.5 max-w-[760px] space-y-[0.7em] font-serif text-[20px] leading-[1.45] text-pretty break-words sm:mt-[18px] sm:text-[23px]">
+                {text.split(/\n\s*\n+/).map((p, i) => (
+                  <p key={i} className="whitespace-pre-line">
+                    {p.trim()}
+                  </p>
+                ))}
+              </div>
+            ))}
+
+          {post.url && (
+            <a
+              href={post.url}
+              className="mt-5 inline-flex w-fit items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Read the full piece <ExternalLink className="size-3.5" />
+            </a>
+          )}
+
+          <Media post={post} />
+
+          {post.kind === "photo" && post.media.some((m) => m.alt_text) && (
+            <ol className="mt-2.5 flex max-w-[760px] flex-col gap-1 text-[13.5px] leading-[1.45] text-ink-2">
               {post.media
                 .filter((m) => m.alt_text)
-                .map((m, i) => (
-                  <li key={m.id} className="text-xs text-muted-foreground">
-                    <span className="text-foreground">{i + 1}.</span> {m.alt_text}
+                .map((m, i, all) => (
+                  <li key={m.id}>
+                    {all.length > 1 && <span className="mr-1.5 font-mono text-[11px] text-muted-foreground">{i + 1}</span>}
+                    {m.alt_text}
                   </li>
                 ))}
-            </ul>
-          </div>
-        )}
+            </ol>
+          )}
 
-        {post.url && (
-          <a href={post.url} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90">
-            Read the full piece <ExternalLink className="size-3.5" />
-          </a>
+          <div className="mt-[22px] flex items-center gap-3.5 border-t border-b border-t-foreground py-4 sm:mt-8">
+            <ActorAvatar src={profile.avatarUrl} name={profile.name} handle={config.displayHandle} size={40} />
+            <span className="min-w-0 flex-1 leading-tight">
+              <Link href="/" className="block truncate text-[14.5px] font-semibold hover:underline">
+                {profile.name}
+              </Link>
+              <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground tabular-nums">
+                <span>{domain}</span>
+                <span aria-hidden>·</span>
+                <time dateTime={at}>{relative(at, now)}</time>
+              </span>
+            </span>
+            <ShareButton url={url} title={shareTitle} className="max-sm:hidden" />
+          </div>
+        </article>
+
+        <footer className={`${measure} mt-10 px-(--gutter) sm:mt-12 sm:px-0`}>
+          <ReactionBar counts={counts} replies={replies.length} href={authed ? "/activity" : "#follow"} url={url} title={shareTitle} />
+          <ReplyList replies={replies} now={now} className="mt-11" />
+          {!authed && (
+            <div className="mt-11">
+              <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} />
+            </div>
+          )}
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+/** the kicker's first word */
+const KIND: Record<string, string> = { note: "Note", photo: "Photo", video: "Video", story: "Story", article: "Link" };
+
+function longDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** Photos, video or the story itself, at frame width, never taller than 80% of the window. */
+function Media({ post }: { post: Post }) {
+  const video = post.media.find((m) => m.media_type === "video");
+  if (post.kind === "story") {
+    return (
+      <div className="mt-8">
+        {video ? (
+          <video controls autoPlay playsInline className="max-h-[80vh] w-full bg-black object-contain" src={video.path} />
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={post.media[0]?.path} alt={post.media[0]?.alt_text ?? ""} className="max-h-[80vh] w-full bg-black object-contain" />
         )}
       </div>
-      </article>
-
-      {replies.length > 0 && (
-        <section className="surface p-4" aria-label="Replies">
-          <h2 className="text-[15px] font-semibold">
-            Replies <span className="font-normal text-muted-foreground">· {replies.length}</span>
-          </h2>
-          <ul className="mt-1 flex flex-col divide-y">
-            {replies.map((r) => (
-              <li key={r.id} className="flex gap-3 py-3">
-                <ActorAvatar src={r.actor_avatar} name={r.actor_name} handle={r.actor_handle} size={36} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground">
-                    <span className="text-[14.5px] font-semibold text-foreground">{r.actor_name ?? r.actor_handle}</span>
-                    {r.actor_handle && <span className="select-all">{r.actor_handle}</span>}
-                    {r.occurred_at && <span>· {relative(r.occurred_at, now)}</span>}
-                  </p>
-                  {r.content && <p className={`mt-0.5 whitespace-pre-line break-words ${NOTE_CLASS}`}>{r.content}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+    );
+  }
+  if (post.kind === "photo") {
+    return (
+      <div className="mt-8 max-sm:-mx-(--gutter)">
+        <PhotoCarousel postId={post.id} media={post.media} linked={false} whole />
+      </div>
+    );
+  }
+  if (post.kind !== "video" || !video) return null;
+  // Spike-era seeds store the poster as an image-mime "video" row.
+  const playable = !video.mime.startsWith("image/");
+  const poster = post.media.find((m) => m.media_type !== "video") ?? (!playable ? video : null);
+  return (
+    <div className="mt-8 max-sm:-mx-(--gutter)">
+      {playable ? (
+        <video controls preload="metadata" className="max-h-[80vh] w-full bg-black" src={video.path} poster={poster?.path} />
+      ) : (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={poster?.path ?? ""} alt={poster?.alt_text ?? ""} className="aspect-video max-h-[80vh] w-full object-cover" />
       )}
-    </main>
+    </div>
   );
 }

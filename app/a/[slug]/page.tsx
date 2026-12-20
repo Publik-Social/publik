@@ -5,18 +5,17 @@ import { Lock, PenLine } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
-import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { ReadingProgress } from "@/components/reading-progress";
+import { ReactionBar, ReplyList } from "@/components/reading-footer";
 import { frame } from "@/components/page-frame";
 import { ShareButton } from "@/components/share-button";
 import { moreFrom, repliesTo, withOpening, withPullCredits } from "@/lib/article-page";
 import { reactionsFor } from "@/lib/reactions";
-import { relative, requestClock } from "@/lib/relative";
+import { requestClock } from "@/lib/relative";
 import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, type ArticleRow } from "@/lib/articles";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
-import { NOTE_CLASS } from "@/lib/short-note";
 
 /**
  * The reading page for an article: /a/{slug}. This is the article's `url`
@@ -99,11 +98,6 @@ export default async function ArticlePage({ params }: Props) {
   const body = withPullCredits(withOpening(sanitizeArticleHtml(article.content_html)), article.title);
   // visitors react from their own app (the follow box); she sees who did in Activity
   const reactHref = authed ? "/activity" : "#follow";
-  const reacts = [
-    { label: "Like", n: counts.likes, Icon: LikeMark },
-    { label: "Repost", n: counts.boosts, Icon: RepostMark },
-    { label: "Reply", n: Math.max(counts.replies, replies.length), Icon: ReplyMark },
-  ];
 
   return (
     <div className="min-h-screen overflow-x-clip pb-24">
@@ -200,19 +194,7 @@ export default async function ArticlePage({ params }: Props) {
         </article>
 
         <footer className="mx-auto mt-12 max-w-[660px] px-[18px] sm:mt-14 sm:px-0">
-          <div className="flex items-center gap-1.5 border-t border-b border-t-foreground py-3.5 sm:gap-2.5">
-            {reacts.map(({ label, n, Icon }) => (
-              <a
-                key={label}
-                href={reactHref}
-                className="flex h-[38px] items-center gap-2 rounded-lg border bg-card px-2.5 text-[14px] text-ink-2 tabular-nums transition-colors hover:border-foreground hover:text-foreground sm:px-3.5"
-              >
-                <Icon className="size-[18px]" />
-                {n > 0 ? `${label} · ${n}` : label}
-              </a>
-            ))}
-            <ShareButton url={url} title={article.title} className="ml-auto max-sm:hidden" />
-          </div>
+          <ReactionBar counts={counts} replies={replies.length} href={reactHref} url={url} title={article.title} />
 
           <div className="border-b pt-[30px] pb-7">
             <p className="font-serif text-[34px] leading-none tracking-[-0.022em] sm:text-[40px]">That&rsquo;s the piece.</p>
@@ -233,35 +215,7 @@ export default async function ArticlePage({ params }: Props) {
 
           {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} />}
 
-          {replies.length > 0 && (
-            <section aria-label="Replies" className="mt-11">
-              <div className="flex items-baseline justify-between border-b border-foreground pb-3">
-                <h2 className="font-serif text-[28px] leading-none tracking-[-0.02em]">
-                  {replies.length === 1 ? "1 reply" : `${replies.length} replies`}
-                </h2>
-                <span className="text-[13.5px] text-muted-foreground">Oldest first</span>
-              </div>
-              <ol>
-                {replies.map((r) => (
-                  <li key={r.uri} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 border-b py-[18px]">
-                    <ActorAvatar src={r.avatar} name={r.name} handle={r.handle ?? r.name} size={32} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px]">
-                        <b className="font-semibold">{r.name}</b>
-                        <span className="text-muted-foreground">
-                          {r.handle && <> · {domainOf(r.handle)}</>} ·{" "}
-                          <a href={r.uri} rel="nofollow noopener noreferrer" className="hover:underline">
-                            {relative(r.at, now)}
-                          </a>
-                        </span>
-                      </p>
-                      <p className={`mt-[3px] break-words whitespace-pre-line text-pretty ${NOTE_CLASS}`}>{r.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          <ReplyList replies={replies} now={now} className="mt-11" />
 
         </footer>
       </main>
