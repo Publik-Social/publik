@@ -1,5 +1,4 @@
 import { ActorAvatar } from "@/components/actor-avatar";
-import { domainOf } from "@/components/app-header";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { ShareButton } from "@/components/share-button";
 import type { ArticleReply } from "@/lib/article-page";
@@ -34,15 +33,17 @@ export function ReactionBar({
     { label: "Reply", n: Math.max(counts.replies, replies), Icon: ReplyMark },
   ];
   return (
-    <div className="flex items-center gap-1.5 border-t border-b border-t-foreground py-3.5 sm:gap-2.5">
+    // text actions, not pills: bordered buttons are UI-kit language, a quiet line under a rule is editorial
+    <div className="flex items-center gap-5 border-t border-foreground py-3.5 sm:gap-6">
       {reacts.map(({ label, n, Icon }) => (
         <a
           key={label}
           href={href}
-          className="flex h-[38px] items-center gap-2 rounded-lg border bg-card px-2.5 text-[14px] text-ink-2 tabular-nums transition-colors hover:border-foreground hover:text-foreground sm:px-3.5"
+          className="flex items-center gap-1.5 text-[14px] font-medium text-ink-2 tabular-nums transition-colors hover:text-foreground"
         >
-          <Icon className="size-[18px]" />
-          {n > 0 ? `${label} · ${n}` : label}
+          <Icon className="size-[17px]" />
+          {label}
+          {n > 0 && <span className="text-muted-foreground">{n}</span>}
         </a>
       ))}
       <ShareButton url={url} title={title} className="ml-auto max-sm:hidden" />
@@ -59,21 +60,25 @@ export function ReplyList({ replies, now, className = "" }: { replies: ArticleRe
         <h2 className="font-serif text-[28px] leading-none tracking-[-0.02em]">
           {replies.length === 1 ? "1 reply" : `${replies.length} replies`}
         </h2>
-        <span className="text-[13.5px] text-muted-foreground">Oldest first</span>
+        <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Oldest first</span>
       </div>
       <ol>
         {replies.map((r) => (
           <li key={r.uri} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 border-b py-[18px]">
             <ActorAvatar src={r.avatar} name={r.name} handle={r.handle ?? r.name} size={32} />
             <div className="min-w-0">
-              <p className="truncate text-[14px]">
-                <b className="font-semibold">{r.name}</b>
-                <span className="text-muted-foreground">
-                  {r.handle && <> · {domainOf(r.handle)}</>} ·{" "}
-                  <a href={r.uri} rel="nofollow noopener noreferrer" className="hover:underline">
-                    {relative(r.at, now)}
-                  </a>
+              {/* the name, never the domain (Mastodon's tell): that lives in the tooltip */}
+              <p className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-[15px] font-medium" title={r.handle ?? undefined}>
+                  {r.name}
                 </span>
+                <a
+                  href={r.uri}
+                  rel="nofollow noopener noreferrer"
+                  className="shrink-0 font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase tabular-nums hover:text-foreground"
+                >
+                  {relative(r.at, now)}
+                </a>
               </p>
               <p className={`mt-[3px] break-words whitespace-pre-line text-pretty ${NOTE_CLASS}`}>{r.text}</p>
             </div>

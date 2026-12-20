@@ -10,7 +10,6 @@ import { isPublicObject } from "@/lib/addressing";
 import { stripHtml } from "@/lib/text";
 import type { ArticleRow } from "@/lib/articles";
 
-const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Shorter openings than this get neither drop cap nor lede: a 5-line cap beside one line looks broken. */
 const OPENING_MIN = 160;
@@ -33,14 +32,6 @@ export function withOpening(html: string): string {
   const lede = (/^[^,.:!?—–]*[,.:!?—–]?/.exec(head)?.[0] ?? "").trimEnd();
   const body = lede ? `<span class="lede">${lede}</span>${inner.slice(lede.length)}` : inner;
   return `<p class="first">${body}</p>${html.slice(m[0].length)}`;
-}
-
-/** Pull quotes (blockquote data-pull) get the mock's credit line: From "Title". */
-export function withPullCredits(html: string, title: string): string {
-  return html.replace(
-    /(<blockquote data-pull="true">[\s\S]*?)(<\/blockquote>)/g,
-    (_m, open: string, close: string) => `${open}<cite>From “${escape(title)}”</cite>${close}`,
-  );
 }
 
 export type ArticleReply = {

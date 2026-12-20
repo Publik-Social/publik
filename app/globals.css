@@ -333,32 +333,48 @@ button, a, [role="button"], input, textarea, select {
  * so what she writes is what readers get.
  * ------------------------------------------------------------------ */
 .article-body {
-  /* Newsreader at reading size (design round 3): 21/1.6, 19 on phones */
+  /* Newsreader at reading size (design round 3): 21px, 19 on phones.
+   * Essay type pass (2026-12-20): 1.5/1.55 suits this x-height better than
+   * 1.6, paragraphs run as text (0.95em), old-style numerals in prose. */
   font-family: var(--font-serif);
   font-size: 1.1875rem;
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--foreground);
   overflow-wrap: break-word;
   text-wrap: pretty;
+  font-feature-settings: "onum" 1, "kern" 1;
 }
 @media (min-width: 640px) {
-  .article-body { font-size: 1.3125rem; }
+  .article-body { font-size: 1.3125rem; line-height: 1.55; }
 }
-.article-body > * + * { margin-top: 1.15em; }
-.article-body h2 { font-size: 1.8em; line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin-top: 1.6em; text-wrap: balance; }
-.article-body h3 { font-size: 1.3em; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; margin-top: 1.5em; }
-.article-body h4 { font-family: var(--font-sans); font-size: 0.62em; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1.8em; }
-.article-body h2 + *, .article-body h3 + *, .article-body h4 + * { margin-top: 0.6em; }
-.article-body a { color: inherit; text-decoration: underline; text-decoration-color: var(--highlight); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.article-body > * + * { margin-top: 0.95em; }
+/* the display voice, low optical size: Newsreader's auto opsz 72 at 92px was
+   the hairline cut that felt "sharp"; 36 draws sturdier and wider */
+.headline,
+.article-body h2,
+.article-body blockquote[data-pull] { font-variation-settings: "opsz" 36; font-weight: 380; }
+.headline { font-variation-settings: "opsz" 32; }
+.essay-title { font-variation-settings: "opsz" 32; font-weight: 400; }
+@media (min-width: 640px) {
+  .essay-title { font-variation-settings: "opsz" 36; font-weight: 380; }
+}
+.article-body h2 { font-size: 1.6em; line-height: 1.1; letter-spacing: -0.02em; margin-top: 2em; text-wrap: balance; }
+/* a clean sans subhead, not a second serif size */
+.article-body h3 { font-family: var(--font-sans); font-size: 0.78em; line-height: 1.35; font-weight: 600; letter-spacing: 0.01em; margin-top: 1.8em; }
+/* the in-body kicker */
+.article-body h4 { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 1.8em; }
+.article-body h2 + *, .article-body h3 + *, .article-body h4 + * { margin-top: 0.5em; }
+.article-body a { color: inherit; text-decoration: underline; text-decoration-color: var(--highlight); text-underline-offset: 0.22em; text-decoration-thickness: 0.06em; }
 .article-body a:hover { color: var(--highlight); }
 .article-body strong { font-weight: 600; }
-/* a quote reads as a pull quote: accent rule, display size */
-.article-body blockquote { border-left: 2px solid var(--highlight); padding: 0.15em 0 0.15em 1.2em; font-size: 1.3em; line-height: 1.2; letter-spacing: -0.012em; color: var(--foreground); }
+/* a plain quote stays at body size, set off by a hairline; the pull quote is the display one */
+.article-body blockquote { border-left: 1px solid var(--border); padding-left: 1.1em; color: var(--ink-2); }
 .article-body blockquote p + p { margin-top: 0.6em; }
-.article-body ul { list-style: disc; padding-left: 1.3em; }
-.article-body ol { list-style: decimal; padding-left: 1.4em; }
+.article-body ul { list-style: disc; padding-left: 1.15em; }
+.article-body ol { list-style: decimal; padding-left: 1.15em; }
 .article-body li::marker { color: var(--muted-foreground); }
-.article-body li + li { margin-top: 0.35em; }
+.article-body ol > li::marker { color: var(--highlight); font-variant-numeric: tabular-nums; }
+.article-body li + li { margin-top: 0.3em; }
 .article-body li > p { margin: 0; }
 .article-body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78em; background: var(--muted); border-radius: 0.35em; padding: 0.1em 0.35em; }
 .article-body pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72em; line-height: 1.6; background: var(--muted); border-radius: var(--radius); padding: 1em 1.2em; overflow-x: auto; }
@@ -366,43 +382,50 @@ button, a, [role="button"], input, textarea, select {
 .article-body hr { border: 0; text-align: center; margin: 2.2em 0; }
 .article-body hr::after { content: "* * *"; letter-spacing: 0.5em; color: var(--muted-foreground); }
 .article-body img { display: block; max-width: 100%; height: auto; border-radius: var(--r-media); margin-left: auto; margin-right: auto; }
-.article-body figcaption { font-size: 15px; line-height: 1.45; font-style: italic; color: var(--ink-2); margin-top: 10px; }
+/* captions in Geist, not italic: the dek and pull quotes carry the serif */
+.article-body figcaption { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); margin-top: 10px; font-feature-settings: normal; }
 /* reading page only (lib/article-page marks p.first on a long enough opening):
-   a drop cap, 104px at 21px text and 84px at 19, the first words in small caps,
-   and an arch end mark on the last paragraph */
+   a three-line drop cap, the first words in serif caps, and an arch end mark
+   on the last paragraph */
 /* the cap sits inside span.lede, so it resets the lede's face, weight, caps and size */
 .article-body.reading > p.first::first-letter {
-  float: left;
+  -webkit-initial-letter: 3;
+  initial-letter: 3;
   font-family: var(--font-serif);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
-  font-size: 84px;
-  line-height: 0.8;
-  padding: 8px 12px 0 0;
+  padding: 0 10px 0 0;
   color: var(--highlight);
   font-variation-settings: "opsz" 72;
 }
-@media (min-width: 640px) {
-  .article-body.reading > p.first::first-letter { font-size: 104px; }
+@supports not ((initial-letter: 3) or (-webkit-initial-letter: 3)) {
+  .article-body.reading > p.first::first-letter { float: left; font-size: 84px; line-height: 0.8; padding: 8px 10px 0 0; }
+  @media (min-width: 640px) {
+    .article-body.reading > p.first::first-letter { font-size: 104px; }
+  }
 }
 .article-body.reading .lede {
-  font-family: var(--font-sans);
-  font-size: 0.7em;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-family: var(--font-serif);
+  font-size: 0.82em;
+  font-weight: 500;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-/* a pull quote: display size, reaching past the text column on the right */
+/* a pull quote: display size under an ink rule (no side rule, so it can't be
+   mistaken for a plain quote), reaching past the text column on the right */
 .article-body blockquote[data-pull] {
   font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 1.06;
+  font-size: 30px;
+  line-height: 1.08;
   letter-spacing: -0.02em;
   text-wrap: balance;
+  color: var(--foreground);
   margin-top: 24px;
   margin-bottom: 40px;
-  padding: 6px 0 6px 26px;
+  border-left: 0;
+  border-top: 1px solid var(--foreground);
+  padding: 18px 0 0;
 }
 .article-body blockquote[data-pull] cite {
   display: block;
@@ -417,7 +440,7 @@ button, a, [role="button"], input, textarea, select {
   color: var(--muted-foreground);
 }
 @media (min-width: 640px) {
-  .article-body blockquote[data-pull] { font-size: 46px; }
+  .article-body blockquote[data-pull] { font-size: 40px; }
 }
 @media (min-width: 1024px) {
   .article-body.reading blockquote[data-pull] { margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2); }
@@ -425,9 +448,9 @@ button, a, [role="button"], input, textarea, select {
 .article-body.reading > p:last-child::after {
   content: "";
   display: inline-block;
-  width: 11px;
-  height: 13px;
-  margin-left: 8px;
+  width: 0.5em;
+  height: 0.6em;
+  margin-left: 0.35em;
   background: var(--highlight);
   border-radius: 999px 999px 1px 1px;
   vertical-align: -1px;
@@ -462,6 +485,11 @@ button, a, [role="button"], input, textarea, select {
   }
   /* the mock crops wide images to a band; a tall photo is capped rather than cropped to 16:7 */
   .article-body.reading figure[data-size="wide"] img { max-height: 560px; object-fit: cover; }
+  /* the caption stays on the text column, not at the frame edge */
+  .article-body.reading figure[data-size="wide"] figcaption {
+    margin-left: calc((min(var(--frame), 100vw - 2 * var(--gutter)) - var(--measure)) / 2);
+    max-width: var(--measure);
+  }
 }
 @media (max-width: 639px) {
   .article-body.reading figure[data-size="wide"] { margin-left: -18px; margin-right: -18px; }
