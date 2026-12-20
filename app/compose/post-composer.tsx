@@ -1,0 +1,567 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ImageIcon, Video as VideoIcon, X } from "lucide-react";
+import { AudienceToggle } from "@/components/audience-toggle";
+import { ActorAvatar } from "@/components/actor-avatar";
+import { EssayIcon, StoryMark } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import type { Visibility } from "@/lib/privacy";
+import { createPostAction } from "@/app/actions";
+import { compressImage, uploadImage } from "@/lib/upload-image";
+import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
+
+/**
+ * The one composer for notes, photos and video (new-post workshop,
+ * 2026-12-20). There is no format picker: what she attaches decides it.
+ * Text only is a note, 1–4 photos a photo post, a clip a video post, and
+ * the mono kicker at the top says which. Text is set in the reading serif,
+ * the way it will be read. Photos and clips come from the bar, a paste or
+ * a drop; each photo carries an ALT badge instead of a form field. The
+ * text is kept as a local draft until it's posted. Stories and essays
+ * have their own editors (the links in the bar).
+ */
+
+type StagedImage = { key: string; id: string | null; preview: string; alt: string };
+type StagedVideo = {
+  videoId: string | null;
+  posterId: string | null;
+  preview: string | null;
+  fileName: string;
+  width: number;
+  height: number;
+};
+
+const LIMIT = 500;
+const MAX_PHOTOS = 4;
+const DRAFT_KEY = "publik:compose-draft";
+
+export function PostComposer({
+  defaultAudience = "private",
+  me,
+  overlay = false,
+}: {
+  /** who a new post goes to unless she taps the audience chip */
+  defaultAudience?: Visibility;
+  me: { name: string; avatarUrl: string | null };
+  /** opened over the home page: Cancel goes back instead of home */
+  overlay?: boolean;
+}) {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const confirmed = useRef(false);
+  const [audience, setAudience] = useState<Visibility>(defaultAudience);
+  const [body, setBody] = useState("");
+  const [images, setImages] = useState<StagedImage[]>([]);
+  const [video, setVideo] = useState<StagedVideo | null>(null);
+  const [uploading, setUploading] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [altFor, setAltFor] = useState<string | null>(null);
+  const [askAlt, setAskAlt] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+
+  const kind = video ? "video" : images.length > 0 ? "photo" : "note";
+  const kicker = video ? "Video" : images.length > 0 ? `Photos · ${images.length}` : "Note";
+  const ready = uploading === 0 && (body.trim().length > 0 || images.length > 0 || Boolean(video?.videoId)) && body.length <= LIMIT;
+
+  // the local draft: text only (uploads are already on the server)
+  useEffect(() => {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    // read after mount: SSR must match the first paint
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (saved) setBody(saved);
+    areaRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (body) localStorage.setItem(DRAFT_KEY, body);
+    else localStorage.removeItem(DRAFT_KEY);
+  }, [body]);
+
+  const close = useCallback(() => {
+    if (overlay) router.back();
+    else router.push("/");
+  }, [overlay, router]);
+
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !altFor && !askAlt) close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [overlay, close, altFor, askAlt]);
+
+  const addPhotos = (files: File[]) => {
+    setError(null);
+    if (video) {
+      setError("A post has photos or one video, not both. Remove the video first.");
+      return;
+    }
+    const room = Math.max(0, MAX_PHOTOS - images.length);
+    if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos in one post.`);
+    for (const file of files.slice(0, room)) {
+      const key = Math.random().toString(36).slice(2);
+      const preview = URL.createObjectURL(file);
+      setImages((prev) => [...prev, { key, id: null, preview, alt: "" }]);
+      setUploading((n) => n + 1);
+      compressImage(file, 1600)
+        .then((blob) => uploadImage(blob, "image.jpg"))
+        .then((id) => {
+          if (id) setImages((prev) => prev.map((img) => (img.key === key ? { ...img, id } : img)));
+          else {
+            setImages((prev) => prev.filter((img) => img.key !== key));
+            setError("A photo didn't upload. Try it again.");
+          }
+        })
+        .finally(() => setUploading((n) => n - 1));
+    }
+  };
+
+  const addVideo = async (file: File) => {
+    setError(null);
+    if (images.length > 0) {
+      setError("A post has photos or one video, not both. Remove the photos first.");
+      return;
+    }
+    const sizeMB = file.size / 1024 / 1024;
+    if (sizeMB > VIDEO_LIMIT_MB) {
+      setError(`That clip is ${Math.round(sizeMB)} MB. The limit is ${VIDEO_LIMIT_MB} MB.`);
+      return;
+    }
+    if (video) removeVideo();
+    setVideo({ videoId: null, posterId: null, preview: null, fileName: file.name, width: 0, height: 0 });
+    setUploading((n) => n + 1);
+    try {
+      const [videoId, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
+      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg") : null;
+      setVideo({
+        videoId,
+        posterId,
+        preview: poster.blob ? URL.createObjectURL(poster.blob) : null,
+        fileName: file.name,
+        width: poster.width,
+        height: poster.height,
+      });
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+      setVideo(null);
+    } finally {
+      setUploading((n) => n - 1);
+    }
+  };
+
+  const addFiles = (files: File[]) => {
+    const pics = files.filter((f) => f.type.startsWith("image/"));
+    const clip = files.find((f) => f.type.startsWith("video/"));
+    if (pics.length > 0) addPhotos(pics);
+    else if (clip) void addVideo(clip);
+  };
+
+  const removeImage = (key: string) => {
+    const img = images.find((i) => i.key === key);
+    setImages((prev) => prev.filter((i) => i.key !== key));
+    if (img?.id) void fetch(`/api/media/${img.id}`, { method: "DELETE" }).catch(() => {});
+  };
+
+  const removeVideo = () => {
+    if (video?.videoId) void fetch(`/api/media/${video.videoId}`, { method: "DELETE" }).catch(() => {});
+    if (video?.posterId) void fetch(`/api/media/${video.posterId}`, { method: "DELETE" }).catch(() => {});
+    setVideo(null);
+  };
+
+  const moveImage = (from: string, to: string) => {
+    if (from === to) return;
+    setImages((prev) => {
+      const list = [...prev];
+      const a = list.findIndex((i) => i.key === from);
+      const b = list.findIndex((i) => i.key === to);
+      if (a < 0 || b < 0) return prev;
+      const [item] = list.splice(a, 1);
+      list.splice(b, 0, item);
+      return list;
+    });
+  };
+
+  const missingAlt = images.filter((i) => !i.alt.trim()).length;
+
+  const submit = () => {
+    if (!ready) return;
+    if (missingAlt > 0 && !confirmed.current) {
+      setAskAlt(true);
+      return;
+    }
+    formRef.current?.requestSubmit();
+  };
+
+  const media =
+    kind === "video"
+      ? [
+          { id: video?.videoId, width: video?.width || undefined, height: video?.height || undefined },
+          { id: video?.posterId },
+        ].filter((m) => m.id)
+      : images.filter((i) => i.id).map((i) => ({ id: i.id, alt_text: i.alt.trim() }));
+
+  const altImage = images.find((i) => i.key === altFor) ?? null;
+
+  return (
+    <form
+      ref={formRef}
+      action={createPostAction}
+      onSubmit={() => localStorage.removeItem(DRAFT_KEY)}
+      onPaste={(e) => {
+        const files = Array.from(e.clipboardData.files);
+        if (files.length > 0) {
+          e.preventDefault();
+          addFiles(files);
+        }
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        setDragging(false);
+        addFiles(Array.from(e.dataTransfer.files));
+      }}
+      className={`relative flex flex-1 flex-col ${dragging ? "ring-2 ring-highlight ring-inset" : ""}`}
+    >
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="media" value={JSON.stringify(media)} />
+      <input type="hidden" name="visibility" value={audience} />
+
+      {/* Cancel · what it is · Post */}
+      <div className="flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-(--gutter) sm:h-14 sm:px-6">
+        <button type="button" onClick={close} className="-ml-2 h-9 rounded-lg px-2 text-[14.5px] text-ink-2 hover:bg-muted hover:text-foreground">
+          Cancel
+        </button>
+        <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-highlight uppercase" aria-live="polite">
+          {kicker}
+        </span>
+        <Button type="button" onClick={submit} disabled={!ready} className="h-9 rounded-lg px-4 font-semibold sm:invisible">
+          Post
+        </Button>
+      </div>
+
+      <div className="flex-1 px-(--gutter) pt-4 pb-6 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <ActorAvatar src={me.avatarUrl} name={me.name} size={30} />
+          <span className="text-[14.5px] font-semibold">{me.name}</span>
+          <span className="ml-auto">
+            <AudienceToggle value={audience} onChange={setAudience} />
+          </span>
+        </div>
+        <textarea
+          ref={areaRef}
+          name="body"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          rows={3}
+          placeholder={kind === "note" ? "Say it once, say it well." : "Say something about it (optional)"}
+          aria-label="Text"
+          className="field-sizing-content mt-3 min-h-[96px] w-full resize-none bg-transparent font-serif text-[21px] leading-[1.38] text-foreground outline-none placeholder:text-muted-foreground placeholder:italic sm:text-[23px]"
+        />
+
+        {images.length > 0 && (
+          <div className="no-scrollbar -mx-(--gutter) mt-3 flex gap-2 overflow-x-auto px-(--gutter) sm:mx-0 sm:px-0">
+            {images.map((img) => (
+              <div
+                key={img.key}
+                draggable
+                onDragStart={(e) => {
+                  setDragKey(img.key);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (dragKey) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
+                onDrop={(e) => {
+                  if (!dragKey) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  moveImage(dragKey, img.key);
+                  setDragKey(null);
+                }}
+                onDragEnd={() => setDragKey(null)}
+                className={`relative size-[132px] shrink-0 overflow-hidden rounded-(--r-media) bg-muted ${dragKey === img.key ? "opacity-50" : ""}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.preview} alt={img.alt} className="size-full object-cover" />
+                {!img.id && <span className="absolute inset-0 animate-pulse bg-background/40" aria-label="Uploading" />}
+                <button
+                  type="button"
+                  onClick={() => setAltFor(img.key)}
+                  className={`absolute bottom-1.5 left-1.5 flex h-8 items-center rounded-lg px-2.5 font-mono text-[10.5px] font-semibold tracking-[0.06em] ${
+                    img.alt.trim() ? "bg-background/90 text-foreground" : "bg-foreground/75 text-background"
+                  }`}
+                  aria-label={img.alt.trim() ? "Edit description" : "Describe this photo"}
+                >
+                  {img.alt.trim() ? "ALT ✓" : "+ ALT"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeImage(img.key)}
+                  aria-label="Remove photo"
+                  className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-foreground/60 text-background hover:bg-foreground/80"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            ))}
+            {images.length < MAX_PHOTOS && (
+              <button
+                type="button"
+                onClick={() => photoInput.current?.click()}
+                aria-label="Add another photo"
+                className="flex size-[132px] shrink-0 items-center justify-center rounded-(--r-media) border-[1.5px] border-dashed border-input text-[26px] text-muted-foreground hover:bg-muted"
+              >
+                +
+              </button>
+            )}
+          </div>
+        )}
+        {images.length > 1 && <p className="mt-2 text-[13px] text-muted-foreground max-sm:hidden">Drag to reorder. Tap ALT to describe a photo.</p>}
+        {images.length === 1 && <p className="mt-2 text-[13px] text-muted-foreground">Tap ALT to describe the photo for people who can&rsquo;t see it.</p>}
+
+        {video && (
+          <div className="relative mt-3 w-fit max-w-full overflow-hidden rounded-(--r-media) bg-muted">
+            {video.preview ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={video.preview}
+                alt=""
+                className={video.height > video.width ? "h-[240px] w-auto" : "h-auto w-[min(100%,360px)]"}
+              />
+            ) : (
+              <div className="flex h-[160px] w-[260px] items-center justify-center text-[13px] text-muted-foreground">
+                {video.videoId ? "Clip ready" : "Uploading…"}
+              </div>
+            )}
+            <span className="absolute bottom-1.5 left-1.5 rounded-lg bg-foreground/70 px-2 py-1 font-mono text-[10.5px] tracking-[0.06em] text-background uppercase">
+              {video.videoId ? (video.height > video.width ? "Video · portrait" : "Video") : "Uploading"}
+            </span>
+            <button
+              type="button"
+              onClick={removeVideo}
+              aria-label="Remove video"
+              className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-foreground/60 text-background hover:bg-foreground/80"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
+        {images.length === 0 && !video && (
+          <p className="mt-4 rounded-(--r-media) border-[1.5px] border-dashed border-input px-4 py-4 text-center text-[13.5px] text-muted-foreground max-sm:hidden">
+            Drop photos or a video here, or paste them
+          </p>
+        )}
+        {error && <p className="mt-3 text-[13.5px] font-medium text-destructive">{error}</p>}
+      </div>
+
+      {/* the bar: attach, the other editors, the count, Post (desktop) */}
+      <div className="sticky bottom-0 flex shrink-0 items-center gap-2 border-t bg-background px-(--gutter) pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:bg-card sm:px-6">
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            addPhotos(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={videoInput}
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime,video/*"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void addVideo(f);
+            e.target.value = "";
+          }}
+        />
+        <Tool label="Photos" onClick={() => photoInput.current?.click()} disabled={Boolean(video) || images.length >= MAX_PHOTOS}>
+          <ImageIcon className="size-[17px]" strokeWidth={1.6} />
+        </Tool>
+        <Tool label="Video" onClick={() => videoInput.current?.click()} disabled={images.length > 0 || uploading > 0}>
+          <VideoIcon className="size-[18px]" strokeWidth={1.6} />
+        </Tool>
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <Link href="/compose?kind=story" className={toolLink} title="A story: full screen, gone in 24 hours">
+          <StoryMark className="size-[16px]" />
+          <span className="max-sm:hidden">Story</span>
+        </Link>
+        <Link href="/write" className={toolLink} title="Write an essay">
+          <EssayIcon className="size-[15px]" />
+          <span className="max-sm:hidden">Essay</span>
+        </Link>
+        <span className="flex-1" />
+        <CountRing used={body.length} />
+        <span className="text-[12px] text-muted-foreground max-sm:hidden">⌘↵</span>
+        <Button type="button" onClick={submit} disabled={!ready} className="h-9 rounded-lg px-5 font-semibold max-sm:hidden">
+          Post
+        </Button>
+      </div>
+
+      {/* describe a photo */}
+      {altImage && (
+        <Sheet onClose={() => setAltFor(null)} label="Describe this photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={altImage.preview} alt="" className="max-h-[42vh] w-full rounded-(--r-media) object-contain" />
+          <label htmlFor="alt" className="mt-4 block text-[13.5px] font-medium">
+            Describe what&rsquo;s in the photo
+          </label>
+          <textarea
+            id="alt"
+            autoFocus
+            rows={3}
+            value={altImage.alt}
+            onChange={(e) => setImages((prev) => prev.map((i) => (i.key === altImage.key ? { ...i, alt: e.target.value } : i)))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                setAltFor(null);
+              }
+            }}
+            placeholder="A snowy street seen from a kitchen window, early morning"
+            className="mt-2 w-full resize-none rounded-lg border bg-background px-3 py-2 text-[15px] outline-none focus:ring-2 focus:ring-ring"
+          />
+          <div className="mt-3 flex justify-end">
+            <Button type="button" onClick={() => setAltFor(null)} className="h-9 rounded-lg px-5">
+              Done
+            </Button>
+          </div>
+        </Sheet>
+      )}
+
+      {/* the gentle check before posting */}
+      {askAlt && (
+        <Sheet onClose={() => setAskAlt(false)} label="Photos without a description">
+          <p className="font-serif text-[21px] leading-snug">
+            {missingAlt === 1 ? "One photo has no description." : `${missingAlt} photos have no description.`}
+          </p>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">People who use screen readers hear the description instead of seeing the photo.</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-9 rounded-lg px-4"
+              onClick={() => {
+                setAskAlt(false);
+                confirmed.current = true;
+                formRef.current?.requestSubmit();
+              }}
+            >
+              Post anyway
+            </Button>
+            <Button
+              type="button"
+              className="h-9 rounded-lg px-4"
+              onClick={() => {
+                setAskAlt(false);
+                setAltFor(images.find((i) => !i.alt.trim())?.key ?? null);
+              }}
+            >
+              Add now
+            </Button>
+          </div>
+        </Sheet>
+      )}
+    </form>
+  );
+}
+
+const toolLink =
+  "flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-muted hover:text-foreground";
+
+function Tool({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="flex size-9 items-center justify-center rounded-lg bg-tile text-highlight transition-colors hover:brightness-95 disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** How much of the 500 is used: a ring that fills, with a number only near the end. */
+function CountRing({ used }: { used: number }) {
+  if (used === 0) return null;
+  const left = LIMIT - used;
+  const r = 9;
+  const c = 2 * Math.PI * r;
+  const frac = Math.min(1, used / LIMIT);
+  const over = left < 0;
+  return (
+    <span className="flex items-center gap-1.5" aria-label={`${left} characters left`}>
+      {left <= 50 && <span className={`text-[12.5px] tabular-nums ${over ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{left}</span>}
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+        <circle cx="11" cy="11" r={r} fill="none" stroke="var(--border)" strokeWidth="2.2" />
+        <circle
+          cx="11"
+          cy="11"
+          r={r}
+          fill="none"
+          stroke={over ? "var(--destructive)" : "var(--highlight)"}
+          strokeWidth="2.2"
+          strokeDasharray={`${frac * c} ${c}`}
+          strokeLinecap="round"
+          transform="rotate(-90 11 11)"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/** A small sheet over the composer: bottom sheet on phones, centred card above. */
+function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label={label} onClick={onClose}>
+      <div
+        className="w-full rounded-t-(--r-panel) bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:w-[min(92vw,480px)] sm:rounded-(--r-panel)"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { NewPostButton } from "@/components/new-post-button";
 import type { ReactNode } from "react";
 import { ArrowLeft, Inbox, LogIn } from "lucide-react";
-import { BellIcon, HomeIcon, PlusIcon } from "@/components/icons";
+import { BellIcon, HomeIcon } from "@/components/icons";
 import { config } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -228,14 +229,7 @@ function TabBar({
           Inbox
         </Link>
         <span className="flex w-[70px] justify-center">
-          <Link
-            href="/compose"
-            aria-label="New post"
-            {...on("compose")}
-            className="flex h-10 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
-          >
-            <PlusIcon className="size-[23px]" strokeWidth={1.6} />
-          </Link>
+          <NewPostButton current={current === "compose"} />
         </span>
         <Link
           href="/activity"

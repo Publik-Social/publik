@@ -70,8 +70,13 @@ export function QuickNote({
           }, 50);
         }
       }}
-      // stays open while focus moves between its own controls
-      onFocus={() => setFocused(true)}
+      // opens when she clicks into the text; stays open while focus moves
+      // between its own controls. Focusing Media or Essay on a closed box
+      // must not open it: that re-render removed the link mid-click, so
+      // the click went nowhere.
+      onFocus={(e) => {
+        if (e.target instanceof HTMLTextAreaElement || open) setFocused(true);
+      }}
       onPointerDown={() => {
         pressing.current = true;
       }}
@@ -107,7 +112,7 @@ export function QuickNote({
         />
         {!open && (
           <span className="flex shrink-0 items-center gap-2">
-            <Link href="/compose" aria-label="Photos, video, stories" title="Photos, video, stories" className={chip}>
+            <Link href="/compose" aria-label="Photos or video" title="Photos or video" className={chip}>
               <Tile>
                 <MediaIcon className="size-[15px]" />
               </Tile>
@@ -129,7 +134,7 @@ export function QuickNote({
       {open && (
         <div className="mt-2 flex items-center justify-between border-t pt-2.5">
           <span className="flex items-center gap-2">
-            <Link href="/compose" className={chip} title="Photos, video, stories">
+            <Link href="/compose" className={chip} title="Photos or video">
               <Tile>
                 <MediaIcon className="size-[15px]" />
               </Tile>
