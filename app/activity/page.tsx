@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Bell, UserPlus } from "lucide-react";
+import { Bell, UserPlus } from "lucide-react";
 import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons";
 import { answerFollowRequestAction } from "@/app/actions";
 import { listFollowRequests, type FollowRequest } from "@/lib/follow-requests";
 import { AppHeader } from "@/components/app-header";
+import { PageHead, frame, measure } from "@/components/page-frame";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { profileHref } from "@/lib/people-href";
 import { MarkActivityRead } from "@/components/mark-activity-read";
@@ -33,32 +34,22 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const now = requestClock();
   const items = listActivity();
   const requests = listFollowRequests();
-  const hasUnread = items.some((i) => i.read_at == null);
+  const unreadItems = items.filter((i) => i.read_at == null).length;
+  const hasUnread = unreadItems > 0;
 
   return (
-    <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+    <main className="min-h-screen pb-24">
       {/* activity badge is 0 here: you're looking at it */}
-      <AppHeader handle={config.displayHandle} me={getProfile()} current="activity" unread={unreadCount()} activity={0} authed />
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="activity" unread={unreadCount()} activity={0} authed back="/" />
       <MarkActivityRead when={hasUnread} />
-      <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              aria-label="Back home"
-              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>
-            <div>
-              <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Activity</h1>
-              <p className="text-xs text-muted-foreground">Replies, mentions, reposts and likes of your posts</p>
-            </div>
-          </div>
+      <div className={`${frame} pt-6 sm:pt-9`}>
+        <PageHead title="Activity" aside={unreadItems > 0 ? `${unreadItems} new` : undefined} />
+        <div className={`${measure} flex flex-col gap-6 pt-5 sm:pt-7`}>
+          <p className="-mb-2 text-[13.5px] text-muted-foreground">Replies, mentions, reposts and likes of your posts.</p>
 
           {requests.length > 0 && (
-            <section className="surface overflow-hidden" aria-label="Follow requests">
-              <h2 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
+            <section className="border-y" aria-label="Follow requests">
+              <h2 className="flex items-center gap-2 border-b px-1 py-3 text-sm font-semibold">
                 <UserPlus className="size-4 text-highlight" strokeWidth={1.5} />
                 Follow requests
                 <span className="rounded-full bg-tile px-2 py-0.5 text-xs text-highlight">
@@ -79,7 +70,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           )}
 
           {items.length === 0 && requests.length === 0 ? (
-            <div className="surface flex flex-col items-center px-6 py-16 text-center">
+            <div className="flex flex-col items-center border-y px-6 py-16 text-center">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Bell className="size-5" />
               </span>
@@ -89,7 +80,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               </p>
             </div>
           ) : items.length === 0 ? null : (
-            <section className="surface divide-y overflow-hidden" aria-label="Activity">
+            <section className="divide-y border-y" aria-label="Activity">
               {items.map((item) => (
                 <ActivityRow key={item.id} item={item} now={now} />
               ))}

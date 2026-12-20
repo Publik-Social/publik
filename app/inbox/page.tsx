@@ -1,6 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft, CheckCheck, ExternalLink, Lock, Mail } from "lucide-react";
+import { CheckCheck, ExternalLink, Lock, Mail } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
+import { PageHead, frame, measure } from "@/components/page-frame";
 import { markInboxReadAction, retryDirectAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { requestClock, relative } from "@/lib/relative";
@@ -21,21 +21,14 @@ export default async function InboxPage() {
   const unread = conversations.reduce((n, c) => n + c.unread, 0);
 
   return (
-    <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
-      <AppHeader handle={config.displayHandle} me={getProfile()} current="inbox" unread={unread} activity={unreadActivityCounts().total} authed />
-      <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              aria-label="Back home"
-              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>
+    <main className="min-h-screen pb-24">
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="inbox" unread={unread} activity={unreadActivityCounts().total} authed back="/" />
+      <div className={`${frame} pt-6 sm:pt-9`}>
+        <PageHead title="Messages" aside={unread > 0 ? `${unread} new` : undefined} />
+        <div className={`${measure} flex flex-col gap-6 pt-5 sm:pt-7`}>
+          <div className="-mb-2 flex min-h-8 items-center gap-2">
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Messages</h1>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1 text-[13.5px] text-muted-foreground">
                 <Lock className="size-3" /> Direct messages — private by definition
               </p>
             </div>
@@ -43,7 +36,7 @@ export default async function InboxPage() {
               <form action={markInboxReadAction}>
                 <button
                   type="submit"
-                  className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium text-highlight transition-colors hover:bg-tile"
+                  className="-mr-3 flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium text-highlight transition-colors hover:bg-tile"
                 >
                   <CheckCheck className="size-4" />
                   Mark all read
@@ -53,7 +46,7 @@ export default async function InboxPage() {
           </div>
 
           {conversations.length === 0 ? (
-            <div className="surface flex flex-col items-center px-6 py-16 text-center">
+            <div className="flex flex-col items-center border-y px-6 py-16 text-center">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Mail className="size-5" />
               </span>
@@ -61,7 +54,7 @@ export default async function InboxPage() {
               <p className="mt-1 text-sm text-muted-foreground">Direct messages addressed to you will show up here.</p>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-6 border-b">
               {conversations.map((c) => (
                 <ConversationCard key={c.actorUri} conversation={c} now={now} />
               ))}
@@ -77,8 +70,8 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
   const name = c.name ?? c.handle ?? "Someone";
   const last = [...c.messages].reverse().find((m) => m.from === "them");
   return (
-    <section aria-label={`Conversation with ${name}`} className="surface overflow-hidden">
-      <header className="flex items-center gap-3 border-b px-4 py-3">
+    <section aria-label={`Conversation with ${name}`} className="border-t">
+      <header className="flex items-center gap-3 border-b py-3">
         <ActorAvatar src={c.avatar} name={c.name} handle={c.handle} size={36} />
         <div className="min-w-0 flex-1 leading-5">
           <p className="truncate text-[15px] font-semibold">{name}</p>
@@ -91,7 +84,7 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
           </span>
         )}
       </header>
-      <ol className="flex flex-col gap-3.5 px-4 py-3.5">
+      <ol className="flex flex-col gap-3.5 py-3.5">
         {c.messages.map((m) => (
           <li key={`${m.from}:${m.id}`} className={m.from === "me" ? "border-l-2 border-highlight/40 pl-3" : ""}>
             <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
@@ -124,7 +117,7 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
         ))}
       </ol>
       {last && (
-        <div className="border-t px-2.5 py-2">
+        <div className="border-t py-2">
           <DirectReply itemId={last.id} objectUri={last.objectUri ?? c.actorUri} handle={c.handle} />
         </div>
       )}

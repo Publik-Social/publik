@@ -277,13 +277,13 @@ export function ArticleEditor({
   return (
     <div className="min-h-screen overflow-x-clip pb-32">
       <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-[760px] items-center gap-3 px-3 sm:px-5">
+        <div className="flex h-14 items-center gap-3 px-(--gutter) sm:h-[60px]">
           <Link
             href={initial.published && initial.slug ? `/a/${initial.slug}` : "/"}
             aria-label="Back"
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="-ml-2 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
           >
-            <ArrowLeft className="size-5" />
+            <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
           </Link>
           <p
             role="status"
@@ -327,7 +327,7 @@ export function ArticleEditor({
 
       {children}
 
-      <main className="mx-auto flex max-w-[680px] flex-col px-4 pt-6 sm:px-5">
+      <main className="mx-auto w-full max-w-[calc(var(--measure)+2*var(--gutter))] px-(--gutter) flex flex-col pt-6 sm:pt-9">
         {/* cover */}
         <input
           ref={coverInput}

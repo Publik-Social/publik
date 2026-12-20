@@ -20,7 +20,7 @@ export default async function WritePage() {
       defaultAudience={defaultVisibility()}
     >
       {drafts.length > 0 && (
-        <nav aria-label="Drafts" className="mx-auto max-w-[680px] px-4 pt-4 sm:px-5">
+        <nav aria-label="Drafts" className="mx-auto w-full max-w-[calc(var(--measure)+2*var(--gutter))] px-(--gutter) pt-4">
           <p className="mb-1.5 text-[13px] font-medium text-muted-foreground">Continue a draft</p>
           <ul className="flex flex-wrap gap-2">
             {drafts.map((d) => (
