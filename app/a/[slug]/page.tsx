@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Lock, PenLine } from "lucide-react";
+import { Lock, PenLine } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
-import { Brand, domainOf } from "@/components/app-header";
+import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { ReadingProgress } from "@/components/reading-progress";
+import { frame } from "@/components/page-frame";
 import { ShareButton } from "@/components/share-button";
 import { moreFrom, repliesTo, withOpening, withPullCredits } from "@/lib/article-page";
 import { reactionsFor } from "@/lib/reactions";
@@ -107,20 +107,14 @@ export default async function ArticlePage({ params }: Props) {
 
   return (
     <div className="min-h-screen overflow-x-clip pb-24">
-      <header className="app-blur-header relative border-b">
-        <div className="flex h-[54px] items-center gap-1.5 px-3 sm:h-[60px] sm:gap-4 sm:px-7">
-          <Link
-            href="/"
-            aria-label="Back"
-            className="-ml-1 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground sm:-ml-2"
-          >
-            <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
-          </Link>
-          <span className="min-w-0 flex-1">
-            <Brand name={profile.name} domain={domain} />
-          </span>
-          <ThemeToggle className="max-sm:hidden" />
-          {authed ? (
+      <AppHeader
+        handle={config.displayHandle}
+        me={profile}
+        authed={authed}
+        tabs={false}
+        back="/"
+        action={
+          authed ? (
             <Link
               href={`/write/${article.id}`}
               className="flex h-[34px] items-center gap-1.5 rounded-lg border border-foreground px-3 text-[14px] font-medium transition-colors hover:bg-muted sm:h-[38px] sm:px-3.5 sm:text-sm"
@@ -134,14 +128,15 @@ export default async function ArticlePage({ params }: Props) {
             >
               Follow {first}
             </a>
-          )}
-        </div>
+          )
+        }
+      >
         <ReadingProgress target="essay" />
-      </header>
+      </AppHeader>
 
       <main>
         <article id="essay">
-          <header className="mx-auto max-w-[1120px] px-[18px] pt-7 sm:px-7 sm:pt-[60px]">
+          <header className={`${frame} pt-7 sm:pt-[60px]`}>
             <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
               <span className="text-highlight">Essay · {minutes} min</span>
               {article.visibility === "private" && (

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Inbox, LogIn } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowLeft, Inbox, LogIn } from "lucide-react";
 import { BellIcon, HomeIcon, PlusIcon } from "@/components/icons";
 import { config } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -64,6 +65,13 @@ export type Me = { name: string; avatarUrl: string | null };
  * bar at the bottom. `panes` marks the split home,
  * where Following and her page switch the CSS-only panes instead of
  * navigating.
+ *
+ * Every page uses this header (2026-12-20, shared page frame): full bleed,
+ * padded by --gutter so the brand shares its left edge with the page
+ * frame. `back` puts a back arrow before her name, `action` is the one
+ * page action on the right (Edit, Follow); for visitors it takes the place
+ * of "Log in". `children` render under the row (the reading progress line),
+ * and `tabs={false}` keeps the phone tab bar off reading pages.
  */
 export function AppHeader({
   handle,
@@ -73,6 +81,10 @@ export function AppHeader({
   current,
   panes = false,
   authed = false,
+  back,
+  action,
+  tabs = true,
+  children,
 }: {
   handle: string;
   /** her name (the wordmark) and avatar (the tab bar) */
@@ -85,12 +97,30 @@ export function AppHeader({
   current?: TabKey;
   panes?: boolean;
   authed?: boolean;
+  /** where the back arrow goes; no arrow when absent (home) */
+  back?: string;
+  /** the page's one action, at the right edge */
+  action?: ReactNode;
+  /** the phone tab bar (signed in); off on reading pages */
+  tabs?: boolean;
+  /** under the row, inside the sticky header */
+  children?: ReactNode;
 }) {
   return (
     <>
-    <header className="app-blur-header flex h-[54px] items-center gap-2 border-b px-4 sm:h-[60px] sm:gap-4 sm:px-7">
+    <header className="app-blur-header border-b">
+      <div className="flex h-[54px] items-center gap-2 px-(--gutter) sm:h-[60px] sm:gap-4">
+      {back && (
+        <Link
+          href={back}
+          aria-label="Back"
+          className="-mr-1 -ml-2 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground sm:mr-0"
+        >
+          <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
+        </Link>
+      )}
       <Brand name={me?.name} domain={domainOf(handle)} />
-      <div className="ml-auto flex items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
         {authed ? (
           <>
             <Link
@@ -112,6 +142,12 @@ export function AppHeader({
               <Dot n={activity} />
             </Link>
             <ThemeToggle className="max-lg:hidden" />
+            {action && <span className="ml-1.5 flex">{action}</span>}
+          </>
+        ) : action ? (
+          <>
+            <ThemeToggle className="max-sm:hidden" />
+            <span className="ml-1.5 flex">{action}</span>
           </>
         ) : (
           <>
@@ -126,10 +162,12 @@ export function AppHeader({
           </>
         )}
       </div>
+      </div>
+      {children}
     </header>
     {/* beside the header, never inside it: the header's backdrop-filter makes it the
         containing block for fixed children (Safari), which pinned the bar to the top */}
-    {authed && <TabBar me={me} unread={unread} activity={activity} current={current} panes={panes} />}
+    {authed && tabs && <TabBar me={me} unread={unread} activity={activity} current={current} panes={panes} />}
     </>
   );
 }

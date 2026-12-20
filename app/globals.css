@@ -219,6 +219,18 @@ button, a, [role="button"], input, textarea, select {
   display: none;
 }
 
+/* One frame for every page (2026-12-20): the gutter pads the header and the
+ * page alike, the frame is the outer edge (1064 + gutters = 1120), the
+ * measure is running text. Used through components/page-frame.tsx. */
+:root {
+  --gutter: 18px;
+  --frame: 1064px;
+  --measure: 660px;
+}
+@media (min-width: 640px) {
+  :root { --gutter: 28px; }
+}
+
 /* sticky translucent header (design direction 2026-12-19) */
 .app-blur-header {
   position: sticky;
@@ -408,7 +420,7 @@ button, a, [role="button"], input, textarea, select {
   .article-body blockquote[data-pull] { font-size: 46px; }
 }
 @media (min-width: 1024px) {
-  .article-body.reading blockquote[data-pull] { margin-right: calc((660px - min(1064px, 100vw - 56px)) / 2); }
+  .article-body.reading blockquote[data-pull] { margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2); }
 }
 .article-body.reading > p:last-child::after {
   content: "";
@@ -443,8 +455,8 @@ button, a, [role="button"], input, textarea, select {
   .article-body figure[data-size="wide"] { margin-left: -7rem; margin-right: -7rem; }
   /* on the reading page a wide image takes the full 1120 frame, as drawn */
   .article-body.reading figure[data-size="wide"] {
-    margin-left: calc((660px - min(1064px, 100vw - 56px)) / 2);
-    margin-right: calc((660px - min(1064px, 100vw - 56px)) / 2);
+    margin-left: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2);
+    margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2);
     margin-top: 12px;
     margin-bottom: 36px;
   }
