@@ -25,6 +25,8 @@ export function domainOf(handle: string): string {
  * tight tracking), the same on every Publik, hosted or self-hosted (Anna,
  * 2026-12-20, replacing the arch). The person's name is already set large
  * in the profile right below, so it stays in the link's accessible name.
+ * Nudged 4px down so the cap height, not the line box, centres on the
+ * header buttons.
  */
 export function Brand({
   href = "/",
@@ -45,7 +47,7 @@ export function Brand({
     >
       <span
         aria-hidden
-        className="font-serif text-[30px] leading-none tracking-[-0.02em] text-foreground"
+        className="translate-y-[4px] font-serif text-[30px] leading-none tracking-[-0.02em] text-foreground"
         style={{ fontVariationSettings: '"opsz" 36' }}
       >
         Publik
