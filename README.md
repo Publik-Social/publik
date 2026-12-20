@@ -11,11 +11,10 @@ Don't want to run it yourself? Host with us at [publik.social](https://publik.so
 
 Publik is one small server that has to stay online, because other servers
 deliver posts and follows to it around the clock. You need a host that runs
-a Docker image and keeps a disk, which costs about €7 to €9 a month. A
+a Docker image and keeps a disk, which costs about €3 to €11 a month. A
 laptop or a free plan that goes to sleep won't work.
 
-Any host that runs a Docker image with a disk works. Whichever you
-choose, the steps are the same:
+Whichever host you choose, the steps are the same:
 
 1. Run the image `ghcr.io/annaloverus/publik:latest` on port 3000.
 2. Give it a disk (volume) mounted at `/data`. Your posts, photos and
@@ -23,28 +22,21 @@ choose, the steps are the same:
 3. Open the address the host gives you. Publik asks for your name, your
    handle and a password, and you're in.
 
-### Example: Render (Frankfurt)
+We suggest one of these EU hosts. Each runs the image with a disk that is
+kept, for a fixed monthly price:
 
-1. *New → Web Service → Existing image*, image
-   `ghcr.io/annaloverus/publik:latest`.
-2. Choose the *Starter* plan (the free plan sleeps and has no disk) and the
-   Frankfurt region.
-3. Under *Advanced*, add a disk mounted at `/data` (1 GB is plenty to start).
-4. Create the service, then open its `onrender.com` address.
+| Host | Where | From | Good to know |
+|---|---|---|---|
+| [Sliplane](https://sliplane.io) | Germany (servers in Germany or Finland) | €9 a month | Simplest. Daily backups of the disk. |
+| [Elestio](https://elest.io) | Ireland (servers at Hetzner or Netcup in Europe) | about $11 a month | Fully managed, with backups and updates of the server. |
+| [Hostim.dev](https://hostim.dev) | Germany | €2.50 a month | Cheapest. A young, small company. |
 
-Prefer a Blueprint? Use [`deploy/render.yaml`](deploy/render.yaml) as the
-Blueprint Path. (The `render.yaml` at the top of this repository is the
-publisher's own site.)
+On each, create a service from the image `ghcr.io/annaloverus/publik:latest`
+with port 3000, add a volume (disk) mounted at `/data`, deploy, and open the
+address it gives you. Any other host that runs a Docker image with a disk
+works too; [`deploy/render.yaml`](deploy/render.yaml) sets it up on Render.
 
-### Example: Sliplane (Germany or Finland)
-
-1. Create a server (the smallest one is enough).
-2. Add a service from a registry image: `ghcr.io/annaloverus/publik:latest`,
-   port 3000.
-3. Add a volume mounted at `/data`.
-4. Deploy, then open the service's address.
-
-### Example: your own server
+### Your own server
 
 ```yaml
 # compose.yaml
