@@ -32,6 +32,7 @@ import type { Visibility } from "@/lib/privacy";
 import { publishArticleAction, saveArticleDraftAction, updateArticleAction, type ArticleSave } from "@/app/actions";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
+import { frame } from "@/components/page-frame";
 
 export type ArticleEditorInitial = {
   id: string | null;
@@ -327,8 +328,10 @@ export function ArticleEditor({
 
       {children}
 
-      <main className="mx-auto w-full max-w-[calc(var(--measure)+2*var(--gutter))] px-(--gutter) flex flex-col pt-6 sm:pt-9">
-        {/* cover */}
+      {/* Laid out like the published essay (app/a/[slug]): kicker, title and
+          subtitle on the frame over the byline's ink rule, the cover at frame
+          width with square corners, the text in the 640 column. */}
+      <main>
         <input
           ref={coverInput}
           type="file"
@@ -339,11 +342,63 @@ export function ArticleEditor({
             e.target.value = "";
           }}
         />
-        {coverId ? (
-          <div className="group relative mb-6 overflow-hidden rounded-2xl bg-muted">
+        <div className={`${frame} pt-7 sm:pt-[60px]`}>
+          <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
+            Essay · {initial.published ? "Published" : "Draft"}
+          </p>
+          <textarea
+            value={title}
+            onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                subtitleRef.current?.focus();
+              }
+            }}
+            rows={1}
+            maxLength={200}
+            placeholder="Title"
+            aria-label="Title"
+            className="essay-title mt-2.5 field-sizing-content block w-full max-w-[920px] resize-none bg-transparent font-serif text-[44px] leading-[1.02] tracking-[-0.025em] text-balance outline-none placeholder:text-muted-foreground/50 sm:mt-4 sm:text-[64px] sm:leading-[1] sm:tracking-[-0.03em] lg:text-[84px] lg:leading-[0.98]"
+          />
+          <textarea
+            ref={subtitleRef}
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                editor?.commands.focus("start");
+              }
+            }}
+            rows={1}
+            maxLength={300}
+            placeholder="Add a subtitle…"
+            aria-label="Subtitle"
+            className="mt-3.5 field-sizing-content block w-full max-w-[640px] resize-none bg-transparent font-serif text-[19px] leading-[1.4] text-ink-2 outline-none [font-variation-settings:'opsz'_20] placeholder:text-muted-foreground/50 sm:mt-5 sm:text-[23px] sm:leading-[1.38]"
+          />
+          <div className="mt-6 flex items-center justify-between gap-4 border-t border-foreground pt-3 sm:mt-8">
+            {coverId ? (
+              <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Cover</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => coverInput.current?.click()}
+                disabled={coverBusy}
+                className="-ml-3 flex h-9 w-fit items-center gap-2 rounded-lg px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <ImagePlus className="size-4" />
+                {coverBusy ? "Uploading cover…" : "Add a cover image"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {coverId && (
+          <figure className="group relative mx-auto mt-3 max-w-[1120px] sm:mt-6 sm:px-7">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/media/${coverId}`} alt="Cover" className="aspect-[2/1] w-full object-cover" />
-            <div className="absolute right-3 bottom-3 flex gap-2">
+            <img src={`/api/media/${coverId}`} alt="Cover" className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[21/9]" />
+            <div className="absolute right-3 bottom-3 flex gap-2 sm:right-10">
               <button
                 type="button"
                 onClick={() => coverInput.current?.click()}
@@ -360,53 +415,13 @@ export function ArticleEditor({
                 <X className="size-4" />
               </button>
             </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => coverInput.current?.click()}
-            disabled={coverBusy}
-            className="mb-4 flex h-9 w-fit items-center gap-2 rounded-lg px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <ImagePlus className="size-4" />
-            {coverBusy ? "Uploading cover…" : "Add a cover image"}
-          </button>
+          </figure>
         )}
 
-        <textarea
-          value={title}
-          onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              subtitleRef.current?.focus();
-            }
-          }}
-          rows={1}
-          maxLength={200}
-          placeholder="Title"
-          aria-label="Title"
-          className="field-sizing-content w-full resize-none bg-transparent font-serif text-[2.6rem] leading-[1.08] tracking-[-0.022em] text-balance outline-none placeholder:text-muted-foreground/50 sm:text-[3.4rem]"
-        />
-        <textarea
-          ref={subtitleRef}
-          value={subtitle}
-          onChange={(e) => setSubtitle(e.target.value.replace(/\n/g, " "))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              editor?.commands.focus("start");
-            }
-          }}
-          rows={1}
-          maxLength={300}
-          placeholder="Add a subtitle…"
-          aria-label="Subtitle"
-          className="mt-4 field-sizing-content w-full resize-none bg-transparent font-serif text-[1.3rem] leading-[1.35] text-ink-2 italic outline-none placeholder:text-muted-foreground/50 sm:text-[1.5rem]"
-        />
-
-        <Toolbar editor={editor} onImages={insertImageFiles} />
-        <EditorContent editor={editor} className="mt-4" />
+        <div className="mx-auto max-w-(--measure) px-(--gutter) pt-4 [--measure:640px] sm:px-0 sm:pt-8">
+          <Toolbar editor={editor} onImages={insertImageFiles} />
+          <EditorContent editor={editor} className="mt-4" />
+        </div>
       </main>
     </div>
   );
@@ -446,7 +461,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
           }
         : null,
   });
-  if (!editor) return <div className="sticky top-14 z-20 mt-6 h-11" />;
+  if (!editor) return <div className="sticky top-14 z-20 sm:top-[60px] mt-6 h-11" />;
   // before the first edit the hook has nothing yet: show the toolbar at rest
   const state = live ?? {
     h2: false, h3: false, bold: false, italic: false, underline: false, strike: false, link: false,
@@ -466,7 +481,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
   };
 
   return (
-    <div className="sticky top-14 z-20 -mx-2 mt-6 border-b bg-background px-1 py-1">
+    <div className="sticky top-14 z-20 sm:top-[60px] -mx-2 mt-6 border-b bg-background px-1 py-1">
       <div className="flex flex-wrap items-center gap-0.5">
         <Tool label="Heading" active={state.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} icon={Heading2} />
         <Tool label="Subheading" active={state.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} icon={Heading3} />
