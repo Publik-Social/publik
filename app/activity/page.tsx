@@ -15,12 +15,15 @@ import { getProfile } from "@/lib/profile";
 import { listActivity, type ActivityItem, type ActivityReason } from "@/lib/activity";
 import { unreadCount } from "@/lib/social";
 import { relative, requestClock } from "@/lib/relative";
+import { withoutLeadingMention } from "@/lib/text";
+import { FilterTabs } from "@/components/filter-tabs";
+import { ActivityReply } from "@/components/activity-reply";
 
-const REASON: Record<ActivityReason, { verb: string; icon: typeof LikeMark; tint: string }> = {
-  reply: { verb: "replied to your post", icon: ReplyMark, tint: "bg-highlight" },
-  mention: { verb: "mentioned you", icon: MentionMark, tint: "bg-highlight" },
-  boost: { verb: "reposted your post", icon: RepostMark, tint: "bg-highlight" },
-  like: { verb: "liked your post", icon: LikeMark, tint: "bg-highlight" },
+const REASON: Record<ActivityReason, { icon: typeof LikeMark }> = {
+  reply: { icon: ReplyMark },
+  mention: { icon: MentionMark },
+  boost: { icon: RepostMark },
+  like: { icon: LikeMark },
 };
 
 /**
@@ -28,40 +31,87 @@ const REASON: Record<ActivityReason, { verb: string; icon: typeof LikeMark; tint
  * her posts, mentions, boosts, likes. Distinct from the Inbox (DMs).
  * Opening it reads it; unread rows keep their highlight for this view.
  */
-export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+type Show = "all" | "talk" | "reactions";
+const TALK: ActivityReason[] = ["reply", "mention"];
+
+/** Likes and reposts of one post, by one or more people, shown as one row. */
+type Row =
+  | { type: "talk"; item: ActivityItem }
+  | { type: "reaction"; reason: "like" | "boost"; items: ActivityItem[] };
+
+/** Reactions to the same post (same reason) collapse into the first row that has them. */
+function rowsOf(items: ActivityItem[]): Row[] {
+  const rows: Row[] = [];
+  const byKey = new Map<string, Row & { type: "reaction" }>();
+  for (const item of items) {
+    if (item.reason === "like" || item.reason === "boost") {
+      const key = `${item.reason}:${item.post?.id ?? item.object_uri ?? item.id}`;
+      const row = byKey.get(key);
+      if (row) row.items.push(item);
+      else {
+        const fresh = { type: "reaction" as const, reason: item.reason, items: [item] };
+        byKey.set(key, fresh);
+        rows.push(fresh);
+      }
+    } else rows.push({ type: "talk", item });
+  }
+  return rows;
+}
+
+/**
+ * Activity (team review 2026-12-19): public reactions to her — replies to
+ * her posts, mentions, boosts, likes. Distinct from the Inbox (DMs).
+ * Opening it reads it; unread rows keep their highlight for this view.
+ *
+ * Review 2026-12-20: replies and mentions read as conversation (their words
+ * in the reading serif, answerable in place); likes and reposts of the same
+ * post fold into one line; "New" and "Earlier" instead of one long list.
+ */
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
-  const { error } = await searchParams;
+  const { error, show: showParam } = await searchParams;
+  const show: Show = showParam === "talk" || showParam === "reactions" ? showParam : "all";
   const now = requestClock();
-  const items = listActivity();
+  const all = listActivity();
   const requests = listFollowRequests();
-  const unreadItems = items.filter((i) => i.read_at == null).length;
-  const hasUnread = unreadItems > 0;
+  const unreadItems = all.filter((i) => i.read_at == null).length;
+  const items = all.filter((i) => (show === "all" ? true : show === "talk" ? TALK.includes(i.reason) : !TALK.includes(i.reason)));
+  const fresh = rowsOf(items.filter((i) => i.read_at == null));
+  const earlier = rowsOf(items.filter((i) => i.read_at != null));
+  const talkCount = all.filter((i) => TALK.includes(i.reason)).length;
 
   return (
     <main className="min-h-screen pb-24">
       {/* activity badge is 0 here: you're looking at it */}
       <AppHeader handle={config.displayHandle} me={getProfile()} current="activity" unread={unreadCount()} activity={0} authed back="/" />
-      <MarkActivityRead when={hasUnread} />
+      <MarkActivityRead when={unreadItems > 0} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead title="Activity" aside={unreadItems > 0 ? `${unreadItems} new` : undefined} />
-        <div className={`${measure} flex flex-col gap-6 pt-5 sm:pt-7`}>
-          <p className="-mb-2 text-[13.5px] text-muted-foreground">Replies, mentions, reposts and likes of your posts.</p>
+        <div className={`${measure} flex flex-col gap-7 pt-3 sm:pt-4`}>
+          {all.length > 0 && (
+            <FilterTabs
+              label="Show"
+              items={[
+                { href: "/activity", label: "All", active: show === "all" },
+                { href: "/activity?show=talk", label: "Replies and mentions", active: show === "talk", count: talkCount || undefined },
+                { href: "/activity?show=reactions", label: "Likes and reposts", active: show === "reactions" },
+              ]}
+            />
+          )}
 
           {requests.length > 0 && (
-            <section className="border-y" aria-label="Follow requests">
-              <h2 className="flex items-center gap-2 border-b px-1 py-3 text-sm font-semibold">
+            <section className="rounded-(--r-panel) bg-card p-2 ring-1 ring-border" aria-label="Follow requests">
+              <h2 className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">
                 <UserPlus className="size-4 text-highlight" strokeWidth={1.5} />
                 Follow requests
-                <span className="rounded-full bg-tile px-2 py-0.5 text-xs text-highlight">
-                  {requests.length}
-                </span>
+                <span className="rounded-full bg-tile px-2 py-0.5 text-xs text-highlight">{requests.length}</span>
               </h2>
               {error === "request" && (
-                <p className="border-b bg-destructive/5 px-4 py-2 text-xs text-destructive">
+                <p className="mx-3 my-1 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
                   Couldn&apos;t reach their server — the request is still here, try again.
                 </p>
               )}
-              <div className="divide-y">
+              <div className="flex flex-col">
                 {requests.map((r) => (
                   <RequestRow key={r.actor_uri} req={r} now={now} />
                 ))}
@@ -69,22 +119,27 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          {items.length === 0 && requests.length === 0 ? (
-            <div className="flex flex-col items-center border-y px-6 py-16 text-center">
+          {all.length === 0 && requests.length === 0 ? (
+            <div className="flex flex-col items-center rounded-(--r-panel) bg-card px-6 py-16 text-center ring-1 ring-border">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Bell className="size-5" />
               </span>
               <p className="text-sm font-medium">No activity yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                When someone replies to, mentions, reposts or likes your posts, it shows up here.
+                When someone replies to you, tags you, reposts or likes your posts, it shows up here.
               </p>
             </div>
-          ) : items.length === 0 ? null : (
-            <section className="divide-y border-y" aria-label="Activity">
-              {items.map((item) => (
-                <ActivityRow key={item.id} item={item} now={now} />
-              ))}
-            </section>
+          ) : items.length === 0 ? (
+            all.length > 0 && (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                {show === "talk" ? "No replies or mentions yet." : "No likes or reposts yet."}
+              </p>
+            )
+          ) : (
+            <>
+              {fresh.length > 0 && <ActivitySection label="New" rows={fresh} now={now} />}
+              {earlier.length > 0 && <ActivitySection label={fresh.length > 0 ? "Earlier" : null} rows={earlier} now={now} />}
+            </>
           )}
         </div>
       </div>
@@ -92,11 +147,28 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   );
 }
 
+function ActivitySection({ label, rows, now }: { label: string | null; rows: Row[]; now: number }) {
+  return (
+    <section aria-label={label ?? "Activity"} className="flex flex-col gap-1">
+      {label && (
+        <h2 className="px-3 pb-1 font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{label}</h2>
+      )}
+      {rows.map((row) =>
+        row.type === "talk" ? (
+          <TalkRow key={row.item.id} item={row.item} now={now} />
+        ) : (
+          <ReactionRow key={row.items[0].id} reason={row.reason} items={row.items} now={now} />
+        ),
+      )}
+    </section>
+  );
+}
+
 function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
   const who = req.name || req.handle || new URL(req.actor_uri).hostname;
   const href = profileHref(req.handle, req.actor_uri);
   return (
-    <article className="flex items-center gap-3 px-4 py-3">
+    <article className="flex items-center gap-3 rounded-2xl px-3 py-3">
       <ActorAvatar src={req.avatar} name={req.name} handle={req.handle} size={42} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14.5px] leading-5">
@@ -133,49 +205,141 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
   );
 }
 
-function ActivityRow({ item, now }: { item: ActivityItem; now: number }) {
-  const { verb, icon: Icon, tint } = REASON[item.reason];
-  const isNew = item.read_at == null;
+/** "your note", "your essay": what of hers this is about. */
+function yourPost(post: ActivityItem["post"]): string {
+  if (!post) return "your post";
+  return post.kind === "article" ? "your essay" : post.kind === "photo" ? "your photo" : post.kind === "video" ? "your video" : "your note";
+}
+
+function postHref(post: NonNullable<ActivityItem["post"]>): string {
+  return post.slug ? `/a/${post.slug}` : `/posts/${post.id}`;
+}
+
+function Who({ item }: { item: ActivityItem }) {
   const who = item.actor_name ?? item.actor_handle ?? new URL(item.actor_uri).hostname;
-  const said = item.reason === "reply" || item.reason === "mention" ? item.content : null;
-  const excerpt = item.post ? (item.post.title ?? item.post.body).slice(0, 140) : null;
+  const href = profileHref(item.actor_handle, item.actor_uri);
+  return href ? (
+    <Link href={href} className="font-semibold hover:underline">
+      {who}
+    </Link>
+  ) : (
+    <span className="font-semibold">{who}</span>
+  );
+}
+
+function rowClass(isNew: boolean) {
+  return `relative flex gap-3 rounded-2xl px-3 py-3.5 transition-colors ${isNew ? "bg-tile/70" : "hover:bg-muted/50"}`;
+}
+
+function ReasonAvatar({ item, reason }: { item: ActivityItem; reason: ActivityReason }) {
+  const { icon: Icon } = REASON[reason];
+  return (
+    <span className="relative h-fit shrink-0">
+      <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={40} />
+      <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-highlight text-highlight-foreground ring-2 ring-background">
+        <Icon className="size-3" strokeWidth={2.2} />
+      </span>
+    </span>
+  );
+}
+
+/** A reply or a mention: who, their words in the reading serif, what it answers, Reply in place. */
+function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
+  const isNew = item.read_at == null;
+  const said = item.content ? withoutLeadingMention(item.content, config.handle) : null;
+  const verb = item.reason === "reply" ? `replied to ${yourPost(item.post)}` : "mentioned you";
+  const remote = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
+  const excerpt = item.post ? (item.post.title ?? item.post.body).trim() : "";
 
   return (
-    <article className={`relative flex gap-3 px-4 py-3.5 ${isNew ? "bg-primary/[0.04]" : ""}`}>
-      {isNew && <span aria-label="New" className="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-primary" />}
-      <span className="relative h-fit shrink-0">
-        <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={42} />
-        <span className={`absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full text-highlight-foreground ring-2 ring-card ${tint}`}>
-          <Icon className="size-3" strokeWidth={2.2} />
-        </span>
-      </span>
+    <article className={rowClass(isNew)}>
+      <ReasonAvatar item={item} reason={item.reason} />
       <div className="min-w-0 flex-1">
         <p className="text-[14.5px] leading-5">
-          {profileHref(item.actor_handle, item.actor_uri) ? (
-            <Link href={profileHref(item.actor_handle, item.actor_uri)!} className="font-semibold hover:underline">
-              {who}
-            </Link>
-          ) : (
-            <span className="font-semibold">{who}</span>
-          )}{" "}
-          <span className="text-muted-foreground">{verb}</span>
-          <span className="text-muted-foreground"> · {item.occurred_at ? relative(item.occurred_at, now) : ""}</span>
+          <Who item={item} /> <span className="text-muted-foreground">{verb}</span>
+          <Time at={item.occurred_at} now={now} isNew={isNew} />
         </p>
-        {said && <p className="mt-1 whitespace-pre-line break-words text-[15px] leading-[1.5]">{said}</p>}
-        {item.post && excerpt && (
+        {said && <p className="mt-1.5 font-serif text-[17px] leading-[1.5] whitespace-pre-line break-words">{said}</p>}
+        {item.post && (
           <Link
-            href={item.post.slug ? `/a/${item.post.slug}` : `/posts/${item.post.id}`}
-            className="mt-2 block truncate rounded-xl bg-muted/60 px-3 py-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted"
+            href={postHref(item.post)}
+            className="mt-2.5 flex items-baseline gap-2 rounded-xl bg-card px-3 py-2 text-[13.5px] text-muted-foreground ring-1 ring-border transition-colors hover:text-foreground"
           >
-            {excerpt || "Your post"}
+            <span className="shrink-0 font-mono text-[10.5px] tracking-[0.06em] uppercase">You</span>
+            <span className="truncate">{excerpt || "Your post"}</span>
           </Link>
         )}
-        {item.object_uri && /^https?:\/\//.test(item.object_uri) && said && (
-          <a href={item.object_uri} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-xs text-muted-foreground hover:text-foreground">
-            Open original ↗
-          </a>
+        {remote && (
+          <ActivityReply objectUri={remote} handle={item.actor_handle}>
+            {item.post ? (
+              <Link href={`/posts/${item.post.id}`} className="flex h-8 items-center rounded-lg px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                See the conversation
+              </Link>
+            ) : (
+              <a href={remote} target="_blank" rel="noopener noreferrer" className="flex h-8 items-center rounded-lg px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                Open original ↗
+              </a>
+            )}
+          </ActivityReply>
         )}
       </div>
     </article>
+  );
+}
+
+/** Likes or reposts of one post: up to three faces, the names, the post. */
+function ReactionRow({ reason, items, now }: { reason: "like" | "boost"; items: ActivityItem[]; now: number }) {
+  const first = items[0];
+  const isNew = items.some((i) => i.read_at == null);
+  const verb = reason === "like" ? "liked" : "reposted";
+  const others = items.length - 1;
+  const excerpt = first.post ? (first.post.title ?? first.post.body).trim() : "";
+  const { icon: Icon } = REASON[reason];
+
+  return (
+    <article className={rowClass(isNew)}>
+      <span className="relative flex h-fit w-10 shrink-0 justify-center pt-0.5">
+        <span className="flex size-8 items-center justify-center rounded-full bg-tile text-highlight">
+          <Icon className="size-4" strokeWidth={1.8} />
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1.5 flex -space-x-1.5">
+          {items.slice(0, 5).map((i) => (
+            <span key={i.id} className="rounded-[var(--av-r)] ring-2 ring-background">
+              <ActorAvatar src={i.actor_avatar} name={i.actor_name} handle={i.actor_handle} size={28} />
+            </span>
+          ))}
+        </div>
+        <p className="text-[14.5px] leading-5">
+          <Who item={first} />
+          {others === 1 && (
+            <>
+              {" "}and <Who item={items[1]} />
+            </>
+          )}
+          {others > 1 && <span> and {others} others</span>}{" "}
+          <span className="text-muted-foreground">
+            {verb} {yourPost(first.post)}
+          </span>
+          <Time at={first.occurred_at} now={now} isNew={isNew} />
+        </p>
+        {first.post && excerpt && (
+          <Link href={postHref(first.post)} className="mt-1 block truncate text-[13.5px] text-muted-foreground hover:text-foreground">
+            {excerpt}
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Time({ at, now, isNew }: { at: string | null; now: number; isNew: boolean }) {
+  return (
+    <span className="whitespace-nowrap text-muted-foreground">
+      {" "}
+      · {at ? relative(at, now) : ""}
+      {isNew && <span aria-label="New" className="ml-1.5 inline-block size-1.5 -translate-y-px rounded-full bg-highlight align-middle" />}
+    </span>
   );
 }

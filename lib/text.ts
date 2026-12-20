@@ -38,3 +38,13 @@ export function stripHtml(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/**
+ * Drop the "@her" that opens a reply or a direct message to her. Mastodon
+ * starts every answer with the people it answers; to her that's noise.
+ * Only her own handle is dropped, other people named stay.
+ */
+export function withoutLeadingMention(text: string, handle: string): string {
+  const me = handle.replace(/^@/, "").split("@")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`^(\\s*@${me}(@[\\w.-]+)?\\b[,:]?\\s*)+`, "i"), "");
+}

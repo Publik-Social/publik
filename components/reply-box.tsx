@@ -16,6 +16,10 @@ export function ReplyBox({
   directItemId,
   handle,
   onDone,
+  placeholder = "Write your reply",
+  submitLabel = "Reply",
+  autoFocus = true,
+  showAudience = true,
 }: {
   objectUri: string;
   /** inbox_items.id of the direct message being answered (private answer) */
@@ -23,6 +27,11 @@ export function ReplyBox({
   /** who is being answered, e.g. "@kevin@cyberplace.social" */
   handle: string | null;
   onDone: (result: { delivered: boolean }) => void;
+  placeholder?: string;
+  submitLabel?: string;
+  autoFocus?: boolean;
+  /** the "Only @x will see this" line (a chat already says who it's with) */
+  showAudience?: boolean;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +67,7 @@ export function ReplyBox({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {handle && (
+      {handle && showAudience && (
         <p className="px-1 pb-1 text-[13px] text-muted-foreground">
           {directItemId ? "Only " : "Replying to "}
           <span className="font-medium text-highlight">{handle}</span>
@@ -68,10 +77,10 @@ export function ReplyBox({
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        autoFocus
+        autoFocus={autoFocus}
         rows={2}
-        placeholder="Write your reply"
-        aria-label="Reply"
+        placeholder={placeholder}
+        aria-label={placeholder}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
@@ -92,7 +101,7 @@ export function ReplyBox({
           disabled={pending || !text.trim() || left < 0}
           className="rounded-lg bg-primary px-3.5 py-1.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
         >
-          {pending ? "Sending…" : "Reply"}
+          {pending ? "Sending…" : submitLabel}
         </button>
       </div>
     </form>
