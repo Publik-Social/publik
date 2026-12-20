@@ -34,6 +34,11 @@ const hostOf = (uri: string) => {
  * that reached this server. Clicking it opens the post in an overlay, as
  * her own posts do; the original is a link from there. Signed in, the
  * repost mark undoes it.
+ *
+ * Visitors see it as a quotation (Anna, 2026-12-20): the text first, then
+ * "— Name, domain" underneath, no avatar. A publication quotes people;
+ * only a timeline reposts them. Her signed-in pages keep the byline on
+ * top, so the home page is unchanged.
  */
 export function RepostItem({ repost, now, admin }: { repost: Repost; now: number; admin: boolean }) {
   const { author } = repost;
@@ -75,10 +80,12 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           {relative(repost.at, now)}
         </button>
       </div>
-      <div className="mt-3 flex min-w-0 items-center gap-2.5">
-        <ActorAvatar src={author.avatar} name={name} handle={author.handle ?? name} size={28} />
-        {byline}
-      </div>
+      {admin && (
+        <div className="mt-3 flex min-w-0 items-center gap-2.5">
+          <ActorAvatar src={author.avatar} name={name} handle={author.handle ?? name} size={28} />
+          {byline}
+        </div>
+      )}
       <div className="cursor-pointer" onClick={(e) => opens(e) && setOpen(true)}>
       {text ? (
         short ? (
@@ -105,6 +112,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
         <FramedImage src={image.url} alt={image.alt ?? ""} className="mt-3 rounded-(--r-media) bg-muted" />
       )}
       </div>
+      {!admin && <Attribution name={name} href={who} domain={domainOf(author.handle)} />}
       {admin && (
         <div className="-ml-2 mt-2">
           <BoostButton objectUri={repost.object_uri} initialBoosted boostable />
@@ -165,5 +173,22 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
         </OverlayShell>
       )}
     </article>
+  );
+}
+
+/** "— Kevin Beaumont, cyberplace.social" under a quoted repost (visitors). */
+function Attribution({ name, href, domain }: { name: string; href: string | null; domain: string | null }) {
+  return (
+    <p className="mt-3 min-w-0 truncate text-[13.5px] text-muted-foreground">
+      <span aria-hidden>&mdash;&thinsp;</span>
+      {href ? (
+        <a href={href} target="_blank" rel="nofollow noopener noreferrer" className="font-medium text-foreground hover:underline">
+          {name}
+        </a>
+      ) : (
+        <span className="font-medium text-foreground">{name}</span>
+      )}
+      {domain && <>, {domain}</>}
+    </p>
   );
 }
