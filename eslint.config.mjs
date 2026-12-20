@@ -7,7 +7,6 @@ const eslintConfig = defineConfig([
   ...nextTs,
   globalIgnores([
     "node_modules/**",
-    "signup/node_modules/**",
     ".next/**",
     "out/**",
     "build/**",
