@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useImageFrame } from "@/components/framed-image";
 
 /**
- * Instagram-style 4:5 media frame: one image fills the frame; several become
+ * Instagram-style media frame, shaped by the first image (landscape stays
+ * landscape; cropped only past 1.91:1 or 4:5): one image fills it; several become
  * a carousel (scroll-snap swipe on touch, arrows on desktop, dot indicators).
  * A click on the frame opens the post — in the overlay when browsing, or the
  * permalink page on direct loads (linked=false inside the overlay).
@@ -27,6 +29,7 @@ export function PhotoCarousel({
   const scroller = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const count = media.length;
+  const frame = useImageFrame();
 
   const goTo = (i: number) => {
     const el = scroller.current;
@@ -53,7 +56,8 @@ export function PhotoCarousel({
 
   return (
     <div
-      className="group/carousel relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
+      className="group/carousel relative w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
+      style={{ aspectRatio: frame.ratio }}
       data-slot="photo-carousel"
     >
       <div
@@ -69,6 +73,8 @@ export function PhotoCarousel({
           <div key={i} className="h-full w-full shrink-0 snap-center" aria-hidden={i !== index}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              ref={i === 0 ? frame.ref : undefined}
+              onLoad={i === 0 ? frame.onLoad : undefined}
               src={m.path}
               alt={m.alt_text ?? ""}
               loading="lazy"

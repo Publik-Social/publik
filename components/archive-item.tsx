@@ -8,6 +8,7 @@ import { relative } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
 import { isShortNote } from "@/lib/short-note";
 import { RichText } from "@/components/rich-text";
+import { FramedImage } from "@/components/framed-image";
 import type { Post } from "@/lib/posts";
 
 /**
@@ -116,8 +117,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
     return (
       <>
         <Link href={href} className="mt-3 block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={first.path} alt={first.alt_text ?? ""} className="aspect-[4/5] w-full rounded-(--r-media) bg-muted object-cover" />
+          <FramedImage src={first.path} alt={first.alt_text ?? ""} className="rounded-(--r-media) bg-muted" />
         </Link>
         {(post.body || post.media.length > 1) && (
           <p className="mt-2.5 flex justify-between gap-3 text-[12.5px] text-muted-foreground">

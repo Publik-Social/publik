@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ExternalLink, X } from "lucide-react";
 import { OverlayShell } from "@/components/overlay-shell";
 import { MediaViewer } from "@/components/media-viewer";
+import { FramedImage } from "@/components/framed-image";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { BoostButton } from "@/components/boost-button";
 import { RepostMark } from "@/components/icons";
@@ -101,8 +102,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
         )
       )}
       {image && (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={image.url} alt={image.alt ?? ""} loading="lazy" className="mt-3 aspect-[4/5] w-full rounded-(--r-media) bg-muted object-cover" />
+        <FramedImage src={image.url} alt={image.alt ?? ""} className="mt-3 rounded-(--r-media) bg-muted" />
       )}
       </div>
       {admin && (
