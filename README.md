@@ -150,18 +150,6 @@ Other people's copies follow releases, not `main`:
 3. Create a GitHub release for the tag with short notes on what changed.
    Copies see it in Settings within a day.
 
-## The publisher's own site (loverus.se)
-
-`render.yaml` is loverus.se: a Render Blueprint that builds from this
-repository, so every push to `main` deploys there. It sets `ACTOR_HANDLE`
-and `AUTH_PASSWORD` on the server, and the disk is mounted at
-`/opt/render/project/src/data`.
-
-- With a disk attached, a deploy takes the site offline for a few seconds;
-  servers that tried to deliver retry.
-- Render snapshots the disk daily (*Disks* tab). For an extra copy, use
-  *Download everything* in Settings.
-
 ## License
 
 Publik is free software under the [GNU Affero General Public License,
