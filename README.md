@@ -14,7 +14,8 @@ deliver posts and follows to it around the clock. You need a host that runs
 a Docker image and keeps a disk, which costs about €7 to €9 a month. A
 laptop or a free plan that goes to sleep won't work.
 
-Whichever host you choose, the steps are the same:
+Any host that runs a Docker image with a disk works. Whichever you
+choose, the steps are the same:
 
 1. Run the image `ghcr.io/annaloverus/publik:latest` on port 3000.
 2. Give it a disk (volume) mounted at `/data`. Your posts, photos and
@@ -22,15 +23,7 @@ Whichever host you choose, the steps are the same:
 3. Open the address the host gives you. Publik asks for your name, your
    handle and a password, and you're in.
 
-### Sliplane (Germany or Finland)
-
-1. Create a server (the smallest one is enough).
-2. Add a service from a registry image: `ghcr.io/annaloverus/publik:latest`,
-   port 3000.
-3. Add a volume mounted at `/data`.
-4. Deploy, then open the service's address.
-
-### Render (Frankfurt)
+### Example: Render (Frankfurt)
 
 1. *New → Web Service → Existing image*, image
    `ghcr.io/annaloverus/publik:latest`.
@@ -43,7 +36,15 @@ Prefer a Blueprint? Use [`deploy/render.yaml`](deploy/render.yaml) as the
 Blueprint Path. (The `render.yaml` at the top of this repository is the
 publisher's own site.)
 
-### Your own server
+### Example: Sliplane (Germany or Finland)
+
+1. Create a server (the smallest one is enough).
+2. Add a service from a registry image: `ghcr.io/annaloverus/publik:latest`,
+   port 3000.
+3. Add a volume mounted at `/data`.
+4. Deploy, then open the service's address.
+
+### Example: your own server
 
 ```yaml
 # compose.yaml
@@ -101,7 +102,7 @@ daily.
 Your copy of Publik never updates itself. When a new release is out,
 Settings says so, with a link to what changed. To update:
 
-- **Docker** (Sliplane, your own server): pull the newest
+- **Docker** (most hosts, your own server): pull the newest
   `ghcr.io/annaloverus/publik` image and restart. Your data in `/data` stays.
 - **Render**: open the service and choose *Manual Deploy → Deploy latest
   reference*.
