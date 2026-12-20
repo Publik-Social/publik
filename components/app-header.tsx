@@ -21,28 +21,29 @@ export function domainOf(handle: string): string {
 }
 
 /**
- * The wordmark is the person (design round 3): her name in the display
- * face, the domain beside it as a quiet second line. No logo tile.
+ * The mark: a small arch, the same on every Publik, hosted or self-hosted
+ * (Anna, 2026-12-20: "only the arch, everywhere"). The person's name is
+ * already set large in the profile right below, so the header doesn't
+ * repeat it; it stays in the link's accessible name.
  */
 export function Brand({
   href = "/",
   name = "",
-  domain,
-  compact = false,
 }: {
   href?: string;
   name?: string;
+  /** kept for callers; the mark no longer shows the domain */
   domain?: string;
   compact?: boolean;
 }) {
   return (
-    <Link href={href} className="flex min-w-0 items-baseline gap-2.5 leading-none" aria-label={`${name}, home`}>
-      <span className="truncate font-display text-[23px] tracking-[-0.022em] whitespace-nowrap sm:text-[26px]">{name}</span>
-      {domain && (
-        <span className={`text-[13.5px] whitespace-nowrap text-muted-foreground ${compact ? "max-lg:hidden" : "max-sm:hidden"}`}>
-          {domain}
-        </span>
-      )}
+    <Link
+      href={href}
+      className="-m-2 flex items-center p-2"
+      aria-label={name ? `${name}, home` : "Home"}
+      title={name || undefined}
+    >
+      <span aria-hidden className="block h-[23px] w-[18px] rounded-t-full rounded-b-[2px] bg-foreground" />
     </Link>
   );
 }
