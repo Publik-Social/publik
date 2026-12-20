@@ -38,7 +38,20 @@ export const TONES: Record<StoryTone, { label: string; bg: string; ink: string; 
 };
 export const TONE_ORDER: StoryTone[] = ["paper", "night", "blush", "sage", "ochre", "blue"];
 
-export const TEXT_LOOKS: { look: TextLook; label: string }[] = [{ look: "paper", label: "Paper" }];
+export const TEXT_LOOKS: { look: TextLook; label: string }[] = [
+  { look: "paper", label: "Paper" },
+  { look: "drop", label: "Drop cap" },
+  { look: "list", label: "List" },
+];
+
+/** A List story's text: an optional first line as its title, then the numbered lines. */
+export function parseListBody(body: string): { title: string | null; items: string[] } {
+  const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
+  const numbered = (l: string) => /^\d+[.)]\s+/.test(l);
+  const title = lines.length > 0 && !numbered(lines[0]) ? lines[0] : null;
+  const items = (title ? lines.slice(1) : lines).map((l) => l.replace(/^\d+[.)]\s+/, ""));
+  return { title, items };
+}
 export const MEDIA_LOOKS: { look: MediaLook; label: string }[] = [
   { look: "caption", label: "Caption" },
   { look: "slip", label: "Slip" },

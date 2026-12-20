@@ -155,6 +155,7 @@ export default async function Home({
                   published_at: st.published_at,
                   expires_at: st.expires_at,
                   media: st.media.map((m) => ({ path: m.url, media_type: m.media_type, alt_text: m.alt_text })),
+                  style: st.style,
                 })),
               }))}
             />

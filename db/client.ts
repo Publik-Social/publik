@@ -260,6 +260,11 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
   db.exec("ALTER TABLE posts ADD COLUMN story_style TEXT");
 }
 
+// (2026-12-20) the look of a story from another Publik
+if (!(db.prepare("PRAGMA table_info(remote_stories)").all() as { name: string }[]).some((c) => c.name === "style")) {
+  db.exec("ALTER TABLE remote_stories ADD COLUMN style TEXT");
+}
+
 // (2026-12-20) a clip's width and height, so portrait video shows as portrait
 {
   const cols = (db.prepare("PRAGMA table_info(media)").all() as { name: string }[]).map((c) => c.name);

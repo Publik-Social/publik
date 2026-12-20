@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { TONES, isMediaLook, storyKicker, type StoryStyle } from "@/lib/story-style";
+import { TONES, isMediaLook, parseListBody, storyKicker, type StoryStyle } from "@/lib/story-style";
 
 /**
  * One story, drawn the way it looks (new-post workshop, 2026-12-20).
@@ -149,19 +149,47 @@ export function StoryCanvas({
   return (
     // the outer box is the container; cqw inside resolve against it (never against the box itself)
     <div className="size-full" style={{ containerType: "size" }}>
-    <div className={`relative flex size-full flex-col px-[8.7cqw] pb-[7cqw] ${top}`} style={{ background: tone.bg, color: tone.ink }}>
+    <div
+      className={`relative flex size-full flex-col px-[8.7cqw] pb-[7cqw] ${top}`}
+      style={{ background: tone.bg, color: tone.ink, ["--story-accent" as string]: tone.accent }}
+    >
       <p className="border-b pb-[3cqw] font-mono text-[3.1cqw] font-medium tracking-[0.08em] uppercase" style={{ color: tone.accent, borderColor: tone.rule }}>
         {kicker}
       </p>
-      <FitText
-        body={body}
-        editable={editable}
-        boxClass="my-[5.5cqw] min-h-0 flex-1"
-        textClass="font-serif font-[340] tracking-[-0.025em] [font-variation-settings:'opsz'_48] [text-wrap:pretty]"
-        min={0.06}
-        max={0.33}
-        leading={paperLeading}
-      />
+      {style.look === "drop" ? (
+        // the essay's first paragraph: a blue initial over three lines
+        <FitText
+          body={body}
+          editable={editable}
+          boxClass="my-[5.5cqw] min-h-0 flex-1"
+          textClass="font-serif font-normal [text-wrap:pretty] first-letter:mr-[0.08em] first-letter:font-medium first-letter:text-(--story-accent) first-letter:[-webkit-initial-letter:3] first-letter:[initial-letter:3]"
+          min={0.045}
+          max={0.095}
+          leading={dropLeading}
+        />
+      ) : style.look === "list" ? (
+        // a title line, then numbered lines with the accent's old-style numerals
+        <FitText
+          body={body}
+          editable={editable}
+          boxClass="my-[5.5cqw] min-h-0 flex-1"
+          textClass="font-serif font-normal"
+          min={0.045}
+          max={0.1}
+          leading={listLeading}
+          render={(text) => <ListBody text={text} rule={tone.rule} />}
+        />
+      ) : (
+        <FitText
+          body={body}
+          editable={editable}
+          boxClass="my-[5.5cqw] min-h-0 flex-1"
+          textClass="font-serif font-[340] tracking-[-0.025em] [font-variation-settings:'opsz'_48] [text-wrap:pretty]"
+          min={0.06}
+          max={0.33}
+          leading={paperLeading}
+        />
+      )}
       <p className="flex items-baseline justify-between border-t pt-[3cqw] text-[4cqw]" style={{ borderColor: tone.rule, color: tone.soft }}>
         <span className="font-sans">{author}</span>
         <span className="font-mono text-[3.1cqw] tracking-[0.08em] uppercase">{time}</span>
@@ -173,8 +201,31 @@ export function StoryCanvas({
 
 const captionLeading = (r: number) => (r > 0.09 ? 1.14 : 1.24);
 const coverLeading = () => 0.96;
+const dropLeading = () => 1.38;
+const listLeading = () => 1.3;
 const slipLeading = () => 1.22;
 const paperLeading = (r: number) => (r > 0.12 ? 1.07 : r > 0.08 ? 1.18 : 1.3);
+
+function ListBody({ text, rule }: { text: string; rule: string }) {
+  const { title, items } = parseListBody(text);
+  return (
+    <div className="whitespace-normal">
+      {title && (
+        <p className="border-b pb-[0.45em] text-[1.45em] leading-[1.08] tracking-[-0.02em]" style={{ borderColor: rule }}>
+          {title}
+        </p>
+      )}
+      <ol>
+        {items.map((item, i) => (
+          <li key={i} className="grid grid-cols-[1.6em_1fr] border-b py-[0.55em]" style={{ borderColor: `color-mix(in srgb, ${rule} 30%, transparent)` }}>
+            <span className="text-[1.3em] leading-none text-(--story-accent) [font-variant-numeric:oldstyle-nums]">{i + 1}</span>
+            <span>{item}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 /**
  * Text that fills its box: binary search on font size (as a share of the
@@ -190,6 +241,7 @@ function FitText({
   max,
   leading,
   align = "start",
+  render,
 }: {
   body: string;
   editable?: { onChange: (text: string) => void; placeholder: string; autoFocus?: boolean };
@@ -201,9 +253,14 @@ function FitText({
   /** line height for a size (as a share of the width): tighter when large */
   leading: (ratio: number) => number;
   align?: "start" | "end";
+  /** draw the text some other way when it isn't being edited (List) */
+  render?: (text: string) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
+  // a look drawn another way (List) shows that drawing until you tap to write
+  const [writing, setWriting] = useState(false);
+  const preview = !!(editable && render && !writing);
 
   const fit = useCallback(() => {
     const b = box.current;
@@ -237,10 +294,14 @@ function FitText({
 
   // the editable text is set once and then owned by the browser (no caret jumps)
   useLayoutEffect(() => {
-    if (text.current && editable && document.activeElement !== text.current && text.current.innerText.replace(/\n$/, "") !== body) text.current.textContent = body;
+    if (text.current && editable && !preview && document.activeElement !== text.current && text.current.innerText.replace(/\n$/, "") !== body) text.current.textContent = body;
     fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editable ? null : body, fit]);
+  }, [editable && !preview ? null : body, fit, preview]);
+
+  useEffect(() => {
+    if (editable && render && writing) text.current?.focus();
+  }, [editable, render, writing]);
 
   useEffect(() => {
     const b = box.current;
@@ -248,7 +309,7 @@ function FitText({
     const ro = new ResizeObserver(() => fit());
     ro.observe(b);
     document.fonts?.ready.then(() => fit());
-    if (editable?.autoFocus) text.current?.focus();
+    if (editable?.autoFocus && !render) text.current?.focus();
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fit]);
@@ -256,10 +317,21 @@ function FitText({
   return (
     <div ref={box} className={`flex overflow-hidden ${align === "end" ? "items-end" : "items-start"} ${boxClass}`}>
       <div
+        key={preview ? "preview" : "text"}
         ref={text}
         className={`w-full whitespace-pre-wrap outline-none ${textClass} ${editable ? "cursor-text empty:before:opacity-45 empty:before:content-[attr(data-placeholder)]" : ""}`}
-        {...(editable
+        {...(preview
           ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-label": "Story text",
+              onClick: () => setWriting(true),
+              onFocus: () => setWriting(true),
+              children: body ? render!(body) : <span className="opacity-45">{editable!.placeholder}</span>,
+            }
+          : editable
+          ? {
+              onBlur: () => setWriting(false),
               contentEditable: "plaintext-only" as unknown as boolean,
               suppressContentEditableWarning: true,
               role: "textbox",
@@ -274,7 +346,7 @@ function FitText({
                 fit();
               },
             }
-          : { children: body })}
+          : { children: render ? render(body) : body })}
       />
     </div>
   );

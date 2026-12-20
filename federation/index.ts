@@ -391,13 +391,25 @@ federation.setNodeInfoDispatcher("/nodeinfo/2.1", () => ({
   metadata: { publik: { stories: true } },
 }));
 
+/**
+ * A story's text for other Publik servers. Its look rides along as a data
+ * attribute on the paragraph (Publik to Publik only; anything else just
+ * reads the text). A story with a look but no text still sends the empty
+ * paragraph, so the look arrives.
+ */
+function storyContent(post: Post): string | undefined {
+  if (!post.body && !post.story_style) return undefined;
+  const look = post.story_style ? ` data-publik-story="${JSON.stringify(post.story_style).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : "";
+  return `<p${look}>${escapeHtmlText(post.body)}</p>`;
+}
+
 /** A story as a Note for her followers' servers: never Public, with endTime = expiry. */
 export function buildStoryObject(context: FedifyRequestContext<unknown>, post: Post): Note {
   return new Note({
     id: context.getObjectUri(APObject, { id: post.id }),
     attribution: context.getActorUri(config.handle),
     to: context.getFollowersUri(config.handle),
-    content: post.body ? `<p>${escapeHtmlText(post.body)}</p>` : undefined,
+    content: storyContent(post),
     published: safeInstant(post.published_at ?? post.created_at),
     endTime: safeInstant(post.expires_at),
     attachments: post.media.map((m) =>

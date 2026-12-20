@@ -15,6 +15,7 @@ import { config } from "@/lib/config";
 import { getSetting, setSetting } from "@/lib/settings";
 import { safeUrl } from "@/lib/people-href";
 import { stripHtml } from "@/lib/text";
+import { parseStoryStyle, type StoryStyle } from "@/lib/story-style";
 
 export type RemoteStoryMedia = { url: string; media_type: "image" | "video"; mime: string; alt_text: string | null };
 export type RemoteStoryGroup = {
@@ -22,7 +23,7 @@ export type RemoteStoryGroup = {
   name: string;
   handle: string;
   avatar: string | null;
-  stories: { id: string; body: string; published_at: string; expires_at: string; media: RemoteStoryMedia[] }[];
+  stories: { id: string; body: string; published_at: string; expires_at: string; media: RemoteStoryMedia[]; style: StoryStyle | null }[];
 };
 
 export type StoriesDeps = { load: (url: string) => Promise<unknown> };
@@ -45,6 +46,13 @@ const urlOf = (v: unknown): string | null => {
   }
   return null;
 };
+
+/** A Publik story's look, sent as data-publik-story on its paragraph; validated, never trusted. */
+export function styleFromContent(html: string): StoryStyle | null {
+  const m = /data-publik-story="([^"]*)"/.exec(html);
+  if (!m) return null;
+  return parseStoryStyle(m[1].replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&amp;/g, "&"));
+}
 
 /** the stories collection an actor advertises, on the actor's own host only */
 export function storiesCollectionOf(actor: Json): string | null {
@@ -108,16 +116,18 @@ export async function refreshRemoteStories(deps?: StoriesDeps, now = new Date())
             return [{ url, media_type: video ? "video" : "image", mime: mime || (video ? "video/mp4" : "image/*"), alt_text: typeof a.name === "string" ? a.name : null } as RemoteStoryMedia];
           });
           const published = typeof item.published === "string" ? item.published : fetchedAt;
-          return [{ id, body: stripHtml(typeof item.content === "string" ? item.content : ""), media, published, expires }];
+          const content = typeof item.content === "string" ? item.content : "";
+          return [{ id, body: stripHtml(content), media, published, expires, style: styleFromContent(content) }];
         });
         db.exec("BEGIN");
         try {
           db.prepare("DELETE FROM remote_stories WHERE actor_uri = ?").run(actorUri);
           const ins = db.prepare(
-            `INSERT OR REPLACE INTO remote_stories (object_uri, actor_uri, actor_name, actor_handle, actor_avatar, body, media_json, published_at, expires_at, fetched_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT OR REPLACE INTO remote_stories (object_uri, actor_uri, actor_name, actor_handle, actor_avatar, body, media_json, published_at, expires_at, fetched_at, style)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           );
-          for (const r of rows) ins.run(r.id, actorUri, name, handle, avatar, r.body, JSON.stringify(r.media), r.published, r.expires, fetchedAt);
+          for (const r of rows)
+            ins.run(r.id, actorUri, name, handle, avatar, r.body, JSON.stringify(r.media), r.published, r.expires, fetchedAt, r.style ? JSON.stringify(r.style) : null);
           db.exec("COMMIT");
         } catch (e) {
           db.exec("ROLLBACK");
@@ -155,7 +165,7 @@ export function maybeRefreshRemoteStories(): void {
 export function remoteStoryGroups(now = new Date()): RemoteStoryGroup[] {
   const rows = db
     .prepare(
-      `SELECT object_uri, actor_uri, actor_name, actor_handle, actor_avatar, body, media_json, published_at, expires_at
+      `SELECT object_uri, actor_uri, actor_name, actor_handle, actor_avatar, body, media_json, published_at, expires_at, style
        FROM remote_stories WHERE expires_at > ? ORDER BY published_at ASC`,
     )
     .all(now.toISOString()) as Record<string, string>[];
@@ -169,6 +179,7 @@ export function remoteStoryGroups(now = new Date()): RemoteStoryGroup[] {
       body: String(r.body ?? ""),
       published_at: String(r.published_at),
       expires_at: String(r.expires_at),
+      style: parseStoryStyle(r.style ?? null),
       media: (JSON.parse(String(r.media_json)) as RemoteStoryMedia[]).map((m) => ({
         ...m,
         // her browser can't sign; this route fetches it signed as her
