@@ -156,31 +156,34 @@ export function StoryAvatar({
           </Link>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-[26px] gap-y-1 border-y py-3 text-[13.5px] text-muted-foreground max-sm:gap-x-3.5 max-sm:text-[13.5px]">
-        {tally ? (
-          <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-ink-2 uppercase tabular-nums">{tally}</span>
-        ) : stats && (
-          <>
-            <span>
-              <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.posts}</b>
-              {stats.posts === 1 ? "post" : "posts"}
-            </span>
-            <span>
-              <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
-              {stats.readers === 1 ? "reader" : "readers"}
-            </span>
-            <span>
-              <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.following}</b>following
-            </span>
-          </>
+      {/* nothing to count (no public posts, no stories): no empty pair of rules */}
+      {(tally || stats || live) && (
+        <div className="flex flex-wrap items-center gap-x-[26px] gap-y-1 border-y py-3 text-[13.5px] text-muted-foreground max-sm:gap-x-3.5 max-sm:text-[13.5px]">
+          {tally ? (
+            <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-ink-2 uppercase tabular-nums">{tally}</span>
+          ) : stats && (
+            <>
+              <span>
+                <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.posts}</b>
+                {stats.posts === 1 ? "post" : "posts"}
+              </span>
+              <span>
+                <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
+                {stats.readers === 1 ? "reader" : "readers"}
+              </span>
+              <span>
+                <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.following}</b>following
+              </span>
+            </>
+          )}
+          {live && (
+            <button type="button" onClick={watch} className="flex items-center font-medium text-highlight hover:underline sm:ml-auto">
+              <span aria-hidden className="mr-[7px] inline-block size-1.5 rounded-full" style={{ background: "var(--story-ring)" }} />
+              {count === 1 ? "1 story today" : `${count} stories today`}
+            </button>
+          )}
+        </div>
         )}
-        {live && (
-          <button type="button" onClick={watch} className="flex items-center font-medium text-highlight hover:underline sm:ml-auto">
-            <span aria-hidden className="mr-[7px] inline-block size-1.5 rounded-full" style={{ background: "var(--story-ring)" }} />
-            {count === 1 ? "1 story today" : `${count} stories today`}
-          </button>
-        )}
-      </div>
       {open !== null && (
         <StoryViewer
           stories={stories}
