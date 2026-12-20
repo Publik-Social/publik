@@ -1,7 +1,7 @@
 import { QuickNote } from "@/components/quick-note";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
-import { Archive, formatTabs } from "@/components/archive";
+import { Archive, formatTabs, writingTally } from "@/components/archive";
 import { myProfileHeader } from "@/lib/my-profile";
 import { defaultVisibility } from "@/lib/privacy";
 import { Lock } from "lucide-react";
@@ -64,7 +64,7 @@ export default async function Home({
             bio={profile.bio}
             tagline={profile.tagline}
             now={now}
-            tally={publicTally(visitorCounts, firstPublic)}
+            tally={writingTally(visitorCounts, firstPublic)}
           />
           {hidden ? (
             <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Posts for followers">
@@ -236,26 +236,4 @@ export default async function Home({
       />
     </main>
   );
-}
-
-
-/**
- * The public page's colophon line (Anna, 2026-12-20): what she has
- * written, never how many people follow her. Follower counts are the
- * social-network tell, and "0 readers" is a poor first impression; the
- * real numbers stay on her signed-in page.
- */
-function publicTally(counts: Record<string, number>, since: string | null): string {
-  const parts = (
-    [
-      ["article", "essay", "essays"],
-      ["note", "note", "notes"],
-      ["photo", "photo", "photos"],
-      ["video", "video", "videos"],
-    ] as const
-  )
-    .filter(([k]) => (counts[k] ?? 0) > 0)
-    .map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);
-  if (since) parts.push(`since ${new Date(since).getUTCFullYear()}`);
-  return parts.join(" · ");
 }

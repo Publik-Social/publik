@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
+import { PageHead, frame, measure } from "@/components/page-frame";
 import { ProfileHeader } from "@/components/profile-header";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { Stream } from "@/components/stream";
@@ -36,16 +35,7 @@ export default async function PersonPage({
   const result = await getRemoteProfile(target);
 
   const header = (
-    <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed />
-  );
-  const back = (
-    <Link
-      href="/"
-      aria-label="Back home"
-      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
-      <ArrowLeft className="size-5" />
-    </Link>
+    <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
   );
 
   if (!result.ok) {
@@ -57,11 +47,10 @@ export default async function PersonPage({
       }
     })();
     return (
-      <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+      <main className="min-h-screen pb-24">
         {header}
-        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-          <div className="flex items-center gap-2">{back}</div>
-          <div className="surface px-6 py-14 text-center">
+        <div className={`${frame} pt-6 sm:pt-9`}>
+          <div className={`${measure} surface px-6 py-14 text-center`}>
             <p className="text-sm font-medium">
               {result.error === "unreachable" ? "Their server didn't answer" : "Profile not found"}
             </p>
@@ -82,14 +71,11 @@ export default async function PersonPage({
   const encoded = encodeURIComponent(p.handle);
 
   return (
-    <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+    <main className="min-h-screen pb-24">
       {header}
-      <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-          <div className="flex items-center gap-2">
-            {back}
-            <h1 className="min-w-0 truncate font-display text-[30px] leading-none tracking-[-0.022em]">{p.name}</h1>
-          </div>
+      <div className={`${frame} pt-6 sm:pt-9`}>
+        <PageHead title={<span className="block min-w-0 truncate">{p.name}</span>} />
+        <div className={`${measure} flex flex-col gap-4 pt-6`}>
 
           <ProfileHeader
             name={p.name}

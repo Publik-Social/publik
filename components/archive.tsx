@@ -124,3 +124,24 @@ export function Archive({
     </div>
   );
 }
+
+/**
+ * The public page's colophon line (Anna, 2026-12-20): what she has
+ * written, never how many people follow her. Follower counts are the
+ * social-network tell, and "0 readers" is a poor first impression; the
+ * real numbers stay on her signed-in page.
+ */
+export function writingTally(counts: Record<string, number>, since: string | null): string {
+  const parts = (
+    [
+      ["article", "essay", "essays"],
+      ["note", "note", "notes"],
+      ["photo", "photo", "photos"],
+      ["video", "video", "videos"],
+    ] as const
+  )
+    .filter(([k]) => (counts[k] ?? 0) > 0)
+    .map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);
+  if (since) parts.push(`since ${new Date(since).getUTCFullYear()}`);
+  return parts.join(" · ");
+}

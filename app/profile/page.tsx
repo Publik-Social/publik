@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Settings } from "lucide-react";
 import { AppHeader, domainOf } from "@/components/app-header";
-import { Archive, formatTabs } from "@/components/archive";
+import { Archive, formatTabs, writingTally } from "@/components/archive";
 import { FilterTabs } from "@/components/filter-tabs";
-import { ProfileHeader } from "@/components/profile-header";
+import { PageHead, frame } from "@/components/page-frame";
+import { StoryAvatar } from "@/components/story-avatar";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { myProfileHeader } from "@/lib/my-profile";
-import { listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
+import { listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
 import { unreadCount } from "@/lib/social";
@@ -16,9 +14,11 @@ import { listReposts } from "@/lib/reposts";
 import { unreadActivityCounts } from "@/lib/activity";
 
 /**
- * Her full profile, laid out exactly like anyone else's (/people/…) and like
- * her public page: what the world sees, plus "Edit profile". Visitors get
- * the public home, which is the same thing.
+ * Her page as others see it: the public page's layout (masthead, writing
+ * tally, archive with reposts as quotes) on the shared frame, with her
+ * story badge and settings cog. Visitors get the public home, which is the
+ * same thing. Until 2026-12-20 this was a separate banner-and-handle
+ * profile layout, the Twitter/Mastodon one.
  */
 export default async function MyProfilePage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   if (!(await isAuthed())) redirect("/");
@@ -28,41 +28,38 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
   const profile = getProfile();
   const { posts, hasMore } = listPostsPaged(kind);
   const counts = countsByKind();
+  const since = firstPostAt();
+  const stories = listPosts("story")
+    .map((st) => ({
+      id: st.id,
+      body: st.body,
+      // older rows were saved without published_at
+      published_at: st.published_at ?? st.created_at,
+      expires_at: st.expires_at,
+      media: st.media.map((m) => ({ path: m.path, media_type: m.media_type, alt_text: m.alt_text })),
+    }))
+    .sort((x, y) => x.published_at.localeCompare(y.published_at));
 
   return (
-    <main className="lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
-      <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed />
-      <div className="pane-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[600px] flex-col gap-4 px-3 py-5 sm:px-5">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              aria-label="Back home"
-              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>
-            <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Profile</h1>
-            <span className="ml-auto text-[13px] text-muted-foreground">As others see it</span>
-          </div>
-          <ProfileHeader
-            {...myProfileHeader()}
-            action={
-              <Link
-                href="/settings"
-                aria-label="Settings"
-                title="Settings"
-                className="flex size-[38px] items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <Settings className="size-[19px]" strokeWidth={1.4} />
-              </Link>
-            }
+    <main className="min-h-screen pb-24">
+      <AppHeader handle={config.displayHandle} me={profile} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
+      <div className={`${frame} flex flex-col gap-4 pt-6 sm:pt-9`}>
+          <PageHead title="Profile" aside="As others see it" className="mb-3" />
+          <StoryAvatar
+            stories={stories}
+            name={profile.name}
+            handle={config.displayHandle}
+            avatarSrc={profile.avatarUrl}
+            bio={profile.bio}
+            tagline={profile.tagline}
+            now={now}
+            tally={writingTally(counts, since)}
           />
           <FilterTabs items={formatTabs(active, "/profile", counts)} />
           <section aria-label="Published posts" className="flex flex-col gap-3">
             <Archive
               reposts={listReposts()}
-              since={firstPostAt()}
+              since={since}
               domain={domainOf(config.displayHandle)}
               total={counts[active] ?? posts.length}
               posts={posts}
@@ -74,7 +71,6 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
               empty="Nothing published yet."
             />
           </section>
-        </div>
       </div>
     </main>
   );
