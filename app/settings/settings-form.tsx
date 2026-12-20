@@ -164,7 +164,7 @@ export default function SettingsForm({
       <input type="hidden" name="header_remove" value={header.state === "removed" ? "1" : ""} />
 
       <div className="grid gap-3">
-        <Label>Header image</Label>
+        <Label>Header image for other apps</Label>
         <button
           type="button"
           onClick={() => headerFileRef.current?.click()}
@@ -183,7 +183,8 @@ export default function SettingsForm({
           </span>
         </button>
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span>Wide images work best (3:1). Shown at the top of your profile.</span>
+          {/* Anna, 2026-12-20: her own site shows no banner (it is the social-profile look); the image still federates */}
+          <span>Shown on your profile in Mastodon and other fediverse apps, not on your own site. Wide images work best (3:1).</span>
           {header.state !== "initial" || initialHeaderUrl ? (
             header.state !== "removed" && (
               <button
