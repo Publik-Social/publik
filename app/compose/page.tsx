@@ -6,7 +6,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { isPrivate } from "@/lib/privacy";
+import { defaultVisibility, isPrivate } from "@/lib/privacy";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 
@@ -29,7 +29,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
             <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">New post</h1>
           </div>
           <section className="surface p-5 sm:p-6">
-            <ComposeForm initialKind={kind} followersOnly={isPrivate()} />
+            <ComposeForm initialKind={kind} followersOnly={isPrivate()} defaultAudience={defaultVisibility()} />
           </section>
         </div>
       </div>

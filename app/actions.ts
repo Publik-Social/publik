@@ -19,7 +19,7 @@ import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
-import { setPrivate } from "@/lib/privacy";
+import { parseVisibility, setDefaultVisibility, setPrivate, type Visibility } from "@/lib/privacy";
 import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
@@ -92,6 +92,7 @@ export async function updateProfileAction(formData: FormData) {
   const wasLocked = isLocked();
   setPrivate(String(formData.get("private") ?? "") === "1");
   setLocked(String(formData.get("locked") ?? "") === "1");
+  setDefaultVisibility(String(formData.get("audience_public") ?? "") === "1" ? "public" : "private");
   if (wasLocked && !isLocked()) {
     try {
       await acceptAllFollowRequests(followReplyDeps());
@@ -158,10 +159,11 @@ export async function createPostAction(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
   const media = parseMedia(formData);
+  const visibility = parseVisibility(formData.get("visibility"));
 
   if (body.length === 0 && media.length === 0 && title.length === 0) redirect("/compose");
 
-  const { id } = await publishPost({ kind, body, title, url, media });
+  const { id } = await publishPost({ kind, body, title, url, media, visibility });
   if (kind !== "story") {
     await deliver(id);
   }
@@ -387,10 +389,11 @@ export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: 
 /** Save, give it an address, and deliver it. */
 export async function publishArticleAction(
   input: ArticleSave,
+  visibility?: Visibility,
 ): Promise<{ ok: true; id: string; slug: string; delivered: boolean } | ArticleFail> {
   const saved = await saveArticleDraftAction(input);
   if (!saved.ok) return saved;
-  const p = publishArticle(saved.id);
+  const p = publishArticle(saved.id, new Date(), parseVisibility(visibility));
   if (!p.ok) return p;
   const state = await deliver(saved.id);
   revalidatePath("/");

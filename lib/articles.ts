@@ -13,7 +13,7 @@
  */
 import sanitizeHtml from "sanitize-html";
 import { db, newId } from "@/db/client";
-import { visibilityForNewPost } from "@/lib/privacy";
+import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { readingMinutesOfText } from "@/lib/posts";
 
 export const TITLE_MAX = 200;
@@ -253,7 +253,11 @@ export function updateArticle(
 }
 
 /** Publish a draft: it gets its address and a date. Idempotent for published articles. */
-export function publishArticle(id: string, now = new Date()): { ok: true; slug: string } | { ok: false; error: ArticleError } {
+export function publishArticle(
+  id: string,
+  now = new Date(),
+  visibility?: Visibility,
+): { ok: true; slug: string } | { ok: false; error: ArticleError } {
   const row = db.prepare("SELECT kind, title, slug, published_at, content_html FROM posts WHERE id = ?").get(id) as
     | { kind: string; title: string | null; slug: string | null; published_at: string | null; content_html: string | null }
     | undefined;
@@ -266,7 +270,7 @@ export function publishArticle(id: string, now = new Date()): { ok: true; slug: 
   db.prepare("UPDATE posts SET slug = ?, published_at = COALESCE(published_at, ?), visibility = ? WHERE id = ?").run(
     slug,
     now.toISOString(),
-    visibilityForNewPost(),
+    visibilityForNewPost(visibility),
     id,
   );
   return { ok: true, slug };

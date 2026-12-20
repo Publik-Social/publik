@@ -20,6 +20,32 @@ export function setPrivate(on: boolean): void {
 /** posts.visibility: 'public' or 'private' (= followers only, Mastodon's term). */
 export type Visibility = "public" | "private";
 
-export function visibilityForNewPost(): Visibility {
-  return isPrivate() ? "private" : "public";
+/** Her default audience for new posts. Unset means followers only (2026-12-20). */
+export const AUDIENCE_KEY = "default_audience";
+
+/** Who a new post goes to unless she picks otherwise; a private profile is always followers. */
+export function defaultVisibility(): Visibility {
+  if (isPrivate()) return "private";
+  return getSetting(AUDIENCE_KEY) === "public" ? "public" : "private";
+}
+
+/** Her own "Public by default" choice, regardless of a private profile (what Settings shows). */
+export function publicByDefault(): boolean {
+  return getSetting(AUDIENCE_KEY) === "public";
+}
+
+export function setDefaultVisibility(visibility: Visibility): void {
+  setSetting(AUDIENCE_KEY, visibility);
+}
+
+/** A form value as a Visibility, or undefined when it is anything else. */
+export function parseVisibility(value: unknown): Visibility | undefined {
+  return value === "public" || value === "private" ? value : undefined;
+}
+
+/** The audience of a post being published now: her choice for this post, else the default.
+ * A private profile overrides any choice: followers only. */
+export function visibilityForNewPost(requested?: Visibility): Visibility {
+  if (isPrivate()) return "private";
+  return requested ?? defaultVisibility();
 }

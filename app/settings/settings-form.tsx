@@ -38,6 +38,7 @@ export default function SettingsForm({
   initialFields = [],
   initialLocked = false,
   initialPrivate = false,
+  initialPublicByDefault = false,
   pendingRequests = 0,
   handle,
   justSaved,
@@ -54,6 +55,8 @@ export default function SettingsForm({
   initialLocked?: boolean;
   /** private profile: followers-only posts, visitors see header + bio */
   initialPrivate?: boolean;
+  /** new posts go to everyone unless she picks otherwise (off: followers only) */
+  initialPublicByDefault?: boolean;
   /** follow requests waiting — turning approval off accepts them */
   pendingRequests?: number;
   /** the action rejected the staged header media */
@@ -80,6 +83,7 @@ export default function SettingsForm({
   const [fields, setFields] = useState(blankFields);
   const [locked, setLocked] = useState(initialLocked);
   const [priv, setPriv] = useState(initialPrivate);
+  const [publicDefault, setPublicDefault] = useState(initialPublicByDefault);
   // a private profile always approves followers
   const approving = priv || locked;
   const wasApproving = initialPrivate || initialLocked;
@@ -373,8 +377,23 @@ export default function SettingsForm({
                     : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
             }
           />
-          {/* the disabled switch isn't submitted; keep her own choice for when private goes off */}
+          <SwitchRow
+            name="audience_public"
+            checked={!priv && publicDefault}
+            disabled={priv}
+            onChange={setPublicDefault}
+            title="Public by default"
+            description={
+              priv
+                ? "A private profile posts to your followers only."
+                : publicDefault
+                  ? "New posts are public. You can still pick Followers for a single post."
+                  : "New posts go to your followers only. You can still make a single post public."
+            }
+          />
+          {/* disabled switches aren't submitted; keep her own choices for when private goes off */}
           {priv && locked && <input type="hidden" name="locked" value="1" />}
+          {priv && publicDefault && <input type="hidden" name="audience_public" value="1" />}
         </div>
       </div>
 
@@ -386,7 +405,7 @@ export default function SettingsForm({
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and in your readers&rsquo; apps.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate
+            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate || publicDefault !== initialPublicByDefault
               ? "Unsaved edits"
               : " "}
           </span>

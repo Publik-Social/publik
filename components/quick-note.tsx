@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Lock } from "lucide-react";
+import { AudienceToggle } from "@/components/audience-toggle";
+import type { Visibility } from "@/lib/privacy";
 import { EssayIcon, MediaIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ActorAvatar } from "@/components/actor-avatar";
@@ -17,6 +18,7 @@ import { createPostAction } from "@/app/actions";
  */
 export function QuickNote({
   followersOnly = false,
+  defaultAudience = "private",
   drafts = 0,
   me,
 }: {
@@ -24,12 +26,15 @@ export function QuickNote({
   me?: { name: string; avatarUrl: string | null };
   /** her profile is private: posts go to followers only */
   followersOnly?: boolean;
+  /** who a new post goes to unless she taps the audience chip */
+  defaultAudience?: Visibility;
   /** unfinished article drafts (shown on the article button) */
   drafts?: number;
 }) {
   const articleTitle = drafts > 0 ? `Write an essay · ${drafts} draft${drafts === 1 ? "" : "s"}` : "Write an essay";
   const formRef = useRef<HTMLFormElement>(null);
   const [length, setLength] = useState(0);
+  const [audience, setAudience] = useState<Visibility>(defaultAudience);
   const [focused, setFocused] = useState(false);
   const open = focused || length > 0;
   // Safari (and iOS) don't focus a link or button when it's clicked, so
@@ -81,6 +86,7 @@ export function QuickNote({
     >
       <input type="hidden" name="kind" value="note" />
       <input type="hidden" name="media" defaultValue="[]" />
+      <input type="hidden" name="visibility" value={followersOnly ? "private" : audience} />
       <div className={`flex gap-3 ${open ? "items-start" : "items-center"}`}>
         {me && (
           <span className="shrink-0 max-sm:hidden">
@@ -141,12 +147,7 @@ export function QuickNote({
             </Link>
           </span>
           <div className="flex items-center gap-3">
-            {followersOnly && (
-              <span className="flex items-center gap-1 text-[12px] text-muted-foreground" title="Your profile is private">
-                <Lock className="size-3" />
-                Followers only
-              </span>
-            )}
+            <AudienceToggle value={audience} onChange={setAudience} locked={followersOnly} />
             <span className="hidden text-[11px] text-muted-foreground sm:inline">⌘↵</span>
             <Button type="submit" className="h-9 rounded-lg px-4" disabled={length === 0}>
               Post

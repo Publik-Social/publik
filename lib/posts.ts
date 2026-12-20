@@ -129,6 +129,8 @@ export type NewPost = {
   body: string;
   media?: NewMediaRef[];
   replyTo?: { objectUri: string; actorUri: string; handle: string };
+  /** her choice for this post; the default audience when absent */
+  visibility?: Visibility;
 };
 
 export function createPost(input: NewPost, publish = true): string {
@@ -148,7 +150,7 @@ export function createPost(input: NewPost, publish = true): string {
     input.replyTo?.objectUri ?? null,
     input.replyTo?.actorUri ?? null,
     input.replyTo?.handle ?? null,
-    visibilityForNewPost(),
+    visibilityForNewPost(input.visibility),
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {

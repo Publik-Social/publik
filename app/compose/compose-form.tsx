@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowRight, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AudienceToggle } from "@/components/audience-toggle";
+import type { Visibility } from "@/lib/privacy";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,11 +72,15 @@ async function uploadOne(file: File): Promise<string | null> {
 export default function ComposeForm({
   initialKind,
   followersOnly = false,
+  defaultAudience = "private",
 }: {
   initialKind?: string;
   /** her profile is private: posts go to followers only */
   followersOnly?: boolean;
+  /** who a new post goes to unless she taps the audience chip */
+  defaultAudience?: Visibility;
 }) {
+  const [audience, setAudience] = useState<Visibility>(defaultAudience);
   const [kind, setKind] = useState<string>(KINDS.some((k) => k.value === initialKind) ? initialKind! : "note");
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
@@ -419,13 +425,17 @@ export default function ComposeForm({
         >
           Publish
         </Button>
-        <span className="text-xs text-muted-foreground">
-          {kind === "story"
-            ? "local-only · gone in 24h"
-            : followersOnly
-              ? "followers only · your profile is private"
-              : "publishes to your page and your readers"}
-        </span>
+        {kind === "story" ? (
+          <span className="text-xs text-muted-foreground">for your followers · gone in 24h</span>
+        ) : (
+          <>
+            <input type="hidden" name="visibility" value={followersOnly ? "private" : audience} />
+            <AudienceToggle value={audience} onChange={setAudience} locked={followersOnly} />
+            <span className="text-xs text-muted-foreground">
+              {followersOnly || audience === "private" ? "on your page for followers, and sent to them" : "on your public page, and sent to your followers"}
+            </span>
+          </>
+        )}
       </div>
     </form>
   );

@@ -4,7 +4,7 @@ import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
 import { Archive, formatTabs } from "@/components/archive";
 import { myProfileHeader } from "@/lib/my-profile";
-import { isPrivate } from "@/lib/privacy";
+import { defaultVisibility, isPrivate } from "@/lib/privacy";
 import { Lock } from "lucide-react";
 import { listArticleDrafts } from "@/lib/articles";
 import { FollowPanel } from "@/components/follow-panel";
@@ -222,7 +222,7 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-sm:pl-4">
-              <QuickNote followersOnly={isPrivate()} drafts={listArticleDrafts().length} me={profile} />
+              <QuickNote followersOnly={isPrivate()} defaultAudience={defaultVisibility()} drafts={listArticleDrafts().length} me={profile} />
             </section>
 
 

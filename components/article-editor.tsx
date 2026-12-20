@@ -17,7 +17,6 @@ import {
   Link2,
   List,
   ListOrdered,
-  Lock,
   Minus,
   Quote,
   Redo2,
@@ -28,6 +27,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AudienceToggle } from "@/components/audience-toggle";
+import type { Visibility } from "@/lib/privacy";
 import { publishArticleAction, saveArticleDraftAction, updateArticleAction, type ArticleSave } from "@/app/actions";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
@@ -82,17 +83,21 @@ async function settle<T>(job: Promise<T>): Promise<T | { ok: false; error: "unre
 export function ArticleEditor({
   initial,
   followersOnly,
+  defaultAudience = "private",
   children,
 }: {
   initial: ArticleEditorInitial;
   /** her profile is private: publishing goes to followers only */
   followersOnly: boolean;
+  /** who the essay goes to unless she changes it when publishing */
+  defaultAudience?: Visibility;
   /** shown under the top bar (the drafts list on /write) */
   children?: ReactNode;
 }) {
   const router = useRouter();
   const [id, setId] = useState(initial.id);
   const [title, setTitle] = useState(initial.title);
+  const [audience, setAudience] = useState<Visibility>(defaultAudience);
   const [subtitle, setSubtitle] = useState(initial.subtitle);
   const [html, setHtml] = useState(initial.html);
   const [coverId, setCoverId] = useState(initial.coverId);
@@ -220,7 +225,7 @@ export function ArticleEditor({
   async function publish() {
     setPublishing(true);
     if (inFlight.current) await inFlight.current.catch(() => {});
-    const r = await settle(publishArticleAction({ ...input(), id: latest.current.id }));
+    const r = await settle(publishArticleAction({ ...input(), id: latest.current.id }, followersOnly ? "private" : audience));
     setPublishing(false);
     setConfirming(false);
     if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't publish." });
@@ -303,15 +308,7 @@ export function ArticleEditor({
             </>
           ) : confirming ? (
             <span className="flex items-center gap-2">
-              <span className="hidden items-center gap-1 text-[12px] text-muted-foreground sm:flex">
-                {followersOnly ? (
-                  <>
-                    <Lock className="size-3" /> To your followers only
-                  </>
-                ) : (
-                  "Public · sent to your readers"
-                )}
-              </span>
+              <AudienceToggle value={audience} onChange={setAudience} locked={followersOnly} />
               <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>
                 Cancel
               </Button>

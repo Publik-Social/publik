@@ -9,7 +9,7 @@ import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
-import { isPrivate } from "@/lib/privacy";
+import { isPrivate, publicByDefault } from "@/lib/privacy";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAction } from "@/app/actions";
 
@@ -43,6 +43,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               initialFields={profile.fields}
               initialLocked={approvalSwitch()}
               initialPrivate={isPrivate()}
+              initialPublicByDefault={publicByDefault()}
               pendingRequests={countFollowRequests()}
               headerError={error === "header"}
               handle={config.displayHandle}
