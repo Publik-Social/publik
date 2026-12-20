@@ -8,6 +8,7 @@ import { OverlayShell } from "@/components/overlay-shell";
 import { MediaViewer, type ViewerMedia } from "@/components/media-viewer";
 import type { Post } from "@/lib/posts";
 import { relative } from "@/lib/relative";
+import { NOTE_CLASS } from "@/lib/short-note";
 
 /**
  * The overlay half of the post flow: clicking a card in the grid or feed
@@ -88,7 +89,7 @@ export function PostOverlay({
             </a>
           </h2>
         )}
-        {post.body && <p className="whitespace-pre-line text-[15px] leading-[1.55] text-foreground">{post.body}</p>}
+        {post.body && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
         {post.kind !== "story" && post.url && (
           <a href={post.url} className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-highlight hover:underline">
             Original piece <ExternalLink className="size-3.5" />

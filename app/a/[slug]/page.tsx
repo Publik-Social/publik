@@ -16,6 +16,7 @@ import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, ty
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { NOTE_CLASS } from "@/lib/short-note";
 
 /**
  * The reading page for an article: /a/{slug}. This is the article's `url`
@@ -259,7 +260,7 @@ export default async function ArticlePage({ params }: Props) {
                           </a>
                         </span>
                       </p>
-                      <p className="mt-[3px] text-[15px] leading-[1.5] break-words whitespace-pre-line text-pretty">{r.text}</p>
+                      <p className={`mt-[3px] break-words whitespace-pre-line text-pretty ${NOTE_CLASS}`}>{r.text}</p>
                     </div>
                   </li>
                 ))}

@@ -9,6 +9,7 @@ import { repliesToObject } from "@/lib/social";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { relative, requestClock } from "@/lib/relative";
+import { NOTE_CLASS } from "@/lib/short-note";
 
 /**
  * Permalink page for a post. Same URL as the ActivityPub object:
@@ -127,7 +128,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           </h2>
         )}
 
-        {post.body && <p className="whitespace-pre-line text-[16px] leading-[1.55] text-foreground">{post.body}</p>}
+        {post.body && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
 
         {post.kind === "photo" && post.media.some((m) => m.alt_text) && (
           <div className="mt-2 rounded-2xl bg-muted/60 p-3">
@@ -167,7 +168,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     {r.actor_handle && <span className="select-all">{r.actor_handle}</span>}
                     {r.occurred_at && <span>· {relative(r.occurred_at, now)}</span>}
                   </p>
-                  {r.content && <p className="mt-0.5 whitespace-pre-line break-words text-[15px] leading-[1.5]">{r.content}</p>}
+                  {r.content && <p className={`mt-0.5 whitespace-pre-line break-words ${NOTE_CLASS}`}>{r.content}</p>}
                 </div>
               </li>
             ))}

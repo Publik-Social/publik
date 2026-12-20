@@ -11,3 +11,8 @@ export function isShortNote(text: string | null | undefined): boolean {
 
 /** Tailwind classes for that headline setting (feed and archive alike). */
 export const SHORT_NOTE_CLASS = "font-serif text-[25px] leading-[1.18] tracking-[-0.018em] text-balance";
+
+/** Every other note, caption and reply: the same serif as essays, at reading size.
+ * (Type workshop 2026-12-20: notes and essays share one reading voice; Geist is
+ * only for what you operate.) */
+export const NOTE_CLASS = "font-serif text-[17px] leading-[1.5] sm:text-[18px]";

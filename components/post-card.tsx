@@ -8,7 +8,7 @@ import { relative } from "@/lib/relative";
 import { type Post } from "@/lib/posts";
 import { config } from "@/lib/config";
 import { reactionsFor } from "@/lib/reactions";
-import { isShortNote, SHORT_NOTE_CLASS } from "@/lib/short-note";
+import { isShortNote, SHORT_NOTE_CLASS, NOTE_CLASS } from "@/lib/short-note";
 
 export function PostCard({
   post,
@@ -78,7 +78,7 @@ export function PostCard({
           (post.kind === "note" && !post.in_reply_to && isShortNote(post.body) ? (
             <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{post.body}</p>
           ) : (
-            <p className="mt-1 whitespace-pre-line break-words text-pretty text-[15.5px] leading-[1.55] text-foreground">{post.body}</p>
+            <p className={`mt-1 whitespace-pre-line break-words text-pretty text-foreground ${NOTE_CLASS}`}>{post.body}</p>
           ))}
         {post.kind === "article" && post.url && (
           <a

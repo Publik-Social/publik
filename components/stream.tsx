@@ -19,7 +19,7 @@ import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 import { profileHref } from "@/lib/people-href";
-import { isShortNote, SHORT_NOTE_CLASS } from "@/lib/short-note";
+import { isShortNote, SHORT_NOTE_CLASS, NOTE_CLASS } from "@/lib/short-note";
 
 type DirectRow = StreamRow["item"];
 
@@ -171,7 +171,7 @@ function Row({
                 <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}><RichText text={text} mentions={item.mentions} /></p>
               ) : (
                 <>
-                <div className={`space-y-2 break-words text-pretty text-[15.5px] leading-[1.55] text-foreground ${clamp ? "line-clamp-3" : ""}`}>
+                <div className={`space-y-2 break-words text-pretty text-foreground ${NOTE_CLASS} ${clamp ? "line-clamp-3" : ""}`}>
                   {(clamp ? [paragraphs(text).join(" ")] : paragraphs(text)).map((p, i) => (
                     <p key={i} className="whitespace-pre-line">
                       <RichText text={p} mentions={item.mentions} />

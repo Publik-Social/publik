@@ -11,7 +11,7 @@ import { BoostButton } from "@/components/boost-button";
 import { RepostMark } from "@/components/icons";
 import { RichText } from "@/components/rich-text";
 import { relative } from "@/lib/relative";
-import { isShortNote } from "@/lib/short-note";
+import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
 import { profileHref } from "@/lib/people-href";
 import type { Repost } from "@/lib/reposts";
 
@@ -86,7 +86,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
             <RichText text={text} mentions={repost.mentions} internal={admin} />
           </p>
         ) : (
-          <div className="mt-2.5 line-clamp-6 space-y-2 text-[15px] leading-[1.55] text-pretty break-words">
+          <div className={`mt-2.5 line-clamp-6 space-y-2 text-pretty break-words ${NOTE_CLASS}`}>
             {text.split(/\n\s*\n+/).map((p, i) => (
               <p key={i} className="whitespace-pre-line">
                 <RichText text={p.trim()} mentions={repost.mentions} internal={admin} />
@@ -146,7 +146,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
             </button>
           </div>
           {text && (
-            <div className="space-y-2 text-[15px] leading-[1.55] text-pretty break-words text-foreground">
+            <div className={`space-y-2 text-pretty break-words text-foreground ${NOTE_CLASS}`}>
               {text.split(/\n\s*\n+/).map((p, i) => (
                 <p key={i} className="whitespace-pre-line">
                   <RichText text={p.trim()} mentions={repost.mentions} internal={admin} />

@@ -6,7 +6,7 @@ import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { postUrl } from "@/components/post-card";
 import { relative } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
-import { isShortNote } from "@/lib/short-note";
+import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
 import { RichText } from "@/components/rich-text";
 import { FramedImage } from "@/components/framed-image";
 import type { Post } from "@/lib/posts";
@@ -157,7 +157,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
         <span className="mt-1.5 flex items-center gap-1 text-[12.5px] text-muted-foreground">
           {post.url.replace(/^https?:\/\//, "").split("/")[0]} <ExternalLink className="size-3" />
         </span>
-        {post.body && <span className="mt-2 block text-[15px] leading-[1.5] text-foreground">{post.body}</span>}
+        {post.body && <span className={`mt-2 block text-foreground ${NOTE_CLASS}`}>{post.body}</span>}
       </a>
     );
   }
@@ -165,7 +165,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
   return post.kind === "note" && !post.in_reply_to && isShortNote(text) && text.length <= 120 ? (
     <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]"><RichText text={text} internal={admin} /></p>
   ) : (
-    <p className="mt-2.5 text-[15.5px] leading-[1.55] text-pretty whitespace-pre-line break-words"><RichText text={text} internal={admin} /></p>
+    <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={text} internal={admin} /></p>
   );
 }
 
