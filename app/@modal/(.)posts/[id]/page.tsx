@@ -1,6 +1,7 @@
 import { getPost } from "@/lib/posts";
 import { PostOverlay } from "@/components/post-overlay";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
 import { isAuthed } from "@/lib/auth";
 import { isPrivate } from "@/lib/privacy";
@@ -20,7 +21,12 @@ export default async function InterceptedPost({ params }: { params: Promise<{ id
   if ((post.kind === "story" || post.visibility === "private" || isPrivate()) && !(await isAuthed())) return null;
   // articles are long reads: never in an overlay, always on their own page
   if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
+  const profile = getProfile();
   return (
-    <PostOverlay post={post} author={{ name: config.actorName ?? config.handle, handle: config.displayHandle }} now={requestClock()} />
+    <PostOverlay
+      post={post}
+      author={{ name: profile.name || config.actorName || config.handle, handle: config.displayHandle, avatar: profile.avatarUrl }}
+      now={requestClock()}
+    />
   );
 }

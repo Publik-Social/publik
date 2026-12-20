@@ -6,7 +6,7 @@ import { Play } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { MediaLightbox } from "@/components/media-lightbox";
+import { MediaViewer } from "@/components/media-viewer";
 import { VideoThumb } from "@/components/video-thumb";
 import { LikeButton } from "@/components/like-button";
 import { BoostButton } from "@/components/boost-button";
@@ -411,8 +411,7 @@ export function Stream({
   const [lightbox, setLightbox] = useState<{
     items: ExtractedMedia[];
     index: number;
-    caption: string | null;
-    objectUri: string | null;
+    item: DirectRow;
   } | null>(null);
   const likedSet = new Set(liked);
   const boostedSet = new Set(boosted);
@@ -500,7 +499,7 @@ export function Stream({
                 liked={likedSet}
                 boosted={boostedSet}
                 onOpenMedia={(items, index, item) =>
-                  setLightbox({ items, index, caption: item.content ?? item.summary ?? null, objectUri: item.object_uri ?? null })
+                  setLightbox({ items, index, item })
                 }
               />
             </div>
@@ -515,13 +514,7 @@ export function Stream({
         </div>
       )}
       {lightbox && (
-        <MediaLightbox
-          items={lightbox.items}
-          index={lightbox.index}
-          caption={lightbox.caption}
-          objectUri={lightbox.objectUri}
-          onClose={() => setLightbox(null)}
-        />
+        <LightboxFor lightbox={lightbox} now={now} onClose={() => setLightbox(null)} />
       )}
     </section>
   );
@@ -597,3 +590,31 @@ function splitLeadingMentions(text: string | null): { mentions: string[]; rest: 
   return { mentions: lead.match(/@[\w.-]+(?:@[\w.-]+)?/g) ?? [], rest };
 }
 
+
+/** A feed post's media in the viewer: its writer (the original author for a repost), the caption, the original. */
+function LightboxFor({
+  lightbox: { items, index, item },
+  now,
+  onClose,
+}: {
+  lightbox: { items: ExtractedMedia[]; index: number; item: DirectRow };
+  now: number;
+  onClose: () => void;
+}) {
+  const by = authorOf(item);
+  const uri = item.object_uri;
+  // the clip and its preview arrive as separate attachments: the preview is the poster, not a slide
+  const video = items.find((m) => m.type === "video");
+  const slides = video ? [{ url: video.url, type: "video" as const, alt: video.alt, poster: items.find((m) => m.type === "image")?.url }] : items;
+  return (
+    <MediaViewer
+      items={slides}
+      index={video ? 0 : index}
+      author={{ name: displayName(by), handle: by.actor_handle, avatar: by.actor_avatar }}
+      time={item.occurred_at ? relative(item.occurred_at, now) : null}
+      caption={item.content ?? item.summary ?? null}
+      link={uri && /^https?:\/\//.test(uri) ? { href: uri, label: "Open original", external: true } : null}
+      onClose={onClose}
+    />
+  );
+}

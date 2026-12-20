@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, X } from "lucide-react";
 import { OverlayShell } from "@/components/overlay-shell";
-import { PhotoCarousel } from "@/components/photo-carousel";
+import { MediaViewer } from "@/components/media-viewer";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { BoostButton } from "@/components/boost-button";
 import { RepostMark } from "@/components/icons";
@@ -110,7 +110,23 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           <BoostButton objectUri={repost.object_uri} initialBoosted boostable />
         </div>
       )}
-      {open && (
+      {open && repost.media.length > 0 && (
+        // a reposted photo or video opens in the media viewer, like everything else with media
+        <MediaViewer
+          items={(() => {
+            const video = repost.media.find((m) => m.type === "video");
+            return video
+              ? [{ url: video.url, type: "video" as const, alt: video.alt, poster: repost.media.find((m) => m.type === "image")?.url }]
+              : repost.media.map((m) => ({ url: m.url, type: "image" as const, alt: m.alt }));
+          })()}
+          author={{ name, handle: author.handle, avatar: author.avatar }}
+          time={`reposted ${relative(repost.at, now)}`}
+          caption={text || null}
+          link={{ href: original, label: "Open original", external: true }}
+          onClose={close}
+        />
+      )}
+      {open && repost.media.length === 0 && (
         <OverlayShell label={`Post by ${name}, reposted`} onClose={close}>
           <div className="flex items-center gap-2.5">
             <ActorAvatar src={author.avatar} name={name} handle={author.handle ?? name} size={36} />
@@ -129,17 +145,6 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
               <X className="size-5" />
             </button>
           </div>
-          {repost.media.some((m) => m.type === "image") && (
-            <PhotoCarousel
-              media={repost.media.filter((m) => m.type === "image").map((m) => ({ path: m.url, alt_text: m.alt ?? "" }))}
-              linked={false}
-            />
-          )}
-          {repost.media
-            .filter((m) => m.type === "video")
-            .map((m) => (
-              <video key={m.url} controls preload="metadata" className="aspect-video w-full rounded-2xl bg-black" src={m.url} />
-            ))}
           {text && (
             <div className="space-y-2 text-[15px] leading-[1.55] text-pretty break-words text-foreground">
               {text.split(/\n\s*\n+/).map((p, i) => (

@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, Lock, X } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { OverlayShell } from "@/components/overlay-shell";
-import { PhotoCarousel } from "@/components/photo-carousel";
+import { MediaViewer, type ViewerMedia } from "@/components/media-viewer";
 import type { Post } from "@/lib/posts";
 import { relative } from "@/lib/relative";
 
@@ -21,7 +21,7 @@ export function PostOverlay({
   now,
 }: {
   post: Post;
-  author: { name: string; handle: string };
+  author: { name: string; handle: string; avatar?: string | null };
   /** the server's request time, so SSR and hydration agree on "7m" */
   now: number;
 }) {
@@ -31,10 +31,37 @@ export function PostOverlay({
   const videoRow = post.media.find((m) => m.media_type === "video");
   const poster = post.media.find((m) => m.media_type !== "video");
 
+  // photos, videos and stories open in the media viewer; notes keep the card
+  const media: ViewerMedia[] = videoRow
+    ? [{ url: videoRow.path, type: "video", alt: videoRow.alt_text, poster: poster?.path }]
+    : post.media.map((m) => ({ url: m.path, type: "image" as const, alt: m.alt_text }));
+  if (media.length > 0 && (post.kind === "photo" || post.kind === "video" || post.kind === "story")) {
+    const left = post.kind === "story" && post.expires_at ? Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 3_600_000)) : null;
+    return (
+      <MediaViewer
+        items={media}
+        author={author}
+        time={relative(post.published_at ?? post.created_at, now)}
+        caption={post.body || null}
+        link={post.kind === "story" ? null : { href: `/posts/${post.id}`, label: "Open full page" }}
+        meta={
+          post.kind === "story" ? (
+            <>Story · gone in {left === 0 ? "under an hour" : `${left} h`}</>
+          ) : post.visibility === "private" ? (
+            <span className="inline-flex items-center gap-1">
+              <Lock className="size-3" /> Followers only
+            </span>
+          ) : null
+        }
+        onClose={close}
+      />
+    );
+  }
+
   return (
     <OverlayShell label={`Post from ${post.created_at.slice(0, 10)}`} onClose={close}>
         <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
-          <ActorAvatar name={author.name} handle={author.handle} size={36} />
+          <ActorAvatar src={author.avatar} name={author.name} handle={author.handle} size={36} />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="truncate text-[14px] font-semibold text-foreground">{author.name}</span>
             <span className="truncate">{author.handle}</span>
@@ -53,19 +80,6 @@ export function PostOverlay({
             <X className="size-5" />
           </button>
         </div>
-
-        {post.kind === "story" ? (
-          videoRow ? (
-            <video controls autoPlay playsInline className="max-h-[70vh] w-full rounded-2xl bg-black object-contain" src={videoRow.path} />
-          ) : (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={post.media[0]?.path} alt={post.media[0]?.alt_text ?? ""} className="max-h-[70vh] w-full rounded-2xl bg-black object-contain" />
-          )
-        ) : post.kind === "photo" ? (
-          <PhotoCarousel postId={post.id} media={post.media} linked={false} />
-        ) : videoRow ? (
-          <video controls preload="metadata" className="aspect-video w-full rounded-2xl bg-black" src={videoRow.path} poster={poster?.path} />
-        ) : null}
 
         {post.kind === "article" && (
           <h2 className="text-xl font-bold leading-snug tracking-tight">
