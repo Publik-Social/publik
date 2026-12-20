@@ -1,5 +1,6 @@
 "use server";
 
+import { parseStoryStyle } from "@/lib/story-style";
 import { Create, Delete, Note, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -179,7 +180,9 @@ export async function createPostAction(formData: FormData) {
 
   if (body.length === 0 && media.length === 0 && title.length === 0) redirect("/compose");
 
-  const { id } = await publishPost({ kind, body, title, url, media, visibility });
+  const storyStyle = kind === "story" ? parseStoryStyle(formData.get("story_style")) : null;
+
+  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle });
   if (kind !== "story") {
     await deliver(id);
   }

@@ -1,6 +1,7 @@
 /** Publish path shared by the composer server action and the dev diagnostic route. */
 import { createPost, type Kind, type NewMediaRef } from "@/lib/posts";
 import type { Visibility } from "@/lib/privacy";
+import type { StoryStyle } from "@/lib/story-style";
 
 export async function publishPost(input: {
   kind: Kind;
@@ -9,6 +10,7 @@ export async function publishPost(input: {
   url?: string;
   media?: NewMediaRef[];
   visibility?: Visibility;
+  storyStyle?: StoryStyle | null;
 }): Promise<{ id: string }> {
   // Stories are local-only (brief §5) but still carry their media — nothing
   // federates for them; the composer action federates everything else.
@@ -20,6 +22,7 @@ export async function publishPost(input: {
       url: input.url?.trim() || undefined,
       media: input.media,
       visibility: input.visibility,
+      storyStyle: input.storyStyle,
     }),
   };
 }

@@ -1,4 +1,6 @@
 import { isPortrait } from "@/lib/media-shape";
+import { StoryCanvas } from "@/components/story-canvas";
+import { mediaStyle } from "@/lib/story-style";
 import Link from "next/link";
 import { ExternalLink, Lock } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
@@ -49,7 +51,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const replies = repliesTo(id, { publicOnly: !authed });
   const counts = reactionsFor(id);
   const at = post.published_at ?? post.created_at;
-  const text = post.body?.trim() ?? "";
+  // a styled story shows its text in the story itself, not again above it
+  const text = post.kind === "story" && post.story_style ? "" : (post.body?.trim() ?? "");
   const short = isShortNote(text);
   const shareTitle = post.title ?? (text ? text.slice(0, 80) : `${KIND[post.kind] ?? "Post"} by ${profile.name}`);
 
@@ -182,6 +185,28 @@ function longDate(iso: string): string {
 /** Photos, video or the story itself, at frame width, never taller than 80% of the window. */
 function Media({ post }: { post: Post }) {
   const video = post.media.find((m) => m.media_type === "video");
+  if (post.kind === "story" && post.story_style) {
+    const still = post.media.find((m) => m.media_type !== "video");
+    return (
+      <div className="mx-auto mt-8 aspect-[9/16] h-[min(80vh,860px)] max-w-full overflow-hidden rounded-(--r-media)">
+        <StoryCanvas
+          style={post.story_style}
+          body={post.body}
+          publishedAt={post.published_at ?? post.created_at}
+          author={config.actorName}
+          topInset={false}
+          media={
+            video ? (
+              <video src={video.path} poster={still?.path} autoPlay muted loop playsInline controls className="size-full" style={mediaStyle(post.story_style)} />
+            ) : still ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={still.path} alt={still.alt_text ?? ""} className="size-full" style={mediaStyle(post.story_style)} />
+            ) : null
+          }
+        />
+      </div>
+    );
+  }
   if (post.kind === "story") {
     return (
       <div className="mt-8">

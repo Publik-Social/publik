@@ -1,5 +1,5 @@
 import { AppHeader } from "@/components/app-header";
-import ComposeForm from "./compose-form";
+import { StoryEditor } from "./story-editor";
 import { PostComposer } from "./post-composer";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
@@ -21,16 +21,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   if (kind === "article") redirect("/write");
   const profile = getProfile();
   const me = { name: profile.name || config.actorName || config.handle, avatarUrl: profile.avatarUrl };
-  if (kind === "story") {
-    return (
-      <main className="min-h-screen pb-24">
-        <AppHeader handle={config.displayHandle} me={profile} current="compose" unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
-        <div className="mx-auto max-w-(--measure) px-(--gutter) pt-8">
-          <ComposeForm initialKind="story" defaultAudience={defaultVisibility()} />
-        </div>
-      </main>
-    );
-  }
+  if (kind === "story") return <StoryEditor author={me.name} />;
   return (
     <main className="min-h-dvh sm:pb-24">
       <div className="max-sm:hidden">

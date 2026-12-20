@@ -255,6 +255,11 @@ if (mediaCols.find((c) => c.name === "post_id")?.notnull) {
   db.exec("DROP TABLE media_v1");
 }
 
+// (2026-12-20) a story's look (lib/story-style.ts), as JSON
+if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "story_style")) {
+  db.exec("ALTER TABLE posts ADD COLUMN story_style TEXT");
+}
+
 // (2026-12-20) a clip's width and height, so portrait video shows as portrait
 {
   const cols = (db.prepare("PRAGMA table_info(media)").all() as { name: string }[]).map((c) => c.name);

@@ -4,6 +4,7 @@ import { db, newId, UPLOAD_DIR } from "@/db/client";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import type { Kind } from "@/lib/formats";
+import { parseStoryStyle, type StoryStyle } from "@/lib/story-style";
 
 export { KINDS, TAB_KINDS, type Kind } from "@/lib/formats";
 
@@ -46,6 +47,8 @@ export type Post = {
   cover: MediaRow | null;
   reading_minutes: number;
   media: MediaRow[];
+  /** a story's look; null for other kinds and for stories made before 2026-12-20 */
+  story_style: StoryStyle | null;
 };
 
 
@@ -117,6 +120,7 @@ function withMedia(row: Record<string, unknown>): Post {
     cover: plain.find((m) => m.id === row.cover_media_id) ?? null,
     reading_minutes: readingMinutesOfText(String(row.body ?? "")),
     media: plain,
+    story_style: row.kind === "story" ? parseStoryStyle(row.story_style) : null,
   };
 }
 
@@ -136,14 +140,16 @@ export type NewPost = {
   replyTo?: { objectUri: string; actorUri: string; handle: string };
   /** her choice for this post; the default audience when absent */
   visibility?: Visibility;
+  /** stories: how it looks */
+  storyStyle?: StoryStyle | null;
 };
 
 export function createPost(input: NewPost, publish = true): string {
   const id = newId();
   const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -156,6 +162,7 @@ export function createPost(input: NewPost, publish = true): string {
     input.replyTo?.actorUri ?? null,
     input.replyTo?.handle ?? null,
     visibilityForNewPost(input.visibility),
+    input.kind === "story" && input.storyStyle ? JSON.stringify(input.storyStyle) : null,
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { Maximize2, Pause, Play, X } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { relative } from "@/lib/relative";
+import { StoryCanvas } from "@/components/story-canvas";
+import { mediaStyle } from "@/lib/story-style";
+import { TONES, isMediaLook, type StoryStyle } from "@/lib/story-style";
 
 export type StoryItem = {
   id: string;
@@ -12,6 +15,8 @@ export type StoryItem = {
   published_at: string;
   expires_at: string | null;
   media: { path: string; media_type: string; alt_text: string | null }[];
+  /** how it looks (stories made since 2026-12-20); older ones keep the plain player */
+  style?: StoryStyle | null;
 };
 
 const IMAGE_MS = 5000;
@@ -58,6 +63,9 @@ export function StoryViewer({
   const story = stories[index];
   const clip = story?.media.find((m) => m.media_type === "video");
   const still = story?.media.find((m) => m.media_type !== "video");
+  const style = story?.style ?? null;
+  // a text story on a light tone: the header and progress in its ink, no dark gradient
+  const textTone = style && !isMediaLook(style.look) ? TONES[style.tone ?? "paper"] : null;
 
   useEffect(() => {
     const d = dialog.current;
@@ -143,11 +151,12 @@ export function StoryViewer({
     >
       <div className="relative mx-auto flex h-full w-full max-w-[min(100vw,calc(100dvh*9/16))] flex-col">
         {/* progress segments */}
-        <div className="absolute inset-x-0 top-0 z-20 flex gap-1 px-3 pt-3">
+        <div className="absolute inset-x-0 top-0 z-20 flex gap-1 px-3 pt-3" style={textTone ? { color: textTone.ink } : undefined}>
           {stories.map((s, i) => (
-            <span key={s.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
+            <span key={s.id} className="relative h-[3px] flex-1 overflow-hidden rounded-full">
+              <span className="absolute inset-0 bg-current opacity-30" />
               <span
-                className="block h-full rounded-full bg-white"
+                className="relative block h-full rounded-full bg-current"
                 style={{ width: `${i < index ? 100 : i === index ? Math.min(100, progress * 100) : 0}%` }}
               />
             </span>
@@ -155,17 +164,20 @@ export function StoryViewer({
         </div>
 
         {/* header */}
-        <div className="absolute inset-x-0 top-0 z-20 flex items-center gap-2.5 bg-gradient-to-b from-black/60 to-transparent px-3 pt-7 pb-6">
+        <div
+          className={`absolute inset-x-0 top-0 z-20 flex items-center gap-2.5 px-3 pt-7 pb-6 ${textTone ? "" : "bg-gradient-to-b from-black/60 to-transparent"}`}
+          style={textTone ? { color: textTone.ink } : undefined}
+        >
           <ActorAvatar src={avatarSrc} name={name} handle={handle} size={32} />
           <span className="text-[14.5px] font-semibold">{name}</span>
-          <span className="text-[13.5px] text-white/70">{relative(story.published_at, now)}</span>
-          {leftLabel && <span className="text-[13px] text-white/60">· {leftLabel}</span>}
+          <span className="text-[13.5px] opacity-70">{relative(story.published_at, now)}</span>
+          {leftLabel && <span className="text-[13px] opacity-60">· {leftLabel}</span>}
           <span className="ml-auto flex items-center gap-1">
             <button
               type="button"
               aria-label={paused ? "Play" : "Pause"}
               onClick={() => setPaused((p) => !p)}
-              className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
+              className="flex size-9 items-center justify-center rounded-full hover:bg-current/15"
             >
               {paused ? <Play className="size-4 fill-current" /> : <Pause className="size-4 fill-current" />}
             </button>
@@ -190,7 +202,36 @@ export function StoryViewer({
 
         {/* the story */}
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-          {clip ? (
+          {style ? (
+            <StoryCanvas
+              key={story.id}
+              style={style}
+              body={story.body}
+              publishedAt={story.published_at}
+              author={name}
+              media={
+                clip ? (
+                  <video
+                    ref={video}
+                    src={clip.path}
+                    poster={still?.path}
+                    playsInline
+                    autoPlay
+                    className="size-full"
+                    style={mediaStyle(style)}
+                    onTimeUpdate={(e) => {
+                      const v = e.currentTarget;
+                      if (v.duration) setProgress(v.currentTime / v.duration);
+                    }}
+                    onEnded={next}
+                  />
+                ) : still ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={still.path} alt={still.alt_text ?? ""} className="size-full" style={mediaStyle(style)} />
+                ) : null
+              }
+            />
+          ) : clip ? (
             <video
               key={story.id}
               ref={video}
@@ -240,7 +281,7 @@ export function StoryViewer({
           </div>
         </div>
 
-        {(clip || still) && story.body && (
+        {!style && (clip || still) && story.body && (
           <p className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 to-transparent px-5 pt-10 pb-6 text-center text-[15px] leading-snug">
             {story.body}
           </p>

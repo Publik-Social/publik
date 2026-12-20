@@ -37,6 +37,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
       published_at: st.published_at ?? st.created_at,
       expires_at: st.expires_at,
       media: st.media.map((m) => ({ path: m.path, media_type: m.media_type, alt_text: m.alt_text })),
+      style: st.story_style,
     }))
     .sort((x, y) => x.published_at.localeCompare(y.published_at));
 
