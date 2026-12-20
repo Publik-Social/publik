@@ -378,7 +378,7 @@ export function Stream({
   now,
   filterBase = "/",
   label = "People you follow",
-  empty = { title: "Your feed is quiet", text: "Nothing from the people you follow yet." },
+  empty = { title: "Nothing new yet", text: "Nothing from the people you follow yet." },
   showFilters = true,
   endline = null,
 }: {

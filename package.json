@@ -2,11 +2,13 @@
   "name": "publik",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "reset-password": "node scripts/reset-password.mjs"
   },
   "dependencies": {
     "@fedify/fedify": "^2.4.6",

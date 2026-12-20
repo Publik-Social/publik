@@ -118,9 +118,9 @@ const insertMedia = db.prepare(
 );
 
 export function seedIfEmpty(): void {
-  // demo rows are for a fresh dev checkout only; a real install starts empty
-  // (a production home page would otherwise publish them on her domain)
-  if (process.env.NODE_ENV === "production") return;
+  // sample posts only when asked for (PUBLIK_DEMO=1, development only): a new
+  // Publik starts empty, and sample posts confused people trying it out
+  if (process.env.NODE_ENV === "production" || process.env.PUBLIK_DEMO !== "1") return;
   const { n } = db.prepare("SELECT COUNT(*) AS n FROM posts").get() as { n: number };
   if (n > 0) return;
   for (const row of ROWS) {

@@ -3,7 +3,6 @@ import { NewPostButton } from "@/components/new-post-button";
 import type { ReactNode } from "react";
 import { ArrowLeft, Inbox, LogIn } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
-import { config } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 /** New-things dot on a header icon; the count lives in the aria-label. */
@@ -29,7 +28,7 @@ export function domainOf(handle: string): string {
  */
 export function Brand({
   href = "/",
-  name = config.actorName,
+  name = "",
 }: {
   href?: string;
   name?: string;
@@ -41,8 +40,8 @@ export function Brand({
     <Link
       href={href}
       className="-m-2 flex items-center p-2"
-      aria-label={`${name}, home`}
-      title={name}
+      aria-label={name ? `${name}, home` : "Home"}
+      title={name || undefined}
     >
       <span aria-hidden className="block h-[23px] w-[18px] rounded-t-full rounded-b-[2px] bg-foreground" />
     </Link>
@@ -197,7 +196,7 @@ function TabBar({
   panes: boolean;
 }) {
   const on = (k: TabKey) => (current === k ? { "aria-current": "page" as const, "data-on": "" } : {});
-  const first = (me?.name ?? config.actorName).split(/\s+/)[0];
+  const first = (me?.name ?? "").split(/\s+/)[0];
   const feed = (
     <>
       <HomeIcon className="size-[23px]" />
@@ -265,7 +264,7 @@ function TabDot({ n }: { n: number }) {
 
 /** Her avatar at tab-bar size: below 28px the arch can't read, so a soft tile. */
 function MeTile({ me }: { me?: Me }) {
-  const name = me?.name ?? config.actorName;
+  const name = me?.name ?? "";
   const initials = name
     .split(/\s+/)
     .slice(0, 2)

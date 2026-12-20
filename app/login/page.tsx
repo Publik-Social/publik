@@ -5,14 +5,20 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { needsSetup } from "@/lib/setup";
+
+// never prerender: at build time there is no password yet, which would bake
+// the redirect to /setup into the page
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; imported?: string }>;
 }) {
+  if (needsSetup()) redirect("/setup");
   if (await isAuthed()) redirect("/");
-  const { error } = await searchParams;
+  const { error, imported } = await searchParams;
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5">
@@ -24,22 +30,20 @@ export default async function LoginPage({
             <p className="text-sm text-muted-foreground">Sign in as @{config.handle}</p>
           </div>
         </div>
+        {imported && (
+          <p className="rounded-xl bg-muted px-3 py-2.5 text-sm">Your download is loaded. Sign in with the password from your old Publik.</p>
+        )}
         {error && (
           <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
-            {error === "wait" ? "Too many wrong tries. Wait 15 minutes, then try again." : "Wrong passphrase — try again."}
-          </p>
-        )}
-        {!process.env.AUTH_PASSWORD && (
-          <p className="rounded-xl bg-muted px-3 py-2.5 text-xs text-muted-foreground">
-            Set AUTH_PASSWORD in .env.local first — sessions cannot be issued without it.
+            {error === "wait" ? "Too many wrong tries. Wait 15 minutes, then try again." : "Wrong password. Try again."}
           </p>
         )}
         <form action={loginAction} className="flex flex-col gap-3">
           <input
             type="password"
             name="password"
-            placeholder="Passphrase"
-            aria-label="Passphrase"
+            placeholder="Password"
+            aria-label="Password"
             autoComplete="current-password"
             autoFocus
             className="h-11 w-full rounded-lg border border-input bg-transparent px-4 text-[16px] leading-[22px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[15px]"

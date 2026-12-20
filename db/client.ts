@@ -6,11 +6,13 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { config } from "@/lib/config";
 
 /** Everything she owns on disk sits in one folder: the database and, beside
  * it, her uploads. On a host that folder is the persistent disk (DB_PATH). */
-const DATA_DIR = path.dirname(path.resolve(config.dbPath));
+// read straight from the environment, not lib/config: config reads the
+// settings table, so importing it here would be a circular import
+export const DB_PATH = process.env.DB_PATH ?? "./data/publik.db";
+const DATA_DIR = path.dirname(path.resolve(DB_PATH));
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 // a fresh checkout or a build machine has no data folder yet
 mkdirSync(DATA_DIR, { recursive: true });
@@ -19,7 +21,7 @@ declare global {
   var __publikDb: DatabaseSync | undefined;
 }
 
-export const db: DatabaseSync = globalThis.__publikDb ?? new DatabaseSync(config.dbPath);
+export const db: DatabaseSync = globalThis.__publikDb ?? new DatabaseSync(DB_PATH);
 globalThis.__publikDb = db;
 
 // several processes open the same file (next build's page-data workers,

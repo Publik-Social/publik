@@ -275,7 +275,7 @@ export function PostComposer({
             }
           }}
           rows={3}
-          placeholder={kind === "note" ? "Say it once, say it well." : "Say something about it (optional)"}
+          placeholder={kind === "note" ? "Write a post" : "Say something about it (optional)"}
           aria-label="Text"
           className="field-sizing-content mt-3 min-h-[96px] w-full resize-none bg-transparent font-serif text-[21px] leading-[1.38] text-foreground outline-none placeholder:text-muted-foreground placeholder:italic sm:text-[23px]"
         />
