@@ -221,14 +221,21 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 .reply p{margin:4px 0 0;font-size:16px}
 .via{display:inline-block;font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-left:6px}
 @media(max-width:900px){.show{grid-template-columns:minmax(0,1fr)}.show .st{max-width:250px}}
-.essay{padding:14px 14px 26px}
-.essay .cv{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;display:block}
-.essay .in{padding:20px 12px 0}
-.essay h3{font:400 clamp(28px,2.6vw,36px)/1.05 var(--serif);letter-spacing:-.022em;margin:10px 0 10px;font-variation-settings:"opsz" 48}
-.essay .dek{font:400 18px/1.4 var(--serif);color:var(--ink2);margin:0 0 16px;font-variation-settings:"opsz" 18}
-.essay .by{display:flex;align-items:center;gap:10px;font:13.5px/1.3 var(--sans);color:var(--muted);padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.essay .by b{color:var(--ink);font-weight:600}
-.essay .body{font:400 17px/1.6 var(--serif);margin:16px 0 0;font-variation-settings:"opsz" 18;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
+.essay{background:var(--bg);border:1px solid var(--rule);border-radius:16px;overflow:hidden;font-family:var(--sans);font-variation-settings:normal}
+.essay .bar{display:flex;justify-content:space-between;align-items:center;height:52px;padding:0 18px;border-bottom:1px solid var(--rule)}
+.essay .mark{display:block;width:14px;height:18px;border-radius:999px 999px 2px 2px;background:var(--ink)}
+.essay .fl{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:8px;background:var(--ink);color:var(--bg);font:500 13px var(--sans)}
+.essay .in{padding:26px 26px 0}
+.essay .kick{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--blue)}
+.essay h3{font:400 clamp(34px,3.3vw,46px)/1 var(--serif);letter-spacing:-.025em;margin:10px 0 0;text-wrap:balance;font-variation-settings:"opsz" 72}
+.essay .dek{font:400 18px/1.4 var(--serif);color:var(--ink2);margin:12px 0 0;font-variation-settings:"opsz" 20}
+.essay .by{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:20px;padding-top:10px;border-top:1px solid var(--ink)}
+.essay .by b{font:500 14px var(--sans)}
+.essay .by span{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.essay .cv{display:block;width:calc(100% - 28px);margin:20px 14px 0;aspect-ratio:21/9;object-fit:cover;object-position:50% 50%;border-radius:16px}
+.essay .body{font:400 17.5px/1.55 var(--serif);margin:0;padding:22px 26px 28px;font-variation-settings:"opsz" 18;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
+.essay .body::first-letter{-webkit-initial-letter:3;initial-letter:3;color:var(--blue);padding-right:8px;font-variation-settings:"opsz" 72}
+.essay .lede{font-size:.82em;font-weight:500;letter-spacing:.05em;text-transform:uppercase}
 .toc2.fmt{grid-template-columns:minmax(0,5fr) minmax(0,5fr);align-items:start}
 .toc2.fmt li b{font-size:26px}
 .toc2.fmt li span{max-width:15em}
@@ -324,15 +331,16 @@ section{padding:clamp(72px,10vw,150px) 0 0}
       <li><b>Stories</b><i class="lead"></i><span>text or video gone after 24 hours</span></li>
     </ol>
     <figure class="show-essay" style="margin:0">
-      <div class="pane essay">
-        <img class="cv" src="img/cover.jpg" alt="A woman looking at a large red painting in a museum" loading="lazy">
+      <div class="essay">
+        <div class="bar"><span class="mark" aria-hidden="true"></span><span class="fl">Follow Lea</span></div>
         <div class="in">
-          <span class="k">Essay · 6 min</span>
+          <span class="kick">Essay · 6 min</span>
           <h3>Twenty minutes with one painting</h3>
           <p class="dek">I went to see the whole room and ended up staying in front of a single canvas.</p>
-          <div class="by"><img class="av" src="img/avatar-lea.jpg" alt="" width="26" height="30"><span><b>Lea Marin</b> · lea.publik.social</span></div>
-          <p class="body">For the first ten minutes nothing happened. Then the red started to move, the way a colour does when you stop looking for something in it and let it look back.</p>
+          <div class="by"><b>By Lea Marin</b><span>12 Dec 2026</span></div>
         </div>
+        <img class="cv" src="img/cover.jpg" alt="A woman looking at a large red painting in a museum" loading="lazy">
+        <p class="body"><span class="lede">For the first</span> ten minutes nothing happened. Then the red started to move, the way a colour does when you stop looking for something in it and let it look back.</p>
       </div>
       <figcaption class="k" style="margin-top:12px">An essay</figcaption>
     </figure>
