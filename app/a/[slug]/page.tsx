@@ -169,7 +169,7 @@ export default async function ArticlePage({ params }: Props) {
               <img
                 src={`/api/media/${article.cover_media_id}`}
                 alt=""
-                className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[21/9]"
+                className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[21/9] sm:rounded-(--r-media)"
               />
             </figure>
           )}

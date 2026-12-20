@@ -330,7 +330,7 @@ export function ArticleEditor({
 
       {/* Laid out like the published essay (app/a/[slug]): kicker, title and
           subtitle on the frame over the byline's ink rule, the cover at frame
-          width with square corners, the text in the 640 column. */}
+          width with the app's rounded corners, the text in the 640 column. */}
       <main>
         <input
           ref={coverInput}
@@ -397,7 +397,7 @@ export function ArticleEditor({
         {coverId && (
           <figure className="group relative mx-auto mt-3 max-w-[1120px] sm:mt-6 sm:px-7">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/media/${coverId}`} alt="Cover" className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[21/9]" />
+            <img src={`/api/media/${coverId}`} alt="Cover" className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[21/9] sm:rounded-(--r-media)" />
             <div className="absolute right-3 bottom-3 flex gap-2 sm:right-10">
               <button
                 type="button"

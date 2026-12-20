@@ -185,10 +185,10 @@ function Media({ post }: { post: Post }) {
     return (
       <div className="mt-8">
         {video ? (
-          <video controls autoPlay playsInline className="max-h-[80vh] w-full bg-black object-contain" src={video.path} />
+          <video controls autoPlay playsInline className="max-h-[80vh] w-full bg-black object-contain sm:rounded-(--r-media)" src={video.path} />
         ) : (
           /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={post.media[0]?.path} alt={post.media[0]?.alt_text ?? ""} className="max-h-[80vh] w-full bg-black object-contain" />
+          <img src={post.media[0]?.path} alt={post.media[0]?.alt_text ?? ""} className="max-h-[80vh] w-full bg-black object-contain sm:rounded-(--r-media)" />
         )}
       </div>
     );
@@ -207,10 +207,10 @@ function Media({ post }: { post: Post }) {
   return (
     <div className="mt-8 max-sm:-mx-(--gutter)">
       {playable ? (
-        <video controls preload="metadata" className="max-h-[80vh] w-full bg-black" src={video.path} poster={poster?.path} />
+        <video controls preload="metadata" className="max-h-[80vh] w-full bg-black sm:rounded-(--r-media)" src={video.path} poster={poster?.path} />
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={poster?.path ?? ""} alt={poster?.alt_text ?? ""} className="aspect-video max-h-[80vh] w-full object-cover" />
+        <img src={poster?.path ?? ""} alt={poster?.alt_text ?? ""} className="aspect-video max-h-[80vh] w-full object-cover sm:rounded-(--r-media)" />
       )}
     </div>
   );
