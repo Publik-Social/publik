@@ -16,6 +16,8 @@ import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS, listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
+import { needsSetup } from "@/lib/setup";
+import { redirect } from "next/navigation";
 import { feedVisit } from "@/lib/visit";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
@@ -36,6 +38,8 @@ export default async function Home({
   searchParams: Promise<{ kind?: string; stream?: string; pane?: string }>;
 }) {
   const { kind, stream, pane } = await searchParams;
+  // a fresh install has no owner yet: send the first visitor to setup
+  if (needsSetup()) redirect("/setup");
   seedIfEmpty();
   const now = requestClock();
   const authed = await isAuthed();
@@ -178,7 +182,7 @@ export default async function Home({
               sinceLabel={since ? relative(since, now) : null}
               showFilters={false}
               endline={{
-                title: "You\u2019re up to date. Go read something long.",
+                title: "You\u2019re up to date.",
                 text: `New posts from the ${followed.length} ${followed.length === 1 ? "person" : "people"} you follow will land here.`,
               }}
             />
@@ -230,7 +234,7 @@ export default async function Home({
                 admin={true}
                 avatarName={profile.name}
                 avatarSrc={profile.avatarUrl}
-                empty="Nothing here yet — the calm is intentional."
+                empty="Nothing here yet. What you post will show up here."
               />
             </section>
           </>

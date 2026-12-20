@@ -1,7 +1,10 @@
 /**
- * Single-user session (issue #6): one password in AUTH_PASSWORD, a session
- * cookie in exchange. A stranger gets the public archive; Anna gets the
- * tool. The vault rule holds: the password lives in .env.local, never here.
+ * Single-user session (issue #6): one password, a session cookie in
+ * exchange. A stranger gets the public archive; the owner gets the tool.
+ *
+ * The password is either AUTH_PASSWORD in the environment (how loverus.se is
+ * set up) or, on an install set up in the browser (/setup), a scrypt hash in
+ * the settings table. The environment wins when both exist.
  *
  * Hardened 2026-12-20. Until then the cookie was one fixed HMAC of the
  * password: every sign-in got the same value, it never changed, and
@@ -12,14 +15,55 @@
  * production. Failed sign-ins are rate limited (lib/login-limit.ts).
  */
 import { cookies } from "next/headers";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { db } from "@/db/client";
 
 const COOKIE = "publik_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-function password(): string {
+/** settings key for the password chosen at setup: "scrypt$<salt hex>$<hash hex>" */
+const HASH_KEY = "auth_password_hash";
+
+function envPassword(): string {
   return process.env.AUTH_PASSWORD ?? "";
+}
+
+function storedHash(): string {
+  const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(HASH_KEY) as { value: string } | undefined;
+  return row?.value ?? "";
+}
+
+/** Whether any password exists yet. Before setup nobody can sign in. */
+export function passwordConfigured(): boolean {
+  return Boolean(envPassword() || storedHash());
+}
+
+function hashPassword(plain: string): string {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString("hex")}$${scryptSync(plain, salt, 64).toString("hex")}`;
+}
+
+function matchesPassword(candidate: string): boolean {
+  if (!candidate) return false;
+  const env = envPassword();
+  if (env) return same(candidate, env);
+  const [scheme, salt, hash] = storedHash().split("$");
+  if (scheme !== "scrypt" || !salt || !hash) return false;
+  const expected = Buffer.from(hash, "hex");
+  const actual = scryptSync(candidate, Buffer.from(salt, "hex"), expected.length);
+  return timingSafeEqual(actual, expected);
+}
+
+/**
+ * Store the first password. Only succeeds once: the insert is ignored when a
+ * hash already exists, so two people racing through /setup can't both win.
+ */
+export function claimPassword(plain: string): boolean {
+  if (envPassword()) return false;
+  const result = db
+    .prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING")
+    .run(HASH_KEY, hashPassword(plain));
+  return result.changes === 1;
 }
 
 function digest(value: string): string {
@@ -36,7 +80,7 @@ const now = () => new Date().toISOString();
 
 /** A token is valid while its hash is stored and unexpired (and a password is set at all). */
 function validToken(token: string | undefined): boolean {
-  if (!token || !password() || !/^[0-9a-f]{64}$/.test(token)) return false;
+  if (!token || !passwordConfigured() || !/^[0-9a-f]{64}$/.test(token)) return false;
   const row = db.prepare("SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?").get(digest(token), now());
   return Boolean(row);
 }
@@ -53,8 +97,12 @@ export async function authedRequest(request: Request): Promise<boolean> {
 }
 
 export async function signIn(candidate: string): Promise<boolean> {
-  const pw = password();
-  if (!pw || !candidate || !same(candidate, pw)) return false;
+  if (!matchesPassword(candidate)) return false;
+  return startSession();
+}
+
+/** Issue a fresh session cookie (after sign-in, or right after setup). */
+export async function startSession(): Promise<boolean> {
   const token = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + MAX_AGE * 1000).toISOString();
   db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now());

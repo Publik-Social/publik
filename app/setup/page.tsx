@@ -1,0 +1,116 @@
+import { redirect } from "next/navigation";
+import { setupAction } from "@/app/actions";
+import { config } from "@/lib/config";
+import { NAME_MAX } from "@/lib/profile";
+import { HANDLE_MAX, PASSWORD_MIN, handleFromEnv, needsSetup, setupCodeRequired } from "@/lib/setup";
+
+export const metadata = { title: "Set up Publik" };
+export const dynamic = "force-dynamic";
+
+const ERRORS: Record<string, string> = {
+  name: "Add the name you want people to see.",
+  handle: "Use only letters, numbers and underscores in your handle, with no spaces.",
+  short: `Choose a password with at least ${PASSWORD_MIN} characters.`,
+  mismatch: "The two passwords don't match.",
+  code: "That setup code isn't right.",
+  wait: "Too many wrong tries. Wait 15 minutes, then try again.",
+};
+
+const field =
+  "h-11 w-full rounded-lg border border-input bg-transparent px-4 text-[16px] leading-[22px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[15px]";
+
+export default async function SetupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; name?: string; handle?: string }>;
+}) {
+  if (!needsSetup()) redirect("/login");
+  const { error, name, handle } = await searchParams;
+  const fixedHandle = handleFromEnv();
+  const domain = config.origin.replace(/^https?:\/\//, "");
+
+  return (
+    <main className="relative flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="surface relative flex w-full max-w-sm flex-col gap-5 p-7">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-display text-[30px] leading-tight tracking-[-0.02em]">Set up your Publik</h1>
+          <p className="text-sm text-muted-foreground">
+            This takes a minute. You can change your name, photo and bio later in Settings.
+          </p>
+        </div>
+
+        {error && ERRORS[error] && (
+          <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{ERRORS[error]}</p>
+        )}
+
+        <form action={setupAction} className="flex flex-col gap-4">
+          {setupCodeRequired() && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Setup code
+              <input name="code" required autoComplete="off" className={field} />
+              <span className="text-xs font-normal text-muted-foreground">You got this code with your new site.</span>
+            </label>
+          )}
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Your name
+            <input
+              name="name"
+              required
+              maxLength={NAME_MAX}
+              defaultValue={name ?? ""}
+              placeholder="Your name"
+              autoComplete="name"
+              autoFocus
+              className={field}
+            />
+            <span className="text-xs font-normal text-muted-foreground">Shown with your posts and at the top of your page.</span>
+          </label>
+
+          {fixedHandle ? (
+            <p className="text-sm">
+              Your address is <span className="font-medium">@{fixedHandle}@{domain}</span>
+            </p>
+          ) : (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Your handle
+              <input
+                name="handle"
+                required
+                maxLength={HANDLE_MAX}
+                pattern="@?[A-Za-z0-9_]+"
+                defaultValue={handle ?? ""}
+                placeholder="yourname"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={field}
+              />
+              <span className="text-xs font-normal text-muted-foreground">
+                Your address becomes @handle@{domain}. People use it to follow you, so pick one you want to keep.
+              </span>
+            </label>
+          )}
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Password
+            <input name="password" type="password" required minLength={PASSWORD_MIN} autoComplete="new-password" className={field} />
+            <span className="text-xs font-normal text-muted-foreground">At least {PASSWORD_MIN} characters.</span>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Password again
+            <input name="confirm" type="password" required minLength={PASSWORD_MIN} autoComplete="new-password" className={field} />
+          </label>
+
+          <button
+            type="submit"
+            className="h-11 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.99]"
+          >
+            Create my Publik
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+}

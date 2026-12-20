@@ -34,13 +34,18 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-`.env.local` (see `.env.example`):
+Open the site and it asks for your name, handle and password (`/setup`).
+Nothing needs to be configured first. Optional settings in `.env.local`:
 
 ```
-ACTOR_HANDLE=anna
-PUBLIC_ORIGIN=http://localhost:3000
-DB_PATH=./data/publik.db
+PUBLIC_ORIGIN=https://example.com  # your domain (default http://localhost:3000; RENDER_EXTERNAL_URL on Render)
+DB_PATH=./data/publik.db           # database; uploads go in uploads/ beside it
+SETUP_CODE=…                       # if set, /setup asks for this code, so nobody else can claim a new site
+ACTOR_HANDLE=anna                  # fixes the handle instead of asking for it at setup
+AUTH_PASSWORD=…                    # fixes the password instead of setting it at setup
 ```
+
+Setup runs once. After that, `/setup` sends people to the sign-in page.
 
 Verify federation locally:
 

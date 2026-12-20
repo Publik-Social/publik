@@ -6,15 +6,15 @@
  * the fediverse Person dispatcher (federation/index.ts); written by
  * updateProfileAction and the /settings form.
  *
- * Defaults mirror the pre-settings identity, so the archive and the
- * fediverse look unchanged until she edits something.
+ * The name is asked for at first-run setup (/setup); the bio starts empty.
  */
 import { db } from "@/db/client";
 import { getSetting, setSetting, PROFILE_AVATAR_KEY, PROFILE_HEADER_KEY } from "@/lib/settings";
 import { deleteMedia } from "@/lib/media";
+import { config } from "@/lib/config";
 
-export const DEFAULT_NAME = "Anna Loverus";
-export const DEFAULT_BIO = "Calm home on my own domain — notes, photos, essays at loverus.se.";
+/** No made-up defaults: until a name is set the handle stands in, and the bio is empty. */
+export const DEFAULT_BIO = "";
 
 export const NAME_MAX = 80;
 /** the short line above her name, "Writer · Stockholm" */
@@ -73,7 +73,7 @@ function readFields(): ProfileField[] {
 const AVATAR_KEY = PROFILE_AVATAR_KEY;
 
 export function getProfile(): Profile {
-  const name = getSetting("profile_name")?.trim() || DEFAULT_NAME;
+  const name = getSetting("profile_name")?.trim() || config.handle;
   const bio = getSetting("profile_bio") ?? DEFAULT_BIO;
   const tagline = getSetting("profile_tagline")?.trim() ?? "";
   let avatarUrl: string | null = null;
