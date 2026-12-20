@@ -71,12 +71,9 @@ async function uploadOne(file: File): Promise<string | null> {
 
 export default function ComposeForm({
   initialKind,
-  followersOnly = false,
   defaultAudience = "private",
 }: {
   initialKind?: string;
-  /** her profile is private: posts go to followers only */
-  followersOnly?: boolean;
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
 }) {
@@ -429,10 +426,10 @@ export default function ComposeForm({
           <span className="text-xs text-muted-foreground">for your followers · gone in 24h</span>
         ) : (
           <>
-            <input type="hidden" name="visibility" value={followersOnly ? "private" : audience} />
-            <AudienceToggle value={audience} onChange={setAudience} locked={followersOnly} />
+            <input type="hidden" name="visibility" value={audience} />
+            <AudienceToggle value={audience} onChange={setAudience} />
             <span className="text-xs text-muted-foreground">
-              {followersOnly || audience === "private" ? "on your page for followers, and sent to them" : "on your public page, and sent to your followers"}
+              {audience === "private" ? "on your page for followers, and sent to them" : "on your public page, and sent to your followers"}
             </span>
           </>
         )}

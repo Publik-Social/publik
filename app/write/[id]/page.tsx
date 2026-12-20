@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArticleEditor } from "@/components/article-editor";
 import { isAuthed } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
-import { defaultVisibility, isPrivate } from "@/lib/privacy";
+import { defaultVisibility } from "@/lib/privacy";
 
 export const metadata = { title: "Write" };
 
@@ -24,7 +24,6 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
         published: article.published_at != null,
         slug: article.slug,
       }}
-      followersOnly={article.published_at ? article.visibility === "private" : isPrivate()}
       defaultAudience={defaultVisibility()}
     />
   );

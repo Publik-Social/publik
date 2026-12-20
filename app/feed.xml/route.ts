@@ -1,11 +1,10 @@
 /**
  * RSS 2.0 for her articles: /feed.xml. Feed readers and newsletter tools
  * get the full article (content:encoded) with absolute image addresses.
- * Only public articles; while her profile is private the feed is empty.
+ * Only public articles; followers-only ones never appear.
  */
 import { absoluteArticleHtml, listPublicArticles, textFromHtml } from "@/lib/articles";
 import { config } from "@/lib/config";
-import { isPrivate } from "@/lib/privacy";
 import { getProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
@@ -29,7 +28,7 @@ function cdata(html: string): string {
 export async function GET() {
   const origin = config.origin.replace(/\/$/, "");
   const profile = getProfile();
-  const articles = isPrivate() ? [] : listPublicArticles(20);
+  const articles = listPublicArticles(20);
   const self = `${origin}/feed.xml`;
 
   const items = articles.map((a) => {

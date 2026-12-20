@@ -17,15 +17,12 @@ import { createPostAction } from "@/app/actions";
  * (the pen, with a count of unfinished drafts).
  */
 export function QuickNote({
-  followersOnly = false,
   defaultAudience = "private",
   drafts = 0,
   me,
 }: {
   /** her avatar at the start of the line (desktop) */
   me?: { name: string; avatarUrl: string | null };
-  /** her profile is private: posts go to followers only */
-  followersOnly?: boolean;
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
   /** unfinished article drafts (shown on the article button) */
@@ -86,7 +83,7 @@ export function QuickNote({
     >
       <input type="hidden" name="kind" value="note" />
       <input type="hidden" name="media" defaultValue="[]" />
-      <input type="hidden" name="visibility" value={followersOnly ? "private" : audience} />
+      <input type="hidden" name="visibility" value={audience} />
       <div className={`flex gap-3 ${open ? "items-start" : "items-center"}`}>
         {me && (
           <span className="shrink-0 max-sm:hidden">
@@ -147,7 +144,7 @@ export function QuickNote({
             </Link>
           </span>
           <div className="flex items-center gap-3">
-            <AudienceToggle value={audience} onChange={setAudience} locked={followersOnly} />
+            <AudienceToggle value={audience} onChange={setAudience} />
             <span className="hidden text-[11px] text-muted-foreground sm:inline">⌘↵</span>
             <Button type="submit" className="h-9 rounded-lg px-4" disabled={length === 0}>
               Post

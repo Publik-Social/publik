@@ -37,8 +37,7 @@ export default function SettingsForm({
   initialHeaderUrl = null,
   initialFields = [],
   initialLocked = false,
-  initialPrivate = false,
-  initialPublicByDefault = false,
+  initialAudience = "private",
   pendingRequests = 0,
   handle,
   justSaved,
@@ -53,10 +52,8 @@ export default function SettingsForm({
   initialFields?: { name: string; value: string }[];
   /** "Approve new followers" is on */
   initialLocked?: boolean;
-  /** private profile: followers-only posts, visitors see header + bio */
-  initialPrivate?: boolean;
-  /** new posts go to everyone unless she picks otherwise (off: followers only) */
-  initialPublicByDefault?: boolean;
+  /** who new posts go to unless she picks otherwise in the composer */
+  initialAudience?: "public" | "private";
   /** follow requests waiting — turning approval off accepts them */
   pendingRequests?: number;
   /** the action rejected the staged header media */
@@ -82,11 +79,9 @@ export default function SettingsForm({
     Array.from({ length: FIELDS }, (_, i) => ({ name: initialFields[i]?.name ?? "", value: initialFields[i]?.value ?? "" }));
   const [fields, setFields] = useState(blankFields);
   const [locked, setLocked] = useState(initialLocked);
-  const [priv, setPriv] = useState(initialPrivate);
-  const [publicDefault, setPublicDefault] = useState(initialPublicByDefault);
-  // a private profile always approves followers
-  const approving = priv || locked;
-  const wasApproving = initialPrivate || initialLocked;
+  const [audience, setAudience] = useState(initialAudience);
+  const approving = locked;
+  const wasApproving = initialLocked;
   const fieldsChanged = JSON.stringify(fields) !== JSON.stringify(blankFields());
   const headerSrc: string | null =
     header.state === "staged" ? header.url : header.state === "initial" ? initialHeaderUrl : null;
@@ -350,50 +345,20 @@ export default function SettingsForm({
       <div className="border-t pt-5">
         <div className="grid gap-3">
           <Label>Privacy</Label>
-          <SwitchRow
-            name="private"
-            checked={priv}
-            onChange={setPriv}
-            title="Private profile"
-            description={
-              priv && !initialPrivate
-                ? "From now on, new posts go to your followers only and visitors see just your header and bio. Posts you already shared publicly stay public on other servers."
-                : "New posts go to your followers only, and your page shows visitors just your header and bio. Posts you already shared publicly stay public on other servers."
-            }
-          />
+          <AudienceRow value={audience} onChange={setAudience} />
           <SwitchRow
             name="locked"
             checked={approving}
-            disabled={priv}
             onChange={setLocked}
             title="Approve new followers"
             description={
-              priv
-                ? "Always on for a private profile."
-                : approving && wasApproving && pendingRequests > 0
-                  ? `Follow requests wait in Activity until you accept or decline them. ${pendingRequests} waiting.`
-                  : !approving && wasApproving && pendingRequests > 0
-                    ? `Saving will accept the ${pendingRequests} ${pendingRequests === 1 ? "request" : "requests"} waiting in Activity.`
-                    : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
+              approving && wasApproving && pendingRequests > 0
+                ? `Follow requests wait in Activity until you accept or decline them. ${pendingRequests} waiting.`
+                : !approving && wasApproving && pendingRequests > 0
+                  ? `Saving will accept the ${pendingRequests} ${pendingRequests === 1 ? "request" : "requests"} waiting in Activity.`
+                  : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
             }
           />
-          <SwitchRow
-            name="audience_public"
-            checked={!priv && publicDefault}
-            disabled={priv}
-            onChange={setPublicDefault}
-            title="Public by default"
-            description={
-              priv
-                ? "A private profile posts to your followers only."
-                : publicDefault
-                  ? "New posts are public. You can still pick Followers for a single post."
-                  : "New posts go to your followers only. You can still make a single post public."
-            }
-          />
-          {/* disabled switches aren't submitted; keep her own choices for when private goes off */}
-          {priv && locked && <input type="hidden" name="locked" value="1" />}
-          {priv && publicDefault && <input type="hidden" name="audience_public" value="1" />}
         </div>
       </div>
 
@@ -405,7 +370,7 @@ export default function SettingsForm({
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and in your readers&rsquo; apps.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || priv !== initialPrivate || publicDefault !== initialPublicByDefault
+            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || audience !== initialAudience
               ? "Unsaved edits"
               : " "}
           </span>
@@ -416,6 +381,37 @@ export default function SettingsForm({
 }
 
 /** An on/off setting: a real checkbox (form value "1"), drawn as a switch. */
+/** Who sees new posts: Followers or Everyone, as two options in one row. */
+function AudienceRow({ value, onChange }: { value: "public" | "private"; onChange: (v: "public" | "private") => void }) {
+  const option = (v: "public" | "private", label: string) => (
+    <label
+      className={`flex h-8 cursor-pointer items-center rounded-md px-3 text-[13px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+        value === v ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
+      }`}
+    >
+      <input type="radio" name="audience" value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
+      {label}
+    </label>
+  );
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-2xl border px-4 py-3">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">Who sees new posts</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {value === "private"
+            ? "Your followers only. Your website shows visitors just your header and bio, plus anything you make public."
+            : "Everyone: your website and anyone who finds your posts."}{" "}
+          You can still choose for a single post.
+        </span>
+      </span>
+      <span role="radiogroup" aria-label="Who sees new posts" className="flex shrink-0 rounded-lg bg-muted p-0.5">
+        {option("private", "Followers")}
+        {option("public", "Everyone")}
+      </span>
+    </div>
+  );
+}
+
 function SwitchRow({
   name,
   checked,

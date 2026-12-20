@@ -4,7 +4,6 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
 import { isAuthed } from "@/lib/auth";
-import { isPrivate } from "@/lib/privacy";
 import { redirect } from "next/navigation";
 
 /**
@@ -16,9 +15,8 @@ export default async function InterceptedPost({ params }: { params: Promise<{ id
   const { id } = await params;
   const post = getPost(id);
   if (!post) return null; // hard route handles missing posts
-  // same gate as the full page: stories, followers-only posts, and anything
-  // while her profile is private are hers alone on the web
-  if ((post.kind === "story" || post.visibility === "private" || isPrivate()) && !(await isAuthed())) return null;
+  // same gate as the full page: stories and followers-only posts are hers alone on the web
+  if ((post.kind === "story" || post.visibility === "private") && !(await isAuthed())) return null;
   // articles are long reads: never in an overlay, always on their own page
   if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
   const profile = getProfile();

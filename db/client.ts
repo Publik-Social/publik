@@ -227,6 +227,14 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_review_followers'"
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_review_followers', '1')").run();
 }
 
+// (2026-12-20) "private profile" folded into per-post audience. If it was
+// on, keep what it promised: approval on and followers-only by default.
+if ((db.prepare("SELECT value FROM settings WHERE key = 'profile_private'").get() as { value: string } | undefined)?.value === "1") {
+  db.prepare("INSERT INTO settings (key, value) VALUES ('profile_locked', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('default_audience', 'private') ON CONFLICT(key) DO UPDATE SET value = 'private'").run();
+}
+db.prepare("DELETE FROM settings WHERE key = 'profile_private'").run();
+
 // (2026-12-18) media.post_id -> nullable (upload before attach)
 const mediaCols = db.prepare("PRAGMA table_info(media)").all() as { name: string; notnull: number }[];
 if (mediaCols.find((c) => c.name === "post_id")?.notnull) {

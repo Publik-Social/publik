@@ -1,37 +1,21 @@
 /**
- * Private profile (Instagram-style): new posts go to followers only, the
- * website shows visitors just her header and bio, and followers must be
- * approved. Posts keep the audience they were published with
- * (posts.visibility). Turning this on or off never widens or narrows old
- * posts, which other servers already hold anyway.
+ * Who sees a post (2026-12-20). Each post has its own audience
+ * (posts.visibility): everyone, or her followers only. New posts take her
+ * default unless she picks otherwise in the composer. Her website shows
+ * visitors only public posts; followers-only posts reach her followers'
+ * apps. (The old all-or-nothing "private profile" was folded into this.)
  */
 import { getSetting, setSetting } from "@/lib/settings";
-
-export const PRIVATE_KEY = "profile_private";
-
-export function isPrivate(): boolean {
-  return getSetting(PRIVATE_KEY) === "1";
-}
-
-export function setPrivate(on: boolean): void {
-  setSetting(PRIVATE_KEY, on ? "1" : "0");
-}
 
 /** posts.visibility: 'public' or 'private' (= followers only, Mastodon's term). */
 export type Visibility = "public" | "private";
 
-/** Her default audience for new posts. Unset means followers only (2026-12-20). */
+/** Her default audience for new posts. Unset means followers only. */
 export const AUDIENCE_KEY = "default_audience";
 
-/** Who a new post goes to unless she picks otherwise; a private profile is always followers. */
+/** Who a new post goes to unless she picks otherwise. */
 export function defaultVisibility(): Visibility {
-  if (isPrivate()) return "private";
   return getSetting(AUDIENCE_KEY) === "public" ? "public" : "private";
-}
-
-/** Her own "Public by default" choice, regardless of a private profile (what Settings shows). */
-export function publicByDefault(): boolean {
-  return getSetting(AUDIENCE_KEY) === "public";
 }
 
 export function setDefaultVisibility(visibility: Visibility): void {
@@ -43,9 +27,7 @@ export function parseVisibility(value: unknown): Visibility | undefined {
   return value === "public" || value === "private" ? value : undefined;
 }
 
-/** The audience of a post being published now: her choice for this post, else the default.
- * A private profile overrides any choice: followers only. */
+/** The audience of a post being published now: her choice for this post, else the default. */
 export function visibilityForNewPost(requested?: Visibility): Visibility {
-  if (isPrivate()) return "private";
   return requested ?? defaultVisibility();
 }

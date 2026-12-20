@@ -15,14 +15,13 @@ import { relative, requestClock } from "@/lib/relative";
 import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, type ArticleRow } from "@/lib/articles";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { isPrivate } from "@/lib/privacy";
 import { getProfile } from "@/lib/profile";
 
 /**
  * The reading page for an article: /a/{slug}. This is the article's `url`
  * in the fediverse, the link people share, and what link previews read
- * (Open Graph). Same gate as /posts/[id]: followers-only articles, and
- * everything while her profile is private, are for her alone on the web.
+ * (Open Graph). Same gate as /posts/[id]: followers-only articles are for
+ * her alone on the web.
  */
 
 type Props = { params: Promise<{ slug: string }> };
@@ -30,7 +29,7 @@ type Props = { params: Promise<{ slug: string }> };
 async function readable(slug: string): Promise<ArticleRow | null> {
   const article = getArticleBySlug(decodeURIComponent(slug));
   if (!article) return null;
-  if ((article.visibility === "private" || isPrivate()) && !(await isAuthed())) return null;
+  if (article.visibility === "private" && !(await isAuthed())) return null;
   return article;
 }
 
@@ -82,7 +81,7 @@ export default async function ArticlePage({ params }: Props) {
   const found = getArticleBySlug(decodeURIComponent(slug));
   if (!found) notFound();
   const article = await readable(slug);
-  // a hidden article sends visitors to the "This profile is private" page
+  // a followers-only article sends visitors to her page
   if (!article) redirect("/");
   const authed = await isAuthed();
   const profile = getProfile();

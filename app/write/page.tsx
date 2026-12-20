@@ -4,7 +4,7 @@ import { FileText } from "lucide-react";
 import { ArticleEditor } from "@/components/article-editor";
 import { isAuthed } from "@/lib/auth";
 import { listArticleDrafts } from "@/lib/articles";
-import { defaultVisibility, isPrivate } from "@/lib/privacy";
+import { defaultVisibility } from "@/lib/privacy";
 import { relative, requestClock } from "@/lib/relative";
 
 export const metadata = { title: "Write" };
@@ -17,7 +17,6 @@ export default async function WritePage() {
   return (
     <ArticleEditor
       initial={{ id: null, title: "", subtitle: "", html: "", coverId: null, published: false, slug: null }}
-      followersOnly={isPrivate()}
       defaultAudience={defaultVisibility()}
     >
       {drafts.length > 0 && (

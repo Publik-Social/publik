@@ -82,13 +82,10 @@ async function settle<T>(job: Promise<T>): Promise<T | { ok: false; error: "unre
  */
 export function ArticleEditor({
   initial,
-  followersOnly,
   defaultAudience = "private",
   children,
 }: {
   initial: ArticleEditorInitial;
-  /** her profile is private: publishing goes to followers only */
-  followersOnly: boolean;
   /** who the essay goes to unless she changes it when publishing */
   defaultAudience?: Visibility;
   /** shown under the top bar (the drafts list on /write) */
@@ -225,7 +222,7 @@ export function ArticleEditor({
   async function publish() {
     setPublishing(true);
     if (inFlight.current) await inFlight.current.catch(() => {});
-    const r = await settle(publishArticleAction({ ...input(), id: latest.current.id }, followersOnly ? "private" : audience));
+    const r = await settle(publishArticleAction({ ...input(), id: latest.current.id }, audience));
     setPublishing(false);
     setConfirming(false);
     if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't publish." });
@@ -308,7 +305,7 @@ export function ArticleEditor({
             </>
           ) : confirming ? (
             <span className="flex items-center gap-2">
-              <AudienceToggle value={audience} onChange={setAudience} locked={followersOnly} />
+              <AudienceToggle value={audience} onChange={setAudience} />
               <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>
                 Cancel
               </Button>

@@ -19,7 +19,7 @@ import { signIn, signOut, isAuthed } from "@/lib/auth";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
-import { parseVisibility, setDefaultVisibility, setPrivate, type Visibility } from "@/lib/privacy";
+import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
@@ -87,12 +87,10 @@ export async function updateProfileAction(formData: FormData) {
     value: String(formData.get(`field_value_${i}`) ?? ""),
   }));
   saveProfile({ name, tagline, bio, mediaId, headerId, links });
-  // Privacy. A private profile implies approval; when approval ends (both
-  // off), everyone who was waiting is accepted.
+  // Privacy. When approval is turned off, everyone who was waiting is accepted.
   const wasLocked = isLocked();
-  setPrivate(String(formData.get("private") ?? "") === "1");
   setLocked(String(formData.get("locked") ?? "") === "1");
-  setDefaultVisibility(String(formData.get("audience_public") ?? "") === "1" ? "public" : "private");
+  setDefaultVisibility(formData.get("audience") === "public" ? "public" : "private");
   if (wasLocked && !isLocked()) {
     try {
       await acceptAllFollowRequests(followReplyDeps());

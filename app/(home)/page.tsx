@@ -4,7 +4,7 @@ import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
 import { Archive, formatTabs } from "@/components/archive";
 import { myProfileHeader } from "@/lib/my-profile";
-import { defaultVisibility, isPrivate } from "@/lib/privacy";
+import { defaultVisibility } from "@/lib/privacy";
 import { Lock } from "lucide-react";
 import { listArticleDrafts } from "@/lib/articles";
 import { FollowPanel } from "@/components/follow-panel";
@@ -46,10 +46,10 @@ export default async function Home({
 
   // --- the public archive: the brief's all-formatsPublished feed, no tool around it ---
   if (!authed) {
-    // private profile: visitors get her header and bio, never the posts
-    const hidden = isPrivate();
-    const { posts, hasMore } = hidden ? { posts: [], hasMore: false } : listPostsPaged(kind, undefined, { visitor: true });
+    const { posts, hasMore } = listPostsPaged(kind, undefined, { visitor: true });
     const visitorCounts = countsByKind({ visitor: true });
+    // nothing public, but she does post: say they are for followers rather than "nothing yet"
+    const hidden = visitorCounts.all === 0 && countsByKind().all > 0;
     return (
       <main className="min-h-screen pb-24">
         <header className="app-blur-header border-b">
@@ -80,11 +80,11 @@ export default async function Home({
             stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
           />
           {hidden ? (
-            <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Private profile">
+            <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Posts for followers">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Lock className="size-5" />
               </span>
-              <p className="text-sm font-semibold">This profile is private</p>
+              <p className="text-sm font-semibold">Posts here are for followers</p>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                 Follow {config.displayHandle} from your fediverse app. Once your request is accepted, the posts show up there.
               </p>
@@ -222,7 +222,7 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-sm:pl-4">
-              <QuickNote followersOnly={isPrivate()} defaultAudience={defaultVisibility()} drafts={listArticleDrafts().length} me={profile} />
+              <QuickNote defaultAudience={defaultVisibility()} drafts={listArticleDrafts().length} me={profile} />
             </section>
 
 
