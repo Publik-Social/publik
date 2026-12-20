@@ -1,0 +1,163 @@
+/**
+ * "Download everything" (issue #12): one .tar file with
+ *
+ *   publik.db   the whole database, to start a new Publik from (lib/import.ts)
+ *   uploads/    every photo and video, as uploaded
+ *   readable/   the same posts as plain files, usable without Publik
+ *
+ * The database is copied with VACUUM INTO (a plain file copy can miss recent
+ * writes in WAL mode), and the copy leaves out sign-in sessions.
+ */
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { db, UPLOAD_DIR } from "@/db/client";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
+import { tarStream, type TarSource } from "@/lib/tar";
+
+const DATA_DIR = path.dirname(UPLOAD_DIR);
+
+type PostRow = {
+  id: string;
+  kind: string;
+  title: string | null;
+  subtitle: string | null;
+  body: string;
+  content_html: string | null;
+  url: string | null;
+  slug: string | null;
+  visibility: string;
+  published_at: string | null;
+  edited_at: string | null;
+  in_reply_to: string | null;
+  created_at: string;
+};
+type MediaRow = { id: string; post_id: string | null; position: number; media_type: string; mime: string; path: string; alt_text: string | null };
+
+/** media id -> file name in uploads/ ("ab12cd34.jpg") */
+function uploadFiles(): Map<string, string> {
+  const files = new Map<string, string>();
+  if (!existsSync(UPLOAD_DIR)) return files;
+  for (const name of readdirSync(UPLOAD_DIR)) files.set(name.replace(/\.[^.]+$/, ""), name);
+  return files;
+}
+
+const json = (value: unknown) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const README = (address: string, date: string) => `Everything from ${address}, downloaded ${date}.
+
+publik.db    The whole database. To move to a new Publik, choose
+             "Start from a download" on its setup screen and pick this file
+             (the .tar file you downloaded, not this folder).
+uploads/     Every photo and video you uploaded, as you uploaded it.
+readable/    The same posts as plain files you can open without Publik:
+             posts.json (all posts, with which uploads belong to each),
+             articles/ (each essay as a web page), profile.json,
+             followers.json and following.json.
+
+Keep this file private. publik.db holds your account's keys, which let
+anyone with the file post as you, and your password in scrambled form.
+`;
+
+function readableFiles(root: string): TarSource[] {
+  const files = uploadFiles();
+  const posts = db
+    .prepare(
+      `SELECT id, kind, title, subtitle, body, content_html, url, slug, visibility, published_at, edited_at, in_reply_to, created_at
+       FROM posts ORDER BY COALESCE(published_at, created_at)`,
+    )
+    .all() as PostRow[];
+  const media = db.prepare("SELECT id, post_id, position, media_type, mime, path, alt_text FROM media ORDER BY post_id, position").all() as MediaRow[];
+  const byPost = new Map<string, MediaRow[]>();
+  for (const m of media) if (m.post_id) byPost.set(m.post_id, [...(byPost.get(m.post_id) ?? []), m]);
+  const mediaFile = (m: MediaRow) => (files.get(m.id) ? `uploads/${files.get(m.id)}` : null);
+
+  const out: TarSource[] = [];
+  out.push({
+    name: `${root}/readable/posts.json`,
+    data: json(
+      posts.map((p) => ({
+        id: p.id,
+        kind: p.kind,
+        title: p.title,
+        subtitle: p.subtitle,
+        text: p.body,
+        link: p.url,
+        audience: p.visibility,
+        published: p.published_at,
+        edited: p.edited_at,
+        replyTo: p.in_reply_to,
+        address: `${config.origin}/posts/${p.id}`,
+        media: (byPost.get(p.id) ?? []).map((m) => ({ type: m.media_type, file: mediaFile(m), description: m.alt_text })),
+      })),
+    ),
+  });
+
+  for (const p of posts) {
+    if (!p.content_html) continue;
+    // essay pictures point at /api/media/{id}; point them at the downloaded files instead
+    const html = p.content_html.replace(/\/api\/media\/([A-Za-z0-9_-]+)/g, (whole, id: string) =>
+      files.get(id) ? `../../uploads/${files.get(id)}` : whole,
+    );
+    const day = (p.published_at ?? p.created_at).slice(0, 10);
+    const slug = (p.slug ?? p.id).replace(/[^a-z0-9-]+/gi, "-").slice(0, 60);
+    const title = escapeHtml(p.title ?? "Untitled");
+    out.push({
+      name: `${root}/readable/articles/${day}-${slug}.html`,
+      data: Buffer.from(
+        `<!doctype html>\n<meta charset="utf-8">\n<title>${title}</title>\n<h1>${title}</h1>\n` +
+          (p.subtitle ? `<p><em>${escapeHtml(p.subtitle)}</em></p>\n` : "") +
+          `<p><small>${day}</small></p>\n${html}\n`,
+      ),
+    });
+  }
+
+  const profile = getProfile();
+  out.push({
+    name: `${root}/readable/profile.json`,
+    data: json({ address: config.displayHandle, name: profile.name, tagline: profile.tagline, bio: profile.bio, links: profile.fields }),
+  });
+  out.push({ name: `${root}/readable/followers.json`, data: json(db.prepare("SELECT follower_uri AS account, created_at AS since FROM followers ORDER BY created_at").all()) });
+  out.push({
+    name: `${root}/readable/following.json`,
+    data: json(db.prepare("SELECT actor_uri AS account, handle, name, state, followed_at AS since FROM following ORDER BY followed_at").all()),
+  });
+  return out;
+}
+
+/** The download's folder name and file name: "publik-sam-2026-12-20". */
+export function exportName(): string {
+  return `publik-${config.handle}-${new Date().toISOString().slice(0, 10)}`;
+}
+
+export async function* exportArchive(): AsyncGenerator<Buffer> {
+  const root = exportName();
+  const copy = path.join(DATA_DIR, `.export-${randomBytes(6).toString("hex")}.db`);
+  try {
+    db.prepare("VACUUM INTO ?").run(copy);
+    const scrub = new DatabaseSync(copy);
+    scrub.exec("DELETE FROM sessions; VACUUM;");
+    scrub.close();
+
+    async function* sources(): AsyncGenerator<TarSource> {
+      yield { name: `${root}/README.txt`, data: Buffer.from(README(config.displayHandle, new Date().toISOString().slice(0, 10))) };
+      yield { name: `${root}/publik.db`, file: copy, size: statSync(copy).size };
+      if (existsSync(UPLOAD_DIR)) {
+        for (const name of readdirSync(UPLOAD_DIR)) {
+          const file = path.join(UPLOAD_DIR, name);
+          const info = statSync(file);
+          if (info.isFile()) yield { name: `${root}/uploads/${name}`, file, size: info.size, mtime: info.mtime };
+        }
+      }
+      yield* readableFiles(root);
+    }
+    yield* tarStream(sources());
+  } finally {
+    await rm(copy, { force: true });
+  }
+}

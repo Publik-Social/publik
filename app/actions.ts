@@ -17,7 +17,9 @@ import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
-import { signIn, signOut, isAuthed } from "@/lib/auth";
+import { signIn, signOut, isAuthed, startSession, changePassword } from "@/lib/auth";
+import { completeSetup, PASSWORD_MIN } from "@/lib/setup";
+import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
@@ -41,6 +43,42 @@ export async function loginAction(formData: FormData) {
   }
   clearFailedLogins(ip);
   redirect("/");
+}
+
+/** First-run setup (/setup): name, handle and password, then straight in. */
+export async function setupAction(formData: FormData) {
+  const h = await headers();
+  const ip = clientIp(h);
+  if (loginBlocked(ip)) redirect("/setup?error=wait");
+  const field = (key: string) => String(formData.get(key) ?? "");
+  const error = completeSetup({
+    name: field("name"),
+    handle: field("handle"),
+    password: field("password"),
+    confirm: field("confirm"),
+    code: field("code"),
+    origin: originFromHeaders(h),
+  });
+  if (error === "taken") redirect("/login");
+  if (error) {
+    // a wrong setup code counts like a wrong password
+    if (error === "code") recordFailedLogin(ip);
+    const keep = new URLSearchParams({ error, name: field("name"), handle: field("handle") });
+    redirect(`/setup?${keep}`);
+  }
+  await startSession();
+  redirect("/settings");
+}
+
+/** Settings > Password: a wrong current password counts like a failed sign-in. */
+export async function changePasswordAction(formData: FormData) {
+  await gate();
+  const ip = clientIp(await headers());
+  if (loginBlocked(ip)) redirect("/settings?password=wait#password");
+  const field = (key: string) => String(formData.get(key) ?? "");
+  const result = await changePassword(field("current"), field("next"), field("confirm"), PASSWORD_MIN);
+  if (result === "wrong") recordFailedLogin(ip);
+  redirect(`/settings?password=${result ?? "changed"}#password`);
 }
 
 export async function logoutAction() {

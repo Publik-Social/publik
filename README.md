@@ -1,98 +1,172 @@
 # Publik
 
-`publik.social` — a calm, design-led, single-actor Fediverse publishing app built on [Fedify](https://fedify.dev).
+Your own social site. Post notes, photos, essays, videos and stories at your
+own address, and people follow you from Mastodon and the rest of the
+Fediverse without joining anything. One person per Publik, and everything
+you post stays yours: you can download all of it at any time.
 
-One actor on one custom domain (`handle@domain`): a unified composer, a single-column archive, and a calm inbox — replacing a GoToSocial + Pixelfed + Redis + workers stack with one editorial workspace. Product principles and the roadmap live in the project brief (Obsidian: `10 Projects/Publik`); this repo carries the implementation.
+Don't want to run it yourself? Host with us at [publik.social](https://publik.social).
 
-## Stack
+## Run it yourself
 
-- **Next.js 16** (App Router) + **TypeScript**
-- **Fedify 2** via `@fedify/next` — federation middleware in `proxy.ts`, dispatchers in `federation/`
-- **shadcn/ui** (radix, vega preset) for components
-- **SQLite** via `node:sqlite` — Fedify KV, actor keys, followers, and the canonical `posts`/`media` store in one file (`data/publik.db`)
+Publik is one small server that has to stay online, because other servers
+deliver posts and follows to it around the clock. You need a host that runs
+a Docker image and keeps a disk, which costs about €3 to €11 a month. A
+laptop or a free plan that goes to sleep won't work.
 
-## Surfaces (milestone 1)
+Whichever host you choose, the steps are the same:
 
-- `/` — single-column archive with format filters (All/Notes/Photos/Articles/Videos/Stories) and a Stories strip
-- `/compose` — unified composer: format picker, alt-text prompts, canonical URL for articles
-- Federation: WebFinger, actor JSON, outbox, `/posts/{id}` Note objects (photos as `Image` attachments with alt text)
+1. Run the image `ghcr.io/annaloverus/publik:latest` on port 3000.
+2. Give it a disk (volume) mounted at `/data`. Your posts, photos and
+   settings all live there, so it survives updates.
+3. Open the address the host gives you. Publik asks for your name, your
+   handle and a password, and you're in.
 
-## Content formats → ActivityPub mapping
+We suggest one of these EU hosts. Each runs the image with a disk that is
+kept, for a fixed monthly price:
 
-| Format | Fedify mapping | State |
-|---|---|---|
-| Note | `Note` | served |
-| Photo | `Note` + `Image` attachments | served |
-| Article | `Article` | milestone 2 |
-| Video | `Video` + poster | milestone 2 (size-capped, no server transcoding) |
-| Story | local-only, TTL | by design (no AP standard) |
+| Host | Where | From | Good to know |
+|---|---|---|---|
+| [Sliplane](https://sliplane.io) | Germany (servers in Germany or Finland) | €9 a month | Simplest. Daily backups of the disk. |
+| [Elestio](https://elest.io) | Ireland (servers at Hetzner or Netcup in Europe) | about $11 a month | Fully managed, with backups and updates of the server. |
+| [Hostim.dev](https://hostim.dev) | Germany | €2.50 a month | Cheapest. A young, small company. |
 
-## Getting started
+On each, create a service from the image `ghcr.io/annaloverus/publik:latest`
+with port 3000, add a volume (disk) mounted at `/data`, deploy, and open the
+address it gives you. Any other host that runs a Docker image with a disk
+works too; [`deploy/render.yaml`](deploy/render.yaml) sets it up on Render.
+
+### Your own server
+
+```yaml
+# compose.yaml
+services:
+  publik:
+    image: ghcr.io/annaloverus/publik:latest
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    volumes: ["publik-data:/data"]
+    environment:
+      PUBLIC_ORIGIN: https://example.com
+volumes:
+  publik-data:
+```
+
+`docker compose up -d`, and put it behind a web server that handles https
+(Caddy does it in two lines).
+
+### Your address
+
+Your Fediverse address is `@handle@domain`. Publik uses the address your
+host gives you until you set `PUBLIC_ORIGIN` to your own domain:
+
+1. Buy a domain at any registrar.
+2. In your host's settings, add the domain. The host shows one or two DNS
+   records; add exactly those at your registrar.
+3. Set `PUBLIC_ORIGIN=https://your-domain` and restart.
+
+Choose the address before people follow you. If it changes later, their
+servers lose track of you.
+
+### Settings
+
+All optional. Set them as environment variables on your host.
+
+| Setting | What it does |
+|---|---|
+| `PUBLIC_ORIGIN` | Your address, like `https://example.com`. Default: the address the site was set up on (`RENDER_EXTERNAL_URL` on Render). |
+| `SETUP_CODE` | When set, the setup screen asks for this code, so nobody else can claim a new site before you do. |
+| `DB_PATH` | Where the database lives. Default in the image: `/data/publik.db`. Uploads go in `uploads/` beside it. |
+| `ACTOR_HANDLE` | Fixes the handle instead of asking for it at setup. |
+| `AUTH_PASSWORD` | Fixes the password instead of setting it at setup. |
+| `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release. |
+
+### Forgot your password?
+
+Open your host's console for the Publik service (or run
+`docker exec -it <container> sh` on your own server) and run:
+
+```sh
+npm run reset-password
+```
+
+It asks for a new password and signs out every device. When signed in, you
+can change your password in Settings.
+
+### Backups and moving
+
+*Settings → Download everything* gives you one file with all your posts,
+photos, videos and followers, plus a readable copy that works without
+Publik. To move to another host, choose *Start from a download* on the new
+Publik's setup screen and pick that file. Many hosts also snapshot the disk
+daily.
+
+## Updating
+
+Your copy of Publik never updates itself. When a new release is out,
+Settings says so, with a link to what changed. To update:
+
+- **Docker** (most hosts, your own server): pull the newest
+  `ghcr.io/annaloverus/publik` image and restart. Your data in `/data` stays.
+- **Render**: open the service and choose *Manual Deploy → Deploy latest
+  reference*.
+
+Download everything first before a big update, to have a backup.
+
+## Developing
+
+Next.js 16 (App Router) and TypeScript, [Fedify](https://fedify.dev) 2 for
+the Fediverse (`proxy.ts`, `federation/`), shadcn/ui and Tailwind 4, and
+SQLite through `node:sqlite`: one file holds Fedify's store, the actor keys,
+posts and media rows. Node 26 (`.node-version`).
 
 ```sh
 npm install
 npm run dev        # http://localhost:3000
 ```
 
-`.env.local` (see `.env.example`):
+The first visit asks for your name, handle and password (`/setup`). Nothing
+needs to be configured first; the settings above work in `.env.local`.
+`PUBLIK_DEMO=1` fills an empty database with a few sample posts.
 
-```
-ACTOR_HANDLE=anna
-PUBLIC_ORIGIN=http://localhost:3000
-DB_PATH=./data/publik.db
-```
-
-Verify federation locally:
+Check federation locally:
 
 ```sh
-curl -H "Accept: application/jrd+json" "http://localhost:3000/.well-known/webfinger?resource=acct:anna@localhost:3000"
-curl -H "Accept: application/activity+json" http://localhost:3000/users/anna
+curl -H "Accept: application/jrd+json" "http://localhost:3000/.well-known/webfinger?resource=acct:you@localhost:3000"
+curl -H "Accept: application/activity+json" http://localhost:3000/users/you
 ```
 
 For a public test, use the Fedify CLI: `npx @fedify/cli tunnel 3000`.
 
-## Deploying (Render, loverus.se)
+## Releasing
 
-Publik needs a server that is always on: other servers post to its inbox, its
-delivery queue runs in the process, and the database and uploads must survive
-deploys. A static or serverless host can't run it. `render.yaml` describes
-the setup.
+Other people's copies follow releases, not `main`:
 
-1. **Create it.** In Render: *New → Blueprint*, choose this repo. Render reads
-   `render.yaml` and asks for `AUTH_PASSWORD` (your sign-in password). It
-   creates the web service (Starter plan) with a 1 GB disk mounted at
-   `/opt/render/project/src/data`, where the database and `uploads/` live.
-2. **Point the domain.** Under the service's *Settings → Custom Domains*,
-   Render lists the records to add for `loverus.se` (an `A` record for the
-   bare domain, a `CNAME` for `www`). Add exactly those at the registrar
-   (NordName) and wait for Render to verify and issue the certificate.
-3. **Check it.** Once `https://loverus.se` loads:
+1. Bump `version` in `package.json` (and `package-lock.json`, via
+   `npm version 0.2.0 --no-git-tag-version`) and commit.
+2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The Docker
+   workflow publishes `ghcr.io/annaloverus/publik` as `0.2.0`, `0.2` and
+   `latest`.
+3. Create a GitHub release for the tag with short notes on what changed.
+   Copies see it in Settings within a day.
 
-   ```sh
-   curl -H "Accept: application/jrd+json" "https://loverus.se/.well-known/webfinger?resource=acct:anna@loverus.se"
-   ```
+## The publisher's own site (loverus.se)
 
-   should name `https://loverus.se/users/anna`. Then search for
-   `@anna@loverus.se` from a Mastodon account and follow it.
+`render.yaml` is loverus.se: a Render Blueprint that builds from this
+repository, so every push to `main` deploys there. It sets `ACTOR_HANDLE`
+and `AUTH_PASSWORD` on the server, and the disk is mounted at
+`/opt/render/project/src/data`.
 
-Notes:
+- With a disk attached, a deploy takes the site offline for a few seconds;
+  servers that tried to deliver retry.
+- Render snapshots the disk daily (*Disks* tab). For an extra copy, use
+  *Download everything* in Settings.
 
-- Every push to `main` deploys. With a disk attached, a deploy takes the
-  site offline for a few seconds; servers that tried to deliver retry.
-- Render snapshots the disk daily (*Disks* tab) — that is the backup. For an
-  extra copy, open the service's *Shell* and run
-  `node -e "new (require('node:sqlite').DatabaseSync)('data/publik.db').exec(\"VACUUM INTO 'data/backup.db'\")"` (a plain copy can
-  miss recent writes, the database runs in WAL mode).
-- `PUBLIC_ORIGIN` and `ACTOR_HANDLE` are your fediverse address. Don't change
-  them once people follow you; their servers would lose track of you.
+## License
 
-## Roadmap
+Publik is free software under the [GNU Affero General Public License,
+version 3 or later](LICENSE). You can run it, change it and share it. If you
+run a changed version for other people, you share your changes too.
 
-1. ~~UX & Schema Spike~~ (this repo, initial commit)
-2. Local Fedify prototype — outbox `Create` delivery, followers collection, `fedify lookup`/`tunnel` verification
-3. Parallel cutover on `loverus.se` — preserves `/.well-known/*` and existing followers
-4. Packaging — BYO-VPS installer + one-click PaaS template
-
-## Disclaimer
-
-Spike software. Media uploads are stored as data URIs; no server-side video transcoding, no real delivery queue yet.
+The fonts in `public/fonts` (Geist, Geist Mono, Newsreader) are under the
+SIL Open Font License.

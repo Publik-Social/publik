@@ -269,7 +269,7 @@ export default function SettingsForm({
           <Input
             id="name"
             name="name"
-            placeholder="Anna Loverus"
+            placeholder="Your name"
             value={name}
             maxLength={NAME_LIMIT}
             onChange={(e) => setName(e.target.value)}
@@ -284,7 +284,7 @@ export default function SettingsForm({
           <Input
             id="tagline"
             name="tagline"
-            placeholder="Writer · Stockholm"
+            placeholder="Writer · Lisbon"
             value={tagline}
             maxLength={60}
             onChange={(e) => setTagline(e.target.value)}
@@ -300,7 +300,7 @@ export default function SettingsForm({
             id="bio"
             name="bio"
             rows={3}
-            placeholder="Calm home on my own domain — notes, photos, essays."
+            placeholder="A line or two about you and what you post here."
             value={bio}
             maxLength={BIO_LIMIT}
             onChange={(e) => setBio(e.target.value)}
@@ -315,7 +315,7 @@ export default function SettingsForm({
         <div className="grid gap-2">
           <Label>Links</Label>
           <p className="text-xs text-muted-foreground">
-            Up to four, like Website · loverus.se or Pronouns · she/her. Addresses become links. A site that links back
+            Up to four, like Website · example.com or Pronouns · they/them. Addresses become links. A site that links back
             to your profile with <code className="rounded bg-muted px-1">rel=&quot;me&quot;</code> shows as verified on Mastodon.
           </p>
           <div className="grid gap-2">
@@ -331,7 +331,7 @@ export default function SettingsForm({
                 />
                 <Input
                   name={`field_value_${i}`}
-                  placeholder={["loverus.se", "she/her", "bsky.app/profile/…", "Stockholm"][i]}
+                  placeholder={["example.com", "they/them", "bsky.app/profile/…", "Lisbon"][i]}
                   value={f.value}
                   maxLength={200}
                   aria-label={`Link ${i + 1} value`}

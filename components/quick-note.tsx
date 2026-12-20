@@ -99,7 +99,7 @@ export function QuickNote({
           name="body"
           rows={1}
           required
-          placeholder="Say it once, say it well."
+          placeholder="Write a post"
           aria-label="Write a note"
           className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[26px] outline-none placeholder:font-serif placeholder:text-[18px] placeholder:text-muted-foreground placeholder:italic sm:placeholder:text-[20px] ${open ? "min-h-[76px]" : "min-h-0"}`}
           onChange={(e) => setLength(e.target.value.length)}
