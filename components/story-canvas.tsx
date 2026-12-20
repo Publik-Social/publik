@@ -24,6 +24,8 @@ export function StoryCanvas({
   media,
   editable,
   topInset = true,
+  mediaGestures,
+  guides = false,
 }: {
   style: StoryStyle;
   body: string;
@@ -33,6 +35,10 @@ export function StoryCanvas({
   editable?: { onChange: (text: string) => void; placeholder: string; autoFocus?: boolean };
   /** leave room at the top for the viewer's header (progress, name, buttons) */
   topInset?: boolean;
+  /** the editor: pointer handlers on the picture (drag and pinch to reframe) */
+  mediaGestures?: React.HTMLAttributes<HTMLDivElement>;
+  /** the editor: show the safe area */
+  guides?: boolean;
 }) {
   // dates in the reader's own time zone: only after mount, since the server's zone isn't theirs
   const [mounted, setMounted] = useState(false);
@@ -44,23 +50,97 @@ export function StoryCanvas({
   const top = topInset ? "pt-[24cqw]" : "pt-[10cqw]";
 
   if (isMediaLook(style.look)) {
+    const look = style.look;
+    const gestures = { ...mediaGestures, style: { touchAction: mediaGestures ? "none" : undefined } };
+    // the safe area: where text never meets the progress bar, header or edges
+    const guide = guides ? (
+      <div className={`pointer-events-none absolute inset-x-[4.7cqw] bottom-[5cqw] rounded-[2cqw] border border-dashed border-white/55 ${topInset ? "top-[21cqw]" : "top-[6cqw]"}`} />
+    ) : null;
+
+    if (look === "frame") {
+      // passe-partout: the picture inset on paper, the text below it
+      return (
+        <div className="size-full" style={{ containerType: "size" }}>
+          <div className="relative flex size-full flex-col bg-[#FAF8F4] px-[4.7cqw] pb-[6.5cqw] text-[#0F1D36]" style={{ paddingTop: topInset ? "21cqw" : "5cqw" }}>
+            <div className="relative h-[62%] shrink-0 overflow-hidden rounded-[3.3cqw] bg-black" {...gestures}>
+              {media}
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col px-[2cqw] pt-[4.5cqw]">
+              <p className="font-mono text-[3.1cqw] font-medium tracking-[0.08em] text-[#2B55A3] uppercase">{kicker}</p>
+              <FitText
+                body={body}
+                editable={editable}
+                boxClass="mt-[2.4cqw] min-h-0 flex-1"
+                textClass="font-serif font-[380] tracking-[-0.015em] [text-wrap:pretty]"
+                min={0.05}
+                max={0.1}
+                leading={captionLeading}
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="relative size-full overflow-hidden bg-black" style={{ containerType: "size" }}>
-        <div className="absolute inset-0">{media}</div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[rgba(12,18,32,.8)] via-[rgba(12,18,32,.36)] via-45% to-transparent" />
-        <div className="absolute inset-x-[7.3cqw] bottom-[8cqw] text-[#FAF8F4]">
-          <p className="mb-[2.6cqw] font-mono text-[3.1cqw] font-medium tracking-[0.08em] uppercase opacity-80">{kicker}</p>
-          <FitText
-            body={body}
-            editable={editable}
-            align="end"
-            boxClass="h-[44cqw]"
-            textClass="font-serif font-normal tracking-[-0.01em] [text-wrap:pretty]"
-            min={0.058}
-            max={0.12}
-            leading={captionLeading}
-          />
+        <div className="absolute inset-0 overflow-hidden" {...gestures}>
+          {media}
         </div>
+        {guide}
+        {look === "caption" && (
+          <>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[rgba(12,18,32,.8)] via-[rgba(12,18,32,.36)] via-45% to-transparent" />
+            <div className="absolute inset-x-[7.3cqw] bottom-[8cqw] text-[#FAF8F4]">
+              <p className="mb-[2.6cqw] font-mono text-[3.1cqw] font-medium tracking-[0.08em] uppercase opacity-80">{kicker}</p>
+              <FitText
+                body={body}
+                editable={editable}
+                align="end"
+                boxClass="max-h-[44cqw]"
+                textClass="font-serif font-normal tracking-[-0.01em] [text-wrap:pretty]"
+                min={0.058}
+                max={0.12}
+                leading={captionLeading}
+              />
+            </div>
+          </>
+        )}
+        {look === "cover" && (
+          <>
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[64%] bg-gradient-to-b from-[rgba(12,18,32,.72)] via-[rgba(12,18,32,.3)] via-50% to-transparent" />
+            <div className={`absolute inset-x-[6.7cqw] text-white ${topInset ? "top-[24cqw]" : "top-[9cqw]"}`}>
+              <p className="flex justify-between border-b border-white/60 pb-[2.4cqw] font-mono text-[3.1cqw] font-medium tracking-[0.08em] uppercase">
+                <span>{kicker}</span>
+                <span>{time}</span>
+              </p>
+              <FitText
+                body={body}
+                editable={editable}
+                boxClass="mt-[4cqw] h-[56cqw]"
+                textClass="font-serif font-[560] tracking-[-0.035em] [font-variation-settings:'opsz'_72] [text-wrap:balance] [text-shadow:0_1px_18px_rgba(0,0,0,.25)]"
+                min={0.07}
+                max={0.2}
+                leading={coverLeading}
+              />
+            </div>
+          </>
+        )}
+        {look === "slip" && (
+          // a paper caption card laid on the picture, slightly askew: legible on any image
+          <div className="absolute right-[15cqw] bottom-[8.7cqw] left-[6cqw] -rotate-[1.2deg] rounded-[1.3cqw] bg-[#FAF8F4] px-[5.3cqw] pt-[4.4cqw] pb-[4cqw] text-[#0F1D36] shadow-[0_3cqw_8cqw_-3cqw_rgba(0,0,0,.5)]">
+            <p className="mb-[1.8cqw] font-mono text-[3.1cqw] font-medium tracking-[0.08em] text-[#2B55A3] uppercase">{kicker}</p>
+            <FitText
+              body={body}
+              editable={editable}
+              boxClass="max-h-[25cqw]"
+              textClass="font-serif font-[420] [text-wrap:pretty]"
+              min={0.045}
+              max={0.08}
+              leading={slipLeading}
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -92,6 +172,8 @@ export function StoryCanvas({
 }
 
 const captionLeading = (r: number) => (r > 0.09 ? 1.14 : 1.24);
+const coverLeading = () => 0.96;
+const slipLeading = () => 1.22;
 const paperLeading = (r: number) => (r > 0.12 ? 1.07 : r > 0.08 ? 1.18 : 1.3);
 
 /**
@@ -132,7 +214,10 @@ function FitText({
       t.style.fontSize = `${r * W}px`;
       t.style.lineHeight = String(leading(r));
     };
-    const fits = () => t.offsetHeight <= b.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1;
+    // a box with a max-height hugs its text (caption, slip); others have a fixed height
+    const maxH = parseFloat(getComputedStyle(b).maxHeight);
+    const limit = Number.isFinite(maxH) ? maxH : b.clientHeight;
+    const fits = () => t.offsetHeight <= limit + 1 && t.scrollWidth <= t.clientWidth + 1;
     // words never break while sizing: a long word makes the text smaller instead
     t.style.overflowWrap = "normal";
     let lo = min;

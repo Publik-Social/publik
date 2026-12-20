@@ -39,7 +39,12 @@ export const TONES: Record<StoryTone, { label: string; bg: string; ink: string; 
 export const TONE_ORDER: StoryTone[] = ["paper", "night", "blush", "sage", "ochre", "blue"];
 
 export const TEXT_LOOKS: { look: TextLook; label: string }[] = [{ look: "paper", label: "Paper" }];
-export const MEDIA_LOOKS: { look: MediaLook; label: string }[] = [{ look: "caption", label: "Caption" }];
+export const MEDIA_LOOKS: { look: MediaLook; label: string }[] = [
+  { look: "caption", label: "Caption" },
+  { look: "slip", label: "Slip" },
+  { look: "cover", label: "Cover line" },
+  { look: "frame", label: "Passe-partout" },
+];
 
 const TEXT_SET = new Set<string>(["paper", "drop", "list"]);
 const MEDIA_SET = new Set<string>(["caption", "slip", "cover", "frame"]);

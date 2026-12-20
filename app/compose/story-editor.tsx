@@ -45,8 +45,10 @@ export function StoryEditor({ author }: { author: string }) {
   const [tone, setTone] = useState<StoryTone>("paper");
   const [textLook, setTextLook] = useState<TextLook | null>(null);
   const [mediaLook, setMediaLook] = useState<MediaLook>("caption");
-  const [focal] = useState({ x: 0.5, y: 0.5 });
-  const [zoom] = useState(1);
+  const [focal, setFocal] = useState({ x: 0.5, y: 0.5 });
+  const [zoom, setZoom] = useState(1);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ x: number; y: number; dist: number; focal: { x: number; y: number }; zoom: number; w: number; h: number } | null>(null);
   const [media, setMedia] = useState<StoryMedia | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -92,6 +94,8 @@ export function StoryEditor({ author }: { author: string }) {
     dropMedia(media);
     const preview = URL.createObjectURL(file);
     setMedia({ kind: isVideo ? "video" : "image", preview, refs: [], busy: true });
+    setFocal({ x: 0.5, y: 0.5 });
+    setZoom(1);
     try {
       if (isVideo) {
         const [id, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
@@ -108,6 +112,55 @@ export function StoryEditor({ author }: { author: string }) {
       setError(String(e instanceof Error ? e.message : e));
       setMedia(null);
     }
+  };
+
+  // drag to move the picture in the frame, pinch (or the wheel) to zoom; the text stays put
+  const restart = (el: HTMLElement) => {
+    const pts = [...pointers.current.values()];
+    if (pts.length === 0) {
+      gesture.current = null;
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const [a, b] = pts;
+    gesture.current = {
+      x: a.x,
+      y: a.y,
+      dist: b ? Math.hypot(a.x - b.x, a.y - b.y) : 0,
+      focal,
+      zoom,
+      w: r.width,
+      h: r.height,
+    };
+  };
+  const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+  const mediaGestures: React.HTMLAttributes<HTMLDivElement> = {
+    onPointerDown: (e) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      restart(e.currentTarget);
+    },
+    onPointerMove: (e) => {
+      if (!pointers.current.has(e.pointerId) || !gesture.current) return;
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const g = gesture.current;
+      const [a, b] = [...pointers.current.values()];
+      if (b && g.dist > 0) {
+        setZoom(Math.min(4, Math.max(1, (g.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / g.dist)));
+      } else {
+        const k = 1.6 / g.zoom;
+        setFocal({ x: clamp01(g.focal.x - ((a.x - g.x) / g.w) * k), y: clamp01(g.focal.y - ((a.y - g.y) / g.h) * k) });
+      }
+    },
+    onPointerUp: (e) => {
+      pointers.current.delete(e.pointerId);
+      restart(e.currentTarget);
+    },
+    onPointerCancel: (e) => {
+      pointers.current.delete(e.pointerId);
+      restart(e.currentTarget);
+    },
+    onWheel: (e) => setZoom((z) => Math.min(4, Math.max(1, z * (1 - e.deltaY * 0.0015)))),
   };
 
   const picture =
@@ -152,6 +205,8 @@ export function StoryEditor({ author }: { author: string }) {
             publishedAt={startedAt}
             author={author}
             media={picture}
+            mediaGestures={media ? mediaGestures : undefined}
+            guides={Boolean(media)}
             editable={{
               onChange: setBody,
               placeholder: media ? "Add a caption (optional)" : "Write something. It fills the page.",
@@ -205,7 +260,7 @@ export function StoryEditor({ author }: { author: string }) {
         )}
         <div className="flex items-center justify-between gap-3">
           {media ? (
-            <span className="text-[12.5px] text-white/60">For your followers · gone in 24 hours</span>
+            <span className="text-[12.5px] text-white/60">Drag or pinch the picture to frame it</span>
           ) : (
             <span className="flex gap-2" role="radiogroup" aria-label="Colour">
               {TONE_ORDER.map((t) => (
