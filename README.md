@@ -162,39 +162,6 @@ and `AUTH_PASSWORD` on the server, and the disk is mounted at
 - Render snapshots the disk daily (*Disks* tab). For an extra copy, use
   *Download everything* in Settings.
 
-## publik.social (site mode)
-
-publik.social is this same app with `PUBLIK_SITE=1`. Then `/` is the
-homepage, `/start` is the hosted signup, `/account/<secret>` is each
-customer's page, and `/settings/signups` lists signups for the owner. Without
-`PUBLIK_SITE` all of these return 404, so other copies never see them.
-
-| Variable | What it is |
-| --- | --- |
-| `PUBLIK_SITE` | `1` turns site mode on |
-| `PUBLIC_ORIGIN` | `https://publik.social` |
-| `HOSTED_DOMAIN` | domain the hosted copies live under, default `publik.social` |
-| `MOLLIE_API_KEY` | Mollie key (`test_…` until launch) |
-| `SIGNUP_SECRET` | 16+ characters, for the signup API below |
-| `SMTP_URL`, `MAIL_FROM` | outgoing email; without them emails are printed to the log |
-| `ADMIN_EMAIL` | where "new signup" and payment notices go |
-
-In Mollie, nothing needs setting up besides the key: each payment carries its
-own webhook, `https://publik.social/api/mollie/webhook`.
-
-Once a day, run:
-
-```sh
-curl -X POST -H "Authorization: Bearer $SIGNUP_SECRET" https://publik.social/api/signup/daily
-```
-
-It sends day-10 reminders, pauses trials that ended unpaid and plans whose
-paid time ran out, and tells the admin when a paused copy is due for deletion.
-
-After setting up someone's copy by hand, mark it ready in
-*Settings → Signups* (or `POST /api/signup/ready` with `address` and `code`);
-that starts their trial and emails them the setup link.
-
 ## License
 
 Publik is free software under the [GNU Affero General Public License,
