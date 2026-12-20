@@ -52,6 +52,7 @@ import {
   upsertInboxItem,
 } from "@/lib/social";
 import { localPostIdOf } from "@/lib/activity";
+import { backfillFollowed } from "@/lib/follow-backfill";
 import { isFollower, liveStories } from "@/lib/stories";
 import { fieldValueHtml } from "@/lib/profile-links";
 import { countPosts } from "@/lib/posts";
@@ -512,8 +513,17 @@ federation
   .on(Accept, async (_context, accept) => {
     // Someone we follow accepted our Follow — flip pending -> accepted.
     if (accept.actorId == null) return;
-    markFollowingAccepted(accept.actorId.href);
+    const actorUri = accept.actorId.href;
+    if (!markFollowingAccepted(actorUri)) return; // not someone she asked to follow
     revalidatePath("/following");
+    // their earlier posts: servers only deliver new ones, so fetch the latest page.
+    // A failure here must not make Fedify retry the Accept.
+    try {
+      const n = await backfillFollowed(actorUri);
+      if (n > 0) revalidatePath("/");
+    } catch (e) {
+      console.error("[follow] backfill failed:", actorUri, e);
+    }
   })
   .on(Reject, async (context, reject) => {
     // They declined her follow request (or removed her as a follower):
