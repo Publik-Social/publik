@@ -162,7 +162,7 @@ function ArticleCard({ post, slug }: { post: Post; slug: string }) {
         /* eslint-disable-next-line @next/next/no-img-element */
         <img src={post.cover.path} alt="" className="aspect-[2/1] w-full rounded-(--r-media) bg-muted object-cover" />
       )}
-      <span className={`block text-[10.5px] font-medium tracking-[0.16em] text-highlight uppercase ${post.cover ? "mt-4" : "mt-1"}`}>
+      <span className={`block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase ${post.cover ? "mt-4" : "mt-1"}`}>
         Essay · {post.reading_minutes} min
       </span>
       <span className="mt-1.5 line-clamp-3 block font-serif text-[30px] leading-[1.04] tracking-[-0.022em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-[5px]">

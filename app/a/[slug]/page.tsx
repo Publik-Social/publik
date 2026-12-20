@@ -141,7 +141,7 @@ export default async function ArticlePage({ params }: Props) {
       <main>
         <article id="essay">
           <header className="mx-auto max-w-[1120px] px-[18px] pt-7 sm:px-7 sm:pt-[60px]">
-            <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[10.5px] font-medium tracking-[0.16em] uppercase">
+            <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
               <span className="text-highlight">Essay · {minutes} min</span>
               {article.visibility === "private" && (
                 <span className="flex items-center gap-1 text-muted-foreground">
@@ -225,7 +225,7 @@ export default async function ArticlePage({ params }: Props) {
             </p>
             {next && (
               <p className="mt-[18px] flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <span className="text-[10.5px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
                   More from {first} · {shortDate(next.published_at)}
                 </span>
                 <Link href={`/a/${next.slug}`} className="font-serif text-[19px] leading-snug hover:underline hover:decoration-1 hover:underline-offset-4">

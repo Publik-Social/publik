@@ -6,7 +6,8 @@
 
 /* Fine Print (design round 3, 2026-12-19): two families, self-hosted.
  * Newsreader = display + reading (variable, optical sizes follow font-size);
- * Geist = interface. latin + latin-ext subsets from Google Fonts (OFL). */
+ * Geist = interface; Geist Mono = small labels (kickers, dates, counts).
+ * latin + latin-ext subsets from Google Fonts (OFL). */
 @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap;
   src: url("/fonts/Newsreader-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -25,13 +26,18 @@
 @font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url("/fonts/Geist-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/GeistMono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/GeistMono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: "Geist", ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   /* names and section heads (header wordmark, "Following", profile name).
    * Anna is unsure about the serif here: swap to var(--font-sans) to try Geist. */
@@ -376,11 +382,11 @@ button, a, [role="button"], input, textarea, select {
 .article-body blockquote[data-pull] cite {
   display: block;
   margin-top: 14px;
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   line-height: 1.4;
   text-transform: uppercase;
   color: var(--muted-foreground);

@@ -59,7 +59,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
       <main className="mx-auto max-w-[1120px] px-5 sm:px-7">
         <article>
           <header className="pt-10 sm:pt-16">
-            <p className="text-[10.5px] font-medium tracking-[0.16em] text-highlight uppercase">
+            <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
               Essay{minutes ? ` · ${minutes} min` : ""} · {host}
             </p>
             <h1 className="mt-4 max-w-[920px] font-serif text-[46px] leading-[0.98] tracking-[-0.022em] text-balance sm:text-[72px] sm:leading-[0.95] lg:text-[84px]">

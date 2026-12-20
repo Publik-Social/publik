@@ -31,7 +31,7 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
     : "Note";
 
   const meta = (
-    <div className="flex items-baseline justify-between gap-2.5 text-[10.5px] font-medium tracking-[0.16em] uppercase">
+    <div className="flex items-baseline justify-between gap-2.5 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
       <span className="flex items-center gap-2 text-highlight">
         {kicker}
         {post.visibility === "private" && (

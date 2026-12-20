@@ -24,7 +24,7 @@ export function FilterTabs({
           }`}
         >
           {item.label}
-          {item.count != null && <sup className="ml-0.5 text-[9.5px] tabular-nums">{item.count}</sup>}
+          {item.count != null && <sup className="ml-0.5 font-mono text-[10px]">{item.count}</sup>}
         </Link>
       ))}
     </nav>

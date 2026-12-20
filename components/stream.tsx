@@ -480,7 +480,7 @@ export function Stream({
           {groups.map((group, gi) => (
             <Fragment key={group[0].rootId + gi}>
             {gi === dividerAt && (
-              <div className="py-3 text-center text-[10.5px] font-medium tracking-[0.16em] text-muted-foreground uppercase" role="separator">
+              <div className="py-3 text-center font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase" role="separator">
                 You&rsquo;re up to date · earlier posts
               </div>
             )}
@@ -543,7 +543,7 @@ function RemoteArticleCard({
   const body = (
     <>
       <span className="min-w-0">
-        <span className="block text-[10.5px] font-medium tracking-[0.16em] text-highlight uppercase">
+        <span className="block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
           Essay{host ? ` · ${host}` : ""}
         </span>
         <span className="mt-1.5 line-clamp-3 block font-serif text-[25px] leading-[1.06] tracking-[-0.02em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">

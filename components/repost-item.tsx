@@ -66,12 +66,12 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
 
   return (
     <article className="flex min-w-0 flex-col py-[22px]">
-      <div className="flex items-baseline justify-between gap-2.5 text-[10.5px] font-medium tracking-[0.16em] uppercase">
+      <div className="flex items-baseline justify-between gap-2.5 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
         <span className="flex items-center gap-1.5 text-highlight">
           <RepostMark className="size-3" strokeWidth={2} />
           Repost
         </span>
-        <button type="button" onClick={() => setOpen(true)} className="font-medium tracking-[0.16em] text-muted-foreground uppercase tabular-nums hover:text-foreground">
+        <button type="button" onClick={() => setOpen(true)} className="font-medium text-muted-foreground uppercase tabular-nums hover:text-foreground">
           {relative(repost.at, now)}
         </button>
       </div>

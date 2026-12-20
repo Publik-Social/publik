@@ -107,7 +107,7 @@ export function StoryAvatar({
           )}
         </div>
         <div className="min-w-0 sm:pr-28">
-          {tagline && <p className="text-[10.5px] font-medium tracking-[0.16em] text-highlight uppercase">{tagline}</p>}
+          {tagline && <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">{tagline}</p>}
           <Link
             href={visitor ? "/" : "/profile"}
             className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] hover:underline hover:decoration-1 hover:underline-offset-[6px] sm:text-[58px] sm:whitespace-nowrap"
