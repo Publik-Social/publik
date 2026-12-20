@@ -1,4 +1,4 @@
-# Builds the Publik image and publishes it to ghcr.io/annaloverus/publik.
+# Builds the Publik image and publishes it to ghcr.io/publik-social/publik.
 # A release tag (v1.2.3) publishes 1.2.3, 1.2 and latest; that's what other
 # people's copies update to. Pushes to main only check that the image builds,
 # so loverus.se's every-push deploys don't reach anyone else.

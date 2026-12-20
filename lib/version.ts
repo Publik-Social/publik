@@ -13,8 +13,8 @@ import pkg from "@/package.json";
 import { getSetting, setSetting } from "@/lib/settings";
 
 export const VERSION: string = pkg.version;
-export const REPO_URL = "https://github.com/annaloverus/publik";
-const LATEST_API = "https://api.github.com/repos/annaloverus/publik/releases/latest";
+export const REPO_URL = "https://github.com/publik-social/publik";
+const LATEST_API = "https://api.github.com/repos/publik-social/publik/releases/latest";
 const KEY = "update_check";
 const DAY_MS = 24 * 60 * 60 * 1000;
 

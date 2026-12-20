@@ -10,7 +10,7 @@ services:
     name: publik
     runtime: image
     image:
-      url: ghcr.io/annaloverus/publik:latest
+      url: ghcr.io/publik-social/publik:latest
     plan: starter          # the free plan has no disk and sleeps; Publik must always answer
     region: frankfurt
     healthCheckPath: /api/health
