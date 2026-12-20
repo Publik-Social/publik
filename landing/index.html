@@ -159,6 +159,11 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 .today .soon li::before{content:"○";color:var(--muted)}
 @media(max-width:760px){.today{grid-template-columns:minmax(0,1fr)}}
 
+.heroRow.solo{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:end;border-top:1px solid var(--rule);padding-top:28px;margin-top:40px}
+.heroRow.solo .ctas{margin-top:0}
+.addr2{font:400 clamp(19px,2vw,26px)/1.3 var(--serif);color:var(--ink2);margin:14px 0 0}
+.addr2 b{font-weight:400;color:var(--blue)}
+.toc2.one{grid-template-columns:minmax(0,1fr);max-width:880px}
 /* letter */
 .letter{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(28px,5vw,72px);margin-top:36px}
 .letter .txt p:first-child::first-letter{float:left;font:380 4.3em/.8 var(--serif);margin:.06em .08em 0 0;font-variation-settings:"opsz" 72}
@@ -174,7 +179,7 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 @media(max-width:860px){.letter,.qa2{grid-template-columns:minmax(0,1fr)}}
 
 /* colophon */
-.colo{margin-top:clamp(72px,10vw,150px);color:var(--ink);padding:0 0 64px}.colo .w>*{padding-top:40px}.colo .w{border-top:1px solid var(--ink);padding-top:0}
+.colo{margin-top:clamp(72px,10vw,150px);color:var(--ink);padding:0 0 64px}.colo .w>*{padding-top:40px}.colo .w{background:linear-gradient(var(--ink),var(--ink)) center top/calc(100% - 2 * max(20px,4vw)) 1px no-repeat;padding-top:0}
 .colo .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:40px}
 .colo .wm{font:400 34px var(--serif);letter-spacing:-.02em}
 .colo .k{color:var(--muted)}
@@ -188,8 +193,8 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 <header class="w">
   <div class="mast">
     <a class="wm" href="/">Publik</a>
-    <span class="k">Issue No. 1 · Stockholm · Winter 2026</span>
-    <nav><a href="#address">The idea</a><a href="#editions">Editions</a><a href="#letter">Letter</a><a class="btn p" href="#editions">Start your Publik</a></nav>
+    <span class="k">Social media you own</span>
+    <nav><a href="#address">How it works</a><a href="#editions">Pricing</a><a class="btn p" href="#editions">Start your Publik</a></nav>
   </div>
   <div class="dbl"></div>
 </header>
@@ -197,187 +202,61 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 <main>
 <div class="w hero">
   <h1>Own your data.<i>Talk to anyone.</i></h1>
-  <div class="byline"><span class="k">Publik · Social media you own</span><span class="sans">Free software from Stockholm, for people who would rather not be the product</span></div>
-  <div class="heroRow">
+  <div class="heroRow solo">
+    <p class="dek">Publik is social media that belongs to you. Post under your own name, follow the people you care about, and talk with them on Publik, Mastodon or Threads. No ads, no algorithm.</p>
     <div>
-      <p class="dek">Publik is social media that belongs to you. Share notes, photos, essays and stories under your own name, follow the people you care about, and talk with them whether they’re on Publik, Mastodon or Threads. No ads, no algorithm, nobody in between.</p>
-      <div class="ctas"><a class="btn p" href="#editions">Start your Publik</a><a class="btn" href="#talk">See how it works</a></div>
-      <p class="fine">We host it for €9 a month after a 14-day free trial. Or run it yourself, for free, on your own server. Either way you pay with money, not with your attention.</p>
+      <div class="ctas"><a class="btn p" href="#editions">Start your free trial</a><a class="btn" href="#address">How it works</a></div>
+      <p class="fine">€9 a month after 14 free days, or free if you run it yourself.</p>
     </div>
-    <figure class="fig" style="margin:0">
-      <div class="spec">
-        <div class="top"><b>Maja Lind</b><span class="k">majalind.se</span></div>
-        <div class="body">
-          <div class="arch av" aria-hidden="true"></div>
-          <div><span class="k b">Göteborg</span><h3>Maja Lind</h3><p class="bio">Architect in Göteborg. Harbours, bread, bad weather.</p><div class="k tally">12 essays · 86 notes · since 2026</div></div>
-          <div class="tabs sans"><b>Everything</b><span>Notes</span><span>Photos</span><span>Essays</span><span>Video</span></div>
-          <div class="items">
-            <div><span class="k b">Note · Today</span><p>Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.</p></div>
-            <div><span class="k b">Essay · 14 December</span><p>What the old shipyards still know</p></div>
-          </div>
-        </div>
-      </div>
-      <figcaption class="k cap">Fig. 1 — Maja’s Publik, followed as @maja@majalind.se. <span class="ill">Maja is a sample person.</span></figcaption>
-      <div class="margin">↓ <span>Every note here reaches her followers on Publik, Mastodon and Threads.</span></div>
-    </figure>
   </div>
 </div>
 
 <section id="address"><div class="w">
   <div class="dbl"></div>
-  <div class="folio"><span class="k b">I — The address</span><span class="k">Own your data</span></div>
   <h2>Your name, not a username.</h2>
-  <p class="stand">On other platforms you’re a username they lend you. On Publik your handle is your own name at your own address, and it goes wherever you go.</p>
+  <p class="stand">Your handle is your own address, like an email address. Anyone can follow and reply to it, whatever app they use.</p>
   <div class="addr" aria-label="@you@yourname.com"><span>@you</span><span>@<i>yourname</i>.com</span></div>
+  <p class="addr2">or <b>@you@<i>you</i>.publik.social</b> if you don’t have a domain yet</p>
   <div class="calls">
-    <div><span class="k">you</span><p>Your name, chosen by you, not assigned by a company or shortened to fit.</p></div>
-    <div><span class="k">yourname.com</span><p>Your home on the network. Your posts, photos and followers live there, not on a company’s servers.</p></div>
-    <div><span class="k">the two @ signs</span><p>How anyone on Mastodon, Threads or a feed reader finds you. Nothing is ranked, boosted or quietly hidden.</p></div>
-  </div>
-</div></section>
-
-<section id="talk"><div class="w">
-  <div class="dbl"></div>
-  <div class="folio"><span class="k b">II — The post</span><span class="k">Talk to anyone</span></div>
-  <h2>Written at home. Read anywhere.</h2>
-  <p class="stand">You don’t need Gmail to email someone on Gmail. Publik works the same way: you can follow, reply to and talk with people on other Publiks, on Mastodon, on Threads and across the open social web, and their replies come straight back to you.</p>
-  <div class="par">
-    <div class="orig">
-      <div class="who"><div class="arch av" style="width:44px;height:54px" aria-hidden="true"></div><div><b style="font-weight:500">Maja Lind</b><br><span class="k">On majalind.se · Note</span></div></div>
-      <blockquote>“Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.”</blockquote>
-      <span class="ill">Sample note</span>
-    </div>
-    <svg class="brace" viewBox="0 0 56 420" preserveAspectRatio="none" aria-hidden="true"><path d="M8 4 C30 4 28 30 28 60 L28 180 C28 200 34 210 50 210 C34 210 28 220 28 240 L28 360 C28 390 30 416 8 416" fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
-    <div class="reads">
-      <div><div class="row"><span class="k b">Other Publik users</span><span class="can">follow · reply · like · repost · stories</span></div><p class="txt">Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.</p></div>
-      <div><div class="row"><span class="k b">Mastodon, Pixelfed and others</span><span class="can">follow · reply · boost</span></div><p class="txt">Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.</p></div>
-      <div><div class="row"><span class="k b">Threads</span><span class="can">follow · read</span></div><p class="txt">Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.</p><p class="txt" style="font-size:13.5px;color:var(--muted)">Threads users can't reply yet. That's up to Threads.</p></div>
-      <div><div class="row"><span class="k b">A feed reader</span><span class="can">subscribe</span></div><p class="txt">Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.</p></div>
-      <div class="dash"><div class="row"><span class="k b">Bluesky, through an opt-in bridge</span><span class="can">follow, if bridged</span></div><p class="txt">Snow on the cranes at Eriksberg this morning. The whole harbour went quiet for an hour.</p></div>
-    </div>
-  </div>
-  <div class="follow" id="follow">
-    <div><span class="k b">Try it now</span><h3>Follow Publik from your app.</h3><p class="fine">Your app opens its own follow screen, and nothing is shared with us. <span class="ill">Goes live with the official @hello@publik.social account.</span></p></div>
-    <div>
-      <form id="ff">
-        <label for="srv">Your Mastodon or Pixelfed server</label>
-        <input id="srv" name="srv" placeholder="mastodon.social" autocomplete="off" inputmode="url">
-        <a class="btn p" id="go" href="https://mastodon.social/authorize_interaction?uri=https%3A%2F%2Fpublik.social%2Fusers%2Fhello">Follow</a>
-      </form>
-      <p class="alt">On Threads or another app, search for <b>@hello@publik.social</b> <button class="btn" type="button" id="cp" style="min-height:34px;padding:0 12px;font-size:13px;margin-left:6px">Copy</button></p>
-    </div>
+    <div><span class="k">you</span><p>Your name, chosen by you, not assigned by a company.</p></div>
+    <div><span class="k">yourname.com or publik.social</span><p>Your home on the network. Your posts and followers live there, not on a big tech server.</p></div>
+    <div><span class="k">the @ signs</span><p>How people on Publik, Mastodon, Threads and other apps find you, follow you and reply.</p></div>
   </div>
 </div></section>
 
 <section><div class="w">
   <div class="dbl"></div>
-  <div class="folio"><span class="k b">III — In this issue</span><span class="k">Every format</span></div>
-  <h2>Short notes and long essays, in the same place.</h2>
-  <p class="stand">Most platforms make you pick one size. Publik is set like a good magazine, with room for a one-line note, a ten-photo gallery and a long essay with a cover.</p>
-  <div class="toc2">
+  <h2>Short notes and long essays, in one place.</h2>
+  <div class="toc2 one">
     <ol>
       <li><b>Notes</b><i class="lead"></i><span>a line, set in proper type</span></li>
       <li><b>Photos</b><i class="lead"></i><span>big, uncropped, with alt text</span></li>
       <li><b>Essays</b><i class="lead"></i><span>a real editor, with covers and captions</span></li>
-      <li><b>Video</b><i class="lead"></i><span>upright or wide, on your own page</span></li>
+      <li><b>Video</b><i class="lead"></i><span>upright or wide</span></li>
       <li><b>Stories</b><i class="lead"></i><span>there for a day, then gone</span></li>
     </ol>
-    <article class="essay">
-      <span class="k b">Essay · Sample</span>
-      <h4>On leaving the city</h4>
-      <p class="dek2">What you keep when you move, and what keeps you.</p>
-      <p class="body">The removal van came at seven. By nine the flat was an echo, and I understood for the first time how much of a place is the sound of your own things in it.</p>
-    </article>
-  </div>
-</div></section>
-
-<section><div class="w">
-  <div class="dbl"></div>
-  <div class="folio"><span class="k b">IV — Why leave</span><span class="k">Corrections</span></div>
-  <h2>What you give up, and what you keep.</h2>
-  <div class="proof">
-    <div><span class="caret">‸</span><div><s>A profile a company can rank, rent out or delete.</s><p>You keep everyone who chose to follow you.</p></div></div>
-    <div><span class="caret">‸</span><div><s>A newsletter platform that keeps your readers inside its app.</s><p>Essays anyone can follow, by app or by feed.</p></div></div>
-    <div><span class="caret">‸</span><div><s>A handle with someone else's server in it.</s><p>Your own name, on the same open network.</p></div></div>
-    <div><span class="caret">‸</span><div><s>Your words and photos feeding ad targeting and someone else's AI.</s><p>No ads and no tracking. What you write stays yours.</p></div></div>
   </div>
 </div></section>
 
 <section id="editions"><div class="w">
   <div class="dbl"></div>
-  <div class="folio"><span class="k b">V — Moving in</span><span class="k">Two editions</span></div>
-  <h2>Two ways in. You can change your mind later.</h2>
+  <h2>Two ways in.</h2>
   <div class="ed"><table>
-    <thead><tr><th></th><th><span class="k b">Recommended</span><b>Hosted</b></th><th><span class="k">For the hands-on</span><b>Independent</b></th></tr></thead>
+    <thead><tr><th></th><th><span class="k b">Recommended</span><b>Hosted</b></th><th><span class="k">For the hands-on</span><b>Run it yourself</b></th></tr></thead>
     <tbody>
-      <tr><th>Who runs it</th><td>We look after the server, the updates and the backups.</td><td>You do, on a server of your choice.</td></tr>
-      <tr><th>What it costs</th><td><span class="price">€9</span> <small class="sans">a month</small><br><span class="tbd">After a 14-day free trial · no card needed</span></td><td><span class="price">Free</span> <small class="sans">software</small><br><span class="tbd" style="color:var(--muted)">You pay your own host directly</span></td></tr>
-      <tr><th>Your address</th><td>yourname.publik.social, or your own domain.</td><td>Your own domain.</td></tr>
-      <tr><th>After the trial</th><td>Keep going, or download what you made and close it. Nothing is deleted without asking.</td><td>No trial needed. The software is free.</td></tr>
-      <tr><th>If you leave</th><td>Your posts go with you.</td><td>It's already yours.</td></tr>
-      <tr><th>Setup</th><td>Choose a name and start writing in a minute.</td><td>Everything is in the public GitHub repository, with a deploy guide.</td></tr>
+      <tr><th>What it costs</th><td><span class="price">€9</span> <small class="sans">a month</small><br><span class="tbd">After a 14-day free trial · no card needed</span></td><td><span class="price">Free</span> <small class="sans">software</small><br><span class="tbd" style="color:var(--muted)">You pay your own host</span></td></tr>
+      <tr><th>Who runs it</th><td>We do: updates and backups included.</td><td>You do, on a server of your choice.</td></tr>
+      <tr><th>Your address</th><td>you.publik.social, or your own domain.</td><td>Your own domain.</td></tr>
       <tr><th></th><td><!-- TODO: point at the hosted signup once it exists. --><a class="btn p" href="/start">Start your free trial</a></td><td><a class="btn" href="https://github.com/annaloverus/publik">Get it on GitHub</a></td></tr>
     </tbody>
   </table></div>
-  <p class="steps"><span class="k">1</span> Choose how · <span class="k">2</span> Choose your name · <span class="k">3</span> Send your address to the people you want to hear from</p>
-
-  <div class="today">
-    <div><span class="k b">Works today</span><ul>
-      <li>Notes, photos, essays, video and stories on your own domain</li>
-      <li>Followed, replied to and boosted from Mastodon and Pixelfed</li>
-      <li>Followed and read from Threads</li>
-      <li>RSS for every reader</li>
-      <li>Everyone or followers-only, per post</li>
-    </ul></div>
-    <div class="soon"><span class="k">Coming</span><ul>
-      <li>Download everything in one go</li>
-      <li>Moving to a new address with your followers</li>
-      <li>One-click deploy</li>
-      <li>Hosted signup</li>
-      <li>An iPhone app</li>
-    </ul></div>
-  </div>
-</div></section>
-
-<section id="letter"><div class="w">
-  <div class="dbl"></div>
-  <div class="folio"><!-- TODO(Anna): replace this letter with your own words before launch. -->
-  <span class="k b">VI — From the editor</span><span class="k">Letter</span></div>
-  <div class="letter">
-    <div class="txt">
-      <p>I've had a lot of usernames. I wanted an address. A place where my essays, photos and half-formed notes could live together under my own name, without a company deciding who got to see them or what they were worth to advertisers.</p>
-      <p>Nothing like that existed that also let me keep talking to everyone, so I built it. Publik is the social media I wanted: quiet, well set, and connected to everyone. I hope it becomes yours too.</p>
-      <div class="sig"><div><i>Anna Loverus, founder</i><br><span class="k">Stockholm, December 2026</span></div></div>
-    </div>
-    <div class="qa">
-      <div><h3>Do my friends need Publik?</h3><p>No. Friends on Publik get everything, stories included. Friends on Mastodon, Threads and other apps follow and reply from there, or read you by RSS.</p></div>
-      <div><h3>Is this Mastodon?</h3><p>They're neighbours. Both speak ActivityPub, but Mastodon is a town square and Publik is a house with your name on the door.</p></div>
-      <div><h3>Do I need to be technical?</h3><p>No. The hosted edition needs no setup at all: sign up, pick a name and start posting.</p></div>
-    </div>
-  </div>
-  <div class="qa qa2">
-    <div><h3>What does it cost?</h3><p>A hosted Publik is €9 a month after a 14-day free trial. If you run it yourself, the software is free and you pay your host directly. Either way the money pays for the service, not for an audience.</p></div>
-    <div><h3>What if Publik shuts down?</h3><p>Your account lives on your own address and runs on free software, so it can keep going on any host.</p></div>
-    <div><h3>Who sees what I post?</h3><p>You choose for each post: everyone, or only your followers. Direct messages are private but not encrypted, the same as email.</p></div>
-    <div><h3>Can I leave?</h3><p>Yes. Your posts are yours to take to another host. Moving with your followers is coming.</p></div>
-  </div>
 </div></section>
 </main>
 
 <footer class="colo"><div class="w">
-  <div><div class="wm">Publik</div><div class="k" style="margin-top:8px">Colophon</div></div>
-  <p>Publik is open-source software that speaks ActivityPub and RSS. This page sets no cookies and runs no trackers. Set in Newsreader and Geist. Published from Stockholm. <a href="https://github.com/annaloverus/publik">Source on GitHub</a>.</p>
+  <div><div class="wm">Publik</div></div>
+  <p>Free software from Stockholm. No ads, no cookies, no trackers. <a href="https://github.com/annaloverus/publik">Source on GitHub</a>.</p>
 </div></footer>
 
-<script>
-{
-  const srv=document.getElementById('srv'),go=document.getElementById('go'),ff=document.getElementById('ff'),cp=document.getElementById('cp');
-  const uri=encodeURIComponent('https://publik.social/users/hello');
-  const upd=()=>{let h=(srv.value||'mastodon.social').trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^@/,'');if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(h))h='mastodon.social';go.href='https://'+h+'/authorize_interaction?uri='+uri};
-  srv.addEventListener('input',upd);
-  ff.addEventListener('submit',e=>{e.preventDefault();upd()});
-  cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText('@hello@publik.social');cp.textContent='Copied'}catch(e){cp.textContent='Select it above'}});
-}
-</script>
 </body>
 </html>
