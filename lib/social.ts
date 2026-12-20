@@ -432,8 +432,9 @@ export function listFollowing(): FollowingRow[] {
   });
 }
 
-export function markFollowingAccepted(actorUri: string): void {
-  db.prepare("UPDATE following SET state = 'accepted' WHERE actor_uri = ?").run(actorUri);
+/** true when she follows (or asked to follow) this actor */
+export function markFollowingAccepted(actorUri: string): boolean {
+  return Number(db.prepare("UPDATE following SET state = 'accepted' WHERE actor_uri = ?").run(actorUri).changes) > 0;
 }
 
 export function removeFollowing(actorUri: string): void {
