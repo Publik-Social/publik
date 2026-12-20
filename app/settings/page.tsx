@@ -40,6 +40,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               avatarError={error === "avatar"}
             />
           </section>
+          <section className="border-y py-3" aria-label="Your data">
+            <div className="flex items-center justify-between gap-4">
+              <span>
+                <span className="block text-sm font-medium">Download everything</span>
+                <span className="block text-xs text-muted-foreground">
+                  All your posts, photos, videos and followers in one file. Keep it as a backup, or use it to move to another
+                  Publik.
+                </span>
+              </span>
+              <a
+                href="/api/export"
+                download
+                className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+              >
+                Download
+              </a>
+            </div>
+          </section>
           <section className="divide-y border-y" aria-label="This device">
             <div className="flex items-center justify-between gap-4 py-3">
               <span>

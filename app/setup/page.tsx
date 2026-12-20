@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { setupAction } from "@/app/actions";
-import { config } from "@/lib/config";
+import { config, HANDLE_KEY } from "@/lib/config";
 import { NAME_MAX } from "@/lib/profile";
+import { StartFromDownload } from "@/components/start-from-download";
+import { getSetting } from "@/lib/settings";
 import { HANDLE_MAX, PASSWORD_MIN, handleFromEnv, needsSetup, setupCodeRequired } from "@/lib/setup";
 
 export const metadata = { title: "Set up Publik" };
@@ -22,10 +24,10 @@ const field =
 export default async function SetupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; name?: string; handle?: string }>;
+  searchParams: Promise<{ error?: string; name?: string; handle?: string; imported?: string }>;
 }) {
   if (!needsSetup()) redirect("/login");
-  const { error, name, handle } = await searchParams;
+  const { error, name, handle, imported } = await searchParams;
   const fixedHandle = handleFromEnv();
   const domain = config.origin.replace(/^https?:\/\//, "");
 
@@ -38,6 +40,12 @@ export default async function SetupPage({
             This takes a minute. You can change your name, photo and bio later in Settings.
           </p>
         </div>
+
+        {imported && (
+          <p className="rounded-xl bg-muted px-3 py-2.5 text-sm">
+            Your download is loaded. Your old site&apos;s password was set on its server, so choose one here to finish.
+          </p>
+        )}
 
         {error && ERRORS[error] && (
           <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{ERRORS[error]}</p>
@@ -58,7 +66,7 @@ export default async function SetupPage({
               name="name"
               required
               maxLength={NAME_MAX}
-              defaultValue={name ?? ""}
+              defaultValue={name ?? getSetting("profile_name") ?? ""}
               placeholder="Your name"
               autoComplete="name"
               autoFocus
@@ -79,7 +87,7 @@ export default async function SetupPage({
                 required
                 maxLength={HANDLE_MAX}
                 pattern="@?[A-Za-z0-9_]+"
-                defaultValue={handle ?? ""}
+                defaultValue={handle ?? getSetting(HANDLE_KEY) ?? ""}
                 placeholder="yourname"
                 autoComplete="username"
                 autoCapitalize="none"
@@ -110,6 +118,8 @@ export default async function SetupPage({
             Create my Publik
           </button>
         </form>
+
+        {!imported && <StartFromDownload codeRequired={setupCodeRequired()} />}
       </div>
     </main>
   );

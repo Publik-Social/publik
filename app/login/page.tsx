@@ -14,11 +14,11 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; imported?: string }>;
 }) {
   if (needsSetup()) redirect("/setup");
   if (await isAuthed()) redirect("/");
-  const { error } = await searchParams;
+  const { error, imported } = await searchParams;
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5">
@@ -30,6 +30,9 @@ export default async function LoginPage({
             <p className="text-sm text-muted-foreground">Sign in as @{config.handle}</p>
           </div>
         </div>
+        {imported && (
+          <p className="rounded-xl bg-muted px-3 py-2.5 text-sm">Your download is loaded. Sign in with the password from your old Publik.</p>
+        )}
         {error && (
           <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
             {error === "wait" ? "Too many wrong tries. Wait 15 minutes, then try again." : "Wrong password. Try again."}

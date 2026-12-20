@@ -45,14 +45,19 @@ function sameCode(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb);
 }
 
+/** True when no code is required, or the given one is right. */
+export function setupCodeMatches(code: string): boolean {
+  const required = process.env.SETUP_CODE;
+  return !required || sameCode(code.trim(), required);
+}
+
 export type SetupInput = { name: string; handle: string; password: string; confirm: string; code: string };
 export type SetupError = "name" | "handle" | "short" | "mismatch" | "code" | "taken";
 
 /** Validate and store. Returns an error code, or null when the install is now set up. */
 export function completeSetup(input: SetupInput): SetupError | null {
   if (!needsSetup()) return "taken";
-  const required = process.env.SETUP_CODE;
-  if (required && !sameCode(input.code.trim(), required)) return "code";
+  if (!setupCodeMatches(input.code)) return "code";
   const name = input.name.trim();
   if (!name || name.length > NAME_MAX) return "name";
   const handle = handleFromEnv() ?? cleanHandle(input.handle);
