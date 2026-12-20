@@ -17,18 +17,21 @@ export function PostCard({
   admin = false,
   avatarName,
   avatarSrc,
+  handle = config.displayHandle,
 }: {
   post: Post;
   now: number;
   admin?: boolean;
   avatarName?: string;
   avatarSrc?: string | null;
+  /** whose post it is (publik.social's sample people); defaults to hers */
+  handle?: string;
 }) {
   const name = avatarName ?? config.actorName ?? config.handle;
 
   return (
     <article className="flex gap-3.5 py-5">
-      <ActorAvatar src={avatarSrc} name={name} handle={config.displayHandle} size={40} />
+      <ActorAvatar src={avatarSrc} name={name} handle={handle} size={40} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-5">
           <span className="truncate text-[15px] font-semibold text-foreground">{name}</span>

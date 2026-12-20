@@ -28,6 +28,8 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { listReposts } from "@/lib/reposts";
+import { site } from "@/lib/site";
+import { SiteHome } from "@/components/site/site-home";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
 export default async function Home({
@@ -36,6 +38,8 @@ export default async function Home({
   searchParams: Promise<{ kind?: string; stream?: string; pane?: string }>;
 }) {
   const { kind, stream, pane } = await searchParams;
+  // publik.social runs this app as its own website: the landing page instead of a profile
+  if (site.enabled) return <SiteHome now={requestClock()} />;
   seedIfEmpty();
   const now = requestClock();
   const authed = await isAuthed();
