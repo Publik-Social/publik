@@ -73,7 +73,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       ) : (
         <>
           {post.kind === "photo" ? (
-            <PhotoCarousel postId={post.id} media={post.media} />
+            <PhotoCarousel postId={post.id} media={post.media} linked={false} whole />
           ) : (
             post.kind === "video" &&
             (() => {

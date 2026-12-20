@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useImageFrame } from "@/components/framed-image";
 
@@ -17,6 +17,7 @@ export function PhotoCarousel({
   media,
   linked = true,
   onSelect,
+  whole = false,
 }: {
   postId?: string;
   media: { path: string; alt_text: string | null }[];
@@ -24,12 +25,30 @@ export function PhotoCarousel({
   linked?: boolean;
   /** when set, a slide tap hands back the tapped index (lightbox) instead of navigating */
   onSelect?: (index: number) => void;
+  /** show every photo uncropped (the full page): the frame takes the tallest
+   * photo's shape, each photo fits inside it, never taller than the screen */
+  whole?: boolean;
 }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const count = media.length;
   const frame = useImageFrame();
+  // whole: every photo's width/height, measured as each loads
+  const imgs = useRef<(HTMLImageElement | null)[]>([]);
+  const [ratios, setRatios] = useState<(number | null)[]>(() => media.map(() => null));
+  const measure = (i: number) => {
+    const img = imgs.current[i];
+    if (!img?.naturalWidth || !img.naturalHeight) return;
+    const r = img.naturalWidth / img.naturalHeight;
+    setRatios((prev) => (prev[i] === r ? prev : prev.map((v, j) => (j === i ? r : v))));
+  };
+  useEffect(() => {
+    if (!whole) return;
+    imgs.current.forEach((img, i) => img?.complete && measure(i));
+  }, [whole]);
+  const known = ratios.filter((r): r is number => r != null);
+  const wholeRatio = known.length ? Math.min(1.91, Math.max(9 / 16, Math.min(...known))) : 4 / 5;
 
   const goTo = (i: number) => {
     const el = scroller.current;
@@ -56,8 +75,8 @@ export function PhotoCarousel({
 
   return (
     <div
-      className="group/carousel relative w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border"
-      style={{ aspectRatio: frame.ratio }}
+      className={`group/carousel relative w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-border ${whole ? "max-h-[80vh]" : ""}`}
+      style={{ aspectRatio: whole ? wholeRatio : frame.ratio }}
       data-slot="photo-carousel"
     >
       <div
@@ -73,13 +92,21 @@ export function PhotoCarousel({
           <div key={i} className="h-full w-full shrink-0 snap-center" aria-hidden={i !== index}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              ref={i === 0 ? frame.ref : undefined}
-              onLoad={i === 0 ? frame.onLoad : undefined}
+              ref={
+                whole
+                  ? (el) => {
+                      imgs.current[i] = el;
+                    }
+                  : i === 0
+                    ? frame.ref
+                    : undefined
+              }
+              onLoad={whole ? () => measure(i) : i === 0 ? frame.onLoad : undefined}
               src={m.path}
               alt={m.alt_text ?? ""}
               loading="lazy"
               draggable={false}
-              className="h-full w-full object-cover select-none"
+              className={`h-full w-full select-none ${whole ? "object-contain" : "object-cover"}`}
             />
           </div>
         ))}
