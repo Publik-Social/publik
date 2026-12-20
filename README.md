@@ -16,7 +16,7 @@ laptop or a free plan that goes to sleep won't work.
 
 Whichever host you choose, the steps are the same:
 
-1. Run the image `ghcr.io/annaloverus/publik:latest` on port 3000.
+1. Run the image `ghcr.io/publik-social/publik:latest` on port 3000.
 2. Give it a disk (volume) mounted at `/data`. Your posts, photos and
    settings all live there, so it survives updates.
 3. Open the address the host gives you. Publik asks for your name, your
@@ -31,7 +31,7 @@ kept, for a fixed monthly price:
 | [Elestio](https://elest.io) | Ireland (servers at Hetzner or Netcup in Europe) | about $11 a month | Fully managed, with backups and updates of the server. |
 | [Hostim.dev](https://hostim.dev) | Germany | €2.50 a month | Cheapest. A young, small company. |
 
-On each, create a service from the image `ghcr.io/annaloverus/publik:latest`
+On each, create a service from the image `ghcr.io/publik-social/publik:latest`
 with port 3000, add a volume (disk) mounted at `/data`, deploy, and open the
 address it gives you. Any other host that runs a Docker image with a disk
 works too; [`deploy/render.yaml`](deploy/render.yaml) sets it up on Render.
@@ -42,7 +42,7 @@ works too; [`deploy/render.yaml`](deploy/render.yaml) sets it up on Render.
 # compose.yaml
 services:
   publik:
-    image: ghcr.io/annaloverus/publik:latest
+    image: ghcr.io/publik-social/publik:latest
     restart: unless-stopped
     ports: ["3000:3000"]
     volumes: ["publik-data:/data"]
@@ -107,7 +107,7 @@ Your copy of Publik never updates itself. When a new release is out,
 Settings says so, with a link to what changed. To update:
 
 - **Docker** (most hosts, your own server): pull the newest
-  `ghcr.io/annaloverus/publik` image and restart. Your data in `/data` stays.
+  `ghcr.io/publik-social/publik` image and restart. Your data in `/data` stays.
 - **Render**: open the service and choose *Manual Deploy → Deploy latest
   reference*.
 
@@ -145,7 +145,7 @@ Other people's copies follow releases, not `main`:
 1. Bump `version` in `package.json` (and `package-lock.json`, via
    `npm version 0.2.0 --no-git-tag-version`) and commit.
 2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The Docker
-   workflow publishes `ghcr.io/annaloverus/publik` as `0.2.0`, `0.2` and
+   workflow publishes `ghcr.io/publik-social/publik` as `0.2.0`, `0.2` and
    `latest`.
 3. Create a GitHub release for the tag with short notes on what changed.
    Copies see it in Settings within a day.

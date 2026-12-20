@@ -2,7 +2,7 @@
 # lives in /data: mount a volume there and it survives updates.
 #
 #   docker run -p 3000:3000 -v publik-data:/data \
-#     -e PUBLIC_ORIGIN=https://example.com ghcr.io/annaloverus/publik
+#     -e PUBLIC_ORIGIN=https://example.com ghcr.io/publik-social/publik
 #
 # Then open the site: it asks for your name, handle and password.
 
