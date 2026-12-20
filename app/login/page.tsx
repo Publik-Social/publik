@@ -25,7 +25,9 @@ export default async function LoginPage({
           </div>
         </div>
         {error && (
-          <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">Wrong passphrase — try again.</p>
+          <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+            {error === "wait" ? "Too many wrong tries. Wait 15 minutes, then try again." : "Wrong passphrase — try again."}
+          </p>
         )}
         {!process.env.AUTH_PASSWORD && (
           <p className="rounded-xl bg-muted px-3 py-2.5 text-xs text-muted-foreground">

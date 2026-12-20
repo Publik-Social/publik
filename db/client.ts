@@ -195,6 +195,13 @@ CREATE TABLE IF NOT EXISTS boosts_sent (
   activity_id TEXT NOT NULL,
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- her sign-in sessions (lib/auth.ts): only a hash of each cookie token is kept
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash  TEXT PRIMARY KEY,
+  expires_at  TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
 `;
 
 db.exec(SCHEMA);

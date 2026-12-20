@@ -3,6 +3,7 @@
 import { Create, Delete, Note, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
@@ -16,6 +17,7 @@ import { getPost, deletePostRows, updateDeliveryState } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed } from "@/lib/auth";
+import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
@@ -28,8 +30,15 @@ async function gate() {
 }
 
 export async function loginAction(formData: FormData) {
+  const ip = clientIp(await headers());
+  // blocked addresses are not even checked, so a right guess during the wait proves nothing
+  if (loginBlocked(ip)) redirect("/login?error=wait");
   const ok = await signIn(String(formData.get("password") ?? ""));
-  if (!ok) redirect("/login?error=1");
+  if (!ok) {
+    recordFailedLogin(ip);
+    redirect("/login?error=1");
+  }
+  clearFailedLogins(ip);
   redirect("/");
 }
 
