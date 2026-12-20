@@ -8,7 +8,7 @@ import { Users, X } from "lucide-react";
  * following is occasional, so it lives in a sheet behind a button next to
  * the filters instead of above the stream. Native <dialog>: focus trap,
  * Esc and backdrop close come for free. The trigger can sit in a caps
- * label, so the dialog resets case, tracking and size for its contents.
+ * label, so the dialog resets font, case, tracking and size for its contents.
  */
 export function PeopleSheet({
   count,
@@ -52,7 +52,7 @@ export function PeopleSheet({
         onClick={(e) => {
           if (e.target === ref.current) close(); // backdrop click
         }}
-        className="m-auto w-[min(94vw,520px)] rounded-(--r-panel) bg-background p-0 text-left text-[15px] font-normal tracking-normal text-foreground normal-case shadow-2xl ring-1 ring-border backdrop:bg-black/50 backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none"
+        className="m-auto w-[min(94vw,520px)] rounded-(--r-panel) bg-background p-0 text-left font-sans text-[15px] font-normal tracking-normal text-foreground normal-case shadow-2xl ring-1 ring-border backdrop:bg-black/50 backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none"
       >
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between px-6 pt-5 pb-3">
