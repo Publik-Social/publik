@@ -1,0 +1,16 @@
+{
+  "name": "publik-signup",
+  "private": true,
+  "type": "module",
+  "description": "Signup and billing for hosted Publik at publik.social/start",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings server.mjs",
+    "daily": "node --no-warnings daily.mjs",
+    "admin": "node --no-warnings admin.mjs",
+    "test": "node --no-warnings test/e2e.mjs"
+  },
+  "dependencies": {
+    "nodemailer": "^7.0.0"
+  }
+}
