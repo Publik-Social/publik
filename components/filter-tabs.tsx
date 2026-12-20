@@ -19,7 +19,7 @@ export function FilterTabs({
           key={item.href}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
-          className={`tab-line relative shrink-0 pb-3 text-[13.5px] whitespace-nowrap transition-colors ${
+          className={`tab-line relative shrink-0 pb-3 text-[14px] whitespace-nowrap transition-colors ${
             item.active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
           }`}
         >

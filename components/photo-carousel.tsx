@@ -138,7 +138,7 @@ export function PhotoCarousel({
           >
             <ChevronRight className="size-4" strokeWidth={2.5} />
           </button>
-          <div className="absolute top-2.5 right-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+          <div className="absolute top-2.5 right-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[12px] font-medium text-white backdrop-blur-sm">
             {index + 1}/{count}
           </div>
           <div className="absolute inset-x-0 bottom-2.5 flex justify-center">

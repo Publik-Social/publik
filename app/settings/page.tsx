@@ -68,7 +68,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <form action={logoutAction}>
                 <button
                   type="submit"
-                  className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+                  className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
                 >
                   Log out
                 </button>

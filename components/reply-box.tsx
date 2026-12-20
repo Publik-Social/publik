@@ -59,7 +59,7 @@ export function ReplyBox({
       onClick={(e) => e.stopPropagation()}
     >
       {handle && (
-        <p className="px-1 pb-1 text-[12px] text-muted-foreground">
+        <p className="px-1 pb-1 text-[13px] text-muted-foreground">
           {directItemId ? "Only " : "Replying to "}
           <span className="font-medium text-highlight">{handle}</span>
           {directItemId && " will see this"}
@@ -82,15 +82,15 @@ export function ReplyBox({
         className="block max-h-48 min-h-[2.75rem] w-full resize-y bg-transparent px-1 text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
       />
       <div className="mt-1 flex items-center justify-end gap-2">
-        {error && <span className="mr-auto px-1 text-[12px] font-medium text-destructive">{error}</span>}
+        {error && <span className="mr-auto px-1 text-[13px] font-medium text-destructive">{error}</span>}
         {left < 200 && (
-          <span className={`text-[12px] tabular-nums ${left < 0 ? "text-destructive" : "text-muted-foreground"}`}>{left}</span>
+          <span className={`text-[13px] tabular-nums ${left < 0 ? "text-destructive" : "text-muted-foreground"}`}>{left}</span>
         )}
-        <span className="hidden text-[11px] text-muted-foreground sm:inline">⌘↵</span>
+        <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
         <button
           type="submit"
           disabled={pending || !text.trim() || left < 0}
-          className="rounded-lg bg-primary px-3.5 py-1.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
+          className="rounded-lg bg-primary px-3.5 py-1.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
         >
           {pending ? "Sending…" : "Reply"}
         </button>

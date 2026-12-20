@@ -145,7 +145,7 @@ export function QuickNote({
           </span>
           <div className="flex items-center gap-3">
             <AudienceToggle value={audience} onChange={setAudience} />
-            <span className="hidden text-[11px] text-muted-foreground sm:inline">⌘↵</span>
+            <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
             <Button type="submit" className="h-9 rounded-lg px-4" disabled={length === 0}>
               Post
             </Button>
@@ -158,7 +158,7 @@ export function QuickNote({
 
 /** Media / Essay: a quiet bordered chip with a tinted icon tile (design round 3). */
 const chip =
-  "flex h-9 items-center gap-2 rounded-lg border bg-card pr-3 pl-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-muted max-sm:border-0 max-sm:bg-transparent max-sm:p-0";
+  "flex h-9 items-center gap-2 rounded-lg border bg-card pr-3 pl-1.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-muted max-sm:border-0 max-sm:bg-transparent max-sm:p-0";
 
 /** the tinted icon tile; on phones it grows into the button itself (36px), as in the mock */
 function Tile({ children }: { children: React.ReactNode }) {

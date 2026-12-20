@@ -61,10 +61,10 @@ export function PostOverlay({
 
   return (
     <OverlayShell label={`Post from ${post.created_at.slice(0, 10)}`} onClose={close}>
-        <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+        <div className="flex items-center gap-2.5 text-[13.5px] text-muted-foreground">
           <ActorAvatar src={author.avatar} name={author.name} handle={author.handle} size={36} />
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate text-[14px] font-semibold text-foreground">{author.name}</span>
+            <span className="truncate text-[14.5px] font-semibold text-foreground">{author.name}</span>
             <span className="truncate">{author.handle}</span>
           </span>
           <span className="text-muted-foreground/60">·</span>
@@ -91,7 +91,7 @@ export function PostOverlay({
         )}
         {post.body && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
         {post.kind !== "story" && post.url && (
-          <a href={post.url} className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-highlight hover:underline">
+          <a href={post.url} className="inline-flex w-fit items-center gap-1 text-[13.5px] font-medium text-highlight hover:underline">
             Original piece <ExternalLink className="size-3.5" />
           </a>
         )}
@@ -104,7 +104,7 @@ function LinkToFullPage({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <a
       href={`/posts/${id}`}
-      className="inline-flex w-fit items-center gap-1 border-t pt-3 text-[13px] text-muted-foreground hover:text-foreground"
+      className="inline-flex w-fit items-center gap-1 border-t pt-3 text-[13.5px] text-muted-foreground hover:text-foreground"
       onClick={onClose}
     >
       Open full page <ExternalLink className="size-3.5" />

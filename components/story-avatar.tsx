@@ -114,7 +114,7 @@ export function StoryAvatar({
           >
             {name}
           </Link>
-          <p className="mt-2.5 flex items-center gap-2 text-[13.5px] font-medium text-foreground">
+          <p className="mt-2.5 flex items-center gap-2 text-[14px] font-medium text-foreground">
             {domain}
             {!visitor && (
               <Link
@@ -136,7 +136,7 @@ export function StoryAvatar({
         {visitor ? (
           <a
             href="#follow"
-            className="absolute top-0 right-0 flex h-[38px] items-center rounded-lg bg-primary px-4 text-[14px] font-medium text-primary-foreground transition hover:opacity-90 max-sm:static max-sm:col-span-2 max-sm:w-fit"
+            className="absolute top-0 right-0 flex h-[38px] items-center rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground transition hover:opacity-90 max-sm:static max-sm:col-span-2 max-sm:w-fit"
           >
             Follow
           </a>
@@ -151,7 +151,7 @@ export function StoryAvatar({
           </Link>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-[26px] gap-y-1 border-y py-3 text-[13px] text-muted-foreground max-sm:gap-x-3.5 max-sm:text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-x-[26px] gap-y-1 border-y py-3 text-[13.5px] text-muted-foreground max-sm:gap-x-3.5 max-sm:text-[13.5px]">
         {stats && (
           <>
             <span>

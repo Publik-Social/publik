@@ -50,7 +50,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         <ActorAvatar src={profile.avatarUrl} name={profile.name} handle={config.displayHandle} size={42} />
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-[15px] font-semibold">{profile.name}</span>
-          <span className="truncate text-[13px] text-muted-foreground">{config.displayHandle}</span>
+          <span className="truncate text-[13.5px] text-muted-foreground">{config.displayHandle}</span>
         </span>
       </div>
 
@@ -109,7 +109,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       )}
 
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-[13.5px] text-muted-foreground">
           <span>{relative(post.published_at ?? post.created_at, now)}</span>
           {post.kind === "story" && post.expires_at && (
             <span>gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
@@ -146,7 +146,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         )}
 
         {post.url && (
-          <a href={post.url} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90">
+          <a href={post.url} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90">
             Read the full piece <ExternalLink className="size-3.5" />
           </a>
         )}
@@ -163,8 +163,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               <li key={r.id} className="flex gap-3 py-3">
                 <ActorAvatar src={r.actor_avatar} name={r.actor_name} handle={r.actor_handle} size={36} />
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
-                    <span className="text-[14px] font-semibold text-foreground">{r.actor_name ?? r.actor_handle}</span>
+                  <p className="flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground">
+                    <span className="text-[14.5px] font-semibold text-foreground">{r.actor_name ?? r.actor_handle}</span>
                     {r.actor_handle && <span className="select-all">{r.actor_handle}</span>}
                     {r.occurred_at && <span>· {relative(r.occurred_at, now)}</span>}
                   </p>

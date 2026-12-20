@@ -38,7 +38,7 @@ export function Brand({
     <Link href={href} className="flex min-w-0 items-baseline gap-2.5 leading-none" aria-label={`${name}, home`}>
       <span className="truncate font-display text-[23px] tracking-[-0.022em] whitespace-nowrap sm:text-[26px]">{name}</span>
       {domain && (
-        <span className={`text-[12.5px] whitespace-nowrap text-muted-foreground ${compact ? "max-lg:hidden" : "max-sm:hidden"}`}>
+        <span className={`text-[13.5px] whitespace-nowrap text-muted-foreground ${compact ? "max-lg:hidden" : "max-sm:hidden"}`}>
           {domain}
         </span>
       )}
@@ -135,7 +135,7 @@ export function AppHeader({
 }
 
 const tabItem =
-  "tab-item relative flex w-[70px] min-w-0 cursor-pointer flex-col items-center gap-1 text-[10.5px] text-muted-foreground transition-colors";
+  "tab-item relative flex w-[70px] min-w-0 cursor-pointer flex-col items-center gap-1 text-[11.5px] text-muted-foreground transition-colors";
 
 /**
  * Phone tab bar (fixed to the bottom, hidden from lg up). On the split

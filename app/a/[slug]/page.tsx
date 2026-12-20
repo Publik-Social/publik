@@ -123,14 +123,14 @@ export default async function ArticlePage({ params }: Props) {
           {authed ? (
             <Link
               href={`/write/${article.id}`}
-              className="flex h-[34px] items-center gap-1.5 rounded-lg border border-foreground px-3 text-[13.5px] font-medium transition-colors hover:bg-muted sm:h-[38px] sm:px-3.5 sm:text-sm"
+              className="flex h-[34px] items-center gap-1.5 rounded-lg border border-foreground px-3 text-[14px] font-medium transition-colors hover:bg-muted sm:h-[38px] sm:px-3.5 sm:text-sm"
             >
               <PenLine className="size-4" strokeWidth={1.5} /> Edit
             </Link>
           ) : (
             <a
               href="#follow"
-              className="flex h-[34px] items-center rounded-lg bg-primary px-3 text-[13.5px] font-medium whitespace-nowrap text-primary-foreground transition hover:bg-primary/90 sm:h-[38px] sm:px-4 sm:text-sm"
+              className="flex h-[34px] items-center rounded-lg bg-primary px-3 text-[14px] font-medium whitespace-nowrap text-primary-foreground transition hover:bg-primary/90 sm:h-[38px] sm:px-4 sm:text-sm"
             >
               Follow {first}
             </a>
@@ -165,10 +165,10 @@ export default async function ArticlePage({ params }: Props) {
                 </span>
               </span>
               <span className="min-w-0 flex-1 leading-tight">
-                <Link href="/" className="block truncate text-[14px] font-semibold hover:underline">
+                <Link href="/" className="block truncate text-[14.5px] font-semibold hover:underline">
                   {profile.name}
                 </Link>
-                <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground tabular-nums">
+                <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground tabular-nums">
                   <span>{domain}</span>
                   {article.published_at && (
                     <>
@@ -210,7 +210,7 @@ export default async function ArticlePage({ params }: Props) {
               <a
                 key={label}
                 href={reactHref}
-                className="flex h-[38px] items-center gap-2 rounded-lg border bg-card px-2.5 text-[13.5px] text-ink-2 tabular-nums transition-colors hover:border-foreground hover:text-foreground sm:px-3.5"
+                className="flex h-[38px] items-center gap-2 rounded-lg border bg-card px-2.5 text-[14px] text-ink-2 tabular-nums transition-colors hover:border-foreground hover:text-foreground sm:px-3.5"
               >
                 <Icon className="size-[18px]" />
                 {n > 0 ? `${label} · ${n}` : label}
@@ -244,14 +244,14 @@ export default async function ArticlePage({ params }: Props) {
                 <h2 className="font-serif text-[28px] leading-none tracking-[-0.02em]">
                   {replies.length === 1 ? "1 reply" : `${replies.length} replies`}
                 </h2>
-                <span className="text-[13px] text-muted-foreground">Oldest first</span>
+                <span className="text-[13.5px] text-muted-foreground">Oldest first</span>
               </div>
               <ol>
                 {replies.map((r) => (
                   <li key={r.uri} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 border-b py-[18px]">
                     <ActorAvatar src={r.avatar} name={r.name} handle={r.handle ?? r.name} size={32} />
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px]">
+                      <p className="truncate text-[14px]">
                         <b className="font-semibold">{r.name}</b>
                         <span className="text-muted-foreground">
                           {r.handle && <> · {domainOf(r.handle)}</>} ·{" "}

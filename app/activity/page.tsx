@@ -108,7 +108,7 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
     <article className="flex items-center gap-3 px-4 py-3">
       <ActorAvatar src={req.avatar} name={req.name} handle={req.handle} size={42} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] leading-5">
+        <p className="truncate text-[14.5px] leading-5">
           {href ? (
             <Link href={href} className="font-semibold hover:underline">
               {who}
@@ -117,7 +117,7 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
             <span className="font-semibold">{who}</span>
           )}
         </p>
-        <p className="truncate text-[13px] text-muted-foreground">
+        <p className="truncate text-[13.5px] text-muted-foreground">
           {req.handle} · {relative(req.created_at, now)}
         </p>
       </div>
@@ -126,14 +126,14 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
         <button
           name="decision"
           value="reject"
-          className="h-8 rounded-lg border px-3.5 text-[13px] font-medium transition-colors hover:bg-muted"
+          className="h-8 rounded-lg border px-3.5 text-[13.5px] font-medium transition-colors hover:bg-muted"
         >
           Decline
         </button>
         <button
           name="decision"
           value="accept"
-          className="h-8 rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          className="h-8 rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
         >
           Accept
         </button>
@@ -159,7 +159,7 @@ function ActivityRow({ item, now }: { item: ActivityItem; now: number }) {
         </span>
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] leading-5">
+        <p className="text-[14.5px] leading-5">
           {profileHref(item.actor_handle, item.actor_uri) ? (
             <Link href={profileHref(item.actor_handle, item.actor_uri)!} className="font-semibold hover:underline">
               {who}
@@ -174,7 +174,7 @@ function ActivityRow({ item, now }: { item: ActivityItem; now: number }) {
         {item.post && excerpt && (
           <Link
             href={item.post.slug ? `/a/${item.post.slug}` : `/posts/${item.post.id}`}
-            className="mt-2 block truncate rounded-xl bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted"
+            className="mt-2 block truncate rounded-xl bg-muted/60 px-3 py-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted"
           >
             {excerpt || "Your post"}
           </Link>

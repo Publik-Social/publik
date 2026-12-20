@@ -38,7 +38,7 @@ export function PeopleSheet({
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-card px-3.5 text-[13px] font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground"
+        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-card px-3.5 text-[13.5px] font-medium text-muted-foreground ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground"
         aria-haspopup="dialog"
       >
         <Users className="size-4" strokeWidth={2} />

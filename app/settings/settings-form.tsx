@@ -385,7 +385,7 @@ export default function SettingsForm({
 function AudienceRow({ value, onChange }: { value: "public" | "private"; onChange: (v: "public" | "private") => void }) {
   const option = (v: "public" | "private", label: string) => (
     <label
-      className={`flex h-8 cursor-pointer items-center rounded-md px-3 text-[13px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+      className={`flex h-8 cursor-pointer items-center rounded-md px-3 text-[13.5px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
         value === v ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
       }`}
     >

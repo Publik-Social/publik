@@ -76,8 +76,8 @@ export function MediaViewer({
       <div className="flex items-center gap-3">
         <ActorAvatar src={author.avatar} name={author.name} handle={author.handle} size={36} />
         <div className="min-w-0 flex-1 leading-[1.3]">
-          <p className="truncate text-[14px] font-semibold text-foreground">{author.name}</p>
-          <p className="truncate text-[12.5px] text-muted-foreground">
+          <p className="truncate text-[14.5px] font-semibold text-foreground">{author.name}</p>
+          <p className="truncate text-[13.5px] text-muted-foreground">
             {[author.handle, time].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -92,16 +92,16 @@ export function MediaViewer({
         </p>
       )}
       {caption && longCaption && !more && (
-        <button type="button" onClick={() => setMore(true)} className="mt-1 text-[13px] font-medium text-muted-foreground hover:text-foreground lg:hidden">
+        <button type="button" onClick={() => setMore(true)} className="mt-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground lg:hidden">
           More
         </button>
       )}
       {showAlt && (
-        <p className="mt-3 text-[12.5px] leading-[1.45] text-muted-foreground">
+        <p className="mt-3 text-[13.5px] leading-[1.45] text-muted-foreground">
           <span className="font-medium text-ink-2">{current?.type === "video" ? "Video description." : "Image description."}</span> {alt}
         </p>
       )}
-      {meta && <div className="mt-3 text-[12.5px] text-muted-foreground">{meta}</div>}
+      {meta && <div className="mt-3 text-[13.5px] text-muted-foreground">{meta}</div>}
     </>
   );
 
@@ -109,7 +109,7 @@ export function MediaViewer({
     <a
       href={link.href}
       {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 underline decoration-border underline-offset-[3px] hover:text-foreground hover:decoration-foreground"
+      className="inline-flex items-center gap-1 text-[13.5px] font-medium text-ink-2 underline decoration-border underline-offset-[3px] hover:text-foreground hover:decoration-foreground"
     >
       {link.label}
       {link.external && <ArrowUpRight className="size-3.5" />}
@@ -141,7 +141,7 @@ export function MediaViewer({
         }}
       >
         <div className="absolute top-0 right-0 left-0 flex h-14 items-center justify-between px-4 lg:hidden" onClick={(e) => e.stopPropagation()}>
-          <span className="text-[12.5px] font-medium tracking-[0.04em] text-white/70">{count > 1 ? `${i + 1} of ${count}` : ""}</span>
+          <span className="text-[13.5px] font-medium tracking-[0.04em] text-white/70">{count > 1 ? `${i + 1} of ${count}` : ""}</span>
           <button
             type="button"
             onClick={onClose}
@@ -152,7 +152,7 @@ export function MediaViewer({
           </button>
         </div>
         {count > 1 && (
-          <span className="absolute top-6 left-8 text-[12.5px] font-medium tracking-[0.04em] text-white/70 max-lg:hidden">
+          <span className="absolute top-6 left-8 text-[13.5px] font-medium tracking-[0.04em] text-white/70 max-lg:hidden">
             {i + 1} of {count}
           </span>
         )}

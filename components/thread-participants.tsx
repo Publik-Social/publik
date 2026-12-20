@@ -14,7 +14,7 @@ export function ThreadParticipants({ people }: { people: ThreadParticipant[] }) 
     <section aria-label="In your threads" className="mt-8">
       <div className="border-b border-foreground pb-2.5">
         <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">In your threads</h3>
-        <p className="mt-1.5 text-[13px] text-muted-foreground">People the ones you follow are talking with.</p>
+        <p className="mt-1.5 text-[13.5px] text-muted-foreground">People the ones you follow are talking with.</p>
       </div>
       <ul className="divide-y">
         {people.map((p) => (

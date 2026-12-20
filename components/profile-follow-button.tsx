@@ -41,7 +41,7 @@ export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: s
             else setFailed(true);
           });
         }}
-        className={`h-[38px] min-w-[7.5rem] rounded-lg px-4 text-[14px] font-medium transition-colors disabled:opacity-60 ${
+        className={`h-[38px] min-w-[7.5rem] rounded-lg px-4 text-[14.5px] font-medium transition-colors disabled:opacity-60 ${
           state === "none"
             ? "bg-primary text-primary-foreground hover:bg-primary/90"
             : hover
@@ -51,7 +51,7 @@ export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: s
       >
         {pending ? "…" : label}
       </button>
-      {failed && <span className="text-[12px] text-destructive">Couldn&rsquo;t reach their server</span>}
+      {failed && <span className="text-[13px] text-destructive">Couldn&rsquo;t reach their server</span>}
     </div>
   );
 }

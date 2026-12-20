@@ -54,7 +54,7 @@ export function BoostButton({
           if (!result.ok) setFailed(true);
         });
       }}
-      className={`group/boost flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors disabled:cursor-not-allowed ${
+      className={`group/boost flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] transition-colors disabled:cursor-not-allowed ${
         boosted
           ? "text-highlight"
           : failed

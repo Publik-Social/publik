@@ -79,7 +79,7 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
                 <ActorAvatar src={g.avatar} name={g.name} handle={g.handle} size={48} />
               </span>
             </span>
-            <span className={`w-full truncate text-center text-[11.5px] ${unseen ? "text-ink-2" : "text-muted-foreground"}`}>
+            <span className={`w-full truncate text-center text-[12.5px] ${unseen ? "text-ink-2" : "text-muted-foreground"}`}>
               {firstName(g.name)}
             </span>
           </button>

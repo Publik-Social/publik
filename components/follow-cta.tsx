@@ -96,13 +96,13 @@ export function FollowCta({
           <button
             type="submit"
             disabled={pending || address.trim() === ""}
-            className="h-[46px] shrink-0 rounded-lg bg-highlight px-[22px] text-[14.5px] font-medium text-white transition hover:opacity-90 active:scale-[0.98] disabled:opacity-100 dark:text-background"
+            className="h-[46px] shrink-0 rounded-lg bg-highlight px-[22px] text-[15px] font-medium text-white transition hover:opacity-90 active:scale-[0.98] disabled:opacity-100 dark:text-background"
           >
             {pending ? "Opening…" : "Follow"}
           </button>
         </form>
         {error && (
-          <p id="follow-error" role="alert" className="mt-2.5 text-[13px] leading-[1.45] text-ink-2">
+          <p id="follow-error" role="alert" className="mt-2.5 text-[13.5px] leading-[1.45] text-ink-2">
             {error === "address" ? (
               <>That doesn&rsquo;t look like an address. It&rsquo;s the one you log in with, like you@mastodon.social.</>
             ) : (
@@ -112,7 +112,7 @@ export function FollowCta({
             )}
           </p>
         )}
-        <p className="mt-3.5 flex flex-wrap gap-x-[18px] gap-y-2 text-[13.5px] text-ink-2">
+        <p className="mt-3.5 flex flex-wrap gap-x-[18px] gap-y-2 text-[14px] text-ink-2">
           <button type="button" onClick={copy} className="inline-flex items-center gap-2 border-b border-current pb-px font-medium">
             {copied ? <Check className="size-3.5" strokeWidth={2} /> : <Copy className="size-3.5" strokeWidth={1.6} />}
             {copied ? "Copied" : "Copy address"}
@@ -123,7 +123,7 @@ export function FollowCta({
           </a>
         </p>
       </div>
-      <p className="col-span-full mt-[22px] border-t pt-[13px] pb-[15px] text-[12px] leading-[1.5] text-muted-foreground">
+      <p className="col-span-full mt-[22px] border-t pt-[13px] pb-[15px] text-[13px] leading-[1.5] text-muted-foreground">
         <b className="font-semibold text-ink-2">The fine print.</b> {domain ?? "This site"} speaks the open standard behind
         Mastodon, Threads and others, so you can follow from any of them. Nobody here sees your password, and you can
         unfollow from wherever you followed.

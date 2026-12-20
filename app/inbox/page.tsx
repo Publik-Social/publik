@@ -43,7 +43,7 @@ export default async function InboxPage() {
               <form action={markInboxReadAction}>
                 <button
                   type="submit"
-                  className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-highlight transition-colors hover:bg-tile"
+                  className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium text-highlight transition-colors hover:bg-tile"
                 >
                   <CheckCheck className="size-4" />
                   Mark all read
@@ -81,11 +81,11 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <ActorAvatar src={c.avatar} name={c.name} handle={c.handle} size={36} />
         <div className="min-w-0 flex-1 leading-5">
-          <p className="truncate text-[14.5px] font-semibold">{name}</p>
-          {c.handle && <p className="truncate text-[12.5px] text-muted-foreground select-all">{c.handle}</p>}
+          <p className="truncate text-[15px] font-semibold">{name}</p>
+          {c.handle && <p className="truncate text-[13.5px] text-muted-foreground select-all">{c.handle}</p>}
         </div>
         {c.unread > 0 && (
-          <span className="flex items-center gap-1.5 text-[12px] font-medium text-highlight">
+          <span className="flex items-center gap-1.5 text-[13px] font-medium text-highlight">
             <span aria-hidden className="size-1.5 rounded-full bg-highlight" />
             {c.unread} new
           </span>
@@ -94,7 +94,7 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
       <ol className="flex flex-col gap-3.5 px-4 py-3.5">
         {c.messages.map((m) => (
           <li key={`${m.from}:${m.id}`} className={m.from === "me" ? "border-l-2 border-highlight/40 pl-3" : ""}>
-            <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
               <span className={m.from === "me" ? "font-medium text-highlight" : "font-medium text-foreground"}>
                 {m.from === "me" ? "You" : name}
               </span>
@@ -107,7 +107,7 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
               <p className="mt-0.5 text-[15px] leading-[1.5] whitespace-pre-line break-words">{m.body}</p>
             )}
             {m.from === "me" && m.state === "failed" && (
-              <form action={retryDirectAction} className="mt-1 flex items-center gap-2 text-[12px] text-destructive">
+              <form action={retryDirectAction} className="mt-1 flex items-center gap-2 text-[13px] text-destructive">
                 <input type="hidden" name="id" value={m.id} />
                 Not delivered.
                 <button type="submit" className="font-medium underline underline-offset-2 hover:text-foreground">
@@ -116,7 +116,7 @@ function ConversationCard({ conversation: c, now }: { conversation: Conversation
               </form>
             )}
             {m.from === "them" && m.objectUri && (
-              <a href={m.objectUri} className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
+              <a href={m.objectUri} className="mt-1 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
                 Open original <ExternalLink className="size-3" />
               </a>
             )}

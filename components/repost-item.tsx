@@ -49,18 +49,18 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
     <span className="flex min-w-0 items-baseline gap-2">
       {who ? (
         admin ? (
-          <Link href={who} className="truncate text-[13.5px] font-semibold hover:underline">
+          <Link href={who} className="truncate text-[14px] font-semibold hover:underline">
             {name}
           </Link>
         ) : (
-          <a href={who} target="_blank" rel="nofollow noopener noreferrer" className="truncate text-[13.5px] font-semibold hover:underline">
+          <a href={who} target="_blank" rel="nofollow noopener noreferrer" className="truncate text-[14px] font-semibold hover:underline">
             {name}
           </a>
         )
       ) : (
-        <span className="truncate text-[13.5px] font-semibold">{name}</span>
+        <span className="truncate text-[14px] font-semibold">{name}</span>
       )}
-      {author.handle && <span className="truncate text-[12.5px] text-muted-foreground">{domainOf(author.handle)}</span>}
+      {author.handle && <span className="truncate text-[13.5px] text-muted-foreground">{domainOf(author.handle)}</span>}
     </span>
   );
 
@@ -96,7 +96,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
         )
       ) : (
         !image && (
-          <button type="button" onClick={() => setOpen(true)} className="mt-2.5 text-left text-[14px] text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={() => setOpen(true)} className="mt-2.5 text-left text-[14.5px] text-muted-foreground hover:text-foreground">
             Open the post
           </button>
         )
@@ -132,7 +132,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
             <ActorAvatar src={author.avatar} name={name} handle={author.handle ?? name} size={36} />
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               {byline}
-              <span className="mt-0.5 flex items-center gap-1 text-[12.5px] text-muted-foreground">
+              <span className="mt-0.5 flex items-center gap-1 text-[13.5px] text-muted-foreground">
                 <RepostMark className="size-3" strokeWidth={2} /> Reposted {relative(repost.at, now)}
               </span>
             </span>
@@ -158,7 +158,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
             href={original}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex w-fit items-center gap-1 border-t pt-3 text-[13px] text-muted-foreground hover:text-foreground"
+            className="inline-flex w-fit items-center gap-1 border-t pt-3 text-[13.5px] text-muted-foreground hover:text-foreground"
           >
             Open the original <ExternalLink className="size-3.5" />
           </a>

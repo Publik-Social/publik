@@ -65,7 +65,7 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
         </h3>
         {teaser && <p className="mt-3 max-w-[52ch] font-serif text-[17px] leading-[1.5] text-ink-2">{teaser}</p>}
         <div className="mt-[18px] flex flex-wrap items-center justify-between gap-3">
-          <Link href={href} className="inline-flex items-center gap-1.5 border-b border-current pb-[3px] text-[13.5px] font-medium">
+          <Link href={href} className="inline-flex items-center gap-1.5 border-b border-current pb-[3px] text-[14px] font-medium">
             Read the essay <span aria-hidden>→</span>
           </Link>
           <Acts post={post} reactions={reactions} admin={admin} lead />
@@ -82,7 +82,7 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
           href={post.in_reply_to}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 flex w-fit max-w-full items-center gap-1 truncate text-[12px] text-muted-foreground hover:text-foreground"
+          className="mt-2 flex w-fit max-w-full items-center gap-1 truncate text-[13px] text-muted-foreground hover:text-foreground"
         >
           <CornerDownRight className="size-3.5 shrink-0" />
           to <span className="truncate font-medium text-highlight">{post.reply_to_handle ?? "a post"}</span>
@@ -120,7 +120,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
           <FramedImage src={first.path} alt={first.alt_text ?? ""} className="rounded-(--r-media) bg-muted" />
         </Link>
         {(post.body || post.media.length > 1) && (
-          <p className="mt-2.5 flex justify-between gap-3 text-[12.5px] text-muted-foreground">
+          <p className="mt-2.5 flex justify-between gap-3 text-[13.5px] text-muted-foreground">
             {post.body ? <em className="font-serif text-[14px] text-ink-2">{post.body}</em> : <span />}
             {post.media.length > 1 && <span className="shrink-0">1 of {post.media.length}</span>}
           </p>
@@ -154,7 +154,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
     return (
       <a href={post.url} className="group mt-3 block">
         <span className="block font-display text-[24px] leading-[1.08] tracking-[-0.02em] group-hover:underline">{post.title ?? "Untitled"}</span>
-        <span className="mt-1.5 flex items-center gap-1 text-[12.5px] text-muted-foreground">
+        <span className="mt-1.5 flex items-center gap-1 text-[13.5px] text-muted-foreground">
           {post.url.replace(/^https?:\/\//, "").split("/")[0]} <ExternalLink className="size-3" />
         </span>
         {post.body && <span className={`mt-2 block text-foreground ${NOTE_CLASS}`}>{post.body}</span>}
@@ -177,7 +177,7 @@ function Acts({ post, reactions, admin, lead = false }: { post: Post; reactions:
     { n: reactions.likes, Icon: LikeMark, one: "like", many: "likes" },
   ];
   return (
-    <div className={`flex min-w-0 items-center gap-6 text-[12.5px] text-muted-foreground ${lead ? "ml-auto" : "flex-1"}`}>
+    <div className={`flex min-w-0 items-center gap-6 text-[13.5px] text-muted-foreground ${lead ? "ml-auto" : "flex-1"}`}>
       <span className="flex items-center gap-6" aria-label={items.map((i) => `${i.n} ${i.n === 1 ? i.one : i.many}`).join(", ")}>
         {items.map(({ n, Icon, one }) => (
           <span key={one} className="flex items-center gap-1.5">

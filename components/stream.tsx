@@ -57,18 +57,18 @@ function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fres
   return (
     <div className="flex min-w-0 items-baseline gap-2 leading-5">
       {href ? (
-        <Link href={href} className="max-w-[60%] shrink-0 truncate text-[14.5px] font-semibold text-foreground hover:underline">
+        <Link href={href} className="max-w-[60%] shrink-0 truncate text-[15px] font-semibold text-foreground hover:underline">
           {displayName(item)}
         </Link>
       ) : (
-        <span className="max-w-[60%] shrink-0 truncate text-[14.5px] font-semibold text-foreground">{displayName(item)}</span>
+        <span className="max-w-[60%] shrink-0 truncate text-[15px] font-semibold text-foreground">{displayName(item)}</span>
       )}
       {item.actor_handle && (
-        <span className="min-w-0 truncate text-[13px] text-muted-foreground" title={item.actor_handle}>
+        <span className="min-w-0 truncate text-[13.5px] text-muted-foreground" title={item.actor_handle}>
           {domainOf(item.actor_handle)}
         </span>
       )}
-      <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 text-[12.5px] whitespace-nowrap text-muted-foreground">
+      <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 text-[13.5px] whitespace-nowrap text-muted-foreground">
         {fresh && <span aria-label="New since your last visit" className="size-1.5 rounded-full bg-highlight" />}
         {item.occurred_at ? relative(item.occurred_at, now) : ""}
       </span>
@@ -127,13 +127,13 @@ function Row({
   return (
     <article className={`relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`}>
       {reposter ? (
-        <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
+        <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[13px] text-muted-foreground">
           <RepostMark className="size-3.5" strokeWidth={1.6} />
           <span className="truncate">{reposter} reposted</span>
         </span>
       ) : (
         (answering || (inThread.above && item.in_reply_to && !followsAbove)) && (
-          <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[12px] text-muted-foreground">
+          <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[13px] text-muted-foreground">
             <ReplyMark className="size-3.5" strokeWidth={1.6} />
             <span className="truncate">
               {answering ? `Replying to ${answering}` : "Replying in this thread"}
@@ -179,7 +179,7 @@ function Row({
                   ))}
                 </div>
                 {clamp && (
-                  <button type="button" onClick={() => setMore(true)} className="mt-1 text-[13px] font-medium text-muted-foreground hover:text-highlight">
+                  <button type="button" onClick={() => setMore(true)} className="mt-1 text-[13.5px] font-medium text-muted-foreground hover:text-highlight">
                     Show more
                   </button>
                 )}
@@ -240,7 +240,7 @@ function Row({
               }`}
             >
               <ReplyMark className="size-[18px]" strokeWidth={1.5} />
-              {(item.replies ?? 0) > 0 && <span className="ml-1.5 text-[12.5px] tabular-nums">{item.replies}</span>}
+              {(item.replies ?? 0) > 0 && <span className="ml-1.5 text-[13.5px] tabular-nums">{item.replies}</span>}
             </button>
             <BoostButton
               objectUri={objectUri}
@@ -264,7 +264,7 @@ function Row({
             }}
           />
         )}
-        {notice && <p className="mt-1.5 text-[12px] font-medium text-destructive">{notice}</p>}
+        {notice && <p className="mt-1.5 text-[13px] font-medium text-destructive">{notice}</p>}
       </div>
     </article>
   );
@@ -334,7 +334,7 @@ function ThreadGroup({
                 <button
                   type="button"
                   onClick={() => setOpen(true)}
-                  className="flex w-full items-center gap-1.5 py-2 pl-7 sm:pl-[54px] text-left text-[12.5px] text-muted-foreground transition-colors hover:text-highlight"
+                  className="flex w-full items-center gap-1.5 py-2 pl-7 sm:pl-[54px] text-left text-[13.5px] text-muted-foreground transition-colors hover:text-highlight"
                 >
                   <ReplyMark className="size-3.5" strokeWidth={1.6} />
                   {hidden === 1 ? "1 more reply" : `${hidden} more replies`}
@@ -454,7 +454,7 @@ export function Stream({
       </div>
       )}
       {showFilters && Number.isFinite(sinceMs) && visible.length > 0 && (
-        <p className="flex items-center gap-2 px-1 text-[13px] text-muted-foreground">
+        <p className="flex items-center gap-2 px-1 text-[13.5px] text-muted-foreground">
           {newCount > 0 ? (
             <>
               <span className="size-1.5 rounded-full bg-highlight" />
@@ -510,7 +510,7 @@ export function Stream({
       {endline && visible.length > 0 && (
         <div className="pt-7 pb-2 text-center">
           <p className="font-serif text-[23px] text-ink-2 italic">{endline.title}</p>
-          <p className="mt-1.5 text-[12.5px] text-muted-foreground">{endline.text}</p>
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">{endline.text}</p>
         </div>
       )}
       {lightbox && (

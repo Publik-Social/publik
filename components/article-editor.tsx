@@ -287,7 +287,7 @@ export function ArticleEditor({
           </Link>
           <p
             role="status"
-            className={`min-w-0 flex-1 truncate text-[13px] ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+            className={`min-w-0 flex-1 truncate text-[13.5px] ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
           >
             {statusText}
           </p>
@@ -347,7 +347,7 @@ export function ArticleEditor({
               <button
                 type="button"
                 onClick={() => coverInput.current?.click()}
-                className="h-8 rounded-lg bg-background/90 px-3 text-[13px] font-medium shadow backdrop-blur hover:bg-background"
+                className="h-8 rounded-lg bg-background/90 px-3 text-[13.5px] font-medium shadow backdrop-blur hover:bg-background"
               >
                 Replace
               </button>
@@ -366,7 +366,7 @@ export function ArticleEditor({
             type="button"
             onClick={() => coverInput.current?.click()}
             disabled={coverBusy}
-            className="mb-4 flex h-9 w-fit items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="mb-4 flex h-9 w-fit items-center gap-2 rounded-lg px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <ImagePlus className="size-4" />
             {coverBusy ? "Uploading cover…" : "Add a cover image"}
@@ -551,7 +551,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
       {state.image && !linking && (
         <div className="flex flex-col gap-1.5 px-1 pt-1 pb-1.5">
           <div className="flex items-center gap-2">
-            <label className="w-[84px] shrink-0 text-[12px] font-medium text-muted-foreground" htmlFor="image-caption">
+            <label className="w-[84px] shrink-0 text-[13px] font-medium text-muted-foreground" htmlFor="image-caption">
               Caption
             </label>
             <input
@@ -577,7 +577,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
                   title={label}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => editor.chain().updateAttributes("image", { size }).run()}
-                  className={`h-7 rounded-lg px-2.5 text-[12px] font-medium transition-colors ${
+                  className={`h-7 rounded-lg px-2.5 text-[13px] font-medium transition-colors ${
                     state.size === size ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -587,7 +587,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <label className="w-[84px] shrink-0 text-[12px] font-medium text-muted-foreground" htmlFor="alt-text">
+            <label className="w-[84px] shrink-0 text-[13px] font-medium text-muted-foreground" htmlFor="alt-text">
               Description
             </label>
             <input

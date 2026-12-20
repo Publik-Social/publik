@@ -21,13 +21,13 @@ export default async function WritePage() {
     >
       {drafts.length > 0 && (
         <nav aria-label="Drafts" className="mx-auto max-w-[680px] px-4 pt-4 sm:px-5">
-          <p className="mb-1.5 text-[12px] font-medium text-muted-foreground">Continue a draft</p>
+          <p className="mb-1.5 text-[13px] font-medium text-muted-foreground">Continue a draft</p>
           <ul className="flex flex-wrap gap-2">
             {drafts.map((d) => (
               <li key={d.id}>
                 <Link
                   href={`/write/${d.id}`}
-                  className="flex h-8 max-w-[280px] items-center gap-1.5 rounded-lg border px-3 text-[13px] transition-colors hover:bg-muted"
+                  className="flex h-8 max-w-[280px] items-center gap-1.5 rounded-lg border px-3 text-[13.5px] transition-colors hover:bg-muted"
                 >
                   <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate font-medium">{d.title || "Untitled"}</span>

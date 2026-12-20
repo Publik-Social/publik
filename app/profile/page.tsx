@@ -43,7 +43,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
               <ArrowLeft className="size-5" />
             </Link>
             <h1 className="font-display text-[30px] leading-none tracking-[-0.022em]">Profile</h1>
-            <span className="ml-auto text-[12px] text-muted-foreground">As others see it</span>
+            <span className="ml-auto text-[13px] text-muted-foreground">As others see it</span>
           </div>
           <ProfileHeader
             {...myProfileHeader()}

@@ -43,6 +43,12 @@
    * Anna is unsure about the serif here: swap to var(--font-sans) to try Geist. */
   --font-display: var(--font-serif);
   --font-heading: var(--font-sans);
+  /* Retuned UI scale (type workshop, 2026-12-20): Tailwind's named small
+   * sizes one step up, matching the bracketed sizes (13px meta, 14.5px controls). */
+  --text-xs: 13px;
+  --text-xs--line-height: 1.4;
+  --text-sm: 14.5px;
+  --text-sm--line-height: 1.45;
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-tile: var(--tile);
@@ -191,6 +197,13 @@ button, a, [role="button"], input, textarea, select {
   }
   body {
     @apply bg-background text-foreground;
+    /* Geist a touch heavier than 400 so small UI text does not go pale on
+     * the paper with antialiasing (type workshop, 2026-12-20). The serifs
+     * keep their drawn weight. */
+    font-weight: 430;
+  }
+  .font-serif, .font-display, .article-body {
+    font-weight: 400;
   }
   html {
     @apply font-sans;

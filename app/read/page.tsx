@@ -44,7 +44,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
           >
             <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
           </Link>
-          <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{host}</span>
+          <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">{host}</span>
           <a
             href={article.url}
             target="_blank"
@@ -72,13 +72,13 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
               <ActorAvatar src={author.avatar} name={author.name} handle={author.handle} size={40} />
               <span className="min-w-0 flex-1 leading-tight">
                 {href ? (
-                  <Link href={href} className="block truncate text-[14px] font-semibold hover:underline">
+                  <Link href={href} className="block truncate text-[14.5px] font-semibold hover:underline">
                     {name}
                   </Link>
                 ) : (
-                  <span className="block truncate text-[14px] font-semibold">{name}</span>
+                  <span className="block truncate text-[14.5px] font-semibold">{name}</span>
                 )}
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground">
                   {author.handle && <span className="truncate">{author.handle}</span>}
                   {date && (
                     <>
@@ -116,7 +116,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 text-[14px] font-medium text-primary-foreground hover:bg-primary/90"
+            className="inline-flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground hover:bg-primary/90"
           >
             Read on {host} <ExternalLink className="size-3.5" />
           </a>

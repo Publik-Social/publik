@@ -43,15 +43,15 @@ export function PersonRow({
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="flex min-w-0 items-baseline gap-2">
           {href ? (
-            <a href={href} className="truncate text-[14.5px] font-semibold hover:underline">
+            <a href={href} className="truncate text-[15px] font-semibold hover:underline">
               {shown}
             </a>
           ) : (
-            <span className="truncate text-[14.5px] font-semibold">{shown}</span>
+            <span className="truncate text-[15px] font-semibold">{shown}</span>
           )}
-          {note && <span className="shrink-0 text-[12.5px] text-muted-foreground">{note}</span>}
+          {note && <span className="shrink-0 text-[13.5px] text-muted-foreground">{note}</span>}
         </span>
-        <span className="mt-0.5 truncate text-[13px] text-muted-foreground" title={handle ?? uri}>
+        <span className="mt-0.5 truncate text-[13.5px] text-muted-foreground" title={handle ?? uri}>
           {placeOf(handle, uri)}
         </span>
       </span>

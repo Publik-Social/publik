@@ -48,7 +48,7 @@ export function PostAdmin({
     <div className={`flex flex-wrap items-center gap-1 text-xs ${showStats ? "mt-1.5 -ml-2" : ""}`}>
       {stats.length > 0 && (
         <span
-          className="flex items-center gap-3 px-2 text-[13px] text-muted-foreground"
+          className="flex items-center gap-3 px-2 text-[13.5px] text-muted-foreground"
           aria-label={stats.map((s) => s.label(s.n)).join(", ")}
         >
           {stats.map(({ n, icon: Icon, label }) => (

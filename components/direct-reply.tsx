@@ -16,7 +16,7 @@ export function DirectReply({ itemId, objectUri, handle }: { itemId: string; obj
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-2 transition-colors hover:bg-tile hover:text-highlight"
+          className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tile hover:text-highlight"
         >
           <ReplyMark className="size-[17px]" strokeWidth={1.5} />
           Reply

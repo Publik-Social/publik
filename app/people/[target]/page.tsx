@@ -125,7 +125,7 @@ export default async function PersonPage({
             label={`Posts by ${p.name}`}
             empty={{ title: "No public posts to show", text: "Their server shares no recent public posts. Their replies stay on their server." }}
           />
-          <p className="pb-4 text-center text-[12px] text-muted-foreground">
+          <p className="pb-4 text-center text-[13px] text-muted-foreground">
             Recent public posts only.{" "}
             <a href={p.url ?? p.actorUri} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
               See everything on their server

@@ -23,13 +23,13 @@ export function FollowPanel({ people }: { people: Person[] }) {
       <FollowForm />
       <div className="mt-6 flex items-baseline justify-between border-b border-foreground pb-2.5">
         <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">Following</h3>
-        <span className="text-[13px] text-muted-foreground tabular-nums">
+        <span className="text-[13.5px] text-muted-foreground tabular-nums">
           {accepted}
           {pending > 0 && ` · ${pending} requested`}
         </span>
       </div>
       {people.length === 0 ? (
-        <p className="py-4 text-[14px] text-muted-foreground">
+        <p className="py-4 text-[14.5px] text-muted-foreground">
           Nobody yet. Type someone&rsquo;s address above; their posts arrive once they accept.
         </p>
       ) : (
@@ -47,7 +47,7 @@ export function FollowPanel({ people }: { people: Person[] }) {
                   <input type="hidden" name="actor_uri" value={p.actor_uri} />
                   <button
                     type="submit"
-                    className="h-8 shrink-0 rounded-lg border px-3 text-[13px] text-ink-2 transition-colors hover:border-foreground hover:text-foreground"
+                    className="h-8 shrink-0 rounded-lg border px-3 text-[13.5px] text-ink-2 transition-colors hover:border-foreground hover:text-foreground"
                   >
                     {p.state === "accepted" ? "Unfollow" : "Cancel"}
                   </button>

@@ -42,7 +42,7 @@ export function LikeButton({
           if (!result.ok) setFailed(true);
         });
       }}
-      className={`group/like flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors ${
+      className={`group/like flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] transition-colors ${
         liked ? "text-highlight" : failed ? "text-destructive" : "text-muted-foreground hover:bg-tile hover:text-highlight"
       }`}
     >

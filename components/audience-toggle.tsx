@@ -18,7 +18,7 @@ export function AudienceToggle({ value, onChange }: { value: Visibility; onChang
       onClick={() => onChange(followers ? "public" : "private")}
       aria-label={`Who sees this: ${label}. Tap to change.`}
       title={followers ? "Only your followers see this. Tap for everyone." : "Everyone can see this. Tap for followers only."}
-      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
+      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
     >
       <Icon className="size-[14px]" strokeWidth={1.6} />
       {label}

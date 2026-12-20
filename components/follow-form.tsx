@@ -11,7 +11,7 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="h-8 shrink-0 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+      className="h-8 shrink-0 rounded-lg bg-primary px-3 text-[13.5px] font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
     >
       {pending ? "Looking up…" : "Follow"}
     </button>

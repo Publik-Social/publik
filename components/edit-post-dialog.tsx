@@ -90,23 +90,23 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
             }}
             className="pane-scroll w-full resize-y rounded-xl bg-muted/50 px-3 py-[11px] text-[16px] leading-[22px] outline-none sm:text-[15px] ring-1 ring-border focus:ring-2 focus:ring-primary"
           />
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Followers&rsquo; servers get the new text and mark the post as edited. Photos and video stay as posted.
           </p>
-          {error && <p className="text-[13px] font-medium text-destructive">{error}</p>}
+          {error && <p className="text-[13.5px] font-medium text-destructive">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-4 py-2 text-[14px] font-medium hover:bg-muted"
+            className="rounded-lg px-4 py-2 text-[14.5px] font-medium hover:bg-muted"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={pending || !changed}
-            className="rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-lg bg-primary px-4 py-2 text-[14.5px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
           >
             {pending ? "Saving…" : "Save"}
           </button>

@@ -30,13 +30,13 @@ export function PostCard({
       <ActorAvatar src={avatarSrc} name={name} handle={config.displayHandle} size={40} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-5">
-          <span className="truncate text-[14.5px] font-semibold text-foreground">{name}</span>
-          <span className="text-[12.5px] text-muted-foreground">
+          <span className="truncate text-[15px] font-semibold text-foreground">{name}</span>
+          <span className="text-[13.5px] text-muted-foreground">
             {relative(post.published_at ?? post.created_at, now)}
           </span>
           {post.edited_at && (
             <span
-              className="text-[12px] text-muted-foreground"
+              className="text-[13px] text-muted-foreground"
               title={`Edited ${new Date(post.edited_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`}
             >
               · edited
@@ -48,7 +48,7 @@ export function PostCard({
             </span>
           )}
           {post.kind === "story" && post.expires_at && (
-            <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
+            <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
               <Clock className="size-3" />
               {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m left
             </span>
@@ -60,7 +60,7 @@ export function PostCard({
             href={post.in_reply_to}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-0.5 flex w-fit max-w-full items-center gap-1 truncate text-[12px] text-muted-foreground hover:text-foreground"
+            className="mt-0.5 flex w-fit max-w-full items-center gap-1 truncate text-[13px] text-muted-foreground hover:text-foreground"
           >
             <CornerDownRight className="size-3.5 shrink-0" />
             Replying to <span className="truncate font-medium text-highlight">{post.reply_to_handle ?? "a post"}</span>

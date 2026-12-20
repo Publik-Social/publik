@@ -117,7 +117,7 @@ export function Archive({
         ) : (
           <p className="font-serif text-[23px] text-ink-2 italic">{month ? `That’s everything since ${month}.` : "That’s everything."}</p>
         )}
-        <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+        <p className="mt-1.5 text-[13.5px] text-muted-foreground">
           {count} {count === 1 ? "post" : "posts"}, all at {domain}
         </p>
       </div>

@@ -173,7 +173,7 @@ export default async function Home({
             />
             <FollowForm shortcut />
             {people.length === 0 && (
-              <p className="-mt-1 px-1 text-[13px] text-muted-foreground">
+              <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
                 Nobody yet. Follow people by their address; their posts arrive here once they accept.
               </p>
             )}
