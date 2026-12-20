@@ -1,7 +1,7 @@
 /** The reading model: inbox items, following, and the threaded stream. */
 import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
-import { isPublicObject } from "@/lib/addressing";
+import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 
@@ -274,7 +274,12 @@ export function upsertInboxItem(row: {
        content=excluded.content,
        media_json=excluded.media_json,
        occurred_at=excluded.occurred_at,
-       object_json=excluded.object_json`,
+       object_json=excluded.object_json,
+       -- a post seen first without its addressing (fetched for a thread,
+       -- or an edit) is still a mention / DM once the real delivery says so
+       is_mention=MAX(is_mention, excluded.is_mention),
+       direct=MAX(direct, excluded.direct),
+       in_reply_to=COALESCE(in_reply_to, excluded.in_reply_to)`,
   ).run(
     id,
     row.activityType,
@@ -289,7 +294,7 @@ export function upsertInboxItem(row: {
     stripHtml(row.content ?? ""),
     row.media && row.media.length > 0 ? JSON.stringify(row.media) : null,
     row.inReplyTo ?? null,
-    row.isMention ? 1 : 0,
+    row.isMention || tagsActor(row.objectJson, `${config.origin}/users/${config.handle}`) ? 1 : 0,
     row.direct ? 1 : 0,
     row.occurredAt ?? new Date().toISOString(),
     row.objectJson ?? null,

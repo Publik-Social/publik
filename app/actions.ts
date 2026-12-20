@@ -356,6 +356,15 @@ export async function replyDirectAction(
   return { ok: true, delivered: state === "ok" };
 }
 
+/**
+ * Opening a conversation in Messages reads it. Called once after mount,
+ * never during render (a prefetch must not mark anything read).
+ */
+export async function markConversationReadAction(actorUri: string) {
+  await gate();
+  markConversationRead(actorUri);
+}
+
 /** Try a direct message again after a failed delivery. */
 export async function retryDirectAction(formData: FormData) {
   await gate();

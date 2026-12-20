@@ -6,6 +6,8 @@
  */
 import { db } from "@/db/client";
 import { countFollowRequests } from "@/lib/follow-requests";
+import { tagsActor } from "@/lib/addressing";
+import { config } from "@/lib/config";
 
 /** Her posts are matched by the /posts/{id} tail on any host — the public origin changes (tunnels). */
 const LOCAL_POST = /\/posts\/([a-f0-9]{1,12})$/;
@@ -84,7 +86,26 @@ function candidates(): (Classifiable & Omit<ActivityItem, "reason" | "post">)[] 
   ).map((r) => ({ ...r }));
 }
 
+let mentionsRepaired = false;
+
+/**
+ * Once per server start: posts stored before a Mention tag counted (or
+ * stored from a thread fetch, without their addressing) that do tag her
+ * become mentions. Before 2026-12-20 only the to/cc addressing counted.
+ */
+function repairMentions(): void {
+  if (mentionsRepaired) return;
+  mentionsRepaired = true;
+  const me = `${config.origin}/users/${config.handle}`;
+  const rows = db
+    .prepare("SELECT id, object_json FROM inbox_items WHERE activity_type = 'Create' AND is_mention = 0 AND object_json LIKE '%Mention%'")
+    .all() as { id: string; object_json: string | null }[];
+  const mark = db.prepare("UPDATE inbox_items SET is_mention = 1 WHERE id = ?");
+  for (const r of rows) if (tagsActor(r.object_json, me)) mark.run(r.id);
+}
+
 export function listActivity(): ActivityItem[] {
+  repairMentions();
   const postOf = db.prepare("SELECT id, kind, title, body, CASE WHEN content_html IS NOT NULL THEN slug END AS slug FROM posts WHERE id = ?");
   const isMine = (uri: string | null) => localPostIdOf(uri) != null;
   const out: ActivityItem[] = [];
