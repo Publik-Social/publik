@@ -1,0 +1,23 @@
+# Render blueprint for your own Publik, from the released Docker image.
+# In Render: New > Blueprint, pick a copy of this repository and set
+# "Blueprint Path" to deploy/render.yaml. (The render.yaml at the top of
+# the repository is the publisher's own site, loverus.se; don't use it.)
+#
+# Updates are manual: when Settings says a new version is out, open the
+# service and choose Manual Deploy > Deploy latest reference.
+services:
+  - type: web
+    name: publik
+    runtime: image
+    image:
+      url: ghcr.io/annaloverus/publik:latest
+    plan: starter          # the free plan has no disk and sleeps; Publik must always answer
+    region: frankfurt
+    healthCheckPath: /api/health
+    disk:
+      name: publik-data
+      mountPath: /data     # the database and uploads; kept across updates
+      sizeGB: 1
+    # No settings needed: Publik uses Render's own address (RENDER_EXTERNAL_URL)
+    # until you add PUBLIC_ORIGIN=https://your-domain under Environment.
+    # Decide on the address before people follow you: changing it later loses them.
