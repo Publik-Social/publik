@@ -17,9 +17,10 @@ export function isLocked(): boolean {
   return approvalSwitch() || isPrivate();
 }
 
-/** The "Approve new followers" switch alone (what Settings shows when not private). */
+/** The "Approve new followers" switch alone (what Settings shows when not private).
+ * On unless she turned it off (2026-12-20: reviewing followers is the default). */
 export function approvalSwitch(): boolean {
-  return getSetting(LOCKED_KEY) === "1";
+  return getSetting(LOCKED_KEY) !== "0";
 }
 
 export function setLocked(locked: boolean): void {

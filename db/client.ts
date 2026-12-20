@@ -219,6 +219,14 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");
 }
 
+// (2026-12-20) reviewing new followers became the default. Settings saved
+// before then stored "off" only because it was the old default, so turn it
+// on once; from here on her own choice stands.
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_review_followers'").get()) {
+  db.prepare("UPDATE settings SET value = '1' WHERE key = 'profile_locked'").run();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_review_followers', '1')").run();
+}
+
 // (2026-12-18) media.post_id -> nullable (upload before attach)
 const mediaCols = db.prepare("PRAGMA table_info(media)").all() as { name: string; notnull: number }[];
 if (mediaCols.find((c) => c.name === "post_id")?.notnull) {
