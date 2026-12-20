@@ -221,6 +221,18 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 .reply p{margin:4px 0 0;font-size:16px}
 .via{display:inline-block;font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-left:6px}
 @media(max-width:900px){.show{grid-template-columns:minmax(0,1fr)}.show .st{max-width:250px}}
+.essay{padding:14px 14px 26px}
+.essay .cv{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;display:block}
+.essay .in{padding:20px 12px 0}
+.essay h3{font:400 clamp(28px,2.6vw,36px)/1.05 var(--serif);letter-spacing:-.022em;margin:10px 0 10px;font-variation-settings:"opsz" 48}
+.essay .dek{font:400 18px/1.4 var(--serif);color:var(--ink2);margin:0 0 16px;font-variation-settings:"opsz" 18}
+.essay .by{display:flex;align-items:center;gap:10px;font:13.5px/1.3 var(--sans);color:var(--muted);padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.essay .by b{color:var(--ink);font-weight:600}
+.essay .body{font:400 17px/1.6 var(--serif);margin:16px 0 0;font-variation-settings:"opsz" 18;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
+.toc2.fmt{grid-template-columns:minmax(0,5fr) minmax(0,5fr);align-items:start}
+.toc2.fmt li b{font-size:26px}
+.toc2.fmt li span{max-width:15em}
+@media(max-width:860px){.toc2.fmt{grid-template-columns:minmax(0,1fr)}.toc2.fmt li span{max-width:none}}
 .ill{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 </style>
 </head>
@@ -303,7 +315,7 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 <section><div class="w">
   <div class="dbl"></div>
   <h2>Short notes and long essays, in one place.</h2>
-  <div class="toc2 one">
+  <div class="toc2 fmt">
     <ol>
       <li><b>Notes</b><i class="lead"></i><span>short posts</span></li>
       <li><b>Photos</b><i class="lead"></i><span>stand alone or in carousels, with descriptions</span></li>
@@ -311,6 +323,19 @@ section{padding:clamp(72px,10vw,150px) 0 0}
       <li><b>Video</b><i class="lead"></i><span>short, long, tall or wide</span></li>
       <li><b>Stories</b><i class="lead"></i><span>text or video gone after 24 hours</span></li>
     </ol>
+    <figure class="show-essay" style="margin:0">
+      <div class="pane essay">
+        <img class="cv" src="img/cover.jpg" alt="A woman looking at a large red painting in a museum" loading="lazy">
+        <div class="in">
+          <span class="k">Essay · 6 min</span>
+          <h3>Twenty minutes with one painting</h3>
+          <p class="dek">I went to see the whole room and ended up staying in front of a single canvas.</p>
+          <div class="by"><img class="av" src="img/avatar-lea.jpg" alt="" width="26" height="30"><span><b>Lea Marin</b> · lea.publik.social</span></div>
+          <p class="body">For the first ten minutes nothing happened. Then the red started to move, the way a colour does when you stop looking for something in it and let it look back.</p>
+        </div>
+      </div>
+      <figcaption class="k" style="margin-top:12px">An essay</figcaption>
+    </figure>
   </div>
 </div></section>
 
