@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
@@ -11,8 +10,8 @@ import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
 import { FilterTabs } from "@/components/filter-tabs";
-import { Brand, domainOf } from "@/components/app-header";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { AppHeader, domainOf } from "@/components/app-header";
+import { frame } from "@/components/page-frame";
 import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS, listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
@@ -50,24 +49,12 @@ export default async function Home({
     const visitorCounts = countsByKind({ visitor: true });
     // nothing public, but she does post: say they are for followers rather than "nothing yet"
     const hidden = visitorCounts.all === 0 && countsByKind().all > 0;
+    const firstPublic = firstPostAt({ visitor: true });
     return (
       <main className="min-h-screen pb-24">
-        <header className="app-blur-header border-b">
-          <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-4 sm:px-6">
-            <Brand name={profile.name} domain={domainOf(config.displayHandle)} />
-            <span className="flex items-center gap-1">
-              <ThemeToggle />
-              <Link
-                href="/login"
-                className="flex h-[38px] items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-              >
-                Log in
-              </Link>
-            </span>
-          </div>
-        </header>
+        <AppHeader handle={config.displayHandle} me={profile} />
 
-        <div className="mx-auto flex max-w-[720px] flex-col gap-4 px-4 pt-[30px] sm:px-6">
+        <div className={`${frame} flex flex-col gap-4 pt-[30px] sm:pt-9`}>
           <StoryAvatar
             visitor
             stories={[]}
@@ -77,7 +64,7 @@ export default async function Home({
             bio={profile.bio}
             tagline={profile.tagline}
             now={now}
-            stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
+            tally={publicTally(visitorCounts, firstPublic)}
           />
           {hidden ? (
             <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Posts for followers">
@@ -95,7 +82,7 @@ export default async function Home({
               <section aria-label="Published posts" className="flex flex-col gap-3">
                 <Archive
                   reposts={listReposts()}
-                  since={firstPostAt({ visitor: true })}
+                  since={firstPublic}
                   domain={domainOf(config.displayHandle)}
                   total={visitorCounts[active] ?? posts.length}
                   posts={posts}
@@ -251,3 +238,24 @@ export default async function Home({
   );
 }
 
+
+/**
+ * The public page's colophon line (Anna, 2026-12-20): what she has
+ * written, never how many people follow her. Follower counts are the
+ * social-network tell, and "0 readers" is a poor first impression; the
+ * real numbers stay on her signed-in page.
+ */
+function publicTally(counts: Record<string, number>, since: string | null): string {
+  const parts = (
+    [
+      ["article", "essay", "essays"],
+      ["note", "note", "notes"],
+      ["photo", "photo", "photos"],
+      ["video", "video", "videos"],
+    ] as const
+  )
+    .filter(([k]) => (counts[k] ?? 0) > 0)
+    .map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);
+  if (since) parts.push(`since ${new Date(since).getUTCFullYear()}`);
+  return parts.join(" · ");
+}

@@ -26,6 +26,7 @@ export function StoryAvatar({
   tagline = "",
   now,
   stats,
+  tally,
   visitor = false,
 }: {
   /** live stories, oldest first */
@@ -39,6 +40,8 @@ export function StoryAvatar({
   now: number;
   /** the counts between the rules (readers = her followers) */
   stats?: { posts: number; readers: number; following: number };
+  /** the public page's colophon line between the rules ("4 essays · 3 notes · since 2026"), shown instead of stats */
+  tally?: string;
   /** the public view: no story badge or settings cog; a Follow button that jumps to the follow box */
   visitor?: boolean;
 }) {
@@ -129,7 +132,9 @@ export function StoryAvatar({
           </p>
         </div>
         {bio && (
-          <p className="col-span-2 max-w-[38ch] font-serif text-[16.5px] leading-[1.45] text-pretty whitespace-pre-line text-ink-2 sm:col-span-1 sm:col-start-2 sm:-mt-1 sm:text-[18px]">
+          <p
+            className={`col-span-2 max-w-[38ch] font-serif text-[16.5px] leading-[1.45] text-pretty whitespace-pre-line text-ink-2 sm:col-span-1 sm:col-start-2 sm:-mt-1 sm:text-[18px] ${visitor ? "sm:max-w-[560px]" : ""}`}
+          >
             {bio}
           </p>
         )}
@@ -152,7 +157,9 @@ export function StoryAvatar({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-[26px] gap-y-1 border-y py-3 text-[13.5px] text-muted-foreground max-sm:gap-x-3.5 max-sm:text-[13.5px]">
-        {stats && (
+        {tally ? (
+          <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-ink-2 uppercase tabular-nums">{tally}</span>
+        ) : stats && (
           <>
             <span>
               <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.posts}</b>
