@@ -119,6 +119,29 @@ export async function startSession(): Promise<boolean> {
   return true;
 }
 
+/** Whether the password is fixed in the environment, so it can't be changed in the app. */
+export function passwordFromEnv(): boolean {
+  return Boolean(envPassword());
+}
+
+export type PasswordChange = "env" | "wrong" | "short" | "mismatch" | null;
+
+/**
+ * Settings > Password. Checks the current password, stores the new one and
+ * signs out every other device: all sessions go, and this browser gets a
+ * fresh one.
+ */
+export async function changePassword(current: string, next: string, confirm: string, min: number): Promise<PasswordChange> {
+  if (envPassword()) return "env";
+  if (!matchesPassword(current)) return "wrong";
+  if (next.length < min) return "short";
+  if (next !== confirm) return "mismatch";
+  db.prepare("UPDATE settings SET value = ? WHERE key = ?").run(hashPassword(next), HASH_KEY);
+  db.prepare("DELETE FROM sessions").run();
+  await startSession();
+  return null;
+}
+
 /** Ends this browser's session on the server too, so a copy of the cookie stops working. */
 export async function signOut(): Promise<void> {
   const jar = await cookies();

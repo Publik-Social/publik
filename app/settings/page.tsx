@@ -10,12 +10,25 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
 import { defaultVisibility } from "@/lib/privacy";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { logoutAction } from "@/app/actions";
+import { changePasswordAction, logoutAction } from "@/app/actions";
+import { passwordFromEnv } from "@/lib/auth";
+import { PASSWORD_MIN } from "@/lib/setup";
 import { availableUpdate, REPO_URL, VERSION } from "@/lib/version";
 
+const PASSWORD_NOTES: Record<string, string> = {
+  changed: "Password changed. Your other devices are signed out.",
+  wrong: "That isn't your current password.",
+  short: `Choose a new password with at least ${PASSWORD_MIN} characters.`,
+  mismatch: "The two new passwords don't match.",
+  wait: "Too many wrong tries. Wait 15 minutes, then try again.",
+};
+
+const passwordField =
+  "h-[38px] w-full rounded-lg border border-input bg-transparent px-3 text-[16px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[14.5px]";
+
 /** The wrench drawer: her identity (name, bio, avatar) — the actor behind the handle. */
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
-  const { saved, error } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; password?: string }> }) {
+  const { saved, error, password } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
   const profile = getProfile();
   const update = availableUpdate();
@@ -41,6 +54,36 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               justSaved={saved === "1"}
               avatarError={error === "avatar"}
             />
+          </section>
+          <section id="password" className="flex flex-col gap-3 border-t pt-5" aria-label="Password">
+            <span>
+              <span className="block text-sm font-medium">Password</span>
+              <span className="block text-xs text-muted-foreground">
+                {passwordFromEnv()
+                  ? "Your password is set on your server (AUTH_PASSWORD), so change it there."
+                  : "Changing it signs you out on your other devices."}
+              </span>
+            </span>
+            {password && PASSWORD_NOTES[password] && (
+              <p
+                className={`rounded-xl px-3 py-2.5 text-sm ${password === "changed" ? "bg-muted" : "bg-destructive/10 text-destructive"}`}
+              >
+                {PASSWORD_NOTES[password]}
+              </p>
+            )}
+            {!passwordFromEnv() && (
+              <form action={changePasswordAction} className="grid gap-2 sm:grid-cols-3">
+                <input type="password" name="current" required autoComplete="current-password" placeholder="Current password" aria-label="Current password" className={passwordField} />
+                <input type="password" name="next" required minLength={PASSWORD_MIN} autoComplete="new-password" placeholder="New password" aria-label="New password" className={passwordField} />
+                <input type="password" name="confirm" required minLength={PASSWORD_MIN} autoComplete="new-password" placeholder="New password again" aria-label="New password again" className={passwordField} />
+                <button
+                  type="submit"
+                  className="flex h-[38px] w-fit items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+                >
+                  Change password
+                </button>
+              </form>
+            )}
           </section>
           <section className="border-y py-3" aria-label="Your data">
             <div className="flex items-center justify-between gap-4">

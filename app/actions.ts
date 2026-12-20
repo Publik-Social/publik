@@ -17,8 +17,8 @@ import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
-import { signIn, signOut, isAuthed, startSession } from "@/lib/auth";
-import { completeSetup } from "@/lib/setup";
+import { signIn, signOut, isAuthed, startSession, changePassword } from "@/lib/auth";
+import { completeSetup, PASSWORD_MIN } from "@/lib/setup";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
@@ -65,6 +65,17 @@ export async function setupAction(formData: FormData) {
   }
   await startSession();
   redirect("/settings");
+}
+
+/** Settings > Password: a wrong current password counts like a failed sign-in. */
+export async function changePasswordAction(formData: FormData) {
+  await gate();
+  const ip = clientIp(await headers());
+  if (loginBlocked(ip)) redirect("/settings?password=wait#password");
+  const field = (key: string) => String(formData.get(key) ?? "");
+  const result = await changePassword(field("current"), field("next"), field("confirm"), PASSWORD_MIN);
+  if (result === "wrong") recordFailedLogin(ip);
+  redirect(`/settings?password=${result ?? "changed"}#password`);
 }
 
 export async function logoutAction() {

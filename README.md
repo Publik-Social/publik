@@ -81,6 +81,18 @@ All optional. Set them as environment variables on your host.
 | `AUTH_PASSWORD` | Fixes the password instead of setting it at setup. |
 | `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release. |
 
+### Forgot your password?
+
+Open your host's console for the Publik service (or run
+`docker exec -it <container> sh` on your own server) and run:
+
+```sh
+npm run reset-password
+```
+
+It asks for a new password and signs out every device. When signed in, you
+can change your password in Settings.
+
 ### Backups and moving
 
 *Settings → Download everything* gives you one file with all your posts,
