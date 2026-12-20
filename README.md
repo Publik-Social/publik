@@ -74,7 +74,7 @@ All optional. Set them as environment variables on your host.
 
 | Setting | What it does |
 |---|---|
-| `PUBLIC_ORIGIN` | Your address, like `https://example.com`. Default: the host's address (`RENDER_EXTERNAL_URL` on Render), else `http://localhost:3000`. |
+| `PUBLIC_ORIGIN` | Your address, like `https://example.com`. Default: the address the site was set up on (`RENDER_EXTERNAL_URL` on Render). |
 | `SETUP_CODE` | When set, the setup screen asks for this code, so nobody else can claim a new site before you do. |
 | `DB_PATH` | Where the database lives. Default in the image: `/data/publik.db`. Uploads go in `uploads/` beside it. |
 | `ACTOR_HANDLE` | Fixes the handle instead of asking for it at setup. |
@@ -127,6 +127,7 @@ npm run dev        # http://localhost:3000
 
 The first visit asks for your name, handle and password (`/setup`). Nothing
 needs to be configured first; the settings above work in `.env.local`.
+`PUBLIK_DEMO=1` fills an empty database with a few sample posts.
 
 Check federation locally:
 
