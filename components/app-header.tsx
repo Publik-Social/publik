@@ -21,10 +21,10 @@ export function domainOf(handle: string): string {
 }
 
 /**
- * The mark: a small arch, the same on every Publik, hosted or self-hosted
- * (Anna, 2026-12-20: "only the arch, everywhere"). The person's name is
- * already set large in the profile right below, so the header doesn't
- * repeat it; it stays in the link's accessible name.
+ * The wordmark: "Publik" set like the publik.social page (Newsreader 400,
+ * tight tracking), the same on every Publik, hosted or self-hosted (Anna,
+ * 2026-12-20, replacing the arch). The person's name is already set large
+ * in the profile right below, so it stays in the link's accessible name.
  */
 export function Brand({
   href = "/",
@@ -43,7 +43,13 @@ export function Brand({
       aria-label={name ? `${name}, home` : "Home"}
       title={name || undefined}
     >
-      <span aria-hidden className="block h-[23px] w-[18px] rounded-t-full rounded-b-[2px] bg-foreground" />
+      <span
+        aria-hidden
+        className="font-serif text-[30px] leading-none tracking-[-0.02em] text-foreground"
+        style={{ fontVariationSettings: '"opsz" 36' }}
+      >
+        Publik
+      </span>
     </Link>
   );
 }
