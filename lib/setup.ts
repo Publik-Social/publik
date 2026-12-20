@@ -9,7 +9,7 @@
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { claimPassword, passwordConfigured } from "@/lib/auth";
-import { HANDLE_KEY } from "@/lib/config";
+import { ENV_ORIGIN, HANDLE_KEY, ORIGIN_KEY } from "@/lib/config";
 import { NAME_MAX } from "@/lib/profile";
 import { setSetting } from "@/lib/settings";
 
@@ -51,7 +51,12 @@ export function setupCodeMatches(code: string): boolean {
   return !required || sameCode(code.trim(), required);
 }
 
-export type SetupInput = { name: string; handle: string; password: string; confirm: string; code: string };
+/** Remember the address the site was set up on, unless the environment sets one. */
+export function recordOrigin(origin: string): void {
+  if (!ENV_ORIGIN) setSetting(ORIGIN_KEY, origin);
+}
+
+export type SetupInput = { name: string; handle: string; password: string; confirm: string; code: string; origin: string };
 export type SetupError = "name" | "handle" | "short" | "mismatch" | "code" | "taken";
 
 /** Validate and store. Returns an error code, or null when the install is now set up. */
@@ -67,6 +72,7 @@ export function completeSetup(input: SetupInput): SetupError | null {
   // the password insert is the lock: only the first finished setup gets past it
   if (!claimPassword(input.password)) return "taken";
   if (!handleFromEnv()) setSetting(HANDLE_KEY, handle);
+  recordOrigin(input.origin);
   setSetting("profile_name", name);
   return null;
 }

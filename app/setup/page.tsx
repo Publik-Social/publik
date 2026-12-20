@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { setupAction } from "@/app/actions";
-import { config, HANDLE_KEY } from "@/lib/config";
+import { ENV_ORIGIN, HANDLE_KEY } from "@/lib/config";
+import { headers } from "next/headers";
+import { originFromHeaders } from "@/lib/request-origin";
+import { HandleField } from "@/components/handle-field";
 import { NAME_MAX } from "@/lib/profile";
 import { StartFromDownload } from "@/components/start-from-download";
 import { getSetting } from "@/lib/settings";
@@ -29,7 +32,8 @@ export default async function SetupPage({
   if (!needsSetup()) redirect("/login");
   const { error, name, handle, imported } = await searchParams;
   const fixedHandle = handleFromEnv();
-  const domain = config.origin.replace(/^https?:\/\//, "");
+  // the address this site will have: the environment's, else the one being used right now
+  const domain = (ENV_ORIGIN ?? originFromHeaders(await headers())).replace(/^https?:\/\//, "");
 
   return (
     <main className="relative flex min-h-screen items-center justify-center px-5 py-10">
@@ -80,24 +84,7 @@ export default async function SetupPage({
               Your address is <span className="font-medium">@{fixedHandle}@{domain}</span>
             </p>
           ) : (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Your handle
-              <input
-                name="handle"
-                required
-                maxLength={HANDLE_MAX}
-                pattern="@?[A-Za-z0-9_]+"
-                defaultValue={handle ?? getSetting(HANDLE_KEY) ?? ""}
-                placeholder="yourname"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                className={field}
-              />
-              <span className="text-xs font-normal text-muted-foreground">
-                Your address becomes @handle@{domain}. People use it to follow you, so pick one you want to keep.
-              </span>
-            </label>
+            <HandleField domain={domain} defaultValue={handle ?? getSetting(HANDLE_KEY) ?? ""} max={HANDLE_MAX} className={field} />
           )}
 
           <label className="flex flex-col gap-1.5 text-sm font-medium">

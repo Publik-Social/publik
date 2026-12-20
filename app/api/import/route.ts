@@ -8,7 +8,8 @@ import { headers } from "next/headers";
 import { UPLOAD_DIR } from "@/db/client";
 import { importArchive } from "@/lib/import";
 import { clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
-import { needsSetup, setupCodeMatches } from "@/lib/setup";
+import { needsSetup, recordOrigin, setupCodeMatches } from "@/lib/setup";
+import { originFromHeaders } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     if (!needsSetup()) return Response.json({ error: "taken" }, { status: 409 });
     const result = await importArchive(archive);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    recordOrigin(originFromHeaders(request.headers));
     // a download from a site whose password was set on the server carries no
     // password, so its owner still picks one on the setup screen
     return Response.json({ ...result, next: needsSetup() ? "/setup?imported=1" : "/login?imported=1" });

@@ -118,7 +118,8 @@ export function StoryAvatar({
             {name}
           </Link>
           <p className="mt-2.5 flex items-center gap-2 text-[14px] font-medium text-foreground">
-            {domain}
+            {/* visitors see the domain; the owner sees the whole address people follow */}
+            {visitor ? domain : handle}
             {!visitor && (
               <Link
                 href="/settings"

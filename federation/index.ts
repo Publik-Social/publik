@@ -35,7 +35,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { backfillParent, avatarFromActor, mediaFromJson } from "@/lib/threading";
-import { config } from "@/lib/config";
+import { config, ENV_ORIGIN } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
@@ -72,8 +72,10 @@ export const federation = createFederation({
   // :3201). Off by default: fetching private addresses is an SSRF risk.
   allowPrivateAddress: process.env.PUBLIK_ALLOW_PRIVATE_ADDRESS === "1",
   // behind a host proxy (Render) the request may arrive on an internal
-  // address; her actor and post ids must always be minted on PUBLIC_ORIGIN
-  origin: process.env.NODE_ENV === "production" ? config.origin : undefined,
+  // address, so ids are minted on PUBLIC_ORIGIN when it is set. Without it,
+  // the request's address is used (x-forwarded-host is honoured, proxy.ts),
+  // which is the address recorded at setup.
+  origin: process.env.NODE_ENV === "production" && ENV_ORIGIN ? ENV_ORIGIN : undefined,
 });
 
 /* ------------------------------------------------------------------ *

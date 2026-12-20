@@ -19,6 +19,7 @@ import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId,
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, startSession, changePassword } from "@/lib/auth";
 import { completeSetup, PASSWORD_MIN } from "@/lib/setup";
+import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
@@ -46,7 +47,8 @@ export async function loginAction(formData: FormData) {
 
 /** First-run setup (/setup): name, handle and password, then straight in. */
 export async function setupAction(formData: FormData) {
-  const ip = clientIp(await headers());
+  const h = await headers();
+  const ip = clientIp(h);
   if (loginBlocked(ip)) redirect("/setup?error=wait");
   const field = (key: string) => String(formData.get(key) ?? "");
   const error = completeSetup({
@@ -55,6 +57,7 @@ export async function setupAction(formData: FormData) {
     password: field("password"),
     confirm: field("confirm"),
     code: field("code"),
+    origin: originFromHeaders(h),
   });
   if (error === "taken") redirect("/login");
   if (error) {
