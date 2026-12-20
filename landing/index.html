@@ -188,6 +188,39 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 .colo p{font:14.5px/1.6 var(--sans);color:var(--ink2);max-width:52em}
 .colo a{color:var(--ink)}
 @media(max-width:760px){.colo .w{grid-template-columns:minmax(0,1fr)}}
+/* showcase: what Publik looks like, with sample people */
+.show{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,4fr);gap:clamp(16px,2.4vw,32px);align-items:end;margin-top:clamp(48px,6vw,80px)}
+.show figure{margin:0}
+.show figcaption{margin-top:12px}
+.pane{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:22px;font-family:var(--sans);font-variation-settings:normal}
+.av{display:block;object-fit:cover;border-radius:999px 999px 6px 6px}
+.ring{display:inline-block;padding:3px;background:conic-gradient(from 200deg,#2B55A3,#7C8FE0,#C9A3E6,#F2B8C6,#F6C9A6,#7C8FE0,#2B55A3);border-radius:999px 999px 9px 9px}
+.ring .av{border:3px solid var(--card)}
+.prof{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.prof .nm{font:400 clamp(30px,2.8vw,40px)/.95 var(--serif);letter-spacing:-.022em;font-variation-settings:"opsz" 48}
+.prof .dm{font:500 13.5px var(--sans);margin-top:8px}
+.tally{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px 0;margin:18px 0 16px;font:500 13px var(--sans);color:var(--blue)}
+.tally .k{color:var(--ink2)}
+.tally i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px;background:conic-gradient(from 200deg,#2B55A3,#C9A3E6,#F6C9A6,#2B55A3)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tiles img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+.story{position:relative;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#1a1a1a}
+.story>img{width:100%;height:100%;object-fit:cover;display:block}
+.story .bars{position:absolute;inset:12px 12px auto;display:flex;gap:4px}
+.story .bars span{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.45)}
+.story .bars span:first-child{background:#fff}
+.story .who{position:absolute;top:24px;left:12px;right:12px;display:flex;align-items:center;gap:8px;color:#fff;font:500 13.5px var(--sans);text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.story .who small{opacity:.8;font-weight:400}
+.post .hd{display:flex;align-items:center;gap:10px;font:13.5px/1.3 var(--sans)}
+.post .hd b{font-weight:600;display:block}
+.post .hd span{color:var(--muted)}
+.post p{font:400 17px/1.45 var(--serif);font-variation-settings:"opsz" 18;margin:14px 0 12px}
+.post .ph{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:50% 30%;border-radius:16px;display:block}
+.reply{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+.reply .hd span{color:var(--muted)}
+.reply p{margin:4px 0 0;font-size:16px}
+.via{display:inline-block;font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin-left:6px}
+@media(max-width:900px){.show{grid-template-columns:minmax(0,1fr)}.show .st{max-width:250px}}
 .ill{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 </style>
 </head>
@@ -211,18 +244,60 @@ section{padding:clamp(72px,10vw,150px) 0 0}
   </div>
 </div>
 
+<div class="w">
+  <div class="show" aria-label="What Publik looks like, with sample people">
+    <figure>
+      <div class="pane">
+        <div class="prof">
+          <span class="ring"><img class="av" src="img/avatar-lea.jpg" alt="" width="78" height="90"></span>
+          <div><div class="nm">Lea Marin</div><div class="dm">lea.publik.social</div></div>
+        </div>
+        <div class="tally"><span class="k">2 essays · 31 notes · since 2026</span><span><i></i>1 story today</span></div>
+        <div class="tiles">
+          <img src="img/grid-1.jpg" alt="A hand holding a phone and a small camera" loading="lazy">
+          <img src="img/grid-2.jpg" alt="A woman looking at a large red painting in a museum" loading="lazy">
+          <img src="img/grid-3.jpg" alt="A man in a silver suit crossing a street" loading="lazy">
+        </div>
+      </div>
+      <figcaption class="k">Your profile</figcaption>
+    </figure>
+    <figure class="st">
+      <div class="story">
+        <img src="img/story.jpg" alt="A selfie with glitter make-up" loading="lazy">
+        <div class="bars"><span></span><span></span></div>
+        <div class="who"><img class="av" src="img/avatar-juni.jpg" alt="" width="26" height="30">Juni <small>2h</small></div>
+      </div>
+      <figcaption class="k">Stories, gone after a day</figcaption>
+    </figure>
+    <figure>
+      <div class="pane post">
+        <div class="hd"><img class="av" src="img/avatar-lea.jpg" alt="" width="36" height="42"><div><b>Lea Marin</b><span>@lea@lea.publik.social</span></div></div>
+        <p>Hands, from Tuesday’s drawing class.</p>
+        <img class="ph" src="img/post.jpg" alt="Pencil sketches of hands on paper" loading="lazy">
+        <div class="reply">
+          <img class="av" src="img/avatar-sam.jpg" alt="" width="28" height="32">
+          <div class="hd"><div><b>Sam</b><span>@sam@mastodon.social</span><span class="via">Mastodon</span></div>
+          </div>
+        </div>
+        <p class="rp">The one top left is my favourite.</p>
+      </div>
+      <figcaption class="k">A reply from Mastodon</figcaption>
+    </figure>
+  </div>
+</div>
+
 <section id="address"><div class="w">
   <div class="dbl"></div>
   <h2>An address that’s yours.</h2>
   <p class="stand">Pick a username and you get your own address. Like an email address, it works across apps: people can follow and reply to you from Publik, Mastodon, Threads or wherever they are.</p>
   <div class="addr" aria-label="@you@yourname.com"><span>@you</span><span>@<i>yourname</i>.com</span></div>
-  <p class="addr2">or <b>@you@<i>you</i>.publik.social</b> if you don’t have a domain yet</p>
+  <p class="addr2">or <b>@you@<i>you</i>.publik.social</b> if you don’t have your own domain.</p>
   <div class="calls">
     <div><span class="k">you</span><p>Your username. Your name, a nickname, anything you like.</p></div>
     <div><span class="k">yourname.com or publik.social</span><p>Your home on the network. Your posts and followers live there, not on a big tech server.</p></div>
     <div><span class="k">the @ signs</span><p>How people on Publik, Mastodon, Threads and other apps find you, follow you and reply.</p></div>
   </div>
-  <p class="friends">Your friends don’t need Publik. They follow and reply from Mastodon, Threads, other Publiks or a feed reader.</p>
+  <p class="friends">Your friends don’t need their own Publik account. They can follow and reply from Threads, Mastodon, Pixelfed or a feed reader.</p>
 </div></section>
 
 <section><div class="w">
@@ -231,10 +306,10 @@ section{padding:clamp(72px,10vw,150px) 0 0}
   <div class="toc2 one">
     <ol>
       <li><b>Notes</b><i class="lead"></i><span>short posts</span></li>
-      <li><b>Photos</b><i class="lead"></i><span>one or many, with descriptions</span></li>
-      <li><b>Essays</b><i class="lead"></i><span>long pieces with images and a cover</span></li>
-      <li><b>Video</b><i class="lead"></i><span>upright or wide</span></li>
-      <li><b>Stories</b><i class="lead"></i><span>gone after 24 hours</span></li>
+      <li><b>Photos</b><i class="lead"></i><span>stand alone or in carousels, with descriptions</span></li>
+      <li><b>Essays</b><i class="lead"></i><span>long form writing with images and a cover</span></li>
+      <li><b>Video</b><i class="lead"></i><span>short, long, tall or wide</span></li>
+      <li><b>Stories</b><i class="lead"></i><span>text or video gone after 24 hours</span></li>
     </ol>
   </div>
 </div></section>
@@ -258,6 +333,7 @@ section{padding:clamp(72px,10vw,150px) 0 0}
 <footer class="colo"><div class="w">
   <div><div class="wm">Publik</div></div>
   <p>Free software from Stockholm. No ads, no cookies, no trackers. <a href="https://github.com/annaloverus/publik">Source on GitHub</a>.</p>
+  <p class="credits">Sample people and photos from Unsplash: Anna Mould, Sindy Süssengut, Sadiq Abdulmalik, Rapha Wilde, Haotian Zheng, Joey Zhou, Bruno Guerrero.</p>
 </div></footer>
 
 </body>
