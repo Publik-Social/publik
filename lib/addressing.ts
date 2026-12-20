@@ -59,3 +59,23 @@ export function isPublicObject(objectJson: string | null | undefined): boolean {
     return false;
   }
 }
+
+/**
+ * Does a stored ActivityPub object tag `actorUri` with a Mention? Servers
+ * put the person they @-tag in `tag` even when the addressing doesn't show
+ * it (an edit, a post fetched to fill in a thread), so this is the second
+ * way a mention is recognised.
+ */
+export function tagsActor(objectJson: string | null | undefined, actorUri: string): boolean {
+  if (!objectJson) return false;
+  try {
+    const tags = (JSON.parse(objectJson) as { tag?: unknown }).tag;
+    const list = Array.isArray(tags) ? tags : tags ? [tags] : [];
+    return list.some((t) => {
+      const tag = t as { type?: unknown; href?: unknown };
+      return tag?.type === "Mention" && typeof tag.href === "string" && tag.href.replace(/\/$/, "") === actorUri.replace(/\/$/, "");
+    });
+  } catch {
+    return false;
+  }
+}
