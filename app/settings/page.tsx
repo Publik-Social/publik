@@ -11,12 +11,14 @@ import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
 import { defaultVisibility } from "@/lib/privacy";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAction } from "@/app/actions";
+import { availableUpdate, REPO_URL, VERSION } from "@/lib/version";
 
 /** The wrench drawer: her identity (name, bio, avatar) — the actor behind the handle. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { saved, error } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
   const profile = getProfile();
+  const update = availableUpdate();
   return (
     <main className="min-h-screen pb-24">
       <AppHeader handle={config.displayHandle} me={profile} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
@@ -82,6 +84,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </button>
               </form>
             </div>
+          </section>
+          <section aria-label="Publik version">
+            {update ? (
+              <p className="rounded-xl bg-muted px-4 py-3 text-sm">
+                A new version of Publik, {update.latest}, is available. You have {update.current}.{" "}
+                <a href={update.notesUrl} className="underline underline-offset-4" target="_blank" rel="noreferrer">
+                  What&apos;s new
+                </a>{" "}
+                ·{" "}
+                <a href={`${REPO_URL}#updating`} className="underline underline-offset-4" target="_blank" rel="noreferrer">
+                  How to update
+                </a>
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Publik {VERSION}</p>
+            )}
           </section>
           <p className="text-xs text-muted-foreground">
             Your address, {config.displayHandle}, is how people follow you from other apps. It comes with the install, not

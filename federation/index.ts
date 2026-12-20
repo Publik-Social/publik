@@ -3,6 +3,7 @@
  * KV, queue and actor keys all live in SQLite. Inbound activities persist to
  * `inbox_items` (the reading model); outbound posts deliver Create to followers.
  */
+import { VERSION } from "@/lib/version";
 import {
   createFederation,
   generateCryptoKeyPair,
@@ -384,7 +385,7 @@ export async function deliverDirect(id: string): Promise<"ok" | "failed" | "skip
  * ------------------------------------------------------------------ */
 
 federation.setNodeInfoDispatcher("/nodeinfo/2.1", () => ({
-  software: { name: "publik", version: "0.1.0" },
+  software: { name: "publik", version: VERSION },
   protocols: ["activitypub"],
   usage: { users: { total: 1, activeMonth: 1, activeHalfyear: 1 }, localPosts: countPosts(), localComments: 0 },
   // other Publik servers read this to know they can ask for stories

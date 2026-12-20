@@ -43,6 +43,7 @@ DB_PATH=./data/publik.db           # database; uploads go in uploads/ beside it
 SETUP_CODE=…                       # if set, /setup asks for this code, so nobody else can claim a new site
 ACTOR_HANDLE=anna                  # fixes the handle instead of asking for it at setup
 AUTH_PASSWORD=…                    # fixes the password instead of setting it at setup
+PUBLIK_UPDATE_CHECK=off            # don't check GitHub once a day for a newer release
 ```
 
 Setup runs once. After that, `/setup` sends people to the sign-in page.
@@ -90,6 +91,30 @@ Notes:
   miss recent writes, the database runs in WAL mode).
 - `PUBLIC_ORIGIN` and `ACTOR_HANDLE` are your fediverse address. Don't change
   them once people follow you; their servers would lose track of you.
+
+## Updating
+
+Your copy of Publik never updates itself. When a new release is out,
+Settings says so, with a link to what changed. To update:
+
+- **Docker** (Sliplane, Hetzner, your own server): pull the newest
+  `ghcr.io/annaloverus/publik` image and restart. Your data in `/data` stays.
+- **Render**: open the service and choose *Manual Deploy → Deploy latest
+  commit*, after updating your copy of the repository to the release.
+
+Download everything (Settings) before a big update, to have a backup.
+
+## Releasing
+
+Other people's copies follow releases, not `main`:
+
+1. Bump `version` in `package.json` (and `package-lock.json`, via
+   `npm version 0.2.0 --no-git-tag-version`) and commit.
+2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The Docker
+   workflow publishes `ghcr.io/annaloverus/publik` as `0.2.0`, `0.2` and
+   `latest`.
+3. Create a GitHub release for the tag with short notes on what changed.
+   Copies see it in Settings within a day.
 
 ## Roadmap
 
