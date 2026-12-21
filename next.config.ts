@@ -1,4 +1,19 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
+
+/**
+ * This build's name (written by scripts/deployment-id.mjs before `next
+ * build`). With it, a page left open across an update reloads itself
+ * instead of calling server actions the new build no longer has.
+ */
+const deploymentId = (() => {
+  try {
+    return readFileSync(join(process.cwd(), ".deployment-id"), "utf8").trim() || undefined;
+  } catch {
+    return undefined;
+  }
+})();
 
 /** a request from a fediverse server, not a browser */
 const federationAccept = {
@@ -8,6 +23,7 @@ const federationAccept = {
 };
 
 const nextConfig: NextConfig = {
+  deploymentId,
   /**
    * Other apps guess where a profile lives: Mastodon's /@name, or the actor
    * id /users/name. A Publik site's profile is its home page, so browsers
