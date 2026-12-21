@@ -4,6 +4,7 @@ import { stripHtml } from "@/lib/text";
 import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
+import { mediaFromJson } from "@/lib/attachments";
 
 export type InboxItem = {
   id: string;
@@ -230,6 +231,24 @@ export function deriveKind(
   return "note";
 }
 
+/**
+ * A repost's photos and kind, read from the boosted post's stored copy.
+ * The Announce row used to keep only the text, so a reposted photo post
+ * (from Pixelfed, Mastodon, anywhere) showed up on the feed as bare words.
+ */
+export function boostedShape(objectJson: string | null): { media: ReturnType<typeof mediaFromJson>; kind: ReturnType<typeof deriveKind> } {
+  const media = mediaFromJson(objectJson).filter((m) => /^https?:\/\//.test(m.url));
+  let type = "";
+  let summary = false;
+  try {
+    const o = JSON.parse(objectJson ?? "{}") as { type?: unknown; summary?: unknown };
+    type = typeof o.type === "string" ? o.type : "";
+    summary = typeof o.summary === "string" && o.summary !== "";
+  } catch {}
+  const kind = media.some((m) => m.type === "video") ? "video" : deriveKind({ types: [type], hasMedia: media.length > 0, summary });
+  return { media, kind };
+}
+
 /** One row per object per activity type — re-deliveries and updates overwrite. */
 export function upsertInboxItem(row: {
   activityType: string;
@@ -249,6 +268,11 @@ export function upsertInboxItem(row: {
   occurredAt?: string | null;
   objectJson?: string | null;
 }): void {
+  // a repost carries the boosted post's photos and kind, unless the caller already read them
+  if (row.activityType === "Announce" && row.objectJson && !row.media?.length) {
+    const shape = boostedShape(row.objectJson);
+    row = { ...row, media: shape.media, kind: row.kind ?? shape.kind };
+  }
   // A post is one row however often it arrives (Create/Update share it).
   // Boosts and likes are one row PER ACTOR: keyed by the activity, else by
   // actor + object so a re-delivery still dedupes.
@@ -386,6 +410,10 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
   );
   return rows.map(({ object_json, ...r }) => ({
     ...r,
+    // reposts stored before they kept their photos: read them from the copy
+    ...(r.activity_type === "Announce" && !r.media_json && object_json
+      ? (({ media, kind }) => (media.length ? { media_json: JSON.stringify(media), kind } : {}))(boostedShape(object_json))
+      : {}),
     ...(!r.actor_name && !r.actor_handle
       ? ((known.get(r.actor_uri) as { actor_name: string | null; actor_handle: string | null } | undefined) ?? {})
       : {}),
