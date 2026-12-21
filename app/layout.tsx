@@ -9,8 +9,14 @@ export function generateMetadata(): Metadata {
   return {
     title: { default: profile.name, template: `%s · ${profile.name}` },
     description: profile.bio || config.displayHandle,
-    // feed readers find the essays from any page
-    alternates: { types: { "application/rss+xml": `${config.origin.replace(/\/$/, "")}/feed.xml` } },
+    // feed readers find the essays from any page; fediverse apps find her
+    // account from a pasted link to the site ("loverus.se")
+    alternates: {
+      types: {
+        "application/rss+xml": `${config.origin.replace(/\/$/, "")}/feed.xml`,
+        "application/activity+json": `${config.origin.replace(/\/$/, "")}/users/${config.handle}`,
+      },
+    },
   };
 }
 

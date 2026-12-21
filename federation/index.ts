@@ -163,6 +163,19 @@ federation
  * Collections: followers + following (needed for "followers" delivery).
  * ------------------------------------------------------------------ */
 
+/*
+ * "Follow from your own app": a reader's server (Mastodon, another Publik)
+ * asks hers over WebFinger where to send someone who wants to follow an
+ * account from here. The answer is her own profile view of that account,
+ * with its Follow button: /people/{uri}, {uri} being "name@host" or a link.
+ */
+federation.setWebFingerLinksDispatcher((context) => [
+  {
+    rel: "http://ostatus.org/schema/1.0/subscribe",
+    template: `${context.getActorUri(config.handle).origin}/people/{uri}`,
+  },
+]);
+
 federation
   .setFollowersDispatcher("/users/{identifier}/followers", async (_context, identifier) => {
     if (identifier !== config.handle) return null;

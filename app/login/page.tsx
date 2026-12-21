@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { needsSetup } from "@/lib/setup";
+import { safeNext } from "@/lib/auth";
 
 // never prerender: at build time there is no password yet, which would bake
 // the redirect to /setup into the page
@@ -14,11 +15,12 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; imported?: string }>;
+  searchParams: Promise<{ error?: string; imported?: string; next?: string }>;
 }) {
   if (needsSetup()) redirect("/setup");
-  if (await isAuthed()) redirect("/");
-  const { error, imported } = await searchParams;
+  const { error, imported, next: nextParam } = await searchParams;
+  const next = safeNext(nextParam);
+  if (await isAuthed()) redirect(next ?? "/");
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5">
@@ -39,6 +41,7 @@ export default async function LoginPage({
           </p>
         )}
         <form action={loginAction} className="flex flex-col gap-3">
+          {next && <input type="hidden" name="next" value={next} />}
           <input
             type="password"
             name="password"

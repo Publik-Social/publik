@@ -17,7 +17,7 @@ import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
-import { signIn, signOut, isAuthed, startSession, changePassword } from "@/lib/auth";
+import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
 import { completeSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
@@ -37,12 +37,13 @@ export async function loginAction(formData: FormData) {
   // blocked addresses are not even checked, so a right guess during the wait proves nothing
   if (loginBlocked(ip)) redirect("/login?error=wait");
   const ok = await signIn(String(formData.get("password") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""));
   if (!ok) {
     recordFailedLogin(ip);
-    redirect("/login?error=1");
+    redirect(`/login?error=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
   }
   clearFailedLogins(ip);
-  redirect("/");
+  redirect(next ?? "/");
 }
 
 /** First-run setup (/setup): name, handle and password, then straight in. */
@@ -323,9 +324,10 @@ export async function deletePostAction(formData: FormData) {
 export async function followAction(formData: FormData) {
   await gate();
   const result = await followHandle(String(formData.get("handle") ?? ""));
-  revalidatePath("/following");
+  revalidatePath("/");
   if (!result.ok) {
-    redirect(`/following?error=${result.error}`);
+    // /following only redirects home, so the reason travels to the follow bar there
+    redirect(`/?follow=${result.error === "invalid" || result.error === "lookup" ? result.error : "unreachable"}`);
   }
   redirect("/");
 }

@@ -38,9 +38,9 @@ import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; stream?: string; pane?: string }>;
+  searchParams: Promise<{ kind?: string; stream?: string; pane?: string; follow?: string }>;
 }) {
-  const { kind, stream, pane } = await searchParams;
+  const { kind, stream, pane, follow } = await searchParams;
   // a fresh install has no owner yet: send the first visitor to setup
   if (needsSetup()) redirect("/setup");
   seedIfEmpty();
@@ -169,7 +169,7 @@ export default async function Home({
                 })),
               }))}
             />
-            <FollowForm shortcut />
+            <FollowForm shortcut error={follow} />
             {people.length === 0 && (
               <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
                 Nobody yet. Follow people by their address; their posts arrive here once they accept.

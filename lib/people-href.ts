@@ -20,6 +20,8 @@ export function normalizeTarget(raw: string): string | null {
     return null;
   }
   if (/^https?:\/\//i.test(t)) return safeUrl(t);
+  // what a remote follow template hands over: "acct:name@host"
+  t = t.replace(/^acct:/i, "");
   const m = /^@?([\w.-]+)@([\w.-]+\.[a-z0-9-]+(?::\d+)?)$/i.exec(t);
   return m ? `@${m[1]}@${m[2].toLowerCase()}` : null;
 }
