@@ -91,7 +91,13 @@ export function StoryViewer({
 
   useEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal();
+    if (d && !d.open) {
+      d.showModal();
+      // showModal focuses the first button (the bin, or Pause), which then
+      // wears a focus ring before anyone has touched anything: hold focus on
+      // the player itself, where the arrow keys and Space already work
+      d.focus();
+    }
   }, []);
 
   const next = useCallback(() => {
@@ -219,6 +225,7 @@ export function StoryViewer({
     <dialog
       ref={dialog}
       aria-label="Stories"
+      tabIndex={-1}
       onClose={onClose}
       onCancel={(e) => {
         // Esc answers Keep first, and closes the player only after that
@@ -227,7 +234,7 @@ export function StoryViewer({
           keep();
         }
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white backdrop:bg-black"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white outline-none backdrop:bg-black"
     >
       <div className="relative mx-auto flex h-full w-full max-w-[min(100vw,calc(100dvh*9/16))] flex-col">
         {/* progress segments */}
