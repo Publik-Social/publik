@@ -2,16 +2,23 @@ import { fedifyWith } from "@fedify/next";
 import federation from "@/federation";
 import { replaceHost } from "./lib/utils";
 
-export default replaceHost(
-  fedifyWith(federation)(
-    /*
-      function(request: Request){
-        // Add any additional middleware here
-        return NextResponse.next()
-      }
-    */
-  ),
-);
+const handle = fedifyWith(federation)();
+
+// WebFinger must answer whatever the Accept header says (RFC 7033), but
+// fedifyWith() only takes requests that ask for a federation type. A lookup
+// sent with plain application/json, or no Accept at all, got the HTML 404
+// page, so some apps couldn't find the person to follow. Ask for JRD on
+// their behalf.
+const JRD = /application\/(jrd|activity|ld)\+json|application\/xrd\+xml/;
+
+export default replaceHost((request: Request) => {
+  if (new URL(request.url).pathname === "/.well-known/webfinger" && !JRD.test(request.headers.get("accept") ?? "")) {
+    const headers = new Headers(request.headers);
+    headers.set("accept", "application/jrd+json");
+    return handle(new Request(request, { headers }));
+  }
+  return handle(request);
+});
 
 // This config makes the proxy run only for requests that may be
 // federation requests: requests whose "Accept" or "Content-Type" header
@@ -42,6 +49,7 @@ export const config = {
         },
       ],
     },
+    { source: "/.well-known/webfinger" },
     { source: "/.well-known/nodeinfo" },
     { source: "/.well-known/x-nodeinfo2" },
     { source: "/.well-known/apgateway/:path*" },
