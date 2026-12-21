@@ -10,7 +10,7 @@ import { PenLine } from "lucide-react";
  * 2026-12-20). Post opens the composer (note, photos or a video), Story
  * the full-screen story editor, Essay the essay editor.
  */
-export function NewPostButton({ current }: { current?: boolean }) {
+export function NewPostButton({ current, pill = false }: { current?: boolean; /** the round, outlined pen in the phone pill */ pill?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -28,9 +28,13 @@ export function NewPostButton({ current }: { current?: boolean }) {
         aria-expanded={open}
         {...(current ? { "aria-current": "page" as const, "data-on": "" } : {})}
         onClick={() => setOpen(true)}
-        className="flex h-10 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
+        className={
+          pill
+            ? "flex size-10 shrink-0 items-center justify-center rounded-full text-foreground ring-1 ring-foreground transition hover:bg-muted active:scale-95"
+            : "flex h-10 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
+        }
       >
-        <PlusIcon className="size-[23px]" strokeWidth={1.6} />
+        {pill ? <PenLine className="size-[18px]" strokeWidth={1.5} /> : <PlusIcon className="size-[23px]" strokeWidth={1.6} />}
       </button>
       {open && (
         <div className="fixed inset-0 z-[70] bg-foreground/35 animate-in fade-in duration-150" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="New">

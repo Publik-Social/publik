@@ -93,6 +93,13 @@ export default async function PersonPage({
       return null;
     }
   })();
+  const followButton = (
+    <ProfileFollowButton
+      actorUri={p.actorUri}
+      initial={follow?.state === "accepted" ? "accepted" : follow ? "pending" : "none"}
+      locked={p.locked}
+    />
+  );
   const firstName = p.name.split(/\s+/)[0] || p.name;
   const externalLabel = p.publik ? `Visit ${host ?? "their site"}` : host ? `Open on ${host}` : "Open on their server";
 
@@ -115,13 +122,7 @@ export default async function PersonPage({
           stats={{ posts: p.posts, readers: p.followers, following: p.following }}
           readers={<RemotePeopleSheet key="readers" actorUri={p.actorUri} which="readers" count={p.followers} name={firstName} />}
           following={<RemotePeopleSheet key="following" actorUri={p.actorUri} which="following" count={p.following} name={firstName} />}
-          action={
-            <ProfileFollowButton
-              actorUri={p.actorUri}
-              initial={follow?.state === "accepted" ? "accepted" : follow ? "pending" : "none"}
-              locked={p.locked}
-            />
-          }
+          action={followButton}
           extra={<PersonFacts fields={p.fields} joined={p.joined} locked={p.locked} bot={p.bot} />}
           aside={
             <a href={home} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground">
