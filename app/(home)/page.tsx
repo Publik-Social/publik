@@ -21,6 +21,7 @@ import { needsSetup } from "@/lib/setup";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { feedVisit } from "@/lib/visit";
+import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
 import { StoriesRow } from "@/components/stories-row";
@@ -264,7 +265,7 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-lg:hidden">
-              <QuickNote defaultAudience={defaultVisibility()} drafts={listArticleDrafts().length} me={profile} />
+              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={listArticleDrafts().length} me={profile} />
             </section>
 
 

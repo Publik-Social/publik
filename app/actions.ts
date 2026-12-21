@@ -36,6 +36,7 @@ import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/d
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { setShowSensitive } from "@/lib/sensitive";
+import { setReadLanguages } from "@/lib/languages";
 import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
@@ -152,6 +153,7 @@ export async function updateProfileAction(formData: FormData) {
   setLocked(String(formData.get("locked") ?? "") === "1");
   setDefaultVisibility(formData.get("audience") === "public" ? "public" : "private");
   setShowSensitive(String(formData.get("show_sensitive") ?? "") === "1");
+  setReadLanguages(String(formData.get("read_languages") ?? "").split(","));
   if (wasLocked && !isLocked()) {
     try {
       await acceptAllFollowRequests(followReplyDeps());
@@ -240,7 +242,8 @@ export async function createPostAction(formData: FormData) {
 
   const storyStyle = kind === "story" ? parseStoryStyle(formData.get("story_style")) : null;
 
-  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle });
+  const language = String(formData.get("language") ?? "") || null;
+  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language });
   if (kind !== "story") {
     await deliver(id);
   }

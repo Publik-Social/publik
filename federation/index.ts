@@ -18,6 +18,7 @@ import {
   Endpoints,
   Follow,
   Image,
+  LanguageString,
   Like,
   Mention,
   Note,
@@ -287,6 +288,10 @@ export async function buildPostObject(
   };
   const mention = replyAuthor && post.reply_to_handle ? mentionHtml(replyAuthor, post.reply_to_handle) : "";
   const content = post.body || mention ? `<p>${mention}${escapeHtmlText(post.body)}</p>` : undefined;
+  // the text, plus the same text labelled with its language (contentMap),
+  // which apps use to filter and translate
+  const text = (html: string | undefined) =>
+    !html ? {} : post.language ? { contents: [html, new LanguageString(html, post.language)] } : { content: html };
 
   if (post.kind === "video") {
     const video = post.media.find((m) => m.media_type === "video");
@@ -298,7 +303,7 @@ export async function buildPostObject(
       // servers use these to show a portrait clip at its shape
       width: video?.width ?? undefined,
       height: video?.height ?? undefined,
-      content,
+      ...text(content),
       image: poster ? new Image({ url: new URL(poster.path, context.url), mediaType: poster.mime }) : undefined,
     }) as unknown as APObject;
   }
@@ -313,7 +318,7 @@ export async function buildPostObject(
       ...base,
       name: post.title ?? undefined,
       summary: post.subtitle ?? undefined,
-      content: html || content,
+      ...text(html || content),
       url: post.slug ? new URL(`/a/${post.slug}`, context.url) : undefined,
       image: post.cover
         ? new Image({ url: new URL(post.cover.path, context.url), mediaType: post.cover.mime.includes("/") ? post.cover.mime : undefined })
@@ -325,7 +330,7 @@ export async function buildPostObject(
       ...base,
       name: post.title ?? undefined,
       url: post.url ? new URL(post.url) : undefined,
-      content,
+      ...text(content),
     }) as unknown as APObject;
   }
   const attachments = post.media.map(
@@ -336,7 +341,7 @@ export async function buildPostObject(
         name: m.alt_text ?? undefined,
       }),
   );
-  return new Note({ ...base, content, attachments }) as unknown as APObject;
+  return new Note({ ...base, ...text(content), attachments }) as unknown as APObject;
 }
 
 /**

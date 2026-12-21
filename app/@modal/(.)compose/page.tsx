@@ -6,6 +6,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { defaultVisibility } from "@/lib/privacy";
+import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 
 /**
  * A click on New post / Media from inside the app: the composer opens over
@@ -23,7 +24,7 @@ export default async function InterceptedCompose({ searchParams }: { searchParam
   if (kind === "story") return <StoryEditor author={name} />;
   return (
     <ComposeOverlay>
-      <PostComposer overlay defaultAudience={defaultVisibility()} me={{ name, avatarUrl: profile.avatarUrl }} />
+      <PostComposer overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={{ name, avatarUrl: profile.avatarUrl }} />
     </ComposeOverlay>
   );
 }

@@ -9,6 +9,7 @@ import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
 import { showSensitive } from "@/lib/sensitive";
+import { readLanguages } from "@/lib/languages";
 import { defaultVisibility } from "@/lib/privacy";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { changePasswordAction, logoutAction } from "@/app/actions";
@@ -49,6 +50,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               initialFields={profile.fields}
               initialLocked={approvalSwitch()}
               initialShowSensitive={showSensitive()}
+              initialReadLanguages={readLanguages()}
               initialAudience={defaultVisibility()}
               pendingRequests={countFollowRequests()}
               headerError={error === "header"}

@@ -6,6 +6,7 @@ import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 import { mediaFromJson } from "@/lib/attachments";
 import { showSensitive, warningOf } from "@/lib/sensitive";
+import { languageOf, readLanguages, readsLanguage } from "@/lib/languages";
 
 export type InboxItem = {
   id: string;
@@ -81,6 +82,8 @@ export type FollowingItem = {
   reposters?: { uri: string; name: string | null; handle: string | null }[];
   /** the people it @mentions (its Mention tags), so the text can link them */
   mentions?: Mention[];
+  /** what its author said it is written in (contentMap), when they said */
+  language?: string | null;
 };
 
 /** "@user@domain" and where that account lives. */
@@ -434,6 +437,7 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
     ...countsOf(object_json),
     origin: r.activity_type === "Announce" ? originOf(object_json) : null,
     mentions: mentionsOf(object_json),
+    language: languageOf(object_json),
     }];
   });
 }
@@ -596,9 +600,13 @@ export function collapseReposts(rows: FollowingItem[], followed?: Set<string>): 
 export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
   // boosts of HER posts are Activity, not stream — drop them before threading,
   // or a reply to her post could nest under someone's boost of it
+  // posts labelled with a language she doesn't read stay out (unlabelled ones always show)
+  const reading = readLanguages();
   const rows = collapseReposts(
     [
-      ...listFollowingRows().filter((r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri))),
+      ...listFollowingRows().filter(
+        (r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)) && readsLanguage(r.language ?? null, reading),
+      ),
       ...myReplyRows(),
     ].sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "")),
     followed,
