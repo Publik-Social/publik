@@ -55,7 +55,7 @@ import { localPostIdOf } from "@/lib/activity";
 import { backfillFollowed } from "@/lib/follow-backfill";
 import { isFollower, liveStories } from "@/lib/stories";
 import { fieldValueHtml } from "@/lib/profile-links";
-import { countPosts } from "@/lib/posts";
+import { countPosts, listPostsPaged } from "@/lib/posts";
 import {
   addFollower,
   dropFollowRequest,
@@ -210,9 +210,29 @@ federation
  * Outbox: registered so actor/outbox URIs resolve.
  * ------------------------------------------------------------------ */
 
-federation.setOutboxDispatcher("/users/{identifier}/outbox", async (_context, identifier) => {
+federation.setOutboxDispatcher("/users/{identifier}/outbox", async (context, identifier) => {
   if (identifier !== config.handle) return null;
-  return { items: [] };
+  // her newest public posts, as the Creates her followers received, so
+  // other servers (and other Publik profiles) can show her page. Never
+  // followers-only posts, stories or replies: those reach followers only.
+  const { posts } = listPostsPaged(undefined, 40, { visitor: true });
+  const items = await Promise.all(
+    posts
+      .filter((p) => !p.in_reply_to)
+      .slice(0, 20)
+      .map(async (post) => {
+        const object = await buildPostObject(context, post);
+        return new Create({
+          id: new URL("#create", object.id ?? new URL("/", config.origin)),
+          actor: context.getActorUri(config.handle),
+          tos: object.toIds,
+          ccs: object.ccIds,
+          published: safeInstant(post.published_at),
+          object,
+        });
+      }),
+  );
+  return { items };
 });
 
 /* ------------------------------------------------------------------ *
