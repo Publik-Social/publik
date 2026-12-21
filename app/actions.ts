@@ -1,7 +1,7 @@
 "use server";
 
 import { parseStoryStyle } from "@/lib/story-style";
-import { Create, Delete, Object as APObject, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
+import { Add, Create, Delete, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -24,6 +24,7 @@ import {
   deleteMyPack,
 } from "@/lib/starter-packs";
 import { followHandle, unfollowHandle } from "@/lib/follow";
+import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef, type Post } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
@@ -346,6 +347,53 @@ export async function deletePostAction(formData: FormData) {
   deletePostRows(id);
   revalidatePath("/");
   redirect("/");
+}
+
+/** Pin a post to the top of her profile, or take it down again (post ⋯ menu). */
+export async function pinPostAction(id: string, pin: boolean): Promise<{ ok: true } | { ok: false; error: PinError }> {
+  await gate();
+  const before = listPinned().some((p) => p.id === id);
+  if (pin) {
+    const error = pinPost(id);
+    if (error) return { ok: false, error };
+  } else {
+    unpinPost(id);
+  }
+  const now = listPinned().some((p) => p.id === id);
+  if (before !== now) after(() => sendPin(id, pin));
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return { ok: true };
+}
+
+/**
+ * Tell followers' servers the pins changed: Add/Remove on her featured
+ * collection, as Mastodon sends. The profile Update goes with it because a
+ * server that met her before pins existed doesn't know the collection's
+ * address, and would ignore the Add; the Update makes it read it afresh.
+ */
+async function sendPin(id: string, pin: boolean) {
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const me = ctx.getActorUri(config.handle);
+    const target = ctx.getFeaturedUri(config.handle);
+    const audience = { tos: [PUBLIC_COLLECTION], ccs: [ctx.getFollowersUri(config.handle)] };
+    const stamp = Date.now();
+    const change = {
+      id: new URL(`#${pin ? "pin" : "unpin"}-${id}-${stamp}`, me),
+      actor: me,
+      object: ctx.getObjectUri(APObject, { id }),
+      target,
+      ...audience,
+    };
+    const person = await ctx.getActor(config.handle);
+    const updates = person ? [new Update({ id: new URL(`#update-profile-${stamp}`, me), actor: me, object: person, ...audience })] : [];
+    for (const activity of [...updates, pin ? new Add(change) : new Remove(change)]) {
+      await ctx.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
+    }
+  } catch (error) {
+    console.error("[pins] delivery failed (continuing):", error);
+  }
 }
 
 /**

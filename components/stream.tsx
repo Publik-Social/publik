@@ -2,7 +2,7 @@
 
 import { createContext, Fragment, useContext, useState, useTransition } from "react";
 import Link from "next/link";
-import { Ban, Play, UserMinus, UserPlus, VolumeX } from "lucide-react";
+import { Ban, Pin, Play, UserMinus, UserPlus, VolumeX } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -17,6 +17,7 @@ import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
+import { TagLine } from "@/components/tag-line";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
 import { splitTrailingHashtags } from "@/lib/hashtags";
@@ -277,7 +278,12 @@ function Row({
 
   return (
     <article className={`relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`}>
-      {reposter ? (
+      {item.pinned ? (
+        <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[13px] text-muted-foreground">
+          <Pin className="size-3.5" strokeWidth={1.6} />
+          Pinned
+        </span>
+      ) : reposter ? (
         <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[13px] text-muted-foreground">
           <RepostMark className="size-3.5" strokeWidth={1.6} />
           <span className="truncate">{reposter} reposted</span>
@@ -774,33 +780,6 @@ function RemoteArticleCard({
     <a href={article.url} target="_blank" rel="noopener noreferrer" className={className}>
       {body}
     </a>
-  );
-}
-
-/** A post's closing hashtags, quiet and small: the first few, then "+N" to show the rest. */
-function TagLine({ tags }: { tags: string[] }) {
-  const [all, setAll] = useState(false);
-  const SHOWN = 3;
-  const shown = all ? tags : tags.slice(0, SHOWN);
-  return (
-    <p className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[13px] leading-5 text-muted-foreground">
-      {shown.map((t) => (
-        <span key={t} className="break-all">{t}</span>
-      ))}
-      {!all && tags.length > SHOWN && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setAll(true);
-          }}
-          aria-label={`Show ${tags.length - SHOWN} more hashtags`}
-          className="font-medium hover:text-highlight"
-        >
-          +{tags.length - SHOWN}
-        </button>
-      )}
-    </p>
   );
 }
 

@@ -1,6 +1,6 @@
 import { videoFrame } from "@/lib/media-shape";
 import Link from "next/link";
-import { CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
+import { CornerDownRight, ExternalLink, Lock, Pin, Play } from "lucide-react";
 import { PostAdmin } from "@/components/post-admin";
 import { VideoThumb } from "@/components/video-thumb";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
@@ -8,6 +8,8 @@ import { postUrl } from "@/components/post-card";
 import { relative } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
 import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
+import { TagLine } from "@/components/tag-line";
+import { splitTrailingHashtags } from "@/lib/hashtags";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
@@ -20,7 +22,7 @@ import type { Post } from "@/lib/posts";
  * kind and the time, the content, and what came back. `lead` is the large
  * treatment the newest essay gets at the top.
  */
-export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; now: number; admin: boolean; lead?: boolean }) {
+export function ArchiveItem({ post, now, admin, lead = false, pinned = false }: { post: Post; now: number; admin: boolean; lead?: boolean; /** in the pinned block at the top: says so */ pinned?: boolean }) {
   const reactions = reactionsFor(post.id);
   const href = post.full_article && post.slug ? `/a/${post.slug}` : `/posts/${post.id}`;
   const when = relative(post.published_at ?? post.created_at, now);
@@ -36,6 +38,12 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
   const meta = (
     <div className="flex items-baseline justify-between gap-2.5 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
       <span className="flex items-center gap-2 text-highlight">
+        {pinned && (
+          <span className="flex items-center gap-1">
+            <Pin className="size-3" strokeWidth={2} aria-hidden />
+            Pinned ·
+          </span>
+        )}
         {kicker}
         {post.visibility === "private" && (
           <span className="flex items-center gap-1 text-muted-foreground" title="Followers only">
@@ -100,6 +108,8 @@ export function ArchiveItem({ post, now, admin, lead = false }: { post: Post; no
 }
 
 function Body({ post, href, admin }: { post: Post; href: string; admin: boolean }) {
+  // the hashtag pile a post ends with becomes one quiet line under it, as in the feed
+  const { text: body, tags } = splitTrailingHashtags(post.body);
   if (post.full_article && post.slug) {
     const teaser = post.subtitle ?? post.body.split(/\n\s*\n/)[0].slice(0, 220);
     return (
@@ -122,12 +132,13 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
         <Link href={href} className="mt-3 block">
           <FramedImage src={first.path} alt={first.alt_text ?? ""} className="rounded-(--r-media) bg-muted" />
         </Link>
-        {(post.body || post.media.length > 1) && (
+        {(body || post.media.length > 1) && (
           <p className="mt-2.5 flex justify-between gap-3 text-[13.5px] text-muted-foreground">
-            {post.body ? <em className="font-serif text-[14px] text-ink-2">{post.body}</em> : <span />}
+            {body ? <em className="font-serif text-[14px] text-ink-2">{body}</em> : <span />}
             {post.media.length > 1 && <span className="shrink-0">1 of {post.media.length}</span>}
           </p>
         )}
+        <TagLine tags={tags} />
       </>
     );
   }
@@ -149,22 +160,26 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
             </span>
           </span>
         </Link>
-        {post.body && <p className="mt-2.5 font-serif text-[14px] text-ink-2 italic">{post.body}</p>}
+        {body && <p className="mt-2.5 font-serif text-[14px] text-ink-2 italic">{body}</p>}
+        <TagLine tags={tags} />
       </>
     );
   }
   if (post.kind === "article" && post.url) {
     return (
-      <a href={post.url} className="group mt-3 block">
-        <span className="block font-display text-[24px] leading-[1.08] tracking-[-0.02em] group-hover:underline">{post.title ?? "Untitled"}</span>
-        <span className="mt-1.5 flex items-center gap-1 text-[13.5px] text-muted-foreground">
-          {post.url.replace(/^https?:\/\//, "").split("/")[0]} <ExternalLink className="size-3" />
-        </span>
-        {post.body && <span className={`mt-2 block text-foreground ${NOTE_CLASS}`}>{post.body}</span>}
-      </a>
+      <>
+        <a href={post.url} className="group mt-3 block">
+          <span className="block font-display text-[24px] leading-[1.08] tracking-[-0.02em] group-hover:underline">{post.title ?? "Untitled"}</span>
+          <span className="mt-1.5 flex items-center gap-1 text-[13.5px] text-muted-foreground">
+            {post.url.replace(/^https?:\/\//, "").split("/")[0]} <ExternalLink className="size-3" />
+          </span>
+          {body && <span className={`mt-2 block text-foreground ${NOTE_CLASS}`}>{body}</span>}
+        </a>
+        <TagLine tags={tags} />
+      </>
     );
   }
-  const text = post.body || post.title || "";
+  const text = body || post.title || "";
   const videoLink = post.media.length === 0 ? findVideoLink(text) : null;
   return (
     <>
@@ -173,6 +188,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
       ) : (
         <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={text} internal={admin} /></p>
       )}
+      <TagLine tags={tags} />
       {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
     </>
   );

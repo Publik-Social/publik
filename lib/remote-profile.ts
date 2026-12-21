@@ -11,7 +11,7 @@
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { isPublicObject } from "@/lib/addressing";
-import { deriveKind, type FollowingItem } from "@/lib/social";
+import { articleOf, deriveKind, type FollowingItem } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
 import { mediaFromJson } from "@/lib/threading";
 import { normalizeTarget, safeUrl } from "@/lib/people-href";
@@ -40,6 +40,8 @@ export type RemoteProfile = {
   followersUri?: string | null;
   followingUri?: string | null;
   rows: FollowingItem[];
+  /** the posts they pinned, in their order (absent in copies cached before 2026-12-21) */
+  pinned?: FollowingItem[];
   fetchedAt: string;
 };
 
@@ -61,6 +63,7 @@ async function defaultDeps(): Promise<ProfileDeps> {
 }
 
 const MAX_POSTS = 20;
+const MAX_PINNED = 5;
 const FETCH_TIMEOUT_MS = 8000;
 const CACHE_MS = 10 * 60_000;
 
@@ -162,6 +165,8 @@ function toRow(
     occurred_at: typeof obj.published === "string" ? obj.published : null,
     read_at: null,
     boostable: isPublicObject(json),
+    // an essay shows as a card, here as in the feed
+    article: articleOf(json),
     // a boost on their profile is someone else's post: say whose (name and picture are filled in later)
     ...(activityType === "Announce"
       ? { origin: { uri: attributedTo(obj) ?? objectUri, name: null, handle: null, avatar: null } }
@@ -194,12 +199,15 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
   const avatar = urlOf(actor.icon);
   const owner = { actorUri, name, handle, avatar };
 
-  const [followers, following, outbox] = await Promise.all([
+  const [followers, following, outbox, featured] = await Promise.all([
     count(d, actor.followers),
     count(d, actor.following),
     idOf(actor.outbox)
       ? withTimeout(d.load(idOf(actor.outbox)!)).catch(() => null)
       : Promise.resolve(isObj(actor.outbox) ? actor.outbox : null),
+    idOf(actor.featured)
+      ? withTimeout(d.load(idOf(actor.featured)!)).catch(() => null)
+      : Promise.resolve(isObj(actor.featured) ? actor.featured : null),
   ]);
 
   // newest page of public posts and boosts; replies stay on their server
@@ -229,6 +237,24 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     }
   }
 
+  // their pinned posts: the featured collection holds the posts, or links to them
+  const pinned: FollowingItem[] = [];
+  if (isObj(featured)) {
+    const items = (await firstPageItems(d, featured).catch(() => [])).slice(0, MAX_PINNED);
+    const resolved = await Promise.allSettled(
+      items.map(async (ref) => (isObj(ref) && ref.type !== "Link" ? ref : idOf(ref) ? await withTimeout(d.load(idOf(ref)!)) : null)),
+    );
+    for (const r of resolved) {
+      if (r.status !== "fulfilled" || !isObj(r.value) || !isPublicObject(JSON.stringify(r.value))) continue;
+      // only their own posts, from their own server: the collection is theirs to fill, the byline isn't
+      const own = attributedTo(r.value) === actorUri && idOf(r.value.id) != null && new URL(idOf(r.value.id)!).host === host;
+      const row = own ? toRow(r.value, owner, "Create") : null;
+      if (!row) continue;
+      pinned.push({ ...row, pinned: true });
+      seen.push({ uri: row.object_uri!, author: actorUri, json: JSON.stringify(r.value) });
+    }
+  }
+
   const fetchedAt = new Date().toISOString();
   const profile: RemoteProfile = {
     actorUri,
@@ -254,6 +280,7 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     followersUri: idOf(actor.followers),
     followingUri: idOf(actor.following),
     rows,
+    pinned,
     fetchedAt,
   };
 

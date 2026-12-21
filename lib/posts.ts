@@ -53,6 +53,8 @@ export type Post = {
   story_style: StoryStyle | null;
   /** what it is written in (ISO 639-1), sent as contentMap; null for posts from before 2026-12-21 */
   language: string | null;
+  /** when she pinned it to the top of her profile (lib/pins); null when it isn't pinned */
+  pinned_at: string | null;
 };
 
 
@@ -126,6 +128,7 @@ function withMedia(row: Record<string, unknown>): Post {
     media: plain,
     story_style: row.kind === "story" ? parseStoryStyle(row.story_style) : null,
     language: normalizeLanguage(row.language),
+    pinned_at: (row.pinned_at as string | null) ?? null,
   };
 }
 
