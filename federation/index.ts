@@ -59,8 +59,10 @@ import { countPosts } from "@/lib/posts";
 import {
   addFollower,
   dropFollowRequest,
+  forgetNewFollower,
   isLocked,
   recordFollowRequest,
+  recordNewFollower,
   type FollowReplyDeps,
 } from "@/lib/follow-requests";
 
@@ -509,7 +511,9 @@ federation
     );
     addFollower({ ...row, ...who });
     dropFollowRequest(row.actor_uri);
+    if (!already) recordNewFollower({ ...row, ...who });
     revalidatePath("/");
+    revalidatePath("/activity");
   })
   .on(Accept, async (_context, accept) => {
     // Someone we follow accepted our Follow — flip pending -> accepted.
@@ -691,7 +695,9 @@ federation
       if (!ownedBy(undone)) return;
       // an unfollow (or a withdrawn request): stop delivering to them
       db.prepare("DELETE FROM followers WHERE follower_uri = ?").run(actorUri);
-      if (dropFollowRequest(actorUri)) revalidatePath("/activity");
+      forgetNewFollower(actorUri);
+      dropFollowRequest(actorUri);
+      revalidatePath("/activity");
       revalidatePath("/");
       return;
     }

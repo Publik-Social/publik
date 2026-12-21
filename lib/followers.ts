@@ -7,6 +7,14 @@
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 
+export type FollowState = "none" | "pending" | "accepted";
+
+/** Whether she follows each person: her request is waiting, or accepted. */
+export function followingStates(): Map<string, FollowState> {
+  const rows = db.prepare("SELECT actor_uri, state FROM following").all() as { actor_uri: string; state: string }[];
+  return new Map(rows.map((r) => [r.actor_uri, r.state === "accepted" ? "accepted" : "pending"]));
+}
+
 export type Follower = {
   actor_uri: string;
   handle: string | null;
@@ -14,7 +22,7 @@ export type Follower = {
   avatar: string | null;
   followed_at: string;
   /** does she follow them: "none", her request is waiting, or accepted */
-  back: "none" | "pending" | "accepted";
+  back: FollowState;
 };
 
 export function listFollowers(): Follower[] {

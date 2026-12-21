@@ -85,6 +85,30 @@ export function addFollower(f: {
   ).run(f.actor_uri, f.inbox_uri, f.shared_inbox, f.follow_activity, f.handle ?? null, f.name ?? null, f.avatar ?? null);
 }
 
+/**
+ * "X followed you" in Activity: one row per person, however often they
+ * follow again. `seen` when she made it happen herself (accepting a request).
+ */
+export function recordNewFollower(
+  f: { actor_uri: string; follow_activity: string; handle?: string | null; name?: string | null; avatar?: string | null },
+  seen = false,
+): void {
+  db.prepare(
+    `INSERT INTO inbox_items (id, activity_type, activity_id, actor_uri, actor_name, actor_avatar, actor_handle, occurred_at, read_at)
+     VALUES (?, 'Follow', ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'), CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%SZ','now') END)
+     ON CONFLICT(id) DO UPDATE SET
+       activity_id = excluded.activity_id,
+       actor_name = COALESCE(excluded.actor_name, inbox_items.actor_name),
+       actor_avatar = COALESCE(excluded.actor_avatar, inbox_items.actor_avatar),
+       actor_handle = COALESCE(excluded.actor_handle, inbox_items.actor_handle)`,
+  ).run(`Follow:${f.actor_uri}`, f.follow_activity, f.actor_uri, f.name ?? null, f.avatar ?? null, f.handle ?? null, seen ? 1 : 0);
+}
+
+/** They unfollowed: the "followed you" row goes too. */
+export function forgetNewFollower(actorUri: string): void {
+  db.prepare("DELETE FROM inbox_items WHERE activity_type = 'Follow' AND actor_uri = ?").run(actorUri);
+}
+
 export type FollowReplyDeps = {
   /** send Accept or Reject of `req.follow_activity` to the requester */
   reply: (kind: "accept" | "reject", req: FollowRequest) => Promise<void>;
@@ -103,7 +127,10 @@ export async function decideFollowRequest(
   const req = listFollowRequests().find((r) => r.actor_uri === actorUri);
   if (!req) return false;
   await deps.reply(decision, req);
-  if (decision === "accept") addFollower(req);
+  if (decision === "accept") {
+    addFollower(req);
+    recordNewFollower(req, true);
+  }
   dropFollowRequest(actorUri);
   return true;
 }

@@ -1,6 +1,6 @@
 /**
  * Activity: public reactions to HER — replies to her posts, mentions,
- * boosts and likes of her posts. Distinct from the Inbox (direct messages)
+ * boosts and likes of her posts, and new followers (2026-12-21). Distinct from the Inbox (direct messages)
  * and from the stream (what people she follows post). Team review
  * 2026-12-19: "three questions, three places".
  */
@@ -22,7 +22,7 @@ function postExists(id: string): boolean {
   return Boolean(db.prepare("SELECT 1 FROM posts WHERE id = ?").get(id));
 }
 
-export type ActivityReason = "reply" | "mention" | "boost" | "like";
+export type ActivityReason = "reply" | "mention" | "boost" | "like" | "follow";
 
 type Classifiable = {
   activity_type: string;
@@ -47,6 +47,8 @@ export function classifyActivity(row: Classifiable, isMine: (uri: string | null)
       return isMine(row.object_uri) ? "boost" : null;
     case "Like":
       return isMine(row.object_uri) ? "like" : null;
+    case "Follow":
+      return "follow";
     default:
       return null;
   }
@@ -76,7 +78,7 @@ function candidates(): (Classifiable & Omit<ActivityItem, "reason" | "post">)[] 
                 is_mention, direct, content, occurred_at, read_at
          FROM inbox_items
          WHERE direct = 0 AND (
-           activity_type IN ('Announce', 'Like')
+           activity_type IN ('Announce', 'Like', 'Follow')
            OR (activity_type = 'Create' AND (is_mention = 1 OR in_reply_to LIKE '%/posts/%'))
          )
          ORDER BY COALESCE(occurred_at, created_at) DESC
@@ -138,7 +140,7 @@ export type ActivityCounts = Record<ActivityReason, number> & { requests: number
 /** Unread Activity, by reason — drives the header badge and the feed strip. */
 export function unreadActivityCounts(): ActivityCounts {
   const requests = countFollowRequests();
-  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, requests, total: requests };
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, requests, total: requests };
   for (const item of listActivity()) {
     if (item.read_at != null) continue;
     counts[item.reason]++;

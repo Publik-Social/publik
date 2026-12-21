@@ -178,12 +178,19 @@ export async function updateProfileAction(formData: FormData) {
 export async function answerFollowRequestAction(formData: FormData) {
   await gate();
   const actor = String(formData.get("actor") ?? "");
-  const decision = String(formData.get("decision") ?? "") === "accept" ? "accept" : "reject";
+  const choice = String(formData.get("decision") ?? "");
+  const decision = choice === "accept" || choice === "accept-follow" ? "accept" : "reject";
+  let answered = false;
   try {
-    await decideFollowRequest(actor, decision, followReplyDeps());
+    answered = await decideFollowRequest(actor, decision, followReplyDeps());
   } catch (error) {
     console.error("[follow-requests] answer failed:", error);
     redirect("/activity?error=request");
+  }
+  // "Accept and follow back": they are a reader now either way; a failed follow shows as a Follow back button
+  if (answered && choice === "accept-follow") {
+    const r = await followHandle(actor);
+    if (!r.ok) console.error("[follow-requests] follow back failed:", r.error, r.detail ?? "");
   }
   revalidatePath("/activity");
   revalidatePath("/");
