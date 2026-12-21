@@ -70,6 +70,16 @@ export default async function PersonPage({
   const follow = db.prepare("SELECT state FROM following WHERE actor_uri = ?").get(p.actorUri) as { state: string } | undefined;
   const filter = stream && ["note", "photo", "article", "video"].includes(stream) ? stream : "all";
   const encoded = encodeURIComponent(p.handle);
+  // a Publik person's profile page is their own site; anyone else's lives on a server
+  const home = p.url ?? p.actorUri;
+  const host = (() => {
+    try {
+      return new URL(home).host;
+    } catch {
+      return null;
+    }
+  })();
+  const externalLabel = p.publik ? `Visit ${host ?? "their site"}` : host ? `Open on ${host}` : "Open on their server";
 
   return (
     <main className="min-h-screen pb-24">
@@ -91,7 +101,8 @@ export default async function PersonPage({
             joined={p.joined}
             locked={p.locked}
             bot={p.bot}
-            external={p.url ?? p.actorUri}
+            external={home}
+            externalLabel={externalLabel}
             remote
             action={
               <ProfileFollowButton
@@ -114,8 +125,8 @@ export default async function PersonPage({
           />
           <p className="pb-4 text-center text-[13px] text-muted-foreground">
             Recent public posts only.{" "}
-            <a href={p.url ?? p.actorUri} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
-              See everything on their server
+            <a href={home} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+              {p.publik ? `See everything on ${host ?? "their site"}` : `See everything on ${host ?? "their server"}`}
             </a>
           </p>
         </div>

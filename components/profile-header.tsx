@@ -22,6 +22,8 @@ export type ProfileHeaderProps = {
   bot?: boolean;
   /** "Open on their server" for remote people */
   external?: string | null;
+  /** the words on that link ("Open on mastodon.social", "Visit mira.se") */
+  externalLabel?: string;
   /** Follow / Edit profile, top right */
   action?: ReactNode;
   /** remote images: don't leak her page URL to their server */
@@ -108,7 +110,7 @@ export function ProfileHeader(p: ProfileHeaderProps) {
             )}
             {p.external && (
               <a href={p.external} target="_blank" rel="noopener noreferrer" className="ml-auto flex items-center gap-1 hover:text-foreground">
-                Open on their server <ExternalLink className="size-3.5" />
+                {p.externalLabel ?? "Open on their server"} <ExternalLink className="size-3.5" />
               </a>
             )}
           </div>
