@@ -209,6 +209,26 @@ CREATE TABLE IF NOT EXISTS starter_packs (
   updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
+-- people she muted (hidden, they don't know) or blocked (told, can't follow her): lib/muted.ts
+CREATE TABLE IF NOT EXISTS muted_people (
+  actor_uri   TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('mute', 'block')),
+  handle      TEXT,
+  name        TEXT,
+  avatar      TEXT,
+  block_activity TEXT,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- name and picture of people seen in her feed but never followed (lib/actor-cards.ts)
+CREATE TABLE IF NOT EXISTS actor_cards (
+  actor_uri   TEXT PRIMARY KEY,
+  handle      TEXT,
+  name        TEXT,
+  avatar      TEXT,
+  fetched_at  TEXT NOT NULL
+);
+
 -- her sign-in sessions (lib/auth.ts): only a hash of each cookie token is kept
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash  TEXT PRIMARY KEY,
