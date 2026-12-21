@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Settings } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { StoryViewer, type StoryItem } from "@/components/story-viewer";
 
@@ -106,7 +106,7 @@ export function StoryAvatar({
           <img src={banner} alt="" className="h-full w-full object-cover" {...(remote ? { referrerPolicy: "no-referrer" as const } : {})} />
         </div>
       )}
-      {/* the mock's .prof: avatar | kicker, name, address, bio; settings cog pinned top right */}
+      {/* the mock's .prof: avatar | kicker, name, address, bio; Settings live in Contents (the tile / pill) */}
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 pt-1.5 pb-6 sm:gap-x-[26px] sm:pt-1">
         <div className="relative row-span-1 sm:row-span-2">
           {live ? (
@@ -154,16 +154,6 @@ export function StoryAvatar({
           <p className="mt-2.5 flex items-center gap-2 text-[14px] font-medium text-foreground">
             {/* visitors see the domain; the owner sees the whole address people follow */}
             {visitor ? domain : handle}
-            {!visitor && !person && (
-              <Link
-                href="/settings"
-                aria-label="Settings"
-                title="Settings"
-                className="-my-1.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:hidden"
-              >
-                <Settings className="size-[17px]" strokeWidth={1.5} />
-              </Link>
-            )}
           </p>
         </div>
         {bio && (
@@ -183,16 +173,7 @@ export function StoryAvatar({
           >
             Follow
           </a>
-        ) : (
-          <Link
-            href="/settings"
-            aria-label="Settings"
-            title="Settings"
-            className="absolute top-0 right-0 flex size-[38px] items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground max-sm:hidden"
-          >
-            <Settings className="size-[19px]" strokeWidth={1.4} />
-          </Link>
-        )}
+        ) : null}
       </div>
       {/* nothing to count (no public posts, no stories): no empty pair of rules */}
       {(tally || stats || live || aside) && (

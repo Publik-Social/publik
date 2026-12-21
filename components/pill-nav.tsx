@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { FileText, Inbox, Layers, Settings, X } from "lucide-react";
+import { ChevronDown, FileText, Inbox, Layers, Settings, X } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
 import { NewPostButton } from "@/components/new-post-button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -39,10 +39,7 @@ export function PillNav({
   /** the write button (off on reading pages: the pill shrinks to you) */
   write?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const close = () => ref.current?.close();
   const first = (me?.name ?? "").split(/\s+/)[0] || "You";
-  const news = unread + activity;
 
   const middle = panes ? (
     <span className="flex items-center rounded-full bg-muted p-[3px] text-[14px] font-medium">
@@ -57,38 +54,84 @@ export function PillNav({
     context
   );
 
-  const row = "flex items-center gap-3.5 rounded-xl px-3 py-3 text-[16px] transition-colors hover:bg-muted";
-  const icon = "flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-ink-2";
-
   return (
     <>
       <nav aria-label="Main" className="pill-nav fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden">
         <div className="pill flex h-[54px] items-center gap-1.5 rounded-full px-[7px]">
-          <button
-            type="button"
-            onClick={() => ref.current?.showModal()}
-            aria-haspopup="dialog"
-            aria-label={`Contents${unread > 0 ? `, ${unread} unread messages` : ""}${activity > 0 ? `, ${activity} new in Activity` : ""}`}
-            className="relative flex size-10 shrink-0 items-center justify-center rounded-full transition active:scale-95"
-          >
-            <Face me={me} />
-            {news > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-2 rounded-full bg-highlight ring-2 ring-card" />}
-          </button>
+          <ContentsMenu me={me} unread={unread} activity={activity} panes={panes} />
           {middle && <span className="flex min-w-0 items-center">{middle}</span>}
           {write && <NewPostButton pill />}
         </div>
       </nav>
+    </>
+  );
+}
 
+/**
+ * Contents: everywhere you can go, behind your face. The same sheet opens
+ * from the phone pill and from the tile at the right of the desktop header
+ * (Anna, 2026-12-21: the tile ties the pill and the header together), and
+ * it holds what used to clutter the profile head: Settings and the theme.
+ * A bottom sheet on phones, a panel under the tile from lg up.
+ */
+export function ContentsMenu({
+  me,
+  unread,
+  activity,
+  panes,
+  variant = "pill",
+}: {
+  me?: Me;
+  unread: number;
+  activity: number;
+  panes: boolean;
+  /** "pill": the round face in the phone pill; "header": face and chevron, top right on desktop */
+  variant?: "pill" | "header";
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const close = () => ref.current?.close();
+  const news = unread + activity;
+  const row = "flex items-center gap-3.5 rounded-xl px-3 py-3 text-[16px] transition-colors hover:bg-muted lg:py-2.5 lg:text-[15px]";
+  const icon = "flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-ink-2 lg:size-8";
+  const label = `Contents${unread > 0 ? `, ${unread} unread messages` : ""}${activity > 0 ? `, ${activity} new in Activity` : ""}`;
+
+  return (
+    <>
+      {variant === "header" ? (
+        <button
+          type="button"
+          onClick={() => ref.current?.showModal()}
+          aria-haspopup="dialog"
+          aria-label={label}
+          title="Contents"
+          className="relative ml-1 flex h-[38px] items-center gap-1 rounded-full py-1 pr-2 pl-1 ring-1 ring-border transition-colors hover:bg-muted active:scale-95"
+        >
+          <Face me={me} />
+          <ChevronDown className="size-4 text-ink-2" strokeWidth={1.6} />
+          {news > 0 && <span aria-hidden className="absolute top-0.5 left-6 size-2 rounded-full bg-highlight ring-2 ring-background" />}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => ref.current?.showModal()}
+          aria-haspopup="dialog"
+          aria-label={label}
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-full transition active:scale-95"
+        >
+          <Face me={me} />
+          {news > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-2 rounded-full bg-highlight ring-2 ring-card" />}
+        </button>
+      )}
       <dialog
         ref={ref}
         aria-label="Contents"
         onClick={(e) => {
           if (e.target === ref.current) close();
         }}
-        className="mx-auto mt-auto mb-0 w-full max-w-full rounded-t-(--r-panel) bg-background p-0 text-foreground shadow-2xl ring-1 ring-border backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+        className="mx-auto mt-auto mb-0 w-full max-w-full rounded-t-(--r-panel) lg:mt-[64px] lg:mr-(--gutter) lg:mb-auto lg:w-[320px] lg:rounded-(--r-panel) lg:backdrop:bg-transparent lg:backdrop:backdrop-blur-none bg-background p-0 text-foreground shadow-2xl ring-1 ring-border backdrop:bg-black/40 backdrop:backdrop-blur-sm"
       >
         <div className="px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <span className="mx-auto mb-2 block h-1 w-[38px] rounded-full bg-border" aria-hidden />
+          <span className="mx-auto mb-2 block h-1 w-[38px] rounded-full bg-border lg:hidden" aria-hidden />
           <div className="flex items-center justify-between px-3 pb-2">
             <h2 className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Contents</h2>
             <span className="flex items-center gap-1">
