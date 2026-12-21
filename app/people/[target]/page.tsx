@@ -19,6 +19,7 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { requestClock } from "@/lib/relative";
 import { after } from "next/server";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
+import { pruneGonePosts } from "@/lib/prune-gone";
 
 
 /**
@@ -90,6 +91,8 @@ export default async function PersonPage({
     merged.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );
   if (missing.length > 0) after(() => fetchActorCards(missing).then(() => undefined));
+  // posts they deleted whose Delete never reached her: checked after the page, gone next time
+  after(() => pruneGonePosts(p.actorUri).then(() => undefined).catch(() => undefined));
   const rows = streamRows.map((r) => r.item);
   const hasPrivate = rows.some((r) => r.boostable === false);
   // a Publik person's profile page is their own site; anyone else's lives on a server
