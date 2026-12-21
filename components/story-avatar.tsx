@@ -27,8 +27,13 @@ export function StoryAvatar({
   now,
   stats,
   readers,
+  following,
   tally,
   visitor = false,
+  person = false,
+  action,
+  extra,
+  aside,
 }: {
   /** live stories, oldest first */
   stories: StoryItem[];
@@ -40,13 +45,23 @@ export function StoryAvatar({
   tagline?: string;
   now: number;
   /** the counts between the rules (readers = her followers) */
-  stats?: { posts: number; readers: number; following: number };
+  stats?: { posts: number | null; readers: number | null; following: number | null };
   /** the readers count as a button that opens the Readers list (signed in), in place of the plain count */
   readers?: React.ReactNode;
+  /** the following count as a button that opens who they follow, in place of the plain count */
+  following?: React.ReactNode;
   /** the public page's colophon line between the rules ("4 essays · 3 notes · since 2026"), shown instead of stats */
   tally?: string;
   /** the public view: no story badge or settings cog; a Follow button that jumps to the follow box */
   visitor?: boolean;
+  /** someone else's profile (signed in): no story badge or cog, the name isn't a link */
+  person?: boolean;
+  /** top right, in place of the cog or the visitor's Follow (Follow on someone's profile) */
+  action?: React.ReactNode;
+  /** under the bio: their links, joined date */
+  extra?: React.ReactNode;
+  /** at the right end of the counts line ("Visit mira.se") */
+  aside?: React.ReactNode;
 }) {
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -101,7 +116,7 @@ export function StoryAvatar({
               <span className="sm:hidden">{avatarPhone}</span>
             </>
           )}
-          {!visitor && (
+          {!visitor && !person && (
           <Link
             href="/compose?kind=story"
             aria-label="New story"
@@ -114,16 +129,20 @@ export function StoryAvatar({
         </div>
         <div className="min-w-0 sm:pr-28">
           {tagline && <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">{tagline}</p>}
-          <Link
-            href={visitor ? "/" : "/profile"}
-            className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] hover:underline hover:decoration-1 hover:underline-offset-[6px] sm:text-[58px] sm:whitespace-nowrap"
-          >
-            {name}
-          </Link>
+          {person ? (
+            <h1 className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] break-words sm:text-[58px]">{name}</h1>
+          ) : (
+            <Link
+              href={visitor ? "/" : "/profile"}
+              className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] hover:underline hover:decoration-1 hover:underline-offset-[6px] sm:text-[58px] sm:whitespace-nowrap"
+            >
+              {name}
+            </Link>
+          )}
           <p className="mt-2.5 flex items-center gap-2 text-[14px] font-medium text-foreground">
             {/* visitors see the domain; the owner sees the whole address people follow */}
             {visitor ? domain : handle}
-            {!visitor && (
+            {!visitor && !person && (
               <Link
                 href="/settings"
                 aria-label="Settings"
@@ -142,7 +161,10 @@ export function StoryAvatar({
             {bio}
           </p>
         )}
-        {visitor ? (
+        {extra && <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">{extra}</div>}
+        {action ? (
+          <div className="absolute top-0 right-0 max-sm:static max-sm:col-span-2 max-sm:w-fit">{action}</div>
+        ) : visitor ? (
           <a
             href="#follow"
             className="absolute top-0 right-0 flex h-[38px] items-center rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground transition hover:opacity-90 max-sm:static max-sm:col-span-2 max-sm:w-fit"
@@ -161,25 +183,31 @@ export function StoryAvatar({
         )}
       </div>
       {/* nothing to count (no public posts, no stories): no empty pair of rules */}
-      {(tally || stats || live) && (
+      {(tally || stats || live || aside) && (
         <div className="flex flex-wrap items-center gap-x-[26px] gap-y-1 border-y py-3 text-[13.5px] text-muted-foreground max-sm:gap-x-3.5 max-sm:text-[13.5px]">
           {tally ? (
             <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-ink-2 uppercase tabular-nums">{tally}</span>
           ) : stats && (
             <>
-              <span>
-                <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.posts}</b>
-                {stats.posts === 1 ? "post" : "posts"}
-              </span>
-              {readers ?? (
+              {stats.posts != null && (
                 <span>
-                  <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
-                  {stats.readers === 1 ? "reader" : "readers"}
+                  <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.posts}</b>
+                  {stats.posts === 1 ? "post" : "posts"}
                 </span>
               )}
-              <span>
-                <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.following}</b>following
-              </span>
+              {readers ??
+                (stats.readers != null && (
+                  <span>
+                    <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
+                    {stats.readers === 1 ? "reader" : "readers"}
+                  </span>
+                ))}
+              {following ??
+                (stats.following != null && (
+                  <span>
+                    <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.following}</b>following
+                  </span>
+                ))}
             </>
           )}
           {live && (
@@ -188,6 +216,7 @@ export function StoryAvatar({
               {count === 1 ? "1 story today" : `${count} stories today`}
             </button>
           )}
+          {aside && <span className={live ? "" : "sm:ml-auto"}>{aside}</span>}
         </div>
         )}
       {open !== null && (

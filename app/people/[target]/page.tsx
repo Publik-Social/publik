@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame, measure } from "@/components/page-frame";
-import { ProfileHeader } from "@/components/profile-header";
+import { PersonFacts } from "@/components/person-facts";
+import { StoryAvatar } from "@/components/story-avatar";
+import { ExternalLink } from "lucide-react";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { Stream } from "@/components/stream";
 import { isAuthed } from "@/lib/auth";
@@ -88,34 +90,32 @@ export default async function PersonPage({
   return (
     <main className="min-h-screen pb-24">
       {header}
-      <div className={`${frame} pt-6 sm:pt-9`}>
-        <PageHead title={<span className="block min-w-0 truncate">{p.name}</span>} />
-        <div className={`${measure} flex flex-col gap-4 pt-6`}>
-
-          <ProfileHeader
-            name={p.name}
-            handle={p.handle}
-            bio={p.bio}
-            avatar={p.avatar}
-            header={p.header}
-            fields={p.fields}
-            posts={p.posts}
-            following={p.following}
-            followers={p.followers}
-            joined={p.joined}
-            locked={p.locked}
-            bot={p.bot}
-            external={home}
-            externalLabel={externalLabel}
-            remote
-            action={
-              <ProfileFollowButton
-                actorUri={p.actorUri}
-                initial={follow?.state === "accepted" ? "accepted" : follow ? "pending" : "none"}
-                locked={p.locked}
-              />
-            }
-          />
+      <div className={`${frame} flex flex-col gap-4 pt-6 sm:pt-9`}>
+        {/* the same masthead as her own page (home's Profile pane), so a profile looks like a profile */}
+        <PageHead title="Profile" aside={p.publik ? `On Publik · ${host ?? ""}` : `On ${host ?? "their server"}`} className="mb-3" />
+        <StoryAvatar
+          person
+          stories={[]}
+          name={p.name}
+          handle={p.handle}
+          avatarSrc={p.avatar}
+          bio={p.bio}
+          now={now}
+          stats={{ posts: p.posts, readers: p.followers, following: p.following }}
+          action={
+            <ProfileFollowButton
+              actorUri={p.actorUri}
+              initial={follow?.state === "accepted" ? "accepted" : follow ? "pending" : "none"}
+              locked={p.locked}
+            />
+          }
+          extra={<PersonFacts fields={p.fields} joined={p.joined} locked={p.locked} bot={p.bot} />}
+          aside={
+            <a href={home} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground">
+              {externalLabel} <ExternalLink className="size-3.5" />
+            </a>
+          }
+        />
 
           <Stream
             now={now}
@@ -141,7 +141,6 @@ export default async function PersonPage({
               {p.publik ? `See everything on ${host ?? "their site"}` : `See everything on ${host ?? "their server"}`}
             </a>
           </p>
-        </div>
       </div>
     </main>
   );
