@@ -221,6 +221,7 @@ export function StoryAvatar({
           handle={handle}
           avatarSrc={avatarSrc}
           now={now}
+          deletable={!visitor && !person && !remote}
           onSeen={onSeen}
           onClose={() => setOpen(null)}
         />

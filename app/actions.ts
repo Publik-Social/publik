@@ -1,7 +1,7 @@
 "use server";
 
 import { parseStoryStyle } from "@/lib/story-style";
-import { Create, Delete, Note, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
+import { Create, Delete, Object as APObject, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -25,7 +25,7 @@ import {
 } from "@/lib/starter-packs";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
-import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "@/lib/posts";
+import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef, type Post } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
@@ -308,37 +308,61 @@ export async function retryDeliveryAction(formData: FormData) {
   revalidatePath("/");
 }
 
+/**
+ * Tell every server that has a copy that a post or story is gone. Posts
+ * and stories are both served at /posts/{id} (the APObject dispatcher),
+ * so that is the id the Delete names. A story only ever went to her
+ * followers, so its Delete does too, as does a followers-only post's.
+ * Drafts never left, so there is nothing to send.
+ */
+async function sendDelete(post: Post) {
+  if (post.published_at == null) return;
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const objectUri = ctx.getObjectUri(APObject, { id: post.id });
+    const toFollowers = post.kind === "story" || post.visibility === "private";
+    await sendToAudience(
+      ctx,
+      post,
+      new Delete({
+        id: new URL("#delete", objectUri),
+        actor: ctx.getActorUri(config.handle),
+        tos: [toFollowers ? ctx.getFollowersUri(config.handle) : PUBLIC_COLLECTION],
+        object: objectUri,
+      }),
+    );
+  } catch (error) {
+    console.error("delete delivery failed (continuing with local delete):", error);
+  }
+}
+
 /** Delete a post everywhere it lives: rows, attached media files, and the fediverse (Delete activity). */
 export async function deletePostAction(formData: FormData) {
   await gate();
   const id = String(formData.get("id") ?? "");
   const post = getPost(id);
   if (!post) redirect("/");
-
-  if (post.kind !== "story" && post.published_at != null) {
-    try {
-      const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-      const objectUri = ctx.getObjectUri(Note, { id: post.id });
-      await sendToAudience(
-        ctx,
-        post,
-        new Delete({
-          id: new URL("#delete", objectUri),
-          actor: ctx.getActorUri(config.handle),
-          // a followers-only post's Delete goes to the same followers, not Public
-          tos: [post.visibility === "private" ? ctx.getFollowersUri(config.handle) : PUBLIC_COLLECTION],
-          object: objectUri,
-        }),
-      );
-    } catch (error) {
-      console.error("delete delivery failed (continuing with local delete):", error);
-    }
-  }
+  await sendDelete(post);
   deletePostRows(id);
   revalidatePath("/");
   redirect("/");
 }
 
+/**
+ * Delete one of her stories from the story player: its row and files
+ * here, and a Delete to her followers' servers so the copy they keep for
+ * the story row goes too. Stays on the page; the player moves on.
+ */
+export async function deleteStoryAction(id: string): Promise<{ ok: boolean }> {
+  await gate();
+  const post = getPost(id);
+  if (!post || post.kind !== "story") return { ok: false };
+  await sendDelete(post);
+  deletePostRows(id);
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return { ok: true };
+}
 
 /** a same-site path to come back to after a form, or null */
 function backTo(formData: FormData): string | null {

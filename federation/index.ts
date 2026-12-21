@@ -58,6 +58,7 @@ import { isBlocked } from "@/lib/muted";
 import { fetchActorCards } from "@/lib/actor-cards";
 import { backfillFollowed } from "@/lib/follow-backfill";
 import { isFollower, liveStories } from "@/lib/stories";
+import { deleteRemoteStory } from "@/lib/remote-stories";
 import { fieldValueHtml } from "@/lib/profile-links";
 import { countPosts, listPostsPaged } from "@/lib/posts";
 import {
@@ -762,6 +763,9 @@ federation
     const uri = del.objectId ?? (await del.getObject())?.id;
     if (uri == null || del.actorId == null) return;
     deleteInboxItem(uri.href, del.actorId.href);
+    // a story they deleted: drop the copy kept for the story row
+    deleteRemoteStory(uri.href, del.actorId.href);
+    revalidatePath("/");
     revalidatePath("/following");
     revalidatePath("/inbox");
   });
