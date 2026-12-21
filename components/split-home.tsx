@@ -69,7 +69,7 @@ function PaneTitle({ title, aside }: { title: string; aside?: React.ReactNode })
       className={`flex items-baseline justify-between gap-4 lg:border-b lg:border-foreground lg:pb-3 ${aside ? "max-lg:-mb-2 max-lg:justify-end" : "max-lg:hidden"}`}
     >
       <h1 className="font-display text-[32px] leading-none tracking-[-0.022em] max-lg:hidden">{title}</h1>
-      {aside && <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase tabular-nums">{aside}</span>}
+      {aside && <span className="flex items-center font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase tabular-nums">{aside}</span>}
     </div>
   );
 }
