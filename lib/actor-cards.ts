@@ -79,6 +79,35 @@ export function withAvatars(rows: StreamRow[]): { rows: StreamRow[]; missing: st
   return { rows: out, missing: [...missing] };
 }
 
+/**
+ * Name, address and picture for anyone, from whatever is known locally:
+ * fetched cards, opened profiles, followers, people she follows.
+ */
+export function knownPerson(actorUri: string): Card {
+  const card = db.prepare("SELECT name, handle FROM actor_cards WHERE actor_uri = ?").get(actorUri) as
+    | { name: string | null; handle: string | null }
+    | undefined;
+  const follower = db.prepare("SELECT name, handle FROM followers WHERE follower_uri = ?").get(actorUri) as
+    | { name: string | null; handle: string | null }
+    | undefined;
+  const followed = db.prepare("SELECT name, handle FROM following WHERE actor_uri = ?").get(actorUri) as
+    | { name: string | null; handle: string | null }
+    | undefined;
+  let profile: { name?: unknown; handle?: unknown } = {};
+  const row = db.prepare("SELECT profile_json FROM remote_actors WHERE actor_uri = ?").get(actorUri) as
+    | { profile_json: string }
+    | undefined;
+  try {
+    if (row) profile = JSON.parse(row.profile_json);
+  } catch {}
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    avatar: knownAvatar(actorUri),
+    name: card?.name ?? followed?.name ?? follower?.name ?? str(profile.name),
+    handle: card?.handle ?? followed?.handle ?? follower?.handle ?? str(profile.handle),
+  };
+}
+
 export type CardLookup = (actorUri: string) => Promise<Card | null>;
 
 async function defaultLookup(): Promise<CardLookup> {
@@ -100,14 +129,18 @@ async function defaultLookup(): Promise<CardLookup> {
 }
 
 /**
- * Look up the people in `uris` whose picture isn't known (skipping anyone
+ * Look up the people in `uris` whose picture or address isn't known (skipping anyone
  * tried in the last day), keep it, and give their stored posts the picture.
  * Runs after a page is sent, or when a repost arrives.
  */
 export async function fetchActorCards(uris: string[], lookup?: CardLookup, now = Date.now()): Promise<number> {
   const tried = db.prepare("SELECT fetched_at FROM actor_cards WHERE actor_uri = ?");
   const due = uris
-    .filter((uri) => /^https?:\/\//.test(uri) && !knownAvatar(uri))
+    .filter((uri) => {
+      if (!/^https?:\/\//.test(uri)) return false;
+      const known = knownPerson(uri);
+      return !known.avatar || !known.handle;
+    })
     .filter((uri) => {
       const row = tried.get(uri) as { fetched_at: string } | undefined;
       return !row || now - Date.parse(row.fetched_at) > RETRY_MS;
