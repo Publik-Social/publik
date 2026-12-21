@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Maximize2, Pause, Play, X } from "lucide-react";
+import { LikeMark } from "@/components/icons";
+import { toggleLikeAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { relative } from "@/lib/relative";
 import { StoryCanvas } from "@/components/story-canvas";
@@ -17,6 +19,8 @@ export type StoryItem = {
   media: { path: string; media_type: string; alt_text: string | null }[];
   /** how it looks (stories made since 2026-12-20); older ones keep the plain player */
   style?: StoryStyle | null;
+  /** she has loved it (someone else's story); undefined = no heart (her own) */
+  liked?: boolean;
 };
 
 const IMAGE_MS = 5000;
@@ -27,7 +31,9 @@ const textMs = (body: string) => Math.min(12_000, Math.max(IMAGE_MS, body.length
  * Full-screen story player: all live stories in order, with segmented
  * progress. Images/text advance on a timer, videos when they end. Tap the
  * left third for back and the rest for next. Hold to pause, ←/→ and Space
- * work too, Esc closes. It closes itself after the last story.
+ * work too, Esc closes. It closes itself after the last story. Back on
+ * the first story goes to the previous person when `onStart` is given.
+ * Someone else's story has a heart: loving it sends a Like to its author.
  */
 export function StoryViewer({
   stories,
@@ -39,6 +45,7 @@ export function StoryViewer({
   onSeen,
   onClose,
   onEnd,
+  onStart,
   openLink = true,
 }: {
   stories: StoryItem[];
@@ -51,6 +58,8 @@ export function StoryViewer({
   onClose: () => void;
   /** after the last story (e.g. on to the next person); defaults to closing */
   onEnd?: () => void;
+  /** back from the first story (e.g. to the previous person); defaults to staying put */
+  onStart?: () => void;
   /** link to the story's page (her own stories only) */
   openLink?: boolean;
 }) {
@@ -79,8 +88,27 @@ export function StoryViewer({
   }, [index, stories.length, onClose, onEnd]);
   const prev = useCallback(() => {
     setProgress(0);
-    setIndex((i) => Math.max(0, i - 1));
-  }, []);
+    if (index > 0) setIndex(index - 1);
+    else onStart?.();
+  }, [index, onStart]);
+
+  // loves, by story id: optimistic, reverted if the Like couldn't be sent
+  const [loved, setLoved] = useState<Record<string, boolean>>({});
+  const [failed, setFailed] = useState<string | null>(null);
+  const isLoved = story ? (loved[story.id] ?? story.liked ?? false) : false;
+  const toggleLove = useCallback(() => {
+    if (!story || story.liked === undefined) return;
+    const id = story.id;
+    const next = !(loved[id] ?? story.liked);
+    setLoved((l) => ({ ...l, [id]: next }));
+    setFailed(null);
+    toggleLikeAction(id, next)
+      .catch(() => ({ liked: !next, ok: false }))
+      .then((r) => {
+        setLoved((l) => ({ ...l, [id]: r.liked }));
+        if (!r.ok) setFailed(id);
+      });
+  }, [story, loved]);
 
   // mark each story seen as it is shown
   useEffect(() => {
@@ -280,6 +308,27 @@ export function StoryViewer({
             ))}
           </div>
         </div>
+
+        {story.liked !== undefined && (
+          <div className="absolute right-3 bottom-4 z-30 flex items-center gap-2">
+            {failed === story.id && <span className="rounded-full bg-black/60 px-2.5 py-1 text-[12.5px]">Not sent</span>}
+            <button
+              type="button"
+              aria-pressed={isLoved}
+              aria-label={isLoved ? "Unlove story" : "Love story"}
+              title={isLoved ? "Unlove" : "Love"}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={toggleLove}
+              className="flex size-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-transform active:scale-90"
+            >
+              <LikeMark
+                className={`size-6 transition-transform ${isLoved ? "scale-110 text-[#ff5a6e]" : ""}`}
+                strokeWidth={1.6}
+                fill={isLoved ? "currentColor" : "none"}
+              />
+            </button>
+          </div>
+        )}
 
         {!style && (clip || still) && story.body && (
           <p className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 to-transparent px-5 pt-10 pb-6 text-center text-[15px] leading-snug">

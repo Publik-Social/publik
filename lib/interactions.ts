@@ -37,7 +37,7 @@ export async function defaultDeps(): Promise<InteractionDeps> {
   };
 }
 
-/** The stored copy of a post: its Create row, else a boosted copy (Announce), else one seen on a remote profile. */
+/** The stored copy of a post: its Create row, else a boosted copy (Announce), else one seen on a remote profile, else a followed person's story. */
 function storedObjectJson(objectUri: string): { actor: string | null; json: string | null } | null {
   const created = db
     .prepare("SELECT actor_uri, object_json FROM inbox_items WHERE activity_type = 'Create' AND object_uri = ? LIMIT 1")
@@ -50,7 +50,12 @@ function storedObjectJson(objectUri: string): { actor: string | null; json: stri
   const remote = db
     .prepare("SELECT actor_uri, object_json FROM remote_objects WHERE object_uri = ?")
     .get(objectUri) as { actor_uri: string; object_json: string } | undefined;
-  return remote ? { actor: remote.actor_uri, json: remote.object_json } : null;
+  if (remote) return { actor: remote.actor_uri, json: remote.object_json };
+  // a story from someone she follows (never in the stream; only loved, never boosted)
+  const story = db.prepare("SELECT actor_uri FROM remote_stories WHERE object_uri = ?").get(objectUri) as
+    | { actor_uri: string }
+    | undefined;
+  return story ? { actor: story.actor_uri, json: null } : null;
 }
 
 /**

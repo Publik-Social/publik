@@ -49,6 +49,7 @@ export default async function Home({
   if (needsSetup()) redirect("/setup");
   seedIfEmpty();
   const now = requestClock();
+  const loved = new Set(likedUris());
   const authed = await isAuthed();
   if (authed) maybeRefreshRemoteStories();
   const active = kind && kind !== "all" ? kind : "all";
@@ -180,6 +181,7 @@ export default async function Home({
                   expires_at: st.expires_at,
                   media: st.media.map((m) => ({ path: m.url, media_type: m.media_type, alt_text: m.alt_text })),
                   style: st.style,
+                  liked: loved.has(st.id),
                 })),
               }))}
             />
