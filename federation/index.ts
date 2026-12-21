@@ -62,6 +62,7 @@ import { isFollower, liveStories } from "@/lib/stories";
 import { deleteRemoteStory } from "@/lib/remote-stories";
 import { removeGone } from "@/lib/prune-gone";
 import { fieldValueHtml } from "@/lib/profile-links";
+import { listPinned } from "@/lib/pins";
 import { countPosts, listPostsPaged } from "@/lib/posts";
 import {
   addFollower,
@@ -128,6 +129,8 @@ federation
       outbox: context.getOutboxUri(identifier),
       followers: context.getFollowersUri(identifier),
       following: context.getFollowingUri(identifier),
+      // her pinned posts
+      featured: context.getFeaturedUri(identifier),
       endpoints: new Endpoints({ sharedInbox: context.getInboxUri() }),
       publicKey: keyPairs[0].cryptographicKey,
       // her stories, for other Publik servers (followers only; see lib/stories)
@@ -240,6 +243,12 @@ federation.setOutboxDispatcher("/users/{identifier}/outbox", async (context, ide
       }),
   );
   return { items };
+});
+
+/** Her pinned posts (lib/pins), which other servers show at the top of her profile. */
+federation.setFeaturedDispatcher("/users/{identifier}/featured", async (context, identifier) => {
+  if (identifier !== config.handle) return null;
+  return { items: await Promise.all(listPinned().map((post) => buildPostObject(context, post))) };
 });
 
 /* ------------------------------------------------------------------ *

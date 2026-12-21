@@ -36,6 +36,7 @@ import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { listPinned } from "@/lib/pins";
 import { listReposts } from "@/lib/reposts";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
@@ -96,6 +97,7 @@ export default async function Home({
               <section aria-label="Published posts" className="flex flex-col gap-3">
                 <Archive
                   reposts={listReposts()}
+                  pinned={listPinned()}
                   since={firstPublic}
                   domain={domainOf(config.displayHandle)}
                   total={visitorCounts[active] ?? posts.length}
@@ -298,6 +300,7 @@ export default async function Home({
             <section aria-label="Your archive" className="flex flex-col gap-3">
               <Archive
                 reposts={listReposts()}
+                pinned={listPinned()}
                 since={firstPostAt()}
                 domain={domainOf(config.displayHandle)}
                 total={ownCounts[active] ?? posts.length}

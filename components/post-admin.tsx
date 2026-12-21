@@ -1,15 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
-import { deletePostAction, retryDeliveryAction } from "@/app/actions";
+import { deletePostAction, pinPostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
 import { EditPostDialog } from "@/components/edit-post-dialog";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/posts";
 import type { Reactions } from "@/lib/reactions";
+
+const PIN_NOTICE = {
+  full: "You can pin three posts. Unpin one first.",
+  "not-public": "Only public posts can be pinned.",
+  reply: "Replies can\u2019t be pinned.",
+  "unknown-post": "That post is gone.",
+  failed: "Something went wrong. Try again.",
+};
 
 /**
  * Owner-only bar under her post: what came back (likes · boosts ·
@@ -30,13 +38,24 @@ export function PostAdmin({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [, startPin] = useTransition();
   const router = useRouter();
+  const pin = () =>
+    startPin(async () => {
+      const r = await pinPostAction(post.id, !post.pinned_at).catch(() => ({ ok: false as const, error: "failed" as const }));
+      setNotice(r.ok ? null : PIN_NOTICE[r.error]);
+    });
   // stories are ephemeral and never federated; drafts aren't out yet
   const editable = post.kind !== "story" && post.published_at != null;
   // a full article opens in the editor; everything else in the quick dialog
   const edit = () => (post.full_article ? router.push(`/write/${post.id}`) : setEditing(true));
   const menu: MenuItem[] = [
     ...(editable ? [{ label: "Edit", icon: Pencil, onSelect: edit }] : []),
+    // replies can't be pinned; unpinning always works
+    ...(editable && (post.pinned_at || !post.in_reply_to)
+      ? [{ label: post.pinned_at ? "Unpin from profile" : "Pin to profile", icon: post.pinned_at ? PinOff : Pin, onSelect: pin }]
+      : []),
     { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
   ];
   const stats = [
@@ -101,6 +120,11 @@ export function PostAdmin({
             items={menu}
           />
         </div>
+      )}
+      {notice && (
+        <p role="status" className="w-full text-right text-[13px] text-muted-foreground">
+          {notice}
+        </p>
       )}
       {editable && !post.full_article && <EditPostDialog post={post} open={editing} onClose={() => setEditing(false)} />}
     </div>

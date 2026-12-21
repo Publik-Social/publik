@@ -87,8 +87,12 @@ export default async function PersonPage({
   // add what reached her inbox: followers-only posts too once she follows
   const merged = mergeRows(listFollowingRows(p.actorUri).filter((r) => r.activity_type === "Announce" || !r.in_reply_to), p.rows);
   // their boosts show the writer's name and picture, not theirs: what's known now, the rest looked up after the page
+  // what they pinned comes first, and not again by date
+  const pinned = p.pinned ?? [];
+  const pinnedUris = new Set(pinned.map((r) => r.object_uri));
+  const ordered = [...pinned, ...merged.filter((r) => r.activity_type !== "Create" || !pinnedUris.has(r.object_uri))];
   const { rows: streamRows, missing } = withAvatars(
-    merged.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
+    ordered.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );
   if (missing.length > 0) after(() => fetchActorCards(missing).then(() => undefined));
   // posts they deleted whose Delete never reached her: checked after the page, gone next time

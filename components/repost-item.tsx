@@ -9,6 +9,8 @@ import { FramedImage } from "@/components/framed-image";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { BoostButton } from "@/components/boost-button";
 import { RepostMark } from "@/components/icons";
+import { TagLine } from "@/components/tag-line";
+import { splitTrailingHashtags } from "@/lib/hashtags";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
@@ -47,7 +49,9 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
   const name = author.name?.replace(/:[\w-]+:/g, "").trim() || author.handle || hostOf(author.uri) || "Someone";
   const who = admin ? profileHref(author.handle, author.uri) : author.uri;
   const image = repost.media.find((m) => m.type === "image");
-  const text = repost.text;
+  // on the card the closing hashtags fold into one quiet line, as in the feed; opened, the post reads as written
+  const full = repost.text;
+  const { text, tags } = splitTrailingHashtags(full ?? "");
   const short = text && !image && isShortNote(text) && text.length <= 120 && !/https?:\/\//.test(text);
   const original = repost.url ?? repost.object_uri;
   const videoLink = repost.media.length === 0 ? findVideoLink(text) : null;
@@ -111,6 +115,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           </button>
         )
       )}
+      <TagLine tags={tags} />
       {image && (
         <FramedImage src={image.url} alt={image.alt ?? ""} className="mt-3 rounded-(--r-media) bg-muted" />
       )}
@@ -133,7 +138,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           })()}
           author={{ name, handle: author.handle, avatar: author.avatar }}
           time={`reposted ${relative(repost.at, now)}`}
-          caption={text || null}
+          caption={full || null}
           link={{ href: original, label: "Open original", external: true }}
           onClose={close}
         />
@@ -157,9 +162,9 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
               <X className="size-5" />
             </button>
           </div>
-          {text && (
+          {full && (
             <div className={`space-y-2 text-pretty break-words text-foreground ${NOTE_CLASS}`}>
-              {text.split(/\n\s*\n+/).map((p, i) => (
+              {full.split(/\n\s*\n+/).map((p, i) => (
                 <p key={i} className="whitespace-pre-line">
                   <RichText text={p.trim()} mentions={repost.mentions} internal={admin} />
                 </p>

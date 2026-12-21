@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS posts (
   content_html  TEXT,
   slug          TEXT,
   cover_media_id TEXT,
+  -- set while she keeps it pinned to her profile (lib/pins.ts)
+  pinned_at     TEXT,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -248,7 +250,7 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
 }
 {
   const postCols = (db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).map((c) => c.name);
-  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language"];
+  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at"];
   for (const col of added) {
     if (!postCols.includes(col)) db.exec(`ALTER TABLE posts ADD COLUMN ${col} TEXT`);
   }

@@ -86,6 +86,8 @@ export type FollowingItem = {
   mentions?: Mention[];
   /** what its author said it is written in (contentMap), when they said */
   language?: string | null;
+  /** held at the top of its author's profile (their featured collection); set on profile pages only */
+  pinned?: boolean;
 };
 
 /** "@user@domain" and where that account lives. */
