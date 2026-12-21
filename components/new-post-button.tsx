@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { EssayIcon, PlusIcon, StoryMark } from "@/components/icons";
 import { PenLine } from "lucide-react";
 
@@ -36,7 +37,10 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
       >
         {pill ? <PenLine className="size-[18px]" strokeWidth={1.5} /> : <PlusIcon className="size-[23px]" strokeWidth={1.6} />}
       </button>
-      {open && (
+      {/* portalled to <body>: inside the blurred pill, a fixed sheet would be
+          sized to the pill (backdrop-filter makes it the containing block) */}
+      {open &&
+        createPortal(
         <div className="fixed inset-0 z-[70] bg-foreground/35 animate-in fade-in duration-150" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="New">
           <nav
             className="absolute inset-x-0 bottom-0 rounded-t-(--r-panel) bg-background px-[18px] pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-200"
@@ -53,8 +57,9 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
               <EssayIcon className="size-[21px]" />
             </Door>
           </nav>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </>
   );
 }
