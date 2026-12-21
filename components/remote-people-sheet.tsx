@@ -36,7 +36,7 @@ export function RemotePeopleSheet({
 
   return (
     <>
-      <button type="button" onClick={open} aria-haspopup="dialog" className="hover:text-foreground hover:underline hover:underline-offset-4">
+      <button type="button" onClick={open} aria-haspopup="dialog" className="hover:text-foreground">
         {count != null && <b className="mr-1 font-semibold text-foreground tabular-nums">{count}</b>}
         {which === "readers" ? (n === 1 ? "reader" : "readers") : "following"}
       </button>
