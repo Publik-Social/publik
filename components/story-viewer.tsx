@@ -256,11 +256,11 @@ export function StoryViewer({
           style={textTone ? { color: textTone.ink } : undefined}
         >
           <ActorAvatar src={avatarSrc} name={name} handle={handle} size={32} />
-          <span className="text-[14.5px] font-semibold">{name}</span>
-          <span className="text-[13.5px] opacity-70">{relative(story.published_at, now)}</span>
-          {leftLabel && <span className="text-[13px] opacity-60">· {leftLabel}</span>}
+          <span className="min-w-0 truncate text-[14.5px] font-semibold">{name}</span>
+          <span className="shrink-0 whitespace-nowrap text-[13.5px] opacity-70">{relative(story.published_at, now)}</span>
+          {leftLabel && <span className="shrink-0 whitespace-nowrap text-[13px] opacity-60 max-[380px]:hidden">· {leftLabel}</span>}
           {confirming ? (
-            <span role="group" aria-label="Delete this story everywhere?" className="ml-auto flex items-center gap-1.5">
+            <span role="group" aria-label="Delete this story everywhere?" className="ml-auto flex shrink-0 items-center gap-1.5">
               {deleteFailed && <span className="mr-1 text-[12.5px] opacity-80">Not deleted</span>}
               {/* own pills, not the app's buttons: they sit on a photo, night or paper alike */}
               <button
@@ -282,7 +282,7 @@ export function StoryViewer({
               </button>
             </span>
           ) : (
-          <span className="ml-auto flex items-center gap-1">
+          <span className="ml-auto flex shrink-0 items-center gap-1">
             {deletable && (
               <button
                 type="button"
