@@ -150,3 +150,10 @@ export async function signOut(): Promise<void> {
   jar.delete(COOKIE);
 }
 
+
+/** Where to go after signing in: only a path on this site ("/people/…"), never another site. */
+export function safeNext(raw: string | null | undefined): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\") || raw.length > 1000) return null;
+  if (/[\u0000-\u001f]/.test(raw)) return null;
+  return raw;
+}

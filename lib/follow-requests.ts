@@ -64,10 +64,49 @@ export function dropFollowRequest(actorUri: string): boolean {
   return db.prepare("DELETE FROM follow_requests WHERE actor_uri = ?").run(actorUri).changes > 0;
 }
 
-export function addFollower(f: { actor_uri: string; inbox_uri: string; shared_inbox: string | null; follow_activity: string }): void {
+export function addFollower(f: {
+  actor_uri: string;
+  inbox_uri: string;
+  shared_inbox: string | null;
+  follow_activity: string;
+  handle?: string | null;
+  name?: string | null;
+  avatar?: string | null;
+}): void {
   db.prepare(
-    "INSERT OR REPLACE INTO followers (follower_uri, inbox_uri, shared_inbox, follow_activity) VALUES (?, ?, ?, ?)",
-  ).run(f.actor_uri, f.inbox_uri, f.shared_inbox, f.follow_activity);
+    `INSERT INTO followers (follower_uri, inbox_uri, shared_inbox, follow_activity, handle, name, avatar)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(follower_uri) DO UPDATE SET
+       inbox_uri = excluded.inbox_uri, shared_inbox = excluded.shared_inbox,
+       follow_activity = excluded.follow_activity,
+       handle = COALESCE(excluded.handle, followers.handle),
+       name = COALESCE(excluded.name, followers.name),
+       avatar = COALESCE(excluded.avatar, followers.avatar)`,
+  ).run(f.actor_uri, f.inbox_uri, f.shared_inbox, f.follow_activity, f.handle ?? null, f.name ?? null, f.avatar ?? null);
+}
+
+/**
+ * "X followed you" in Activity: one row per person, however often they
+ * follow again. `seen` when she made it happen herself (accepting a request).
+ */
+export function recordNewFollower(
+  f: { actor_uri: string; follow_activity: string; handle?: string | null; name?: string | null; avatar?: string | null },
+  seen = false,
+): void {
+  db.prepare(
+    `INSERT INTO inbox_items (id, activity_type, activity_id, actor_uri, actor_name, actor_avatar, actor_handle, occurred_at, read_at)
+     VALUES (?, 'Follow', ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'), CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%SZ','now') END)
+     ON CONFLICT(id) DO UPDATE SET
+       activity_id = excluded.activity_id,
+       actor_name = COALESCE(excluded.actor_name, inbox_items.actor_name),
+       actor_avatar = COALESCE(excluded.actor_avatar, inbox_items.actor_avatar),
+       actor_handle = COALESCE(excluded.actor_handle, inbox_items.actor_handle)`,
+  ).run(`Follow:${f.actor_uri}`, f.follow_activity, f.actor_uri, f.name ?? null, f.avatar ?? null, f.handle ?? null, seen ? 1 : 0);
+}
+
+/** They unfollowed: the "followed you" row goes too. */
+export function forgetNewFollower(actorUri: string): void {
+  db.prepare("DELETE FROM inbox_items WHERE activity_type = 'Follow' AND actor_uri = ?").run(actorUri);
 }
 
 export type FollowReplyDeps = {
@@ -88,7 +127,10 @@ export async function decideFollowRequest(
   const req = listFollowRequests().find((r) => r.actor_uri === actorUri);
   if (!req) return false;
   await deps.reply(decision, req);
-  if (decision === "accept") addFollower(req);
+  if (decision === "accept") {
+    addFollower(req);
+    recordNewFollower(req, true);
+  }
   dropFollowRequest(actorUri);
   return true;
 }

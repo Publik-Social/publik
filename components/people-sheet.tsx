@@ -14,11 +14,17 @@ export function PeopleSheet({
   count,
   children,
   label,
+  title = "People",
+  triggerClassName = "tracking-[inherit] uppercase hover:text-foreground hover:underline hover:underline-offset-4",
 }: {
   count: number;
   children: React.ReactNode;
   /** a plain text trigger ("186 people") instead of the People button */
-  label?: string;
+  label?: React.ReactNode;
+  /** the sheet's heading */
+  title?: string;
+  /** how the plain text trigger looks where it sits */
+  triggerClassName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => ref.current?.close();
@@ -30,7 +36,7 @@ export function PeopleSheet({
           type="button"
           onClick={() => ref.current?.showModal()}
           aria-haspopup="dialog"
-          className="tracking-[inherit] uppercase hover:text-foreground hover:underline hover:underline-offset-4"
+          className={triggerClassName}
         >
           {label}
         </button>
@@ -48,7 +54,7 @@ export function PeopleSheet({
       )}
       <dialog
         ref={ref}
-        aria-label="People"
+        aria-label={title}
         onClick={(e) => {
           if (e.target === ref.current) close(); // backdrop click
         }}
@@ -56,7 +62,7 @@ export function PeopleSheet({
       >
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between px-6 pt-5 pb-3">
-            <h2 className="font-display text-[30px] leading-none tracking-[-0.022em]">People</h2>
+            <h2 className="font-display text-[30px] leading-none tracking-[-0.022em]">{title}</h2>
             <button
               type="button"
               onClick={close}

@@ -18,12 +18,15 @@ import { TAB_KINDS, listPosts, listPostsPaged, countsByKind, firstPostAt } from 
 import { isAuthed } from "@/lib/auth";
 import { needsSetup } from "@/lib/setup";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { feedVisit } from "@/lib/visit";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
 import { StoriesRow } from "@/components/stories-row";
 import { maybeRefreshRemoteStories, remoteStoryGroups } from "@/lib/remote-stories";
 import { PeopleSheet } from "@/components/people-sheet";
+import { ReadersPanel } from "@/components/readers-panel";
+import { listFollowers, fillFollowerProfiles } from "@/lib/followers";
 import { FollowForm } from "@/components/follow-form";
 import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
@@ -35,9 +38,9 @@ import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; stream?: string; pane?: string }>;
+  searchParams: Promise<{ kind?: string; stream?: string; pane?: string; follow?: string }>;
 }) {
-  const { kind, stream, pane } = await searchParams;
+  const { kind, stream, pane, follow } = await searchParams;
   // a fresh install has no owner yet: send the first visitor to setup
   if (needsSetup()) redirect("/setup");
   seedIfEmpty();
@@ -113,6 +116,9 @@ export default async function Home({
   const unread = unreadCount();
   const activityCounts = unreadActivityCounts();
   const streamRows = listStreamThreaded(new Set(followed));
+  const readers = listFollowers();
+  // followers from before names were kept: look them up once the page is sent
+  if (readers.some((r) => !r.handle)) after(() => fillFollowerProfiles());
   const participants = listThreadParticipants(config.displayHandle, config.handle).map((p) => ({ ...p }));
   const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
   const { posts, hasMore } = listPostsPaged(kind);
@@ -163,7 +169,7 @@ export default async function Home({
                 })),
               }))}
             />
-            <FollowForm shortcut />
+            <FollowForm shortcut error={follow} />
             {people.length === 0 && (
               <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
                 Nobody yet. Follow people by their address; their posts arrive here once they accept.
@@ -212,6 +218,22 @@ export default async function Home({
               tagline={profile.tagline}
               now={now}
               stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
+              readers={
+                <PeopleSheet
+                  key="readers"
+                  count={readers.length}
+                  title="Readers"
+                  triggerClassName="hover:text-foreground hover:underline hover:underline-offset-4"
+                  label={
+                    <>
+                      <b className="mr-1 font-semibold text-foreground tabular-nums">{readers.length}</b>
+                      {readers.length === 1 ? "reader" : "readers"}
+                    </>
+                  }
+                >
+                  <ReadersPanel readers={readers} />
+                </PeopleSheet>
+              }
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-sm:pl-4">
