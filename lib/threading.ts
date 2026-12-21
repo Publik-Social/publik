@@ -12,7 +12,7 @@ import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { deriveKind, findInboxByObjectUri, upsertInboxItem } from "@/lib/social";
 import { getPostByUrl } from "@/lib/posts";
-import { mediaFromJson } from "@/lib/attachments";
+import { kindForMedia, mediaFromJson } from "@/lib/attachments";
 
 type FedifyContext = Context<unknown>;
 
@@ -125,7 +125,7 @@ export async function backfillParent(
         ? `@${author?.preferredUsername?.toString() ?? "?"}@${new URL(authorUri).host}`
         : undefined,
     objectUri: parentUri,
-    kind: deriveKind({ hasMedia: media.length > 0, summary: parent.summary != null }),
+    kind: kindForMedia(media, deriveKind({ hasMedia: media.length > 0, summary: parent.summary != null })),
     summary: parent.summary?.toString() ?? null,
     content: parent.content?.toString() ?? null,
     media,

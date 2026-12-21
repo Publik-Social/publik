@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
 import { useImageFrame } from "@/components/framed-image";
 
 /**
@@ -37,6 +37,8 @@ export function PhotoCarousel({
   // whole: every photo's width/height, measured as each loads
   const imgs = useRef<(HTMLImageElement | null)[]>([]);
   const [ratios, setRatios] = useState<(number | null)[]>(() => media.map(() => null));
+  // pictures their server no longer serves (moved, expired links, server down)
+  const [failed, setFailed] = useState<Set<number>>(() => new Set());
   const measure = (i: number) => {
     const img = imgs.current[i];
     if (!img?.naturalWidth || !img.naturalHeight) return;
@@ -90,7 +92,13 @@ export function PhotoCarousel({
       >
         {media.map((m, i) => (
           <div key={i} className="h-full w-full shrink-0 snap-center" aria-hidden={i !== index}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {failed.has(i) ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center text-[13.5px] text-muted-foreground">
+                <ImageOff className="size-6" strokeWidth={1.5} />
+                <span className="line-clamp-3">{m.alt_text ? `Image couldn't load: ${m.alt_text}` : "This image couldn't load"}</span>
+              </div>
+            ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               ref={
                 whole
@@ -106,8 +114,10 @@ export function PhotoCarousel({
               alt={m.alt_text ?? ""}
               loading="lazy"
               draggable={false}
+              onError={() => setFailed((prev) => new Set(prev).add(i))}
               className={`h-full w-full select-none ${whole ? "object-contain" : "object-cover"}`}
             />
+            )}
           </div>
         ))}
       </div>
