@@ -1,7 +1,7 @@
 "use server";
 
 import { parseStoryStyle } from "@/lib/story-style";
-import { Add, Create, Delete, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
+import { Add, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -25,8 +25,8 @@ import {
 } from "@/lib/starter-packs";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
-import { publishPost } from "@/lib/publish";
-import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef, type Post } from "@/lib/posts";
+import { publishPost, deliverPost, deliverDelete } from "@/lib/publish";
+import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
@@ -250,91 +250,18 @@ export async function createPostAction(formData: FormData) {
   const language = String(formData.get("language") ?? "") || null;
   const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language });
   if (kind !== "story") {
-    await deliver(id);
+    await deliverPost(id);
   }
   revalidatePath("/");
   redirect("/");
-}
-
-/**
- * Outbox delivery for a just-published post: signed Create to followers via
- * the SQLite queue. The object is built exactly as the dispatcher serves it.
- * The post carries the resulting state — a failed delivery is visible (issue #7).
- */
-async function deliver(postId: string): Promise<"ok" | "failed" | "skipped"> {
-  const post = getPost(postId);
-  if (!post || post.kind === "story" || post.published_at == null) return "skipped";
-  let state: "ok" | "failed" = "failed";
-  try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const object = await buildPostObject(ctx, post);
-    await sendToAudience(
-      ctx,
-      post,
-      new Create({
-        id: new URL("#create", object.id ?? new URL("/", config.origin)),
-        actor: ctx.getActorUri(config.handle),
-        // same audience as the object (public, or followers only)
-        tos: object.toIds,
-        ccs: object.ccIds,
-        object,
-      }),
-    );
-    // an edited post: servers that already hold it ignore the repeat Create
-    // and take the text from the Update; new ones get both and end current
-    if (post.edited_at) {
-      await sendToAudience(
-        ctx,
-        post,
-        updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle), object.ccIds),
-      );
-    }
-    state = "ok";
-  } catch (error) {
-    console.error("outbox delivery failed:", error);
-  }
-  markDelivery(postId, state);
-  return state;
-}
-
-function markDelivery(postId: string, state: "ok" | "failed") {
-  updateDeliveryState(postId, state);
 }
 
 /** Send the same Create again (issue #7: retry after a failed delivery). */
 export async function retryDeliveryAction(formData: FormData) {
   await gate();
   const id = String(formData.get("id") ?? "");
-  await deliver(id);
+  await deliverPost(id);
   revalidatePath("/");
-}
-
-/**
- * Tell every server that has a copy that a post or story is gone. Posts
- * and stories are both served at /posts/{id} (the APObject dispatcher),
- * so that is the id the Delete names. A story only ever went to her
- * followers, so its Delete does too, as does a followers-only post's.
- * Drafts never left, so there is nothing to send.
- */
-async function sendDelete(post: Post) {
-  if (post.published_at == null) return;
-  try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const objectUri = ctx.getObjectUri(APObject, { id: post.id });
-    const toFollowers = post.kind === "story" || post.visibility === "private";
-    await sendToAudience(
-      ctx,
-      post,
-      new Delete({
-        id: new URL("#delete", objectUri),
-        actor: ctx.getActorUri(config.handle),
-        tos: [toFollowers ? ctx.getFollowersUri(config.handle) : PUBLIC_COLLECTION],
-        object: objectUri,
-      }),
-    );
-  } catch (error) {
-    console.error("delete delivery failed (continuing with local delete):", error);
-  }
 }
 
 /** Delete a post everywhere it lives: rows, attached media files, and the fediverse (Delete activity). */
@@ -343,7 +270,7 @@ export async function deletePostAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const post = getPost(id);
   if (!post) redirect("/");
-  await sendDelete(post);
+  await deliverDelete(post);
   deletePostRows(id);
   revalidatePath("/");
   redirect("/");
@@ -405,7 +332,7 @@ export async function deleteStoryAction(id: string): Promise<{ ok: boolean }> {
   await gate();
   const post = getPost(id);
   if (!post || post.kind !== "story") return { ok: false };
-  await sendDelete(post);
+  await deliverDelete(post);
   deletePostRows(id);
   revalidatePath("/");
   revalidatePath("/profile");
@@ -613,7 +540,7 @@ export async function replyAction(
   if (!/^https?:\/\//.test(objectUri)) return { ok: false, error: "unknown-post" };
   const prepared = await prepareReply(objectUri, body);
   if (!prepared.ok) return prepared;
-  const state = await deliver(prepared.postId);
+  const state = await deliverPost(prepared.postId);
   revalidatePath("/");
   return { ok: true, delivered: state === "ok" };
 }
@@ -646,7 +573,7 @@ export async function publishArticleAction(
   if (!saved.ok) return saved;
   const p = publishArticle(saved.id, new Date(), parseVisibility(visibility));
   if (!p.ok) return p;
-  const state = await deliver(saved.id);
+  const state = await deliverPost(saved.id);
   revalidatePath("/");
   revalidatePath("/write");
   return { ok: true, id: saved.id, slug: p.slug, delivered: state === "ok" };
@@ -670,9 +597,9 @@ export async function updateArticleAction(
   if (!r.ok) return r;
   if (before && existing.visibility === "public" && audience === "private") {
     const id = renewArticleId(input.id);
-    await sendDelete(before);
+    await deliverDelete(before);
     // no revalidatePath: it would redraw the editor she is on, whose id is gone
-    return { ok: true, id, slug: existing.slug, delivered: (await deliver(id)) === "ok" };
+    return { ok: true, id, slug: existing.slug, delivered: (await deliverPost(id)) === "ok" };
   }
   const delivered = await deliverUpdate(input.id);
   revalidatePath("/");
