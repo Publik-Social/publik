@@ -268,7 +268,7 @@ export default async function Home({
                   key="following"
                   count={followed.length}
                   title="Following"
-                  triggerClassName="hover:text-foreground hover:underline hover:underline-offset-4"
+                  triggerClassName="underline decoration-dotted decoration-1 underline-offset-4 hover:text-foreground hover:decoration-solid"
                   label={
                     <>
                       <b className="mr-1 font-semibold text-foreground tabular-nums">{followed.length}</b>following
