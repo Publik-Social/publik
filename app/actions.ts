@@ -39,7 +39,7 @@ import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/pr
 import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
-import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
+import { createArticleDraft, getArticle, publishArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -604,19 +604,33 @@ export async function publishArticleAction(
   return { ok: true, id: saved.id, slug: p.slug, delivered: state === "ok" };
 }
 
-/** Save changes to a published article and send the Update. */
+/**
+ * Save changes to a published article and send the Update. `visibility`
+ * changes who sees it. Everyone -> followers takes the public copies down
+ * (Delete) and sends a new one to her followers; the id changes with it.
+ */
 export async function updateArticleAction(
   input: ArticleSave & { id: string },
-): Promise<{ ok: true; delivered: boolean } | ArticleFail> {
+  visibility?: Visibility,
+): Promise<{ ok: true; id: string; slug: string | null; delivered: boolean } | ArticleFail> {
   await gate();
   const existing = getArticle(input.id);
   if (!existing?.published_at) return { ok: false, error: "not-found" };
-  const r = updateArticle(input.id, input);
+  const audience = parseVisibility(visibility);
+  const before = getPost(input.id);
+  const r = updateArticle(input.id, input, new Date(), audience);
   if (!r.ok) return r;
+  if (before && existing.visibility === "public" && audience === "private") {
+    const id = renewArticleId(input.id);
+    await sendDelete(before);
+    // no revalidatePath: it would redraw the editor she is on, whose id is gone
+    return { ok: true, id, slug: existing.slug, delivered: (await deliver(id)) === "ok" };
+  }
   const delivered = await deliverUpdate(input.id);
   revalidatePath("/");
   revalidatePath(`/posts/${input.id}`);
-  return { ok: true, delivered };
+  if (existing.slug) revalidatePath(`/a/${existing.slug}`);
+  return { ok: true, id: input.id, slug: existing.slug, delivered };
 }
 
 /** An Update with the post's current object, to the same audience. */

@@ -28,7 +28,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
         published: article.published_at != null,
         slug: article.slug,
       }}
-      defaultAudience={defaultVisibility()}
+      defaultAudience={article.published_at ? article.visibility : defaultVisibility()}
     />
   );
 }
