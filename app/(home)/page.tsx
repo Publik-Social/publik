@@ -244,6 +244,21 @@ export default async function Home({
                   <ReadersPanel readers={readers} />
                 </PeopleSheet>
               }
+              following={
+                <PeopleSheet
+                  key="following"
+                  count={followed.length}
+                  title="Following"
+                  triggerClassName="hover:text-foreground hover:underline hover:underline-offset-4"
+                  label={
+                    <>
+                      <b className="mr-1 font-semibold text-foreground tabular-nums">{followed.length}</b>following
+                    </>
+                  }
+                >
+                  <FollowPanel people={people} />
+                </PeopleSheet>
+              }
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-sm:pl-4">

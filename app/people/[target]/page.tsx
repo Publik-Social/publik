@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame, measure } from "@/components/page-frame";
+import { RemotePeopleSheet } from "@/components/remote-people-sheet";
 import { PersonFacts } from "@/components/person-facts";
 import { StoryAvatar } from "@/components/story-avatar";
 import { ExternalLink } from "lucide-react";
@@ -85,6 +86,7 @@ export default async function PersonPage({
       return null;
     }
   })();
+  const firstName = p.name.split(/\s+/)[0] || p.name;
   const externalLabel = p.publik ? `Visit ${host ?? "their site"}` : host ? `Open on ${host}` : "Open on their server";
 
   return (
@@ -102,6 +104,8 @@ export default async function PersonPage({
           bio={p.bio}
           now={now}
           stats={{ posts: p.posts, readers: p.followers, following: p.following }}
+          readers={<RemotePeopleSheet key="readers" actorUri={p.actorUri} which="readers" count={p.followers} name={firstName} />}
+          following={<RemotePeopleSheet key="following" actorUri={p.actorUri} which="following" count={p.following} name={firstName} />}
           action={
             <ProfileFollowButton
               actorUri={p.actorUri}
