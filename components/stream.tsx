@@ -47,6 +47,18 @@ function authorOf(item: DirectRow): DirectRow {
   return { ...item, actor_uri: o.uri, actor_name: o.name, actor_handle: o.handle, actor_avatar: o.avatar };
 }
 
+/**
+ * "Lea reposted", "Lea and Sam reposted", "Lea and 2 others reposted":
+ * a post reposted by several people she follows is one card, not one each.
+ */
+function repostLine(item: DirectRow): string | null {
+  const names = (item.reposters ?? []).map((p) => displayName({ ...item, actor_uri: p.uri, actor_name: p.name, actor_handle: p.handle }));
+  if (names.length === 0) return item.activity_type === "Announce" ? displayName(item) : null;
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]} and ${names.length - 1} others`;
+}
+
 /** "mirah.se" from "@mira@mirah.se": the address reads as a place, not a handle */
 function domainOf(handle: string | null): string | null {
   return handle ? (handle.split("@").filter(Boolean).pop() ?? null) : null;
@@ -107,7 +119,7 @@ function Row({
   boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
-  const reposter = row.item.activity_type === "Announce" ? displayName(row.item) : null;
+  const reposter = repostLine(row.item);
   const item = authorOf(row.item);
   const media: ExtractedMedia[] = (() => {
     try {
