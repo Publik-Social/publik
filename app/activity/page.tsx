@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SensitiveFold } from "@/components/sensitive-fold";
 import { redirect } from "next/navigation";
 import { Bell, UserPlus } from "lucide-react";
 import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons";
@@ -292,7 +293,11 @@ function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
           <Who item={item} /> <span className="text-muted-foreground">{verb}</span>
           <Time at={item.occurred_at} now={now} isNew={isNew} />
         </p>
-        {said && <p className="mt-1.5 font-serif text-[17px] leading-[1.5] whitespace-pre-line break-words">{said}</p>}
+        {said &&
+          (() => {
+            const words = <p className="mt-1.5 font-serif text-[17px] leading-[1.5] whitespace-pre-line break-words">{said}</p>;
+            return item.warning ? <SensitiveFold warning={item.warning}>{words}</SensitiveFold> : words;
+          })()}
         {item.post && (
           <Link
             href={postHref(item.post)}

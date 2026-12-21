@@ -7,6 +7,7 @@
 import { db } from "@/db/client";
 import { countFollowRequests } from "@/lib/follow-requests";
 import { tagsActor } from "@/lib/addressing";
+import { warningOf } from "@/lib/sensitive";
 import { config } from "@/lib/config";
 
 /** Her posts are matched by the /posts/{id} tail on any host — the public origin changes (tunnels). */
@@ -63,6 +64,8 @@ export type ActivityItem = {
   actor_avatar: string | null;
   object_uri: string | null;
   content: string | null;
+  /** marked sensitive by its author: the warning it folds behind (lib/sensitive) */
+  warning: string | null;
   occurred_at: string | null;
   read_at: string | null;
   /** the post of hers this is about (reply target, boosted or liked post) */
@@ -70,12 +73,14 @@ export type ActivityItem = {
 };
 
 /** Candidate rows — cheap SQL prefilter, exact rule in classifyActivity. */
-function candidates(): (Classifiable & Omit<ActivityItem, "reason" | "post">)[] {
+type Candidate = Classifiable & Omit<ActivityItem, "reason" | "post" | "warning"> & { summary: string | null; object_json: string | null };
+
+function candidates(): Candidate[] {
   return (
     db
       .prepare(
         `SELECT id, activity_type, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, in_reply_to,
-                is_mention, direct, content, occurred_at, read_at
+                is_mention, direct, content, summary, object_json, occurred_at, read_at
          FROM inbox_items
          WHERE direct = 0 AND (
            activity_type IN ('Announce', 'Like', 'Follow')
@@ -84,7 +89,7 @@ function candidates(): (Classifiable & Omit<ActivityItem, "reason" | "post">)[] 
          ORDER BY COALESCE(occurred_at, created_at) DESC
          LIMIT 300`,
       )
-      .all() as unknown as (Classifiable & Omit<ActivityItem, "reason" | "post">)[]
+      .all() as unknown as Candidate[]
   ).map((r) => ({ ...r }));
 }
 
@@ -126,6 +131,7 @@ export function listActivity(): ActivityItem[] {
       actor_avatar: row.actor_avatar,
       object_uri: row.object_uri,
       content: row.content,
+      warning: warningOf(row.object_json, row.summary),
       occurred_at: row.occurred_at,
       read_at: row.read_at,
       post: post ? { ...post } : null,
