@@ -28,8 +28,9 @@ export default async function PersonPage({
   params: Promise<{ target: string }>;
   searchParams: Promise<{ stream?: string }>;
 }) {
-  if (!(await isAuthed())) redirect("/login");
   const { target } = await params;
+  // a remote follow lands here signed out: come back after signing in
+  if (!(await isAuthed())) redirect(`/login?next=${encodeURIComponent(`/people/${target}`)}`);
   const { stream } = await searchParams;
   const now = requestClock();
   const result = await getRemoteProfile(target);

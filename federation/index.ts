@@ -59,8 +59,10 @@ import { countPosts } from "@/lib/posts";
 import {
   addFollower,
   dropFollowRequest,
+  forgetNewFollower,
   isLocked,
   recordFollowRequest,
+  recordNewFollower,
   type FollowReplyDeps,
 } from "@/lib/follow-requests";
 
@@ -160,6 +162,19 @@ federation
 /* ------------------------------------------------------------------ *
  * Collections: followers + following (needed for "followers" delivery).
  * ------------------------------------------------------------------ */
+
+/*
+ * "Follow from your own app": a reader's server (Mastodon, another Publik)
+ * asks hers over WebFinger where to send someone who wants to follow an
+ * account from here. The answer is her own profile view of that account,
+ * with its Follow button: /people/{uri}, {uri} being "name@host" or a link.
+ */
+federation.setWebFingerLinksDispatcher((context) => [
+  {
+    rel: "http://ostatus.org/schema/1.0/subscribe",
+    template: `${context.getActorUri(config.handle).origin}/people/{uri}`,
+  },
+]);
 
 federation
   .setFollowersDispatcher("/users/{identifier}/followers", async (_context, identifier) => {
@@ -485,15 +500,16 @@ federation
       follow_activity: follow.id.href,
     };
     const already = db.prepare("SELECT 1 FROM followers WHERE follower_uri = ?").get(row.actor_uri) != null;
+    // who they are, for the Readers list and Activity
+    const who = {
+      handle: `@${follower.preferredUsername?.toString() ?? "?"}@${follow.actorId.host}`,
+      name: follower.name?.toString() ?? null,
+      avatar: await avatarFromActor(context, follower).catch(() => null),
+    };
     // Approval on: a new follower waits for her. Someone who already follows
     // (their server lost state and asks again) is simply re-accepted.
     if (isLocked() && !already) {
-      recordFollowRequest({
-        ...row,
-        handle: `@${follower.preferredUsername?.toString() ?? "?"}@${follow.actorId.host}`,
-        name: follower.name?.toString() ?? null,
-        avatar: await avatarFromActor(context, follower).catch(() => null),
-      });
+      recordFollowRequest({ ...row, ...who });
       revalidatePath("/activity");
       return;
     }
@@ -506,9 +522,11 @@ federation
         object: follow.id,
       }),
     );
-    addFollower(row);
+    addFollower({ ...row, ...who });
     dropFollowRequest(row.actor_uri);
+    if (!already) recordNewFollower({ ...row, ...who });
     revalidatePath("/");
+    revalidatePath("/activity");
   })
   .on(Accept, async (_context, accept) => {
     // Someone we follow accepted our Follow — flip pending -> accepted.
@@ -690,7 +708,9 @@ federation
       if (!ownedBy(undone)) return;
       // an unfollow (or a withdrawn request): stop delivering to them
       db.prepare("DELETE FROM followers WHERE follower_uri = ?").run(actorUri);
-      if (dropFollowRequest(actorUri)) revalidatePath("/activity");
+      forgetNewFollower(actorUri);
+      dropFollowRequest(actorUri);
+      revalidatePath("/activity");
       revalidatePath("/");
       return;
     }

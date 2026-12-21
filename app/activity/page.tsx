@@ -18,12 +18,15 @@ import { relative, requestClock } from "@/lib/relative";
 import { withoutLeadingMention } from "@/lib/text";
 import { FilterTabs } from "@/components/filter-tabs";
 import { ActivityReply } from "@/components/activity-reply";
+import { ProfileFollowButton } from "@/components/profile-follow-button";
+import { followingStates, type FollowState } from "@/lib/followers";
 
-const REASON: Record<ActivityReason, { icon: typeof LikeMark }> = {
+const REASON: Record<ActivityReason, { icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }> = {
   reply: { icon: ReplyMark },
   mention: { icon: MentionMark },
   boost: { icon: RepostMark },
   like: { icon: LikeMark },
+  follow: { icon: UserPlus },
 };
 
 /**
@@ -31,12 +34,14 @@ const REASON: Record<ActivityReason, { icon: typeof LikeMark }> = {
  * her posts, mentions, boosts, likes. Distinct from the Inbox (DMs).
  * Opening it reads it; unread rows keep their highlight for this view.
  */
-type Show = "all" | "talk" | "reactions";
+type Show = "all" | "talk" | "reactions" | "follows";
 const TALK: ActivityReason[] = ["reply", "mention"];
+const REACTIONS: ActivityReason[] = ["like", "boost"];
 
 /** Likes and reposts of one post, by one or more people, shown as one row. */
 type Row =
   | { type: "talk"; item: ActivityItem }
+  | { type: "follow"; item: ActivityItem }
   | { type: "reaction"; reason: "like" | "boost"; items: ActivityItem[] };
 
 /** Reactions to the same post (same reason) collapse into the first row that has them. */
@@ -53,7 +58,8 @@ function rowsOf(items: ActivityItem[]): Row[] {
         byKey.set(key, fresh);
         rows.push(fresh);
       }
-    } else rows.push({ type: "talk", item });
+    } else if (item.reason === "follow") rows.push({ type: "follow", item });
+    else rows.push({ type: "talk", item });
   }
   return rows;
 }
@@ -70,12 +76,17 @@ function rowsOf(items: ActivityItem[]): Row[] {
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
   const { error, show: showParam } = await searchParams;
-  const show: Show = showParam === "talk" || showParam === "reactions" ? showParam : "all";
+  const show: Show = showParam === "talk" || showParam === "reactions" || showParam === "follows" ? showParam : "all";
   const now = requestClock();
   const all = listActivity();
   const requests = listFollowRequests();
   const unreadItems = all.filter((i) => i.read_at == null).length;
-  const items = all.filter((i) => (show === "all" ? true : show === "talk" ? TALK.includes(i.reason) : !TALK.includes(i.reason)));
+  const items = all.filter((i) =>
+    show === "all" ? true : show === "talk" ? TALK.includes(i.reason) : show === "reactions" ? REACTIONS.includes(i.reason) : i.reason === "follow",
+  );
+  const followsCount = all.filter((i) => i.reason === "follow").length;
+  // whether she already follows each person here, for the Follow back buttons
+  const back = followingStates();
   const fresh = rowsOf(items.filter((i) => i.read_at == null));
   const earlier = rowsOf(items.filter((i) => i.read_at != null));
   const talkCount = all.filter((i) => TALK.includes(i.reason)).length;
@@ -95,6 +106,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                 { href: "/activity", label: "All", active: show === "all" },
                 { href: "/activity?show=talk", label: "Replies and mentions", active: show === "talk", count: talkCount || undefined },
                 { href: "/activity?show=reactions", label: "Likes and reposts", active: show === "reactions" },
+                ...(followsCount > 0 ? [{ href: "/activity?show=follows", label: "New followers", active: show === "follows" }] : []),
               ]}
             />
           )}
@@ -113,7 +125,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               )}
               <div className="flex flex-col">
                 {requests.map((r) => (
-                  <RequestRow key={r.actor_uri} req={r} now={now} />
+                  <RequestRow key={r.actor_uri} req={r} now={now} back={back.get(r.actor_uri) ?? "none"} />
                 ))}
               </div>
             </section>
@@ -126,19 +138,19 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               </span>
               <p className="text-sm font-medium">No activity yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                When someone replies to you, tags you, reposts or likes your posts, it shows up here.
+                When someone follows you, replies to you, tags you, reposts or likes your posts, it shows up here.
               </p>
             </div>
           ) : items.length === 0 ? (
             all.length > 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                {show === "talk" ? "No replies or mentions yet." : "No likes or reposts yet."}
+                {show === "talk" ? "No replies or mentions yet." : show === "follows" ? "No new followers yet." : "No likes or reposts yet."}
               </p>
             )
           ) : (
             <>
-              {fresh.length > 0 && <ActivitySection label="New" rows={fresh} now={now} />}
-              {earlier.length > 0 && <ActivitySection label={fresh.length > 0 ? "Earlier" : null} rows={earlier} now={now} />}
+              {fresh.length > 0 && <ActivitySection label="New" rows={fresh} now={now} back={back} />}
+              {earlier.length > 0 && <ActivitySection label={fresh.length > 0 ? "Earlier" : null} rows={earlier} now={now} back={back} />}
             </>
           )}
         </div>
@@ -147,7 +159,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function ActivitySection({ label, rows, now }: { label: string | null; rows: Row[]; now: number }) {
+function ActivitySection({ label, rows, now, back }: { label: string | null; rows: Row[]; now: number; back: Map<string, FollowState> }) {
   return (
     <section aria-label={label ?? "Activity"} className="flex flex-col gap-1">
       {label && (
@@ -156,6 +168,8 @@ function ActivitySection({ label, rows, now }: { label: string | null; rows: Row
       {rows.map((row) =>
         row.type === "talk" ? (
           <TalkRow key={row.item.id} item={row.item} now={now} />
+        ) : row.type === "follow" ? (
+          <FollowRow key={row.item.id} item={row.item} now={now} back={back.get(row.item.actor_uri) ?? "none"} />
         ) : (
           <ReactionRow key={row.items[0].id} reason={row.reason} items={row.items} now={now} />
         ),
@@ -164,13 +178,13 @@ function ActivitySection({ label, rows, now }: { label: string | null; rows: Row
   );
 }
 
-function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
+function RequestRow({ req, now, back }: { req: FollowRequest; now: number; back: FollowState }) {
   const who = req.name || req.handle || new URL(req.actor_uri).hostname;
   const href = profileHref(req.handle, req.actor_uri);
   return (
-    <article className="flex items-center gap-3 rounded-2xl px-3 py-3">
+    <article className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-3">
       <ActorAvatar src={req.avatar} name={req.name} handle={req.handle} size={42} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <p className="truncate text-[14.5px] leading-5">
           {href ? (
             <Link href={href} className="font-semibold hover:underline">
@@ -184,7 +198,7 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
           {req.handle} · {relative(req.created_at, now)}
         </p>
       </div>
-      <form action={answerFollowRequestAction} className="flex shrink-0 gap-2">
+      <form action={answerFollowRequestAction} className="flex shrink-0 flex-wrap justify-end gap-2 max-sm:w-full max-sm:pl-[54px]">
         <input type="hidden" name="actor" value={req.actor_uri} />
         <button
           name="decision"
@@ -193,13 +207,32 @@ function RequestRow({ req, now }: { req: FollowRequest; now: number }) {
         >
           Decline
         </button>
-        <button
-          name="decision"
-          value="accept"
-          className="h-8 rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-        >
-          Accept
-        </button>
+        {back === "none" ? (
+          <>
+            <button
+              name="decision"
+              value="accept"
+              className="h-8 rounded-lg border px-3.5 text-[13.5px] font-medium transition-colors hover:bg-muted"
+            >
+              Accept
+            </button>
+            <button
+              name="decision"
+              value="accept-follow"
+              className="h-8 rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              Accept and follow back
+            </button>
+          </>
+        ) : (
+          <button
+            name="decision"
+            value="accept"
+            className="h-8 rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Accept
+          </button>
+        )}
       </form>
     </article>
   );
@@ -283,6 +316,24 @@ function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
           </ActivityReply>
         )}
       </div>
+    </article>
+  );
+}
+
+/** Someone started following her: who, where they are, and Follow back. */
+function FollowRow({ item, now, back }: { item: ActivityItem; now: number; back: FollowState }) {
+  const isNew = item.read_at == null;
+  return (
+    <article className={`${rowClass(isNew)} items-center`}>
+      <ReasonAvatar item={item} reason="follow" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] leading-5">
+          <Who item={item} /> <span className="text-muted-foreground">followed you</span>
+          <Time at={item.occurred_at} now={now} isNew={isNew} />
+        </p>
+        {item.actor_handle && <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>}
+      </div>
+      <ProfileFollowButton actorUri={item.actor_uri} initial={back} locked={false} small followLabel="Follow back" />
     </article>
   );
 }

@@ -26,6 +26,7 @@ export function StoryAvatar({
   tagline = "",
   now,
   stats,
+  readers,
   tally,
   visitor = false,
 }: {
@@ -40,6 +41,8 @@ export function StoryAvatar({
   now: number;
   /** the counts between the rules (readers = her followers) */
   stats?: { posts: number; readers: number; following: number };
+  /** the readers count as a button that opens the Readers list (signed in), in place of the plain count */
+  readers?: React.ReactNode;
   /** the public page's colophon line between the rules ("4 essays · 3 notes · since 2026"), shown instead of stats */
   tally?: string;
   /** the public view: no story badge or settings cog; a Follow button that jumps to the follow box */
@@ -168,10 +171,12 @@ export function StoryAvatar({
                 <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.posts}</b>
                 {stats.posts === 1 ? "post" : "posts"}
               </span>
-              <span>
-                <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
-                {stats.readers === 1 ? "reader" : "readers"}
-              </span>
+              {readers ?? (
+                <span>
+                  <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
+                  {stats.readers === 1 ? "reader" : "readers"}
+                </span>
+              )}
               <span>
                 <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.following}</b>following
               </span>

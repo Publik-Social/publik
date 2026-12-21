@@ -8,7 +8,7 @@ import type { StarterPack } from "@/lib/starter-packs";
 const ERRORS: Record<string, string> = {
   invalid: "That address doesn't look right.",
   lookup: "Couldn't find that person. Their address may have changed.",
-  send: "Their server didn't answer. Try again in a moment.",
+  unreachable: "Their server didn't answer. Try again in a moment.",
 };
 
 /** "https://mastodon.social/@ada" from "@ada@mastodon.social": where most fediverse apps keep a profile */

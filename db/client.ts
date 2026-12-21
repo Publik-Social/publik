@@ -237,6 +237,13 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");
 }
+{
+  // who each follower is (2026-12-21), for the Readers list; older rows are filled in lazily
+  const cols = (db.prepare("PRAGMA table_info(followers)").all() as { name: string }[]).map((c) => c.name);
+  for (const col of ["handle", "name", "avatar"]) {
+    if (!cols.includes(col)) db.exec(`ALTER TABLE followers ADD COLUMN ${col} TEXT`);
+  }
+}
 
 // (2026-12-20) reviewing new followers became the default. Settings saved
 // before then stored "off" only because it was the old default, so turn it

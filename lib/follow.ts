@@ -23,7 +23,11 @@ void displayHandleOf;
 
 export async function followHandle(raw: string): Promise<FollowResult> {
   // Accepts handles (@user@host, user@host, acct:) AND profile URLs.
-  const trimmed = raw.trim();
+  let trimmed = raw.trim();
+  // a bare site ("loverus.se", "mastodon.social/@name"): someone's own Publik, or a profile link without https://
+  if (!trimmed.includes("@") || /^[a-z0-9.-]+\.[a-z]{2,}\/@/i.test(trimmed)) {
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(trimmed)) trimmed = `https://${trimmed}`;
+  }
   const isUrl = /^https?:\/\//i.test(trimmed);
   let target: string;
   if (isUrl) {
