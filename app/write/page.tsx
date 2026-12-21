@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FileText } from "lucide-react";
 import { ArticleEditor } from "@/components/article-editor";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { listArticleDrafts } from "@/lib/articles";
 import { defaultVisibility } from "@/lib/privacy";
@@ -16,6 +18,8 @@ export default async function WritePage() {
   const now = requestClock();
   return (
     <ArticleEditor
+      handle={config.displayHandle}
+      me={getProfile()}
       initial={{ id: null, title: "", subtitle: "", html: "", coverId: null, published: false, slug: null }}
       defaultAudience={defaultVisibility()}
     >

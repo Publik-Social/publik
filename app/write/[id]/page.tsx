@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { ArticleEditor } from "@/components/article-editor";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
 import { defaultVisibility } from "@/lib/privacy";
@@ -14,6 +16,8 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
   if (!article) notFound();
   return (
     <ArticleEditor
+      handle={config.displayHandle}
+      me={getProfile()}
       key={article.id}
       initial={{
         id: article.id,

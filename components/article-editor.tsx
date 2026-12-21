@@ -7,7 +7,6 @@ import { EditorContent, Extension, useEditor, useEditorState, type Editor } from
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import {
-  ArrowLeft,
   Bold,
   Code2,
   Heading2,
@@ -33,6 +32,7 @@ import { publishArticleAction, saveArticleDraftAction, updateArticleAction, type
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
 import { frame } from "@/components/page-frame";
+import { AppHeader, type Me } from "@/components/app-header";
 
 export type ArticleEditorInitial = {
   id: string | null;
@@ -84,9 +84,14 @@ async function settle<T>(job: Promise<T>): Promise<T | { ok: false; error: "unre
 export function ArticleEditor({
   initial,
   defaultAudience = "private",
+  handle,
+  me,
   children,
 }: {
   initial: ArticleEditorInitial;
+  /** her address and name/avatar, for the running head */
+  handle: string;
+  me: Me;
   /** who the essay goes to unless she changes it when publishing */
   defaultAudience?: Visibility;
   /** shown under the top bar (the drafts list on /write) */
@@ -254,6 +259,7 @@ export function ArticleEditor({
     setCoverId(mediaId);
   }
 
+  const words = html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
   const statusText =
     status.kind === "saving"
       ? "Saving…"
@@ -277,54 +283,59 @@ export function ArticleEditor({
 
   return (
     <div className="min-h-screen overflow-x-clip pb-32">
-      <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="flex h-14 items-center gap-3 px-(--gutter) sm:h-[60px]">
-          <Link
-            href={initial.published && initial.slug ? `/a/${initial.slug}` : "/"}
-            aria-label="Back"
-            className="-ml-2 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
-          </Link>
-          <p
-            role="status"
-            className={`min-w-0 flex-1 truncate text-[13.5px] ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
-          >
-            {statusText}
-          </p>
-          {initial.published ? (
-            <>
-              <Link
-                href={`/a/${initial.slug}`}
-                className="hidden h-9 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:flex"
-              >
-                View
-              </Link>
-              <Button className="h-9 px-5 font-semibold" disabled={!dirty || status.kind === "saving"} onClick={update}>
-                Update
-              </Button>
-            </>
-          ) : confirming ? (
-            <span className="flex items-center gap-2">
-              <AudienceToggle value={audience} onChange={setAudience} />
-              <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>
-                Cancel
-              </Button>
-              <Button className="h-9 px-5 font-semibold" onClick={publish} disabled={publishing}>
-                {publishing ? "Publishing…" : "Publish now"}
-              </Button>
+      {/* the shared running head in focus mode: the folio carries the save
+          status and word count, Publish stays at full strength */}
+      <AppHeader
+        handle={handle}
+        me={me}
+        authed
+        tabs={false}
+        dim
+        back={initial.published && initial.slug ? `/a/${initial.slug}` : "/"}
+        folio={{
+          section: (
+            <span role="status" className={status.kind === "error" ? "text-destructive" : undefined}>
+              {statusText}
             </span>
-          ) : (
-            <Button
-              className="h-9 px-5 font-semibold"
-              disabled={!title.trim() || !html || coverBusy}
-              onClick={() => setConfirming(true)}
-            >
-              Publish
-            </Button>
-          )}
-        </div>
-      </header>
+          ),
+          detail: words > 0 ? `${words.toLocaleString("en-GB")} ${words === 1 ? "word" : "words"}` : undefined,
+        }}
+        action={
+          <span className="flex items-center gap-2">
+            {initial.published ? (
+              <>
+                <Link
+                  href={`/a/${initial.slug}`}
+                  className="hidden h-9 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:flex"
+                >
+                  View
+                </Link>
+                <Button className="h-9 px-5 font-semibold" disabled={!dirty || status.kind === "saving"} onClick={update}>
+                  Update
+                </Button>
+              </>
+            ) : confirming ? (
+              <span className="flex items-center gap-2">
+                <AudienceToggle value={audience} onChange={setAudience} />
+                <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>
+                  Cancel
+                </Button>
+                <Button className="h-9 px-5 font-semibold" onClick={publish} disabled={publishing}>
+                  {publishing ? "Publishing…" : "Publish now"}
+                </Button>
+              </span>
+            ) : (
+              <Button
+                className="h-9 px-5 font-semibold"
+                disabled={!title.trim() || !html || coverBusy}
+                onClick={() => setConfirming(true)}
+              >
+                Publish
+              </Button>
+            )}
+          </span>
+        }
+      />
 
       {children}
 

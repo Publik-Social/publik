@@ -148,9 +148,9 @@ export function AppHeader({
       {folio && (
         <p className="folio flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium tracking-[0.06em] uppercase tabular-nums sm:gap-4">
           <span aria-hidden className="h-[18px] w-px shrink-0 bg-border" />
-          <span className="shrink-0 text-ink-2">{folio.section}</span>
+          <span className="min-w-0 truncate text-ink-2">{folio.section}</span>
           {folio.detail && (
-            <span className="min-w-0 truncate text-muted-foreground max-sm:hidden">
+            <span className="min-w-0 shrink-[2] truncate text-muted-foreground max-sm:hidden">
               <span aria-hidden className="mr-2 sm:mr-3">/</span>
               {folio.detail}
             </span>

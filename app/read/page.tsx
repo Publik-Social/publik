@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { AppHeader } from "@/components/app-header";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
+import { unreadCount } from "@/lib/social";
+import { unreadActivityCounts } from "@/lib/activity";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { LikeButton } from "@/components/like-button";
 import { isAuthed } from "@/lib/auth";
@@ -35,26 +40,26 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="min-h-screen overflow-x-clip pb-24">
-      <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-[720px] items-center gap-2 px-3 sm:px-5">
-          <Link
-            href="/"
-            aria-label="Back"
-            className="-ml-2 flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
-          </Link>
-          <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">{host}</span>
+      <AppHeader
+        handle={config.displayHandle}
+        me={getProfile()}
+        unread={unreadCount()}
+        activity={unreadActivityCounts().total}
+        authed
+        tabs={false}
+        back="/"
+        folio={{ section: `Essay${minutes ? ` \u00b7 ${minutes} min` : ""}`, detail: host }}
+        action={
           <a
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-[38px] items-center gap-1.5 rounded-lg border border-foreground px-3.5 text-sm font-medium transition-colors hover:bg-muted"
+            className="flex h-[34px] items-center gap-1.5 rounded-lg border border-foreground px-3 text-[14px] font-medium transition-colors hover:bg-muted sm:h-[38px] sm:px-3.5 sm:text-sm"
           >
             Original <ExternalLink className="size-3.5" />
           </a>
-        </div>
-      </header>
+        }
+      />
 
       <main className="mx-auto max-w-[1120px] px-5 sm:px-7">
         <article>
