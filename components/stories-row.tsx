@@ -26,7 +26,8 @@ function readSeen(): Record<string, string> {
 /**
  * Stories from the Publik people she follows, at the top of the Feed.
  * A ring means unwatched stories (grey once seen). Tapping plays that
- * person's stories, then moves on to the next person, Instagram-style.
+ * person's stories, then moves on to the next person, Instagram-style;
+ * back from someone's first story returns to the previous person's last.
  * Hidden when nobody has a live story.
  */
 export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number }) {
@@ -97,6 +98,12 @@ export function StoriesRow({ groups, now }: { groups: StoryGroup[]; now: number 
           openLink={false}
           onSeen={(s) => onSeen(current.actorUri, s)}
           onClose={() => setOpen(null)}
+          onStart={() => {
+            // back past their first story: the previous person's, from their last one
+            const prev = open.group - 1;
+            const prevGroup = byUri.get(open.order[prev] ?? "");
+            if (prevGroup) setOpen({ ...open, group: prev, start: prevGroup.stories.length - 1 });
+          }}
           onEnd={() => {
             const next = open.group + 1;
             const nextGroup = byUri.get(open.order[next] ?? "");
