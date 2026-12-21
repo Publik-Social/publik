@@ -42,11 +42,11 @@ export function PillNav({
   const first = (me?.name ?? "").split(/\s+/)[0] || "You";
 
   const middle = panes ? (
-    <span className="flex items-center rounded-full bg-muted p-[3px] text-[14px] font-medium">
-      <label htmlFor="pane-following" className="pill-seg cursor-pointer rounded-full px-3.5 py-[7px] text-muted-foreground transition-colors">
+    <span className="flex items-center rounded-[13px] bg-muted p-[3px] text-[14px] font-medium">
+      <label htmlFor="pane-following" className="pill-seg cursor-pointer rounded-[10px] px-3.5 py-[7px] text-muted-foreground transition-colors">
         Following
       </label>
-      <label htmlFor="pane-own" className="pill-seg max-w-[110px] cursor-pointer truncate rounded-full px-3.5 py-[7px] text-muted-foreground transition-colors">
+      <label htmlFor="pane-own" className="pill-seg max-w-[110px] cursor-pointer truncate rounded-[10px] px-3.5 py-[7px] text-muted-foreground transition-colors">
         {first}
       </label>
     </span>
@@ -57,7 +57,7 @@ export function PillNav({
   return (
     <>
       <nav aria-label="Main" className="pill-nav fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden">
-        <div className="pill flex h-[54px] items-center gap-1.5 rounded-full px-[7px]">
+        <div className="pill flex h-[54px] items-center gap-1.5 rounded-[21px] px-[7px]">
           <ContentsMenu me={me} unread={unread} activity={activity} panes={panes} />
           {middle && <span className="flex min-w-0 items-center">{middle}</span>}
           {write && <NewPostButton pill />}
@@ -104,7 +104,7 @@ export function ContentsMenu({
           aria-haspopup="dialog"
           aria-label={label}
           title="Contents"
-          className="relative ml-1 flex h-[38px] items-center gap-1 rounded-full py-1 pr-2 pl-1 ring-1 ring-border transition-colors hover:bg-muted active:scale-95"
+          className="relative ml-1 flex h-[38px] items-center gap-1 rounded-[13px] py-1 pr-2 pl-[3px] ring-1 ring-border transition-colors hover:bg-muted active:scale-95"
         >
           <Face me={me} />
           <ChevronDown className="size-4 text-ink-2" strokeWidth={1.6} />
@@ -116,7 +116,7 @@ export function ContentsMenu({
           onClick={() => ref.current?.showModal()}
           aria-haspopup="dialog"
           aria-label={label}
-          className="relative flex size-10 shrink-0 items-center justify-center rounded-full transition active:scale-95"
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-[12px] transition active:scale-95"
         >
           <Face me={me} />
           {news > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-2 rounded-full bg-highlight ring-2 ring-card" />}
@@ -154,12 +154,13 @@ export function ContentsMenu({
               )}
             </li>
             <li>
-              {panes ? (
+              {panes && variant === "pill" ? (
                 <label htmlFor="pane-own" onClick={close} className={`${row} cursor-pointer`}>
                   <span className={icon}><Face me={me} small /></span> Your page
                 </label>
               ) : (
-                <Link href="/?pane=own" className={row}>
+                // on desktop both panes are already open: "Your page" is the profile page
+                <Link href={variant === "header" ? "/profile" : "/?pane=own"} className={row}>
                   <span className={icon}><Face me={me} small /></span> Your page
                 </Link>
               )}
