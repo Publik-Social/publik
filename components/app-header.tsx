@@ -104,6 +104,7 @@ export function AppHeader({
   tabs = true,
   folio,
   dim = false,
+  bare = false,
   children,
 }: {
   handle: string;
@@ -127,6 +128,8 @@ export function AppHeader({
   folio?: Folio;
   /** focus mode (the editor): everything but the folio and the action steps back */
   dim?: boolean;
+  /** sign-in, setup, log out: the wordmark and folio, only the moon on the right */
+  bare?: boolean;
   /** under the row, inside the sticky header */
   children?: ReactNode;
 }) {
@@ -158,7 +161,9 @@ export function AppHeader({
         </p>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {authed ? (
+        {bare ? (
+          <ThemeToggle />
+        ) : authed ? (
           <>
             <Link
               href="/inbox"

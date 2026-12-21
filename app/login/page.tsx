@@ -1,3 +1,4 @@
+import { AppHeader } from "@/components/app-header";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions";
@@ -23,7 +24,9 @@ export default async function LoginPage({
   if (await isAuthed()) redirect(next ?? "/");
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5">
+    <>
+      <AppHeader handle={config.displayHandle} me={getProfile()} bare folio={{ section: "Sign in" }} />
+    <main className="relative flex min-h-[calc(100dvh-60px)] items-center justify-center overflow-hidden px-5">
       <div className="surface relative flex w-full max-w-sm flex-col gap-5 p-7">
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="font-display text-[34px] leading-none tracking-[-0.022em]">{getProfile().name}</p>
@@ -66,5 +69,6 @@ export default async function LoginPage({
         </Link>
       </div>
     </main>
+    </>
   );
 }
