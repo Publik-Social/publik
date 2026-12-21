@@ -20,6 +20,7 @@ import { getProfile } from "@/lib/profile";
 import { reactionsFor } from "@/lib/reactions";
 import { relative, requestClock } from "@/lib/relative";
 import { isShortNote } from "@/lib/short-note";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * Permalink page for a post. Same URL as the ActivityPub object:
@@ -70,7 +71,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           authed ? undefined : (
             <a
               href="#follow"
-              className="flex h-[34px] items-center rounded-lg bg-primary px-3 text-[14px] font-medium whitespace-nowrap text-primary-foreground transition hover:bg-primary/90 sm:h-[38px] sm:px-4 sm:text-sm"
+              className={buttonVariants({ className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}
             >
               Follow {first}
             </a>
@@ -126,7 +127,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           {post.url && (
             <a
               href={post.url}
-              className="mt-5 inline-flex w-fit items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90"
+              className={buttonVariants({ className: "mt-5 w-fit" })}
             >
               Read the full piece <ExternalLink className="size-3.5" />
             </a>

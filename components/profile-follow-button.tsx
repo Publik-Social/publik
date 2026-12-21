@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toggleFollowAction } from "@/app/actions";
+import { buttonVariants } from "@/components/ui/button";
 
 type State = "none" | "pending" | "accepted";
 
@@ -54,14 +55,11 @@ export function ProfileFollowButton({
             else setFailed(true);
           });
         }}
-        className={`${small ? "h-8 min-w-[6.5rem] px-3 text-[13.5px]" : "h-[38px] min-w-[7.5rem] px-4 text-[14.5px]"} rounded-lg font-medium transition-colors disabled:opacity-60 ${
-          state === "none"
-            ? "bg-primary text-primary-foreground hover:bg-primary/90"
-            : hover
-              ? "bg-destructive/10 text-destructive ring-1 ring-destructive/30"
-              : "border border-foreground bg-transparent text-foreground"
-        }`}
-      >
+        className={buttonVariants({
+          size: small ? "sm" : "default",
+          variant: state === "none" ? "default" : hover ? "destructive" : "secondary",
+          className: small ? "min-w-[6.5rem]" : "min-w-[7.5rem]",
+        })}      >
         {pending ? "…" : label}
       </button>
       {failed && <span className={`text-destructive ${small ? "text-[12px]" : "text-[13px]"}`}>Couldn&rsquo;t reach their server</span>}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { unfollowAction } from "@/app/actions";
 import { FollowForm } from "@/components/follow-form";
 import { PersonRow } from "@/components/person-row";
+import { buttonVariants } from "@/components/ui/button";
 
 type Person = {
   actor_uri: string;
@@ -51,7 +52,7 @@ export function FollowPanel({ people }: { people: Person[] }) {
                   <input type="hidden" name="actor_uri" value={p.actor_uri} />
                   <button
                     type="submit"
-                    className="h-8 shrink-0 rounded-lg border px-3 text-[13.5px] text-ink-2 transition-colors hover:border-foreground hover:text-foreground"
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
                   >
                     {p.state === "accepted" ? "Unfollow" : "Cancel"}
                   </button>

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { X } from "lucide-react";
 import { editPostAction } from "@/app/actions";
 import type { Post } from "@/lib/posts";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
 
 /**
  * Edit a published post's text (body, and title for articles). Native
@@ -76,7 +78,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Title"
               aria-label="Title"
-              className="w-full rounded-xl bg-muted/50 px-3 py-[11px] text-[16px] leading-[22px] font-semibold outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
+              className={`${fieldClass} h-11 px-3.5 font-semibold`}
             />
           )}
           <textarea
@@ -88,7 +90,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
             }}
-            className="pane-scroll w-full resize-y rounded-xl bg-muted/50 px-3 py-[11px] text-[16px] leading-[22px] outline-none sm:text-[15px] ring-1 ring-border focus:ring-2 focus:ring-primary"
+            className={`${fieldClass} pane-scroll resize-y px-3.5 py-[11px]`}
           />
           <p className="text-[13px] text-muted-foreground">
             Followers&rsquo; servers get the new text and mark the post as edited. Photos and video stay as posted.
@@ -106,7 +108,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
           <button
             type="submit"
             disabled={pending || !changed}
-            className="rounded-lg bg-primary px-4 py-2 text-[14.5px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
+            className={buttonVariants()}
           >
             {pending ? "Saving…" : "Save"}
           </button>

@@ -15,6 +15,7 @@ import { profileHref } from "@/lib/people-href";
 import { readingMinutesOfText } from "@/lib/posts";
 import { getRemoteArticle } from "@/lib/remote-article";
 import { withOpening } from "@/lib/article-page";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Read" };
 
@@ -54,7 +55,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-[34px] items-center gap-1.5 rounded-lg border border-foreground px-3 text-[14px] font-medium transition-colors hover:bg-muted sm:h-[38px] sm:px-3.5 sm:text-sm"
+            className={buttonVariants({ variant: "secondary", className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}
           >
             Original <ExternalLink className="size-3.5" />
           </a>
@@ -121,7 +122,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground hover:bg-primary/90"
+            className={buttonVariants()}
           >
             Read on {host} <ExternalLink className="size-3.5" />
           </a>

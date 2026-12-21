@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * A post marked sensitive (lib/sensitive.ts): its text and media sit
@@ -23,7 +24,7 @@ export function SensitiveFold({ warning, children }: { warning: string; children
             e.stopPropagation();
             setOpen(true);
           }}
-          className="h-8 rounded-full bg-background px-3.5 text-[13.5px] font-medium ring-1 ring-border transition-colors hover:text-highlight"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           Show
         </button>

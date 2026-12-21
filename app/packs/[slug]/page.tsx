@@ -8,6 +8,7 @@ import { config } from "@/lib/config";
 import { PacksHeader } from "@/lib/packs-header";
 import { followStates, getMyPack } from "@/lib/starter-packs";
 import { CopyLink } from "@/components/copy-link";
+import { buttonVariants } from "@/components/ui/button";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const pack = getMyPack((await params).slug);
@@ -47,7 +48,7 @@ export default async function MyPackPage({
           {authed && (
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <CopyLink link={link} />
-              <a href={`/packs/${slug}/edit`} className="flex h-8 items-center rounded-lg border px-3 text-[13.5px] text-ink-2 transition-colors hover:border-foreground hover:text-foreground">
+              <a href={`/packs/${slug}/edit`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 Edit pack
               </a>
             </div>

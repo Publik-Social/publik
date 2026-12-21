@@ -15,6 +15,7 @@ import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, ty
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The reading page for an article: /a/{slug}. This is the article's `url`
@@ -112,14 +113,14 @@ export default async function ArticlePage({ params }: Props) {
           authed ? (
             <Link
               href={`/write/${article.id}`}
-              className="flex h-[34px] items-center gap-1.5 rounded-lg border border-foreground px-3 text-[14px] font-medium transition-colors hover:bg-muted sm:h-[38px] sm:px-3.5 sm:text-sm"
+              className={buttonVariants({ variant: "secondary", className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}
             >
               <PenLine className="size-4" strokeWidth={1.5} /> Edit
             </Link>
           ) : (
             <a
               href="#follow"
-              className="flex h-[34px] items-center rounded-lg bg-primary px-3 text-[14px] font-medium whitespace-nowrap text-primary-foreground transition hover:bg-primary/90 sm:h-[38px] sm:px-4 sm:text-sm"
+              className={buttonVariants({ className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}
             >
               Follow {first}
             </a>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Copy, Rss } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { remoteFollowAction } from "@/app/actions";
+import { fieldClass } from "@/components/ui/input";
 
 /**
  * The visitor follow box (issue #6, redrawn in design round 3). Publik is
@@ -124,7 +125,7 @@ export function FollowCta({
             placeholder="Your address, e.g. you@mastodon.social"
             aria-invalid={error === "address" || error === "empty" || undefined}
             aria-describedby={error ? "follow-error" : undefined}
-            className="h-[46px] min-w-0 rounded-lg border bg-background px-3.5 text-[16px] leading-[22px] outline-none placeholder:text-muted-foreground sm:text-[15px] focus-visible:border-highlight sm:flex-1"
+            className={`${fieldClass} h-[46px] px-3.5 sm:flex-1`}
           />
           <button
             type="submit"

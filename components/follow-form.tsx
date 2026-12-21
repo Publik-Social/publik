@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { followAction } from "@/app/actions";
 import { PlusIcon } from "@/components/icons";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldShellClass } from "@/components/ui/input";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -11,7 +13,7 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="h-8 shrink-0 rounded-lg bg-primary px-3 text-[13.5px] font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+      className={buttonVariants({ size: "sm" })}
     >
       {pending ? "Looking up…" : "Follow"}
     </button>
@@ -50,7 +52,7 @@ export function FollowForm({ shortcut = false, error }: { shortcut?: boolean; er
     <>
       <form
         action={followAction}
-        className="group flex h-[46px] items-center gap-2.5 rounded-lg border bg-card pr-1.5 pl-1.5 transition focus-within:border-ring/60"
+        className={`group flex h-[46px] items-center gap-2.5 pr-1.5 pl-1.5 ${fieldShellClass}`}
       >
         <span className="flex size-6 shrink-0 items-center justify-center rounded-[9px] bg-tile text-highlight">
           <PlusIcon className="size-[15px]" strokeWidth={1.6} />

@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { followAction } from "@/app/actions";
+import { buttonVariants } from "@/components/ui/button";
 
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -9,7 +10,7 @@ function Submit({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="flex h-8 shrink-0 items-center rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+      className={buttonVariants({ size: "sm" })}
     >
       {pending ? "…" : label}
     </button>

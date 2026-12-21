@@ -49,6 +49,15 @@
   --text-xs--line-height: 1.4;
   --text-sm: 14.5px;
   --text-sm--line-height: 1.45;
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-foreground: var(--action-foreground);
+  --color-tonal: var(--tonal);
+  --color-tonal-hover: var(--tonal-hover);
+  --color-tonal-edge: var(--tonal-edge);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-field-border-hover: var(--field-border-hover);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-tile: var(--tile);
@@ -118,6 +127,19 @@
   --border: #E6E2DA;
   --input: #DDD8CE;
   --ring: #2B55A3;
+  /* controls (buttons and fields review, 2026-12-21): the ink fills the one
+   * main action (Anna kept it dark over blue); other buttons get a see-through
+   * tint of the ink, so they sit lighter on white cards and a touch deeper on
+   * the paper; white fields with a hairline and a blue focus halo. */
+  --action: #0F1D36;
+  --action-hover: #22304A;
+  --action-foreground: #FAF8F4;
+  --tonal: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --tonal-hover: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --tonal-edge: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --field: #FFFFFF;
+  --field-border: #DDD8CE;
+  --field-border-hover: #C9C2B5;
   --chart-1: #2B55A3;
   --chart-2: #7C8FE0;
   --chart-3: #C9A3E6;
@@ -166,6 +188,15 @@
   --border: #262D3A;
   --input: #303849;
   --ring: #9DB7EC;
+  --action: #E8ECF4;
+  --action-hover: #FFFFFF;
+  --action-foreground: #0F131B;
+  --tonal: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --tonal-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --tonal-edge: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --field: #161B25;
+  --field-border: #303849;
+  --field-border-hover: #3E475A;
   --chart-1: #9DB7EC;
   --chart-2: #B3A6F0;
   --chart-3: #E7B4D8;

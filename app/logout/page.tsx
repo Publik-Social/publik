@@ -3,6 +3,7 @@ import { config } from "@/lib/config";
 import { AppHeader } from "@/components/app-header";
 import { LogOut } from "lucide-react";
 import { logoutAction } from "@/app/actions";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Log out" };
 
@@ -23,7 +24,7 @@ export default function LogoutPage() {
         <p className="text-sm font-semibold">Log out on this device?</p>
         <button
           type="submit"
-          className="h-10 w-full rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+          className={buttonVariants({ size: "lg", className: "w-full" })}
         >
           Log out
         </button>
