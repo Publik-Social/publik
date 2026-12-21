@@ -10,14 +10,14 @@
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
-import type { MediaRow, Post } from "@/lib/posts";
+import type { MediaRow, NewMediaRef, Post } from "@/lib/posts";
 
 function mediaPath(pathname: string | null): string | null {
   if (!pathname || !pathname.startsWith("/")) return null; // data: URIs and friends → not fetchable
   return pathname;
 }
 
-function serializeMedia(m: MediaRow) {
+export function serializeMedia(m: MediaRow) {
   return {
     id: m.id,
     type: m.media_type, // "image" | "video"
@@ -69,4 +69,15 @@ export function serializePost(post: Post, reactions?: Reactions) {
     /** a full essay's cover; its other pictures belong inside the text */
     cover: post.cover ? serializeMedia(post.cover) : null,
   };
+}
+
+/**
+ * The media a composer staged through POST /api/media: ids, plus alt text
+ * and optional pixel size, the same shape the web form sends.
+ */
+export function appMediaRefs(value: unknown): NewMediaRef[] {
+  const size = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n > 0 && n < 20000 ? n : undefined);
+  return (Array.isArray(value) ? value : [])
+    .filter((m): m is { id: string; alt_text?: unknown; width?: unknown; height?: unknown } => typeof m?.id === "string")
+    .map((m) => ({ id: m.id, alt_text: typeof m.alt_text === "string" ? m.alt_text : undefined, width: size(m.width), height: size(m.height) }));
 }

@@ -18,6 +18,9 @@ import type { ActivityItem } from "@/lib/activity";
 import type { Conversation } from "@/lib/direct";
 import type { FollowRequest } from "@/lib/follow-requests";
 import type { Repost } from "@/lib/reposts";
+import { serializeMedia } from "@/lib/app-json";
+import type { Post } from "@/lib/posts";
+import type { RemoteStoryGroup } from "@/lib/remote-stories";
 
 const web = (v: string | null | undefined): string | null => (v && /^https?:\/\//.test(v) ? v : null);
 
@@ -228,6 +231,35 @@ export function appConversation(c: Conversation) {
       summary: m.from === "them" ? m.summary : null,
       /** hers only: "pending" | "ok" | "failed" */
       state: m.from === "me" ? m.state : null,
+    })),
+  };
+}
+
+/** One of her own live stories; `liked` is null because she can't love her own. */
+export function appOwnStory(p: Post) {
+  return {
+    id: p.id,
+    body: p.body,
+    at: p.published_at ?? p.created_at,
+    expiresAt: p.expires_at,
+    style: p.story_style,
+    liked: null,
+    media: p.media.map(serializeMedia),
+  };
+}
+
+/** Someone's live stories, oldest first; their media comes through this server, which fetches it signed as her. */
+export function appStoryGroup(g: RemoteStoryGroup, loved: Set<string>) {
+  return {
+    person: appPerson(g.actorUri, g.name, g.handle, g.avatar, "accepted"),
+    stories: g.stories.map((s) => ({
+      id: s.id,
+      body: s.body,
+      at: s.published_at,
+      expiresAt: s.expires_at,
+      style: s.style,
+      liked: loved.has(s.id),
+      media: s.media.map((m) => ({ id: m.url, type: m.media_type, mime: m.mime, alt: m.alt_text, width: null, height: null, url: m.url })),
     })),
   };
 }

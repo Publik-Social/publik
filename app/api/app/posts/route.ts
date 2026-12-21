@@ -1,8 +1,8 @@
 import { authedRequest } from "@/lib/auth";
 import { publishPost, deliverPost } from "@/lib/publish";
-import { getPost, type NewMediaRef } from "@/lib/posts";
+import { getPost } from "@/lib/posts";
 import { parseVisibility } from "@/lib/privacy";
-import { serializePost } from "@/lib/app-json";
+import { appMediaRefs, serializePost } from "@/lib/app-json";
 
 export const runtime = "nodejs";
 
@@ -27,18 +27,7 @@ export async function POST(request: Request) {
   // unset means her default (Settings), which is followers only until she changes it
   const visibility = parseVisibility(body.visibility);
 
-  // media refs: the ids the composer staged via POST /api/media, plus alt
-  // text and optional pixel size — same shape the web form sends
-  const media: NewMediaRef[] = Array.isArray(body.media)
-    ? body.media
-        .filter((m: unknown): m is { id: string } => typeof (m as { id?: unknown })?.id === "string")
-        .map((m: { id: string; alt_text?: unknown; width?: unknown; height?: unknown }) => ({
-          id: m.id,
-          alt_text: typeof m.alt_text === "string" ? m.alt_text : undefined,
-          width: typeof m.width === "number" && Number.isInteger(m.width) && m.width > 0 && m.width < 20000 ? m.width : undefined,
-          height: typeof m.height === "number" && Number.isInteger(m.height) && m.height > 0 && m.height < 20000 ? m.height : undefined,
-        }))
-    : [];
+  const media = appMediaRefs(body.media);
 
   if (text.length === 0 && media.length === 0) {
     return Response.json({ error: "empty post" }, { status: 400 });
