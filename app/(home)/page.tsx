@@ -37,6 +37,7 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { listReposts } from "@/lib/reposts";
+import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
 export default async function Home({
@@ -121,7 +122,10 @@ export default async function Home({
   const followed = people.filter((p) => p.state === "accepted").map((p) => p.actor_uri);
   const unread = unreadCount();
   const activityCounts = unreadActivityCounts();
-  const streamRows = listStreamThreaded(new Set(followed));
+  const requested = people.filter((p) => p.state !== "accepted").map((p) => p.actor_uri);
+  // pictures for people in the feed she doesn't follow: what's known now, the rest looked up once the page is sent
+  const { rows: streamRows, missing: noAvatar } = withAvatars(listStreamThreaded(new Set(followed)));
+  if (noAvatar.length > 0) after(() => fetchActorCards(noAvatar).then(() => undefined));
   const readers = listFollowers();
   // followers from before names were kept: look them up once the page is sent
   if (readers.some((r) => !r.handle)) after(() => fillFollowerProfiles());
@@ -209,6 +213,8 @@ export default async function Home({
               liked={likedUris()}
               boosted={boostedUris()}
               followed={followed}
+              requested={requested}
+              peopleActions
               since={since}
               sinceLabel={since ? relative(since, now) : null}
               showFilters={false}

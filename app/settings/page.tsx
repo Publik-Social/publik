@@ -18,6 +18,8 @@ import { PASSWORD_MIN } from "@/lib/setup";
 import { availableUpdate, REPO_URL, VERSION } from "@/lib/version";
 import { buttonVariants } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/input";
+import { MutedList } from "@/components/muted-list";
+import { listMuted } from "@/lib/muted";
 
 const PASSWORD_NOTES: Record<string, string> = {
   changed: "Password changed. Your other devices are signed out.",
@@ -89,6 +91,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </button>
               </form>
             )}
+          </section>
+          <section id="muted" className="flex flex-col gap-2 border-t pt-5" aria-label="Muted and blocked">
+            <span>
+              <span className="block text-sm font-medium">Muted and blocked</span>
+              <span className="block text-xs text-muted-foreground">
+                Muted people are hidden from your feed and don&rsquo;t know it. Blocked people can&rsquo;t follow you, and their
+                server is told.
+              </span>
+            </span>
+            <MutedList people={listMuted()} />
           </section>
           <section className="border-y py-3" aria-label="Your data">
             <div className="flex items-center justify-between gap-4">

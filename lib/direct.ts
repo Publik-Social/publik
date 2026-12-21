@@ -109,7 +109,7 @@ export function listConversations(): Conversation[] {
     .prepare(
       `SELECT id, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, summary, content, read_at,
               COALESCE(occurred_at, created_at) AS at
-         FROM inbox_items WHERE direct = 1 ORDER BY at ASC`,
+         FROM inbox_items WHERE direct = 1 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) ORDER BY at ASC`,
     )
     .all() as {
     id: string;

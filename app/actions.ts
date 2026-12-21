@@ -37,6 +37,7 @@ import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } fro
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
+import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
 import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
@@ -642,4 +643,28 @@ export async function remotePeopleAction(actorUri: string, which: "readers" | "f
   if (!(await isAuthed())) return { ok: false as const, error: "unknown" as const };
   const { remotePeople } = await import("@/lib/remote-people");
   return remotePeople(String(actorUri), which === "readers" ? "readers" : "following");
+}
+
+const actorUriOk = (v: unknown): v is string => typeof v === "string" && v.length < 2000 && /^https?:\/\//.test(v);
+
+/** Mute or block from a post's ⋯ menu (lib/muted); the feed hides them in place. */
+export async function muteAction(actorUri: string, kind: "mute" | "block", who: Who = {}): Promise<{ ok: boolean }> {
+  await gate();
+  if (!actorUriOk(actorUri)) return { ok: false };
+  if (kind === "block") await blockActor(actorUri, who);
+  else muteActor(actorUri, who);
+  // no revalidatePath: it would re-render the feed without their posts and take
+  // away the undo line; the feed hides them itself, and the other pages are dynamic
+  return { ok: true };
+}
+
+/** Unmute or unblock: from the undo line in the feed, or Settings. */
+export async function unmuteAction(actorUri: string): Promise<{ ok: boolean }> {
+  await gate();
+  if (!actorUriOk(actorUri)) return { ok: false };
+  await unmuteActor(actorUri);
+  revalidatePath("/");
+  revalidatePath("/activity");
+  revalidatePath("/settings");
+  return { ok: true };
 }

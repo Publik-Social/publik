@@ -54,6 +54,8 @@ import {
   upsertInboxItem,
 } from "@/lib/social";
 import { localPostIdOf } from "@/lib/activity";
+import { isBlocked } from "@/lib/muted";
+import { fetchActorCards } from "@/lib/actor-cards";
 import { backfillFollowed } from "@/lib/follow-backfill";
 import { isFollower, liveStories } from "@/lib/stories";
 import { fieldValueHtml } from "@/lib/profile-links";
@@ -515,6 +517,8 @@ federation
   .setInboxListeners("/users/{identifier}/inbox", "/inbox")
   .on(Follow, async (context, follow) => {
     if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
+    // someone she blocked can't follow her (their server already knows: it got the Block)
+    if (isBlocked(follow.actorId.href)) return;
     const result = context.parseUri(follow.objectId);
     if (result?.type !== "actor" || result.identifier !== config.handle) return;
     const follower = await follow.getActor(await signed(context));
@@ -591,7 +595,7 @@ federation
     revalidatePath("/");
   })
   .on(Create, async (context, create) => {
-    if (create.actorId == null) return;
+    if (create.actorId == null || isBlocked(create.actorId.href)) return;
     const actor = await create.getActor(await signed(context));
     const object = await create.getObject(await signed(context));
     if (object == null) return;
@@ -648,7 +652,7 @@ federation
     }
   })
   .on(Announce, async (context, announce) => {
-    if (announce.actorId == null) return;
+    if (announce.actorId == null || isBlocked(announce.actorId.href)) return;
     const actor = await announce.getActor(await signed(context));
     const boosted = await announce.getObject(await signed(context));
     upsertInboxItem({
@@ -667,12 +671,15 @@ federation
       content: boosted?.content?.toString() ?? null, // recordInbox strips
       objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
     });
+    // a repost carries the post, not its writer's profile: look up their picture now
+    const writer = boosted?.attributionId?.href;
+    if (writer) await fetchActorCards([writer]).catch(() => 0);
     revalidatePath("/inbox");
   })
   .on(Update, async (context, update) => {
     // Content edits overwrite the stored copy of the same object.
     const object = await update.getObject(await signed(context));
-    if (object == null || update.actorId == null) return;
+    if (object == null || update.actorId == null || isBlocked(update.actorId.href)) return;
     // notes and articles; anything else we never stored
     if (!(object instanceof Note || object instanceof Article)) return;
     const content = object.content?.toString();
@@ -698,7 +705,7 @@ federation
   })
   .on(Like, async (context, like) => {
     // Only likes of HER posts are kept — they are Activity, nothing else reads them.
-    if (like.actorId == null || like.objectId == null) return;
+    if (like.actorId == null || like.objectId == null || isBlocked(like.actorId.href)) return;
     if (localPostIdOf(like.objectId.href) == null) return;
     const actor = await like.getActor(await signed(context));
     upsertInboxItem({
