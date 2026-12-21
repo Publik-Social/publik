@@ -1,4 +1,6 @@
 /** Query + insert helpers over the canonical store. UI and federation both read through these. */
+import { normalizeLanguage } from "@/lib/language-list";
+import { defaultPostLanguage, rememberPostLanguage } from "@/lib/languages";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { db, newId, UPLOAD_DIR } from "@/db/client";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
@@ -49,6 +51,8 @@ export type Post = {
   media: MediaRow[];
   /** a story's look; null for other kinds and for stories made before 2026-12-20 */
   story_style: StoryStyle | null;
+  /** what it is written in (ISO 639-1), sent as contentMap; null for posts from before 2026-12-21 */
+  language: string | null;
 };
 
 
@@ -121,6 +125,7 @@ function withMedia(row: Record<string, unknown>): Post {
     reading_minutes: readingMinutesOfText(String(row.body ?? "")),
     media: plain,
     story_style: row.kind === "story" ? parseStoryStyle(row.story_style) : null,
+    language: normalizeLanguage(row.language),
   };
 }
 
@@ -142,14 +147,18 @@ export type NewPost = {
   visibility?: Visibility;
   /** stories: how it looks */
   storyStyle?: StoryStyle | null;
+  /** what it is written in; her last choice when absent */
+  language?: string | null;
 };
 
 export function createPost(input: NewPost, publish = true): string {
   const id = newId();
   const now = new Date().toISOString();
+  const chosen = normalizeLanguage(input.language);
+  if (chosen) rememberPostLanguage(chosen);
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -163,6 +172,7 @@ export function createPost(input: NewPost, publish = true): string {
     input.replyTo?.handle ?? null,
     visibilityForNewPost(input.visibility),
     input.kind === "story" && input.storyStyle ? JSON.stringify(input.storyStyle) : null,
+    chosen ?? defaultPostLanguage(),
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {

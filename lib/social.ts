@@ -6,6 +6,7 @@ import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 import { mediaFromJson } from "@/lib/attachments";
 import { showSensitive, warningOf } from "@/lib/sensitive";
+import { languageOf, readLanguages, readsLanguage } from "@/lib/languages";
 
 export type InboxItem = {
   id: string;
@@ -77,8 +78,12 @@ export type FollowingItem = {
   replies?: number;
   /** a repost: whoever wrote the reposted post (the row's actor is the reposter) */
   origin?: { uri: string; name: string | null; handle: string | null; avatar: string | null } | null;
+  /** everyone she follows who reposted this post, newest first (one card per post, however many reposts) */
+  reposters?: { uri: string; name: string | null; handle: string | null }[];
   /** the people it @mentions (its Mention tags), so the text can link them */
   mentions?: Mention[];
+  /** what its author said it is written in (contentMap), when they said */
+  language?: string | null;
 };
 
 /** "@user@domain" and where that account lives. */
@@ -432,6 +437,7 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
     ...countsOf(object_json),
     origin: r.activity_type === "Announce" ? originOf(object_json) : null,
     mentions: mentionsOf(object_json),
+    language: languageOf(object_json),
     }];
   });
 }
@@ -547,13 +553,76 @@ export function myReplyRows(): FollowingItem[] {
   }));
 }
 
+/**
+ * One card per post. A post that arrived as itself and as one or more
+ * reposts (or reposted by several people) is stored as several rows, one
+ * per activity; the feed shows it once, at its newest moment, with
+ * everyone who reposted it named on the card. Mastodon does the same
+ * (it skips a boost when the post is already in the recent home feed).
+ * `rows` must be newest first.
+ */
+export function collapseReposts(rows: FollowingItem[], followed?: Set<string>): FollowingItem[] {
+  const byPost = new Map<string, FollowingItem[]>();
+  for (const r of rows) {
+    if (!r.object_uri) continue;
+    const list = byPost.get(r.object_uri);
+    if (list) list.push(r);
+    else byPost.set(r.object_uri, [r]);
+  }
+  const out: FollowingItem[] = [];
+  const done = new Set<string>();
+  for (const r of rows) {
+    const all = r.object_uri ? byPost.get(r.object_uri) : undefined;
+    if (!all || all.length === 1) {
+      out.push(r);
+      continue;
+    }
+    if (done.has(r.object_uri!)) continue;
+    done.add(r.object_uri!);
+    // the card stands for the newest activity by someone she follows (what put it in her feed)
+    const shown = all.find((x) => !followed || followed.has(x.actor_uri)) ?? all[0];
+    const original = all.find((x) => x.activity_type === "Create");
+    const reposters = all
+      .filter((x) => x.activity_type === "Announce" && (!followed || followed.has(x.actor_uri)))
+      .filter((x, i, list) => list.findIndex((y) => y.actor_uri === x.actor_uri) === i)
+      .map((x) => ({ uri: x.actor_uri, name: x.actor_name, handle: x.actor_handle }));
+    out.push({
+      ...shown,
+      // the post's own copy is the one kept up to date (edits arrive on it)
+      ...(original && original !== shown
+        ? {
+            content: original.content ?? shown.content,
+            summary: original.summary ?? shown.summary,
+            media_json: original.media_json ?? shown.media_json,
+            kind: original.kind ?? shown.kind,
+            warning: original.warning ?? shown.warning,
+            article: original.article ?? shown.article,
+            mentions: original.mentions ?? shown.mentions,
+          }
+        : {}),
+      // the post's own row knows its thread and reply count best
+      in_reply_to: shown.in_reply_to ?? original?.in_reply_to ?? null,
+      replies: Math.max(...all.map((x) => x.replies ?? 0)),
+      reposters,
+    });
+  }
+  return out;
+}
+
 export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
   // boosts of HER posts are Activity, not stream — drop them before threading,
   // or a reply to her post could nest under someone's boost of it
-  const rows = [
-    ...listFollowingRows().filter((r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri))),
-    ...myReplyRows(),
-  ].sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
+  // posts labelled with a language she doesn't read stay out (unlabelled ones always show)
+  const reading = readLanguages();
+  const rows = collapseReposts(
+    [
+      ...listFollowingRows().filter(
+        (r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)) && readsLanguage(r.language ?? null, reading),
+      ),
+      ...myReplyRows(),
+    ].sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "")),
+    followed,
+  );
   const minePathRe = new RegExp("/posts/([a-f0-9]{1,12})$");
   const byObject = new Map<string, FollowingItem>();
   for (const r of rows) if (r.object_uri) byObject.set(r.object_uri, r);
@@ -577,21 +646,32 @@ export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
     out.push({ item, depth, unknownParent: false, replyingToMine: false, rootId });
     for (const child of childrenOf(item.object_uri ?? "")) {
       if (seen.has(child.id)) continue;
-      if (depth < 2) pushWithChildren(child, (depth + 1) as 1 | 2, rootId);
-      else if (child.mine) {
-        // past the depth cap, keep only her own answer, flat at the last level
-        seen.add(child.id);
-        out.push({ item: child, depth: 2, unknownParent: false, replyingToMine: false, rootId });
-      }
+      // past the depth cap replies stay flat at the last level, so none is left over to show twice
+      pushWithChildren(child, Math.min(depth + 1, 2) as 1 | 2, rootId);
     }
+  };
+
+  // the top of a known thread: walk up while the parent is in the stream
+  const rootOf = (r: FollowingItem): FollowingItem => {
+    let node = r;
+    const path = new Set<string>([node.id]);
+    while (node.in_reply_to) {
+      const parent = byObject.get(node.in_reply_to);
+      if (!parent || path.has(parent.id)) break;
+      path.add(parent.id);
+      node = parent;
+    }
+    return node;
   };
 
   for (const r of rows) {
     if (seen.has(r.id)) continue;
     const replyingToMine = isReplyToMine(r.in_reply_to ?? null);
-    const parent = r.in_reply_to ? byObject.get(r.in_reply_to) : undefined;
-    if (r.in_reply_to && parent) {
-      pushWithChildren(parent, 0, parent.id ?? r.id);
+    const root = rootOf(r);
+    if (root !== r) {
+      // a reply shows inside its thread, once: the whole conversation hangs
+      // under its first post, never a second copy of the post above a reply
+      if (!seen.has(root.id)) pushWithChildren(root, 0, root.id);
       continue;
     }
     // The stream is people she follows. Someone she doesn't follow only
@@ -599,6 +679,11 @@ export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
     // parent/child) — never as a post of their own. Their replies and
     // mentions to her are Activity.
     if (followed && !followed.has(r.actor_uri)) continue;
+    // a post with replies already in the stream brings them along
+    if (childrenOf(r.object_uri ?? "").length > 0) {
+      pushWithChildren(r, 0, r.id);
+      continue;
+    }
     out.push({
       item: r,
       depth: 0,

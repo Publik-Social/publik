@@ -13,6 +13,7 @@
  */
 import sanitizeHtml from "sanitize-html";
 import { db, newId } from "@/db/client";
+import { defaultPostLanguage } from "@/lib/languages";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { readingMinutesOfText } from "@/lib/posts";
 
@@ -214,9 +215,9 @@ export function createArticleDraft(input: ArticleInput): { ok: true; id: string 
   const id = newId();
   transaction(() => {
     db.prepare(
-      `INSERT INTO posts (id, kind, title, subtitle, body, content_html, cover_media_id, visibility)
-       VALUES (?, 'article', ?, ?, ?, ?, ?, ?)`,
-    ).run(id, c.title, c.subtitle, c.text, c.html, input.coverId ?? null, visibilityForNewPost());
+      `INSERT INTO posts (id, kind, title, subtitle, body, content_html, cover_media_id, visibility, language)
+       VALUES (?, 'article', ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, c.title, c.subtitle, c.text, c.html, input.coverId ?? null, visibilityForNewPost(), defaultPostLanguage());
     attachMedia(id, c.html, input.coverId ?? null);
   });
   return { ok: true, id };

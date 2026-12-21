@@ -16,6 +16,7 @@ import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
+import { splitTrailingHashtags } from "@/lib/hashtags";
 import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
@@ -45,6 +46,18 @@ function authorOf(item: DirectRow): DirectRow {
   const o = item.origin;
   if (item.activity_type !== "Announce" || !o) return item;
   return { ...item, actor_uri: o.uri, actor_name: o.name, actor_handle: o.handle, actor_avatar: o.avatar };
+}
+
+/**
+ * "Lea reposted", "Lea and Sam reposted", "Lea and 2 others reposted":
+ * a post reposted by several people she follows is one card, not one each.
+ */
+function repostLine(item: DirectRow): string | null {
+  const names = (item.reposters ?? []).map((p) => displayName({ ...item, actor_uri: p.uri, actor_name: p.name, actor_handle: p.handle }));
+  if (names.length === 0) return item.activity_type === "Announce" ? displayName(item) : null;
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]} and ${names.length - 1} others`;
 }
 
 /** "mirah.se" from "@mira@mirah.se": the address reads as a place, not a handle */
@@ -107,7 +120,7 @@ function Row({
   boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
-  const reposter = row.item.activity_type === "Announce" ? displayName(row.item) : null;
+  const reposter = repostLine(row.item);
   const item = authorOf(row.item);
   const media: ExtractedMedia[] = (() => {
     try {
@@ -117,7 +130,9 @@ function Row({
     }
   })();
   // a reply's leading @mentions become the context line, as the mock's "X reposted"
-  const { mentions, rest: text } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
+  const { mentions, rest: written } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
+  // the hashtag pile a post ends with becomes one quiet line under it
+  const { text, tags } = written ? splitTrailingHashtags(written) : { text: written, tags: [] as string[] };
   const answering = followsAbove ? null : (replyTo ?? (mentions[0] ? mentions[0].replace(/^@/, "").split("@")[0] : null));
   const [replying, setReplying] = useState(false);
   const [more, setMore] = useState(false);
@@ -188,6 +203,7 @@ function Row({
                 </>
               ))}
           </div>
+          {tags.length > 0 && <TagLine tags={tags} />}
           {item.kind === "video" ? (
             <div
               className="group relative mt-3 aspect-video w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted"
@@ -572,6 +588,33 @@ function RemoteArticleCard({
     <a href={article.url} target="_blank" rel="noopener noreferrer" className={className}>
       {body}
     </a>
+  );
+}
+
+/** A post's closing hashtags, quiet and small: the first few, then "+N" to show the rest. */
+function TagLine({ tags }: { tags: string[] }) {
+  const [all, setAll] = useState(false);
+  const SHOWN = 3;
+  const shown = all ? tags : tags.slice(0, SHOWN);
+  return (
+    <p className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[13px] leading-5 text-muted-foreground">
+      {shown.map((t) => (
+        <span key={t} className="break-all">{t}</span>
+      ))}
+      {!all && tags.length > SHOWN && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAll(true);
+          }}
+          aria-label={`Show ${tags.length - SHOWN} more hashtags`}
+          className="font-medium hover:text-highlight"
+        >
+          +{tags.length - SHOWN}
+        </button>
+      )}
+    </p>
   );
 }
 

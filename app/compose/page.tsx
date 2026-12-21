@@ -6,6 +6,7 @@ import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { defaultVisibility } from "@/lib/privacy";
+import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 
@@ -31,7 +32,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         aria-label="New post"
         className="flex min-h-dvh flex-col bg-background sm:mx-auto sm:mt-10 sm:min-h-0 sm:w-[min(92vw,600px)] sm:overflow-hidden sm:rounded-(--r-panel) sm:bg-card sm:shadow-xl sm:ring-1 sm:ring-border"
       >
-        <PostComposer defaultAudience={defaultVisibility()} me={me} />
+        <PostComposer defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={me} />
       </section>
     </main>
   );

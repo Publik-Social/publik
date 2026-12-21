@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImageIcon, Video as VideoIcon, X } from "lucide-react";
 import { AudienceToggle } from "@/components/audience-toggle";
+import { LanguagePicker } from "@/components/language-picker";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { EssayIcon, StoryMark } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -40,11 +41,17 @@ const DRAFT_KEY = "publik:compose-draft";
 
 export function PostComposer({
   defaultAudience = "private",
+  defaultLanguage = null,
+  myLanguages = [],
   me,
   overlay = false,
 }: {
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
+  /** the language a new post starts in (her last one) */
+  defaultLanguage?: string | null;
+  /** her reading languages: top of the language list */
+  myLanguages?: string[];
   me: { name: string; avatarUrl: string | null };
   /** opened over the home page: Cancel goes back instead of home */
   overlay?: boolean;
@@ -56,6 +63,7 @@ export function PostComposer({
   const videoInput = useRef<HTMLInputElement>(null);
   const confirmed = useRef(false);
   const [audience, setAudience] = useState<Visibility>(defaultAudience);
+  const [language, setLanguage] = useState<string | null>(defaultLanguage);
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
   const [video, setVideo] = useState<StagedVideo | null>(null);
@@ -241,6 +249,7 @@ export function PostComposer({
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="media" value={JSON.stringify(media)} />
       <input type="hidden" name="visibility" value={audience} />
+      <input type="hidden" name="language" value={language ?? ""} />
 
       {/* Cancel · what it is · Post */}
       <div className="flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-(--gutter) sm:h-14 sm:px-6">
@@ -259,7 +268,8 @@ export function PostComposer({
         <div className="flex items-center gap-2.5">
           <ActorAvatar src={me.avatarUrl} name={me.name} size={30} />
           <span className="text-[14.5px] font-semibold">{me.name}</span>
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center">
+            <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
             <AudienceToggle value={audience} onChange={setAudience} />
           </span>
         </div>

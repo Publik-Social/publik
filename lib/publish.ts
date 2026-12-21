@@ -11,6 +11,7 @@ export async function publishPost(input: {
   media?: NewMediaRef[];
   visibility?: Visibility;
   storyStyle?: StoryStyle | null;
+  language?: string | null;
 }): Promise<{ id: string }> {
   // Stories are local-only (brief §5) but still carry their media — nothing
   // federates for them; the composer action federates everything else.
@@ -23,6 +24,7 @@ export async function publishPost(input: {
       media: input.media,
       visibility: input.visibility,
       storyStyle: input.storyStyle,
+      language: input.language,
     }),
   };
 }

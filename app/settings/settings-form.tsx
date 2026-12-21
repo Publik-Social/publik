@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, ImageIcon, UserRound } from "lucide-react";
+import { Camera, ImageIcon, UserRound, X } from "lucide-react";
+import { LANGUAGES, languageName } from "@/lib/language-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +40,7 @@ export default function SettingsForm({
   initialLocked = false,
   initialAudience = "private",
   initialShowSensitive = false,
+  initialReadLanguages = [],
   pendingRequests = 0,
   handle,
   justSaved,
@@ -57,6 +59,8 @@ export default function SettingsForm({
   initialAudience?: "public" | "private";
   /** "Show sensitive posts" is on */
   initialShowSensitive?: boolean;
+  /** the languages she reads; empty = every language shows */
+  initialReadLanguages?: string[];
   /** follow requests waiting — turning approval off accepts them */
   pendingRequests?: number;
   /** the action rejected the staged header media */
@@ -84,6 +88,7 @@ export default function SettingsForm({
   const [locked, setLocked] = useState(initialLocked);
   const [audience, setAudience] = useState(initialAudience);
   const [sensitive, setSensitive] = useState(initialShowSensitive);
+  const [reading, setReading] = useState<string[]>(initialReadLanguages);
   const approving = locked;
   const wasApproving = initialLocked;
   const fieldsChanged = JSON.stringify(fields) !== JSON.stringify(blankFields());
@@ -375,6 +380,7 @@ export default function SettingsForm({
                 : "Posts with a content warning stay out of your feed. Replies and mentions to you still come through, folded."
             }
           />
+          <ReadLanguagesRow value={reading} onChange={setReading} />
         </div>
       </div>
 
@@ -386,13 +392,64 @@ export default function SettingsForm({
           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved — live here and in your readers&rsquo; apps.</span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || audience !== initialAudience
+            {name !== initialName || tagline !== initialTagline || bio !== initialBio || avatar.state !== "initial" || header.state !== "initial" || fieldsChanged || locked !== initialLocked || audience !== initialAudience || reading.join() !== initialReadLanguages.join()
               ? "Unsaved edits"
               : " "}
           </span>
         )}
       </div>
     </form>
+  );
+}
+
+/**
+ * The languages she reads, as removable chips plus an "Add" list. Posts
+ * labelled with any other language stay out of her feed; posts with no
+ * label always show. They also come first in the composer's language list.
+ */
+function ReadLanguagesRow({ value, onChange }: { value: string[]; onChange: (codes: string[]) => void }) {
+  const others = LANGUAGES.filter((l) => !value.includes(l.code)).sort((a, b) => a.english.localeCompare(b.english));
+  return (
+    <div className="rounded-2xl border px-4 py-3">
+      <input type="hidden" name="read_languages" value={value.join(",")} />
+      <span className="block text-sm font-medium">Languages I read</span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">
+        {value.length === 0
+          ? "Every language shows in your feed. Add the ones you read to hide the rest."
+          : "Posts in other languages stay out of your feed. Posts that don't say their language always show. These come first when you pick a language for a post."}
+      </span>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        {value.map((code) => (
+          <span key={code} className="flex h-8 items-center gap-1 rounded-lg bg-muted pr-1 pl-3 text-[13.5px] font-medium">
+            {languageName(code)}
+            <button
+              type="button"
+              aria-label={`Remove ${languageName(code)}`}
+              onClick={() => onChange(value.filter((c) => c !== code))}
+              className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        ))}
+        <label className="relative flex h-8 cursor-pointer items-center rounded-lg border border-dashed px-3 text-[13.5px] font-medium text-muted-foreground hover:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+          Add a language
+          <select
+            aria-label="Add a language you read"
+            value=""
+            onChange={(e) => e.target.value && onChange([...value, e.target.value])}
+            className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+          >
+            <option value="">Add a language</option>
+            {others.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name === l.english ? l.name : `${l.name} (${l.english})`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </div>
   );
 }
 
