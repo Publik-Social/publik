@@ -5,6 +5,7 @@ import { Create, Delete, Note, PUBLIC_COLLECTION, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { config } from "@/lib/config";
 import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
@@ -28,7 +29,7 @@ import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
-import { completeSetup, PASSWORD_MIN } from "@/lib/setup";
+import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
@@ -80,6 +81,8 @@ export async function setupAction(formData: FormData) {
     redirect(`/setup?${keep}`);
   }
   await startSession();
+  // hosted copies start out following a few accounts (FOLLOW_ON_SETUP); after the redirect, so setup stays quick
+  after(followOnSetup);
   redirect("/settings");
 }
 
