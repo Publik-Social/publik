@@ -1,3 +1,361 @@
 {
-  "packs": []
+  "packs": [
+    {
+      "slug": "photographers",
+      "title": "Photographers",
+      "description": "Landscape, wildlife, street and astro photography, much of it from Europe, some of it on Pixelfed.",
+      "people": [
+        {
+          "handle": "@messidor@pixelfed.de",
+          "name": "Messi Dor",
+          "about": "Original photos of European birds and wild animals on Pixelfed."
+        },
+        {
+          "handle": "@arkadiusz@pixelfed.social",
+          "name": "Arkadiusz Wieczorek",
+          "about": "Polish photographer sharing portraits, landscapes, and travel scenes."
+        },
+        {
+          "handle": "@montymo@mastodon.social",
+          "name": "Monty Montgomery",
+          "about": "Themed street portraits capturing everyday American urban life."
+        },
+        {
+          "handle": "@mo@icelandphotos.co.uk",
+          "name": "Mo",
+          "about": "Dramatic landscape photography across Iceland and Scotland."
+        },
+        {
+          "handle": "@weit_im_westen@nrw.social",
+          "name": "weit_im_westen",
+          "about": "Nature and landscape photography across central and northern Europe."
+        },
+        {
+          "handle": "@jimfrost@mastodon.scot",
+          "name": "Jim Frost",
+          "about": "Landscapes and coastal wildlife from northeast Scotland."
+        },
+        {
+          "handle": "@TimKStanton@mstdn.social",
+          "name": "Tim Stanton",
+          "about": "Outdoor hiking, cycling, and trail photographs from New England."
+        },
+        {
+          "handle": "@belfastviewfinder@mastodon.ie",
+          "name": "Belfast View Finder",
+          "about": "Street scenes and civic life photographed across Belfast."
+        },
+        {
+          "handle": "@ewen@social.ewenbell.com",
+          "name": "Ewen Bell",
+          "about": "Travel photography tips, lens insights, and visual storytelling."
+        },
+        {
+          "handle": "@cascadepine@mas.to",
+          "name": "Cascade Pine",
+          "about": "Birds and wildlife photographed in the Pacific Northwest."
+        }
+      ]
+    },
+    {
+      "slug": "artists",
+      "title": "Artists and illustrators",
+      "description": "Painters, illustrators, comic artists and makers sharing their own work, from ink and watercolour to calligraphy and 3D.",
+      "people": [
+        {
+          "handle": "@TheWeeOwl@mastodon.art",
+          "name": "The Wee Owl Studio",
+          "about": "Charming Scottish wildlife paintings, drawings, and oil pastels."
+        },
+        {
+          "handle": "@mooncube@mastodon.art",
+          "name": "Mooncube",
+          "about": "Futuristic CGI concepts alongside delicate ink insect sketches."
+        },
+        {
+          "handle": "@smerp@mastodon.art",
+          "name": "Sean M. Puckett",
+          "about": "Stylised abstract drawings executed with physical pen-plotting robots."
+        },
+        {
+          "handle": "@denmanrooke@social.coop",
+          "name": "Denman Rooke",
+          "about": "Fantasy concept art and illustration for tabletop roleplaying games."
+        },
+        {
+          "handle": "@Robmccallum@mastodon.art",
+          "name": "Rob McCallum",
+          "about": "Film storyboards, sci-fi concept art, and comic-book illustration."
+        },
+        {
+          "handle": "@eldritch48@mastodon.social",
+          "name": "Seth Rutledge",
+          "about": "3D Blender concept art and world-building for screen projects."
+        },
+        {
+          "handle": "@andycarolan@social.lol",
+          "name": "Andy Carolan",
+          "about": "Clean, friendly graphic design, icons, and character illustrations."
+        },
+        {
+          "handle": "@hannahcomb@mastodon.art",
+          "name": "H. McGill",
+          "about": "Surreal illustrations echoing Bosch and medieval visual folklore."
+        },
+        {
+          "handle": "@MerlyBlack@mastodon.art",
+          "name": "Merly Black",
+          "about": "Calligraphy, illuminated manuscripts, and handmade historical pigments."
+        },
+        {
+          "handle": "@nacioss@fosstodon.org",
+          "name": "Marco",
+          "about": "Independent 3D animation shorts and open-source Blender tools."
+        },
+        {
+          "handle": "@jangaska@socel.net",
+          "name": "Jan Gaska",
+          "about": "Observational plein air oil paintings of landscapes and portraits."
+        }
+      ]
+    },
+    {
+      "slug": "tech-privacy",
+      "title": "Tech, privacy and digital rights",
+      "description": "Privacy advocates, researchers and open-source projects working for a web that people control.",
+      "people": [
+        {
+          "handle": "@LornaWoods@someone.elses.computer",
+          "name": "Lorna Woods",
+          "about": "Legal scholar covering social-media governance, data protection, and media policy."
+        },
+        {
+          "handle": "@SteveBellovin@infosec.exchange",
+          "name": "Steve Bellovin",
+          "about": "Computer scientist and USENET co-creator writing on security and law."
+        },
+        {
+          "handle": "@rysiek@mstdn.social",
+          "name": "rysiek",
+          "about": "Privacy activist and security engineer defending libre software and journalism."
+        },
+        {
+          "handle": "@molly0xfff@hachyderm.io",
+          "name": "Molly White",
+          "about": "Writer and researcher behind the Web3 Is Going Just Great project."
+        },
+        {
+          "handle": "@noybeu@mastodon.social",
+          "name": "noyb",
+          "about": "European nonprofit challenging corporate GDPR and privacy violations in court."
+        },
+        {
+          "handle": "@datarequestsorg@mastodon.social",
+          "name": "Datenanfragen.de",
+          "about": "German nonprofit helping Europeans exercise GDPR data-access rights."
+        },
+        {
+          "handle": "@publicspaces@publicspaces.net",
+          "name": "PublicSpaces",
+          "about": "Dutch coalition advocating public-values software and an ethical internet."
+        },
+        {
+          "handle": "@torproject@mastodon.social",
+          "name": "The Tor Project",
+          "about": "Updates on anonymous browsing, censorship circumvention, and online privacy."
+        },
+        {
+          "handle": "@creativecommons@mastodon.social",
+          "name": "Creative Commons",
+          "about": "Open-licensing advocacy supporting shared culture and the public domain."
+        },
+        {
+          "handle": "@librewolf@chaos.social",
+          "name": "LibreWolf",
+          "about": "Community-maintained Firefox fork focused on anti-tracking defaults."
+        },
+        {
+          "handle": "@delta@chaos.social",
+          "name": "Delta Chat",
+          "about": "End-to-end encrypted messenger built on open email infrastructure."
+        },
+        {
+          "handle": "@cryptomator@mastodon.online",
+          "name": "Cryptomator",
+          "about": "Open-source client-side encryption for personal cloud storage folders."
+        },
+        {
+          "handle": "@commissionerHR@mastodon.social",
+          "name": "Council of Europe Commissioner for Human Rights",
+          "about": "Human rights monitoring, rule of law, and European policy updates."
+        },
+        {
+          "handle": "@404mediaco@mastodon.social",
+          "name": "404 Media",
+          "about": "Independent investigative reporting on surveillance, cybersecurity, and consumer rights."
+        }
+      ]
+    },
+    {
+      "slug": "books-reading",
+      "title": "Books and reading",
+      "description": "Readers who talk about what they're reading, with recommendations and book chat.",
+      "people": [
+        {
+          "handle": "@AdvaShaviv@mastodon.world",
+          "name": "Adva Shaviv",
+          "about": "Organiser sharing book clubs and ADHD-friendly reading communities."
+        },
+        {
+          "handle": "@il_libraio@pixelfed.social",
+          "name": "Sebastian",
+          "about": "Bookish photography and reading snapshots shared on Pixelfed."
+        },
+        {
+          "handle": "@OwenTyme@mastodon.social",
+          "name": "Owen Tyme",
+          "about": "Reader participating in Bookstodon conversations and recommendations."
+        },
+        {
+          "handle": "@laura-rikono@litopia.com",
+          "name": "Laura Rikono",
+          "about": "Member of the Litopia literary community discussing books."
+        },
+        {
+          "handle": "@pussreboots@sfba.social",
+          "name": "Sarah Sammis",
+          "about": "Reader active in Fediverse book discussions and reviews."
+        },
+        {
+          "handle": "@timrichards@aus.social",
+          "name": "Tim Richards",
+          "about": "Australian reader contributing to Bookstodon threads."
+        },
+        {
+          "handle": "@ronsboy67@mas.to",
+          "name": "Ronsboy67",
+          "about": "Frequent Bookstodon contributor discussing books and authors."
+        },
+        {
+          "handle": "@factolvictor@dice.camp",
+          "name": "Victor Hugo Kebbe",
+          "about": "Book lover active in Bookstodon and tabletop-adjacent communities."
+        },
+        {
+          "handle": "@PariaSansPortefeuille@jasette.facil.services",
+          "name": "Paria sans portefeuille",
+          "about": "Reader sharing book commentary on a French community server."
+        }
+      ]
+    },
+    {
+      "slug": "science-explained",
+      "title": "Science explained",
+      "description": "Astronomers, chemists and research institutes explaining science in plain language.",
+      "people": [
+        {
+          "handle": "@badastro@mastodon.social",
+          "name": "Dr Phil Plait",
+          "about": "Astronomer explaining space news and debunking popular science myths."
+        },
+        {
+          "handle": "@compoundchem@mstdn.social",
+          "name": "Compound Interest",
+          "about": "Clear, award-winning infographic posters explaining everyday chemistry."
+        },
+        {
+          "handle": "@markmccaughrean@mastodon.social",
+          "name": "Mark McCaughrean",
+          "about": "Astrophysicist communicating European space missions and deep-space science."
+        },
+        {
+          "handle": "@hausderastronomie@academiccloud.social",
+          "name": "Haus der Astronomie",
+          "about": "German outreach centre sharing bilingual astronomy education updates."
+        },
+        {
+          "handle": "@timlichtenberg@fediscience.org",
+          "name": "Tim Lichtenberg",
+          "about": "Planetary scientist researching rocky exoplanet atmospheres and interiors."
+        },
+        {
+          "handle": "@evilscientistca@mstdn.ca",
+          "name": "Jason Nishiyama",
+          "about": "University astronomer explaining stars, observatories, and sky phenomena."
+        },
+        {
+          "handle": "@robpollice@mstdn.science",
+          "name": "Robert Pollice",
+          "about": "Groningen chemist posting about computer-aided organic synthesis."
+        },
+        {
+          "handle": "@fafo@fa-fo.de",
+          "name": "FAFO e.V.",
+          "about": "Munich grassroots lab doing DIY semiconductors and chemistry with humour."
+        }
+      ]
+    },
+    {
+      "slug": "german",
+      "title": "In German",
+      "description": "People and organisations posting mostly in German: privacy, open data, research and crafts.",
+      "people": [
+        {
+          "handle": "@pyngudigital@social.pyngu.com",
+          "name": "Pyngu Digital",
+          "about": "German agency publishing articles on privacy-friendly technology and design."
+        },
+        {
+          "handle": "@datenanfragende@mastodon.social",
+          "name": "Datenanfragen.de",
+          "about": "German-language privacy advocacy and practical GDPR guidance."
+        },
+        {
+          "handle": "@mailbox_org@social.mailbox.org",
+          "name": "mailbox.org",
+          "about": "Independent German email provider posting in German and English."
+        },
+        {
+          "handle": "@bfdi@social.bund.de",
+          "name": "BfDI",
+          "about": "German federal authority overseeing data protection and freedom of information."
+        },
+        {
+          "handle": "@zendis@social.bund.de",
+          "name": "ZenDiS",
+          "about": "German centre promoting open-source digital sovereignty in public administration."
+        },
+        {
+          "handle": "@certbund@social.bund.de",
+          "name": "CERT-Bund",
+          "about": "German federal agency account for cybersecurity and crisis management."
+        },
+        {
+          "handle": "@wbgu@social.bund.de",
+          "name": "WBGU",
+          "about": "Scientific advisory council covering German and global climate policy."
+        },
+        {
+          "handle": "@PrototypeFund@mastodon.social",
+          "name": "Prototype Fund",
+          "about": "Grant program backing public-interest open-source software in Germany."
+        },
+        {
+          "handle": "@fafo@fa-fo.de",
+          "name": "FAFO e.V.",
+          "about": "Munich community lab experimenting with semiconductors and analytical chemistry."
+        },
+        {
+          "handle": "@FanCityKnits@troet.cafe",
+          "name": "FanCityKnits",
+          "about": "Bilingual fibre-arts posts covering spinning, knitting, and weaving."
+        },
+        {
+          "handle": "@weit_im_westen@nrw.social",
+          "name": "weit_im_westen",
+          "about": "Landscape and nature photography from central and northern Europe."
+        }
+      ]
+    }
+  ]
 }
