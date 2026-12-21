@@ -19,7 +19,7 @@ export default async function PickPage({
   if (!pack) notFound();
   return (
     <main className="min-h-screen pb-24">
-      <PacksHeader authed back="/packs" />
+      <PacksHeader authed back="/packs" detail={pack.title} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead title={pack.title} aside={`${pack.people.length} people`} />
         <PackView

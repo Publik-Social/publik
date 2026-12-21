@@ -38,8 +38,15 @@ export default async function PersonPage({
   const now = requestClock();
   const result = await getRemoteProfile(target);
 
+  const folioDetail = (() => {
+    try {
+      return decodeURIComponent(target).replace(/^@/, "");
+    } catch {
+      return target;
+    }
+  })();
   const header = (
-    <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
+    <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" folio={{ section: "People", detail: folioDetail }} />
   );
 
   if (!result.ok) {

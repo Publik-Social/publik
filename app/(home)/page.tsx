@@ -60,7 +60,7 @@ export default async function Home({
     const firstPublic = firstPostAt({ visitor: true });
     return (
       <main className="min-h-screen pb-24">
-        <AppHeader handle={config.displayHandle} me={profile} />
+        <AppHeader handle={config.displayHandle} me={profile} folio={{ section: domainOf(config.displayHandle) }} />
 
         <div className={`${frame} flex flex-col gap-4 pt-[30px] sm:pt-9`}>
           <StoryAvatar

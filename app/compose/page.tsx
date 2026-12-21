@@ -25,7 +25,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   return (
     <main className="min-h-dvh sm:pb-24">
       <div className="max-sm:hidden">
-        <AppHeader handle={config.displayHandle} me={profile} current="compose" unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" tabs={false} />
+        <AppHeader handle={config.displayHandle} me={profile} current="compose" unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" tabs={false} folio={{ section: "New post" }} />
       </div>
       <section
         aria-label="New post"
