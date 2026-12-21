@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft, Inbox, LogIn } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { HeaderSettle } from "@/components/header-settle";
 
 /** New-things dot on a header icon; the count lives in the aria-label. */
 function Dot({ n }: { n: number }) {
@@ -58,6 +59,14 @@ export function Brand({
 
 export type TabKey = "feed" | "inbox" | "compose" | "activity" | "me";
 
+/**
+ * The running head's folio: where you are, in Geist Mono caps after a short
+ * rule, like a magazine page's running head ("PEOPLE / mira@writing.exchange",
+ * "NOTE · 21 DEC", "MONDAY 21 DECEMBER"). `detail` is the dimmer part after
+ * the section and drops on phones.
+ */
+export type Folio = { section: ReactNode; detail?: ReactNode };
+
 /** What the header and tab bar need to know about her. */
 export type Me = { name: string; avatarUrl: string | null };
 
@@ -93,6 +102,8 @@ export function AppHeader({
   back,
   action,
   tabs = true,
+  folio,
+  dim = false,
   children,
 }: {
   handle: string;
@@ -112,13 +123,18 @@ export function AppHeader({
   action?: ReactNode;
   /** the phone tab bar (signed in); off on reading pages */
   tabs?: boolean;
+  /** where you are, after the wordmark (the running head) */
+  folio?: Folio;
+  /** focus mode (the editor): everything but the folio and the action steps back */
+  dim?: boolean;
   /** under the row, inside the sticky header */
   children?: ReactNode;
 }) {
   return (
     <>
-    <header className="app-blur-header border-b">
-      <div className="flex h-[54px] items-center gap-2 px-(--gutter) sm:h-[60px] sm:gap-4">
+    <header className="app-blur-header border-b" {...(dim ? { "data-dim": "" } : {})}>
+      <HeaderSettle />
+      <div className="running-head flex h-[54px] items-center gap-2 px-(--gutter) sm:h-[60px] sm:gap-4">
       {back && (
         <Link
           href={back}
@@ -128,7 +144,19 @@ export function AppHeader({
           <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
         </Link>
       )}
-      <Brand name={me?.name} domain={domainOf(handle)} />
+      <span className="head-chrome flex shrink-0"><Brand name={me?.name} domain={domainOf(handle)} /></span>
+      {folio && (
+        <p className="folio flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium tracking-[0.06em] uppercase tabular-nums sm:gap-4">
+          <span aria-hidden className="h-[18px] w-px shrink-0 bg-border" />
+          <span className="shrink-0 text-ink-2">{folio.section}</span>
+          {folio.detail && (
+            <span className="min-w-0 truncate text-muted-foreground max-sm:hidden">
+              <span aria-hidden className="mr-2 sm:mr-3">/</span>
+              {folio.detail}
+            </span>
+          )}
+        </p>
+      )}
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
         {authed ? (
           <>
@@ -151,7 +179,7 @@ export function AppHeader({
               <Dot n={activity} />
             </Link>
             <ThemeToggle className="max-lg:hidden" />
-            {action && <span className="ml-1.5 flex">{action}</span>}
+            {action && <span className="head-action ml-1.5 flex">{action}</span>}
           </>
         ) : action ? (
           <>
