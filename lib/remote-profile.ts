@@ -12,6 +12,7 @@ import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { isPublicObject } from "@/lib/addressing";
 import { articleOf, deriveKind, type FollowingItem } from "@/lib/social";
+import { warningOf } from "@/lib/sensitive";
 import { stripHtml } from "@/lib/text";
 import { mediaFromJson } from "@/lib/threading";
 import { normalizeTarget, safeUrl } from "@/lib/people-href";
@@ -44,6 +45,16 @@ export type RemoteProfile = {
   pinned?: FollowingItem[];
   fetchedAt: string;
 };
+
+/**
+ * An account that is mostly pictures (a Pixelfed photographer): its profile
+ * opens on the photo grid. Judged by its newest 20 posts of its own, not
+ * reposts or pins, and only when there are enough to tell.
+ */
+export function mostlyPhotos(rows: FollowingItem[]): boolean {
+  const own = rows.filter((r) => r.activity_type === "Create" && !r.pinned).slice(0, MAX_POSTS);
+  return own.length >= 4 && own.filter((r) => r.kind === "photo").length / own.length >= 0.75;
+}
 
 export type ProfileDeps = {
   /** handle or URL -> actor URI (WebFinger for handles) */
@@ -167,6 +178,8 @@ function toRow(
     boostable: isPublicObject(json),
     // an essay shows as a card, here as in the feed
     article: articleOf(json),
+    // kept with the row; the page leaves these out or folds them, as the feed does
+    warning: warningOf(json, summary),
     // a boost on their profile is someone else's post: say whose (name and picture are filled in later)
     ...(activityType === "Announce"
       ? { origin: { uri: attributedTo(obj) ?? objectUri, name: null, handle: null, avatar: null } }

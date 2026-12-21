@@ -2,7 +2,7 @@
 
 import { createContext, Fragment, useContext, useState, useTransition } from "react";
 import Link from "next/link";
-import { Ban, Pin, Play, UserMinus, UserPlus, VolumeX } from "lucide-react";
+import { Ban, EyeOff, Layers, Pin, Play, UserMinus, UserPlus, VolumeX } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -17,6 +17,7 @@ import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
+import { ArchiveColumns } from "@/components/archive-columns";
 import { TagLine } from "@/components/tag-line";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
@@ -154,6 +155,47 @@ function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fres
   );
 }
 
+/** Set for a Publik person's page: posts stand in columns like their own site, without avatar or name on each. */
+const AsPage = createContext(false);
+
+/** The archive's line over a post (components/archive-item): the kind and the time, then whose post it is when reposted. */
+function PageMeta({ item, reposted, now }: { item: DirectRow; reposted: boolean; now: number }) {
+  const kind = item.article ? "Essay" : item.kind === "photo" ? "Photo" : item.kind === "video" ? "Video" : "Note";
+  const href = profileHref(item.actor_handle, item.actor_uri);
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-2.5 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
+        <span className="flex items-center gap-1.5 text-highlight">
+          {item.pinned && (
+            <>
+              <Pin className="size-3" strokeWidth={2} aria-hidden />
+              Pinned ·
+            </>
+          )}
+          {reposted && <RepostMark className="size-3" strokeWidth={2} />}
+          <span>{reposted ? "Repost" : kind}</span>
+        </span>
+        {item.occurred_at && <span className="text-muted-foreground tabular-nums">{relative(item.occurred_at, now)}</span>}
+      </div>
+      {reposted && (
+        <div className="mt-3 flex min-w-0 items-center gap-2.5">
+          <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={28} />
+          <span className="flex min-w-0 items-baseline gap-2">
+            {href ? (
+              <Link href={href} className="truncate text-[14px] font-semibold hover:underline">
+                {displayName(item)}
+              </Link>
+            ) : (
+              <span className="truncate text-[14px] font-semibold">{displayName(item)}</span>
+            )}
+            {item.actor_handle && <span className="truncate text-[13.5px] text-muted-foreground">{domainOf(item.actor_handle)}</span>}
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** A single row: avatar + meta + body + media. */
 function Row({
   row,
@@ -205,6 +247,7 @@ function Row({
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
   // a YouTube/Vimeo/PeerTube link in a post without its own media plays in place
   const videoLink = media.length === 0 && item.kind !== "video" ? findVideoLink(text) : null;
+  const asPage = useContext(AsPage);
   const people = useContext(People);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [busy, startBusy] = useTransition();
@@ -277,8 +320,12 @@ function Row({
       : [];
 
   return (
-    <article className={`relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`}>
-      {item.pinned ? (
+    <article
+      className={
+        asPage ? "relative flex min-w-0 pt-[22px] pb-4" : `relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`
+      }
+    >
+      {asPage ? null : item.pinned ? (
         <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[13px] text-muted-foreground">
           <Pin className="size-3.5" strokeWidth={1.6} />
           Pinned
@@ -299,7 +346,7 @@ function Row({
           </span>
         )
       )}
-      {(() => {
+      {!asPage && (() => {
         const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={40} />;
         const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
         return href ? (
@@ -311,18 +358,19 @@ function Row({
         );
       })()}
       <div className="min-w-0 flex-1">
-        <Meta item={item} now={now} fresh={fresh} />
+        {asPage ? <PageMeta item={item} reposted={reposter != null} now={now} /> : <Meta item={item} now={now} fresh={fresh} />}
         {(() => {
           const content = item.article ? (
           <RemoteArticleCard
             article={item.article}
+            asPage={asPage}
             readHref={objectUri ? `/read?uri=${encodeURIComponent(objectUri)}` : null}
             teaser={item.summary ?? item.content}
             image={item.article.image ?? media.find((m) => m.type === "image")?.url ?? null}
           />
         ) : (
           <>
-          <div className="mt-1">
+          <div className={asPage ? "mt-2.5" : "mt-1"}>
             {item.summary && !item.warning && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
             {text &&
               (!item.summary && media.length === 0 && item.kind === "note" && isShortNote(text) && !/https?:\/\//.test(text) ? (
@@ -566,6 +614,9 @@ export function Stream({
   toolbar,
   now,
   filterBase = "/",
+  allHref = filterBase,
+  layout = "rows",
+  photoGrid = false,
   label = "People you follow",
   empty = { title: "Nothing new yet", text: "Nothing from the people you follow yet." },
   showFilters = true,
@@ -594,6 +645,12 @@ export function Stream({
   now: number;
   /** the page the filter tabs link to, as `${filterBase}?stream=<kind>` */
   filterBase?: string;
+  /** where All links, when the page itself opens on another tab */
+  allHref?: string;
+  /** "columns": two columns without gaps, as on a Publik person's own page */
+  layout?: "rows" | "columns";
+  /** the Photos tab is a grid of the pictures, three across */
+  photoGrid?: boolean;
   label?: string;
   empty?: { title: string; text: string };
   /** the format tabs and the since-your-visit line (the home Following column shows neither: its head carries "9 new") */
@@ -625,7 +682,9 @@ export function Stream({
         return next;
       }),
   };
-  const visible = rows.filter((r) => filter === "all" || r.item.kind === filter);
+  const tiles = photoGrid && filter === "photo";
+  // a grid shows no names, so it leaves out other people's photos they reposted
+  const visible = rows.filter((r) => (filter === "all" || r.item.kind === filter) && !(tiles && r.item.activity_type === "Announce"));
 
   // group consecutive rows by their thread root so replies hang together
   const groups: StreamRow[][] = [];
@@ -655,7 +714,7 @@ export function Stream({
           <FilterTabs
             label="Stream filters"
             items={[{ kind: "all", label: "All" }, ...TAB_KINDS].map(({ kind: k, label }) => ({
-              href: k === "all" ? filterBase : `${filterBase}?stream=${k}`,
+              href: k === "all" ? allHref : `${filterBase}?stream=${k}`,
               label,
               active: filter === k,
             }))}
@@ -686,6 +745,29 @@ export function Stream({
           <p className="font-serif text-[22px] tracking-[-0.015em]">{empty.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{empty.text}</p>
         </div>
+      ) : tiles ? (
+        <PhotoTiles rows={visible} onOpenMedia={(items, index, item) => setLightbox({ items, index, item })} />
+      ) : layout === "columns" ? (
+        <AsPage.Provider value={true}>
+          <div className="-mt-3">
+            <ArchiveColumns
+              items={visible.map((row) => ({
+                key: row.item.id,
+                guess: 110 + Math.min(12, Math.ceil((row.item.content?.length ?? 0) / 55)) * 25 + (row.item.media_json && !row.item.article ? 420 : 0),
+                node: (
+                  <Row
+                    key="row"
+                    row={row}
+                    now={now}
+                    liked={likedSet}
+                    boosted={boostedSet}
+                    onOpenMedia={(items, index, item) => setLightbox({ items, index, item })}
+                  />
+                ),
+              }))}
+            />
+          </div>
+        </AsPage.Provider>
       ) : (
         <div className={`divide-y border-b ${showFilters ? "-mt-3" : "-mt-1"}`}>
           {groups.map((group, gi) => (
@@ -732,13 +814,67 @@ export function Stream({
   );
 }
 
+/** The Photos tab on someone's profile: the first picture of each post, set like her own (components/photo-grid). */
+function PhotoTiles({
+  rows,
+  onOpenMedia,
+}: {
+  rows: StreamRow[];
+  onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
+}) {
+  const cells = rows.flatMap(({ item }) => {
+    let media: ExtractedMedia[] = [];
+    try {
+      media = item.media_json ? JSON.parse(item.media_json) : [];
+    } catch {}
+    const at = media.findIndex((m) => m.type === "image");
+    return at < 0 ? [] : [{ item, media, at }];
+  });
+  return (
+    <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-2xl" role="group" aria-label="Photo grid">
+      {cells.map(({ item, media, at }) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => onOpenMedia(media, at, item)}
+          className="group relative aspect-[4/5] overflow-hidden bg-muted"
+          aria-label={item.warning ? `Content warning: ${item.warning}. Show photo` : media.length > 1 ? `Open post with ${media.length} images` : "Open photo"}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={media[at].url}
+            alt={item.warning ? "" : (media[at].alt ?? "")}
+            loading="lazy"
+            className={`h-full w-full object-cover transition-transform duration-300 ${item.warning ? "scale-110 blur-xl" : "group-hover:scale-105"}`}
+          />
+          {item.warning && (
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-tile/70 p-2 text-center text-[13px] leading-snug font-medium">
+              <EyeOff className="size-4" strokeWidth={1.6} />
+              <span className="line-clamp-3">{item.warning}</span>
+            </span>
+          )}
+          {media.length > 1 && (
+            <span className="absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+              <Layers className="size-3" />
+              {media.length}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Someone's article in the feed: opens in Publik's reader (/read), or on their site when we can't. */
 function RemoteArticleCard({
   article,
   readHref,
   teaser,
   image,
+  asPage = false,
 }: {
+  /** in columns, where the line above already says Essay */
+  asPage?: boolean;
   article: RemoteArticle;
   readHref: string | null;
   teaser: string | null;
@@ -751,13 +887,15 @@ function RemoteArticleCard({
       return null;
     }
   })();
-  const className = "group mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-t pt-3.5";
+  const className = `group grid grid-cols-[minmax(0,1fr)_auto] gap-4 ${asPage ? "mt-1" : "mt-3 border-t pt-3.5"}`;
   const body = (
     <>
       <span className="min-w-0">
-        <span className="block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
-          Essay{host ? ` · ${host}` : ""}
-        </span>
+        {!asPage && (
+          <span className="block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
+            Essay{host ? ` · ${host}` : ""}
+          </span>
+        )}
         <span className="mt-1.5 line-clamp-3 block font-serif text-[25px] leading-[1.06] tracking-[-0.02em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
           {article.title}
           {!readHref && <span className="text-muted-foreground"> ↗</span>}
