@@ -5,6 +5,7 @@ import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 import { mediaFromJson } from "@/lib/attachments";
+import { showSensitive, warningOf } from "@/lib/sensitive";
 
 export type InboxItem = {
   id: string;
@@ -67,6 +68,8 @@ export type FollowingItem = {
   mine?: boolean;
   /** an Article (long read): shown as a card that opens it on its own site */
   article?: RemoteArticle | null;
+  /** marked sensitive by its author: the warning it folds behind (lib/sensitive) */
+  warning?: string | null;
   /** counts as their server reported them when the post arrived (snapshot) */
   likes?: number | null;
   shares?: number | null;
@@ -408,12 +411,18 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
       WHERE actor_uri = ? AND (actor_name IS NOT NULL OR actor_handle IS NOT NULL)
       ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1`,
   );
-  return rows.map(({ object_json, ...r }) => ({
+  // posts marked sensitive stay out unless she chose to see them (folded)
+  const showing = showSensitive();
+  return rows.flatMap(({ object_json, ...r }) => {
+    const warning = warningOf(object_json, r.summary);
+    if (warning && !showing) return [];
+    return [{
     ...r,
     // reposts stored before they kept their photos: read them from the copy
     ...(r.activity_type === "Announce" && !r.media_json && object_json
       ? (({ media, kind }) => (media.length ? { media_json: JSON.stringify(media), kind } : {}))(boostedShape(object_json))
       : {}),
+    warning,
     ...(!r.actor_name && !r.actor_handle
       ? ((known.get(r.actor_uri) as { actor_name: string | null; actor_handle: string | null } | undefined) ?? {})
       : {}),
@@ -423,7 +432,8 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
     ...countsOf(object_json),
     origin: r.activity_type === "Announce" ? originOf(object_json) : null,
     mentions: mentionsOf(object_json),
-  }));
+    }];
+  });
 }
 
 /** Conversation discovery: strangers present in threads, not followed yet. */

@@ -1,4 +1,5 @@
 import { ActorAvatar } from "@/components/actor-avatar";
+import { SensitiveFold } from "@/components/sensitive-fold";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { ShareButton } from "@/components/share-button";
 import type { ArticleReply } from "@/lib/article-page";
@@ -80,7 +81,13 @@ export function ReplyList({ replies, now, className = "" }: { replies: ArticleRe
                   {relative(r.at, now)}
                 </a>
               </p>
-              <p className={`mt-[3px] break-words whitespace-pre-line text-pretty ${NOTE_CLASS}`}>{r.text}</p>
+              {r.warning ? (
+                <SensitiveFold warning={r.warning}>
+                  <p className={`mt-[3px] break-words whitespace-pre-line text-pretty ${NOTE_CLASS}`}>{r.text}</p>
+                </SensitiveFold>
+              ) : (
+                <p className={`mt-[3px] break-words whitespace-pre-line text-pretty ${NOTE_CLASS}`}>{r.text}</p>
+              )}
             </div>
           </li>
         ))}

@@ -35,6 +35,7 @@ import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDi
 import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
+import { setShowSensitive } from "@/lib/sensitive";
 import { createArticleDraft, getArticle, publishArticle, updateArticle, type ArticleError } from "@/lib/articles";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
@@ -150,6 +151,7 @@ export async function updateProfileAction(formData: FormData) {
   const wasLocked = isLocked();
   setLocked(String(formData.get("locked") ?? "") === "1");
   setDefaultVisibility(formData.get("audience") === "public" ? "public" : "private");
+  setShowSensitive(String(formData.get("show_sensitive") ?? "") === "1");
   if (wasLocked && !isLocked()) {
     try {
       await acceptAllFollowRequests(followReplyDeps());

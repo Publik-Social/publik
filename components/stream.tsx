@@ -14,6 +14,7 @@ import { PostMoreMenu } from "@/components/post-more-menu";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
+import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
@@ -155,7 +156,8 @@ function Row({
       })()}
       <div className="min-w-0 flex-1">
         <Meta item={item} now={now} fresh={fresh} />
-        {item.article ? (
+        {(() => {
+          const content = item.article ? (
           <RemoteArticleCard
             article={item.article}
             readHref={objectUri ? `/read?uri=${encodeURIComponent(objectUri)}` : null}
@@ -165,7 +167,7 @@ function Row({
         ) : (
           <>
           <div className="mt-1">
-            {item.summary && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
+            {item.summary && !item.warning && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
             {text &&
               (!item.summary && media.length === 0 && item.kind === "note" && isShortNote(text) && !/https?:\/\//.test(text) ? (
                 <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}><RichText text={text} mentions={item.mentions} /></p>
@@ -216,7 +218,9 @@ function Row({
             )
           )}
           </>
-        )}
+        );
+          return item.warning ? <SensitiveFold warning={item.warning}>{content}</SensitiveFold> : content;
+        })()}
         {/* a boost's object_uri is the boosted post — that's what gets liked/boosted/answered */}
         {objectUri && item.mine && (
           <div className="-ml-2 mt-1 flex items-center justify-end">
