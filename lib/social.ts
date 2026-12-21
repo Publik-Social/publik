@@ -359,8 +359,12 @@ export function repliesToObject(objectUri: string): InboxItem[] {
   return rows.map((r) => ({ ...r }));
 }
 
-/** The followed-people stream rows: public Create + Announce, DMs excluded. */
-export function listFollowingRows(): FollowingItem[] {
+/**
+ * The followed-people stream rows: public Create + Announce, DMs excluded.
+ * With an actor, only theirs (their profile page: what reached her,
+ * followers-only posts included, which their outbox never shows).
+ */
+export function listFollowingRows(actorUri?: string): FollowingItem[] {
   const rows = db
     .prepare(
       `SELECT id, direct, activity_type, actor_uri, actor_name, actor_avatar, actor_handle, object_uri, kind, summary,
@@ -368,11 +372,11 @@ export function listFollowingRows(): FollowingItem[] {
               (SELECT COUNT(*) FROM inbox_items c
                 WHERE c.activity_type = 'Create' AND c.in_reply_to IS NOT NULL AND c.in_reply_to = inbox_items.object_uri) AS replies
        FROM inbox_items
-       WHERE activity_type IN ('Create', 'Announce') AND direct = 0
+       WHERE activity_type IN ('Create', 'Announce') AND direct = 0 ${actorUri ? "AND actor_uri = ?" : ""}
        ORDER BY COALESCE(occurred_at, created_at) DESC
        LIMIT 120`,
     )
-    .all() as unknown as (FollowingItem & { object_json: string | null })[];
+    .all(...(actorUri ? [actorUri] : [])) as unknown as (FollowingItem & { object_json: string | null })[];
   // the raw object stays server-side; the client only needs the verdict
   // a row that arrived without its author's name borrows it from another of their posts
   const known = db.prepare(

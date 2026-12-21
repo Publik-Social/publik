@@ -11,7 +11,7 @@ import { db } from "@/db/client";
 import { getRemoteProfile } from "@/lib/remote-profile";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
-import { unreadCount } from "@/lib/social";
+import { listFollowingRows, unreadCount, type FollowingItem } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { requestClock } from "@/lib/relative";
 
@@ -70,6 +70,10 @@ export default async function PersonPage({
   const follow = db.prepare("SELECT state FROM following WHERE actor_uri = ?").get(p.actorUri) as { state: string } | undefined;
   const filter = stream && ["note", "photo", "article", "video"].includes(stream) ? stream : "all";
   const encoded = encodeURIComponent(p.handle);
+  // their outbox only shows public posts (a Publik outbox shows none), so
+  // add what reached her inbox: followers-only posts too once she follows
+  const rows = mergeRows(listFollowingRows(p.actorUri).filter((r) => r.activity_type === "Announce" || !r.in_reply_to), p.rows);
+  const hasPrivate = rows.some((r) => r.boostable === false);
   // a Publik person's profile page is their own site; anyone else's lives on a server
   const home = p.url ?? p.actorUri;
   const host = (() => {
@@ -115,16 +119,24 @@ export default async function PersonPage({
 
           <Stream
             now={now}
-            rows={p.rows.map((item) => ({ item, depth: 0, unknownParent: false, replyingToMine: false, rootId: item.id }))}
+            rows={rows.map((item) => ({ item, depth: 0, unknownParent: false, replyingToMine: false, rootId: item.id }))}
             filter={filter}
             liked={likedUris()}
             boosted={boostedUris()}
             filterBase={`/people/${encoded}`}
             label={`Posts by ${p.name}`}
-            empty={{ title: "No public posts to show", text: "Their server shares no recent public posts. Their replies stay on their server." }}
+            empty={
+              follow?.state === "accepted"
+                ? { title: "No posts yet", text: "Nothing from them has reached you yet. New posts land here and in Following." }
+                : { title: "No public posts to show", text: p.locked ? "Their posts are for followers. Follow them to see new ones here." : "Their server shares no recent public posts." }
+            }
           />
           <p className="pb-4 text-center text-[13px] text-muted-foreground">
-            Recent public posts only.{" "}
+            {follow?.state === "accepted"
+              ? hasPrivate
+                ? "Recent posts, including ones for followers."
+                : "Recent posts."
+              : "Recent public posts only."}{" "}
             <a href={home} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
               {p.publik ? `See everything on ${host ?? "their site"}` : `See everything on ${host ?? "their server"}`}
             </a>
@@ -133,4 +145,13 @@ export default async function PersonPage({
       </div>
     </main>
   );
+}
+
+/** what reached her first (it has replies and counts), then their outbox; newest first */
+function mergeRows(local: FollowingItem[], remote: FollowingItem[]): FollowingItem[] {
+  const key = (r: FollowingItem) => `${r.activity_type}:${r.object_uri ?? r.id}`;
+  const seen = new Set(local.map(key));
+  return [...local, ...remote.filter((r) => !seen.has(key(r)))]
+    .sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""))
+    .slice(0, 40);
 }
