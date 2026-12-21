@@ -4,7 +4,9 @@
  * posts can be reposted (lib/interactions isPublicPost), so these are fine
  * to show visitors too, as Mastodon does.
  */
+import { after } from "next/server";
 import { db } from "@/db/client";
+import { fetchActorCards, knownPerson } from "@/lib/actor-cards";
 import { mentionsOf, originOf, type Mention } from "@/lib/social";
 import { mediaFromJson, type ExtractedMedia } from "@/lib/threading";
 import { stripHtml } from "@/lib/text";
@@ -46,8 +48,21 @@ export function listReposts({ since = null, limit = 60 }: { since?: string | nul
        FROM inbox_items WHERE object_uri = ?
       ORDER BY (activity_type = 'Create') DESC, (content IS NOT NULL) DESC LIMIT 1`,
   );
-  return sent.map((s) => {
-    const row = copyOf.get(s.object_uri) as
+  // reposted from someone's profile page: the post was seen there, not in her inbox
+  const seenOnProfile = db.prepare("SELECT object_json FROM remote_objects WHERE object_uri = ?");
+  const unknown = new Set<string>();
+  const list = sent.map((s) => {
+    const fromProfile = () => {
+      const r = seenOnProfile.get(s.object_uri) as { object_json: string } | undefined;
+      if (!r) return undefined;
+      let content: string | null = null;
+      try {
+        const c = (JSON.parse(r.object_json) as { content?: unknown }).content;
+        content = typeof c === "string" ? c : null;
+      } catch {}
+      return { activity_type: "Seen", actor_uri: s.author_uri, actor_name: null, actor_handle: null, actor_avatar: null, content, media_json: null, object_json: r.object_json };
+    };
+    const row = (copyOf.get(s.object_uri) ?? fromProfile()) as
       | {
           activity_type: string;
           actor_uri: string;
@@ -83,7 +98,26 @@ export function listReposts({ since = null, limit = 60 }: { since?: string | nul
         .get(author.uri) as { actor_name: string | null; actor_handle: string | null; actor_avatar: string | null } | undefined;
       if (known) Object.assign(author, { name: known.actor_name, handle: known.actor_handle, avatar: author.avatar ?? known.actor_avatar });
     }
+    // reposted from their profile or from someone's repost: the copy carries no
+    // name or picture, so use what's known and look the rest up after the page
+    if (!author.name || !author.handle || !author.avatar) {
+      const known = knownPerson(author.uri);
+      Object.assign(author, {
+        name: author.name ?? known.name,
+        handle: author.handle ?? known.handle,
+        avatar: author.avatar ?? known.avatar,
+      });
+      if (!author.avatar || !author.name) unknown.add(author.uri);
+    }
     const text = row?.content ? stripHtml(row.content).trim() || null : null;
     return { object_uri: s.object_uri, at: s.created_at, author, text, media, url: urlOf(row?.object_json ?? null) ?? s.object_uri, mentions: mentionsOf(row?.object_json ?? null) };
   });
+  if (unknown.size > 0) {
+    try {
+      after(() => fetchActorCards([...unknown]).then(() => undefined));
+    } catch {
+      // outside a request (scripts): nothing to look up after
+    }
+  }
+  return list;
 }
