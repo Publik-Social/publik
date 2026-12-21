@@ -667,7 +667,8 @@ federation
       objectUri: boosted?.id?.href ?? announce.objectId?.href ?? null,
       // a boost of her own post is Activity (lib/activity); other boosts are stream
       direct: false,
-      content: boosted instanceof Note ? (boosted.content?.toString() ?? null) : null, // recordInbox strips
+      // any kind of post: a Pixelfed photo or a Peertube video has its words here too
+      content: boosted?.content?.toString() ?? null, // recordInbox strips
       objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
     });
     revalidatePath("/inbox");
