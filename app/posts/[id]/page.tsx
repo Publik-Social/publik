@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
+import { isLocked } from "@/lib/follow-requests";
 import { frame, measure } from "@/components/page-frame";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { ReactionBar, ReplyList } from "@/components/reading-footer";
@@ -167,7 +168,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           <ReplyList replies={replies} now={now} className="mt-11" />
           {!authed && (
             <div className="mt-11">
-              <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} />
+              <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} />
             </div>
           )}
         </footer>

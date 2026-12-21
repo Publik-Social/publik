@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Copy, Rss } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { remoteFollowAction } from "@/app/actions";
@@ -19,18 +19,45 @@ export function FollowCta({
   name,
   avatar = null,
   domain,
+  approves = false,
 }: {
   handle: string;
   name?: string;
   avatar?: string | null;
   domain?: string;
+  /** she reviews new followers: say so, or a "Requested" in their app reads as broken */
+  approves?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [address, setAddress] = useState("");
-  const [error, setError] = useState<"address" | "unreachable" | null>(null);
+  const [error, setError] = useState<"empty" | "address" | "unreachable" | null>(null);
+  const [flash, setFlash] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const first = name?.split(/\s+/)[0];
   const site = domain ?? "this site";
+
+  // The Follow buttons up top are plain links to #follow. A jump alone left
+  // people looking at a box that had been on screen all along, so bring it
+  // into view, put the cursor in the address field and light the box up.
+  useEffect(() => {
+    const show = () => {
+      document.getElementById("follow")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.current?.focus({ preventScroll: true });
+      setFlash(true);
+      setTimeout(() => setFlash(false), 1200);
+    };
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href="#follow"]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      history.replaceState(null, "", "#follow");
+      show();
+    };
+    document.addEventListener("click", onClick);
+    if (location.hash === "#follow") show();
+    return () => document.removeEventListener("click", onClick);
+  }, []);
 
   const copy = () =>
     navigator.clipboard?.writeText(handle).then(
@@ -45,7 +72,7 @@ export function FollowCta({
     <section
       id="follow"
       aria-label="Follow"
-      className="mt-9 scroll-mt-24 rounded-(--r-panel) border bg-card px-[18px] pt-[22px] sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-[22px] sm:px-7 sm:pt-7"
+      className={`mt-9 scroll-mt-24 rounded-(--r-panel) border bg-card transition-shadow duration-500 ${flash ? "ring-2 ring-highlight" : "ring-0 ring-transparent"} px-[18px] pt-[22px] sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-[22px] sm:px-7 sm:pt-7`}
     >
       {name && (
         <span className="story-ring mb-3.5 inline-block self-start sm:mb-0">
@@ -65,6 +92,11 @@ export function FollowCta({
           className="mt-[18px] flex gap-2 max-sm:flex-col"
           onSubmit={(e) => {
             e.preventDefault();
+            if (address.trim() === "") {
+              setError("empty");
+              input.current?.focus();
+              return;
+            }
             setError(null);
             start(async () => {
               const res = await remoteFollowAction(address);
@@ -74,9 +106,10 @@ export function FollowCta({
           }}
         >
           <label className="sr-only" htmlFor="follow-address">
-            Your address
+            Your address, the one you log in with
           </label>
           <input
+            ref={input}
             id="follow-address"
             type="text"
             inputMode="email"
@@ -89,21 +122,29 @@ export function FollowCta({
               setError(null);
             }}
             placeholder="Your address, e.g. you@mastodon.social"
-            aria-invalid={error === "address" || undefined}
+            aria-invalid={error === "address" || error === "empty" || undefined}
             aria-describedby={error ? "follow-error" : undefined}
             className="h-[46px] min-w-0 rounded-lg border bg-background px-3.5 text-[16px] leading-[22px] outline-none placeholder:text-muted-foreground sm:text-[15px] focus-visible:border-highlight sm:flex-1"
           />
           <button
             type="submit"
-            disabled={pending || address.trim() === ""}
-            className="h-[46px] shrink-0 rounded-lg bg-highlight px-[22px] text-[15px] font-medium text-white transition hover:opacity-90 active:scale-[0.98] disabled:opacity-100 dark:text-background"
+            disabled={pending}
+            className="h-[46px] shrink-0 rounded-lg bg-highlight px-[22px] text-[15px] font-medium text-white transition hover:opacity-90 active:scale-[0.98] disabled:opacity-70 dark:text-background"
           >
             {pending ? "Opening…" : "Follow"}
           </button>
         </form>
+        {!error && (
+          <p className="mt-2.5 text-[13.5px] leading-[1.45] text-ink-2">
+            Use your own address, the one you log in with. Your app opens so you can follow there.
+            {approves && <> {first ?? "This site"} approves new readers, so it shows as requested until then.</>}
+          </p>
+        )}
         {error && (
           <p id="follow-error" role="alert" className="mt-2.5 text-[13.5px] leading-[1.45] text-ink-2">
-            {error === "address" ? (
+            {error === "empty" ? (
+              <>Type your own address first, the one you log in with, like you@mastodon.social. We&rsquo;ll send you to your app to say yes.</>
+            ) : error === "address" ? (
               <>That doesn&rsquo;t look like an address. It&rsquo;s the one you log in with, like you@mastodon.social.</>
             ) : (
               <>

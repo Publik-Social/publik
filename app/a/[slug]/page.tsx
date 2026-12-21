@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Lock, PenLine } from "lucide-react";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
+import { isLocked } from "@/lib/follow-requests";
 import { ReadingProgress } from "@/components/reading-progress";
 import { ReactionBar, ReplyList } from "@/components/reading-footer";
 import { frame } from "@/components/page-frame";
@@ -200,7 +201,7 @@ export default async function ArticlePage({ params }: Props) {
             )}
           </div>
 
-          {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} />}
+          {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} />}
 
           <ReplyList replies={replies} now={now} className="mt-11" />
 

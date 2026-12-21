@@ -10,6 +10,7 @@ import { listArticleDrafts } from "@/lib/articles";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
+import { isLocked } from "@/lib/follow-requests";
 import { FilterTabs } from "@/components/filter-tabs";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { frame } from "@/components/page-frame";
@@ -106,7 +107,7 @@ export default async function Home({
               </section>
             </>
           )}
-          <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domainOf(config.displayHandle)} />
+          <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domainOf(config.displayHandle)} approves={isLocked()} />
         </div>
       </main>
     );
