@@ -4,19 +4,48 @@
  */
 export type ExtractedMedia = { url: string; type: "image" | "video"; mime: string; alt: string };
 
+const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)(\?|#|$)/i;
+const AUDIO_EXT = /\.(mp3|m4a|ogg|oga|opus|wav|flac|aac)(\?|#|$)/i;
+
+type Candidate = { href: string; mime: string };
+
 /**
- * Media from a stored object JSON (repair + back-fill path). Remote
- * attachments commonly arrive as: {type: Document|Image|Video, url: string,
- * mediaType: "image/…|video/…", name: alt}.
+ * An attachment's address: a string, a Link ({href, mediaType}), or a list
+ * of either (Pleroma/Akkoma send a list of Links). A Link's own mediaType
+ * counts, since some servers put it there instead of on the attachment.
  */
-/** An attachment's address: a string, a Link ({href}), or a list of either. */
-function hrefOfUrl(value: unknown): string | null {
-  if (typeof value === "string") return /^https?:\/\//.test(value) ? value : null;
-  if (Array.isArray(value)) return value.map(hrefOfUrl).find((u) => u != null) ?? null;
-  if (value && typeof value === "object") return hrefOfUrl((value as { href?: unknown }).href);
-  return null;
+function candidatesOf(value: unknown): Candidate[] {
+  if (typeof value === "string") return /^https?:\/\//.test(value) ? [{ href: value, mime: "" }] : [];
+  if (Array.isArray(value)) return value.flatMap(candidatesOf);
+  if (value && typeof value === "object") {
+    const v = value as { href?: unknown; mediaType?: unknown };
+    const mime = typeof v.mediaType === "string" ? v.mediaType : "";
+    return candidatesOf(v.href).map((c) => ({ ...c, mime: c.mime || mime }));
+  }
+  return [];
 }
 
+/**
+ * Image, video, or something a feed can't show (audio, PDFs…). The type is
+ * read from the mediaType first, then the attachment's type, then the file
+ * name: Mastodon sends videos and GIFs (as mp4) as "Document", and putting
+ * one of those in an <img> is what left broken pictures in the feed.
+ */
+function kindOf(attType: string, mime: string, href: string): "image" | "video" | null {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  if (mime) return null; // audio/…, application/…
+  if (attType === "Audio") return null;
+  if (attType === "Video" || VIDEO_EXT.test(href)) return "video";
+  if (AUDIO_EXT.test(href)) return null;
+  return "image";
+}
+
+/**
+ * Media from a stored object JSON. Remote attachments commonly arrive as
+ * {type: Document|Image|Video, url: string, mediaType: "image/…|video/…",
+ * name: alt}; anything that is neither a picture nor a video is left out.
+ */
 export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
   if (!objectJson) return [];
   try {
@@ -24,21 +53,34 @@ export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
     // compacted JSON-LD writes a single attachment as an object, not a list
     const attachments = Array.isArray(obj.attachment) ? obj.attachment : obj.attachment ? [obj.attachment] : [];
     const out: ExtractedMedia[] = [];
-    for (const a of attachments as { type?: string; url?: unknown; mediaType?: string; name?: string }[]) {
-      const url = hrefOfUrl(a.url);
-      if (url == null) continue;
-      const mime = a.mediaType ?? "";
-      const type: "image" | "video" =
-        mime.startsWith("video/") || a.type === "Video" ? "video" : "image";
+    for (const a of attachments as { type?: unknown; url?: unknown; href?: unknown; mediaType?: unknown; name?: unknown }[]) {
+      if (!a || typeof a !== "object") continue;
+      const attType = typeof a.type === "string" ? a.type : "";
+      // profile-style fields and links to pages are not media
+      if (attType === "PropertyValue" || (attType === "Link" && a.url == null && typeof a.mediaType !== "string")) continue;
+      const own = typeof a.mediaType === "string" ? a.mediaType : "";
+      const candidates = candidatesOf(a.url ?? a.href).map((c) => ({ ...c, mime: own || c.mime }));
+      // with several addresses, take the first one a feed can show
+      const pick = candidates
+        .map((c) => ({ ...c, type: kindOf(attType, c.mime, c.href) }))
+        .find((c) => c.type != null);
+      if (!pick || pick.type == null) continue;
       out.push({
-        url,
-        type,
-        mime: mime || (type === "video" ? "video/mp4" : "image/*"),
-        alt: a.name ?? "",
+        url: pick.href,
+        type: pick.type,
+        mime: pick.mime || (pick.type === "video" ? "video/mp4" : "image/*"),
+        alt: typeof a.name === "string" ? a.name : "",
       });
     }
     return out;
   } catch {
     return [];
   }
+}
+
+/** The feed kind for a post with these media: any clip makes it a video post. */
+export function kindForMedia(media: ExtractedMedia[], fallback: string | null): string | null {
+  if (media.some((m) => m.type === "video")) return "video";
+  if (media.length > 0 && (fallback == null || fallback === "note")) return "photo";
+  return fallback;
 }

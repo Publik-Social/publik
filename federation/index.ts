@@ -36,6 +36,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { backfillParent, avatarFromActor, mediaFromJson } from "@/lib/threading";
+import { kindForMedia } from "@/lib/attachments";
 import { config, ENV_ORIGIN } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
@@ -596,22 +597,9 @@ federation
     if (object == null) return;
     const objectJson = JSON.stringify(await object.toJsonLd());
     const content = object.content?.toString();
-    const media: { url: string; type: string; alt: string }[] = [];
-    for await (const attachment of object.getAttachments(context)) {
-      // Attachments arrive as Link (href) or Object (url / urls) — read structurally.
-      const a = attachment as unknown as { href?: unknown; url?: unknown; name?: unknown };
-      const url =
-        a.href instanceof URL
-          ? a.href
-          : a.url instanceof URL
-            ? a.url
-            : Array.isArray(a.url)
-              ? ((a.url.find((x) => x instanceof URL) as URL | undefined) ?? null)
-              : null;
-      if (url instanceof URL) {
-        media.push({ url: url.href, type: "image", alt: typeof a.name === "string" ? a.name : "" });
-      }
-    }
+    // read from the JSON, not Fedify's accessors: those dropped the media
+    // type, so every clip and GIF was stored (and shown) as a broken photo
+    const media = mediaFromJson(objectJson);
     const myUri = context.getActorUri(config.handle).href;
     const allAddressing = [
       ...(create.toIds ?? []).map(String),
@@ -638,7 +626,10 @@ federation
           ? undefined
           : `@${actor.preferredUsername?.toString() ?? "unknown"}@${new URL(actor.id.href).host}`,
       objectUri: object.id?.href,
-      kind: deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
+      kind: kindForMedia(
+        media,
+        deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
+      ),
       summary: object.summary?.toString() ?? null,
       content: content ?? null,
       media,
@@ -693,7 +684,10 @@ federation
       activityType: "Create",
       actorUri: update.actorId.href,
       objectUri: object.id?.href,
-      kind: deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
+      kind: kindForMedia(
+        media,
+        deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
+      ),
       summary: object.summary?.toString() ?? null,
       content: content ?? null,
       media,

@@ -576,7 +576,7 @@ function RemoteArticleCard({
       </span>
       {image && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={image} alt="" loading="lazy" className="h-full min-h-[96px] w-[92px] self-stretch rounded-[10px] bg-muted object-cover" />
+        <img src={image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="h-full min-h-[96px] w-[92px] self-stretch rounded-[10px] bg-muted object-cover" />
       )}
     </>
   );

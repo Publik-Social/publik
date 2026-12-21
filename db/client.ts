@@ -6,6 +6,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { kindForMedia, mediaFromJson } from "../lib/attachments";
 
 /** Everything she owns on disk sits in one folder: the database and, beside
  * it, her uploads. On a host that folder is the persistent disk (DB_PATH). */
@@ -290,6 +291,26 @@ if (!(db.prepare("PRAGMA table_info(remote_stories)").all() as { name: string }[
   for (const col of ["width", "height"]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE media ADD COLUMN ${col} INTEGER`);
   }
+}
+
+// (2026-12-21) feed media re-read with their real types. Posts that
+// arrived before this had every attachment stored as a photo, so clips,
+// GIFs (sent as mp4) and audio showed as broken pictures; Pleroma-style
+// link lists were dropped. The stored copy of each post still has them.
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_media_types'").get()) {
+  const rows = db
+    .prepare("SELECT id, kind, media_json, object_json FROM inbox_items WHERE object_json LIKE '%attachment%'")
+    .all() as { id: string; kind: string | null; media_json: string | null; object_json: string }[];
+  const update = db.prepare("UPDATE inbox_items SET media_json = ?, kind = ? WHERE id = ?");
+  for (const row of rows) {
+    const media = mediaFromJson(row.object_json);
+    const json = media.length > 0 ? JSON.stringify(media) : null;
+    // a boost without media of its own keeps what it borrowed from the original
+    if (json == null && row.media_json == null) continue;
+    const kind = media.length > 0 ? kindForMedia(media, row.kind) : row.kind === "photo" ? "note" : row.kind;
+    if (json !== row.media_json || kind !== row.kind) update.run(json, kind, row.id);
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_media_types', '1')").run();
 }
 
 export function newId(): string {
