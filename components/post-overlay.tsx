@@ -9,6 +9,8 @@ import { MediaViewer, type ViewerMedia } from "@/components/media-viewer";
 import type { Post } from "@/lib/posts";
 import { relative } from "@/lib/relative";
 import { NOTE_CLASS } from "@/lib/short-note";
+import { VideoEmbed } from "@/components/video-embed";
+import { findVideoLink } from "@/lib/video-links";
 
 /**
  * The overlay half of the post flow: clicking a card in the grid or feed
@@ -90,6 +92,10 @@ export function PostOverlay({
           </h2>
         )}
         {post.body && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
+        {(() => {
+          const video = post.media.length === 0 ? findVideoLink(post.body) : null;
+          return video && <VideoEmbed video={video} />;
+        })()}
         {post.kind !== "story" && post.url && (
           <a href={post.url} className="inline-flex w-fit items-center gap-1 text-[13.5px] font-medium text-highlight hover:underline">
             Original piece <ExternalLink className="size-3.5" />

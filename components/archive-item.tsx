@@ -9,6 +9,8 @@ import { relative } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
 import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
 import { RichText } from "@/components/rich-text";
+import { VideoEmbed } from "@/components/video-embed";
+import { findVideoLink } from "@/lib/video-links";
 import { FramedImage } from "@/components/framed-image";
 import type { Post } from "@/lib/posts";
 
@@ -163,10 +165,16 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
     );
   }
   const text = post.body || post.title || "";
-  return post.kind === "note" && !post.in_reply_to && isShortNote(text) && text.length <= 120 ? (
-    <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]"><RichText text={text} internal={admin} /></p>
-  ) : (
-    <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={text} internal={admin} /></p>
+  const videoLink = post.media.length === 0 ? findVideoLink(text) : null;
+  return (
+    <>
+      {post.kind === "note" && !post.in_reply_to && !videoLink && isShortNote(text) && text.length <= 120 ? (
+        <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]"><RichText text={text} internal={admin} /></p>
+      ) : (
+        <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={text} internal={admin} /></p>
+      )}
+      {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
+    </>
   );
 }
 

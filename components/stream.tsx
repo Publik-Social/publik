@@ -14,6 +14,8 @@ import { PostMoreMenu } from "@/components/post-more-menu";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
+import { VideoEmbed } from "@/components/video-embed";
+import { findVideoLink } from "@/lib/video-links";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
 import { splitTrailingHashtags } from "@/lib/hashtags";
@@ -139,6 +141,8 @@ function Row({
   const clamp = context && !more && (text?.length ?? 0) > 180;
   const [notice, setNotice] = useState<string | null>(null);
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
+  // a YouTube/Vimeo/PeerTube link in a post without its own media plays in place
+  const videoLink = media.length === 0 && item.kind !== "video" ? findVideoLink(text) : null;
 
   return (
     <article className={`relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`}>
@@ -204,6 +208,7 @@ function Row({
               ))}
           </div>
           {tags.length > 0 && <TagLine tags={tags} />}
+          {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
           {item.kind === "video" ? (
             <div
               className="group relative mt-3 aspect-video w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted"
