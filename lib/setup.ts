@@ -76,3 +76,24 @@ export function completeSetup(input: SetupInput): SetupError | null {
   setSetting("profile_name", name);
   return null;
 }
+
+/**
+ * FOLLOW_ON_SETUP: addresses a new Publik follows as soon as setup is done,
+ * comma separated (e.g. "@team@publik.social,@anna@loverus.se"), so a hosted
+ * copy doesn't open to an empty feed. Unset on self-hosted installs. Runs once,
+ * right after the first setup, and each follow is an ordinary follow the
+ * person can undo.
+ */
+export async function followOnSetup(): Promise<void> {
+  const list = (process.env.FOLLOW_ON_SETUP ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!list.length) return;
+  const { followHandle } = await import("@/lib/follow");
+  for (const address of list) {
+    try {
+      const r = await followHandle(address);
+      if (!r.ok) console.error(`[setup] couldn't follow ${address}: ${r.error}${r.detail ? ` (${r.detail})` : ""}`);
+    } catch (e) {
+      console.error(`[setup] couldn't follow ${address}:`, e);
+    }
+  }
+}

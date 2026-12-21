@@ -78,6 +78,7 @@ All optional. Set them as environment variables on your host.
 | `SETUP_CODE` | When set, the setup screen asks for this code, so nobody else can claim a new site before you do. |
 | `DB_PATH` | Where the database lives. Default in the image: `/data/publik.db`. Uploads go in `uploads/` beside it. |
 | `ACTOR_HANDLE` | Fixes the handle instead of asking for it at setup. |
+| `FOLLOW_ON_SETUP` | Comma-separated addresses the new Publik follows right after setup, e.g. `@team@publik.social`. Used by hosted copies so the feed isn't empty on day one. |
 | `AUTH_PASSWORD` | Fixes the password instead of setting it at setup. |
 | `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release. |
 
