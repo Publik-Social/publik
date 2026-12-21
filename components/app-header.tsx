@@ -4,7 +4,7 @@ import { ArrowLeft, Inbox, LogIn } from "lucide-react";
 import { BellIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { HeaderSettle } from "@/components/header-settle";
-import { PillNav } from "@/components/pill-nav";
+import { ContentsMenu, PillNav } from "@/components/pill-nav";
 
 /** New-things dot on a header icon; the count lives in the aria-label. */
 function Dot({ n }: { n: number }) {
@@ -188,8 +188,11 @@ export function AppHeader({
               <BellIcon className="size-[20px]" />
               <Dot n={activity} />
             </Link>
-            <ThemeToggle className="max-lg:hidden" />
             {action && <span className="head-action ml-1.5 flex">{action}</span>}
+            {/* her tile: the same Contents as the phone pill (Settings and the theme live there) */}
+            <span className="max-lg:hidden">
+              <ContentsMenu variant="header" me={me} unread={unread} activity={activity} panes={panes} />
+            </span>
           </>
         ) : action ? (
           <>
