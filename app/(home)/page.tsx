@@ -29,6 +29,7 @@ import { StoriesRow } from "@/components/stories-row";
 import { maybeRefreshRemoteStories, remoteStoryGroups } from "@/lib/remote-stories";
 import { PeopleSheet } from "@/components/people-sheet";
 import { ReadersPanel } from "@/components/readers-panel";
+import { PeopleTabs } from "@/components/people-tabs";
 import { listFollowers, fillFollowerProfiles } from "@/lib/followers";
 import { FollowForm } from "@/components/follow-form";
 import { ThreadParticipants } from "@/components/thread-participants";
@@ -147,11 +148,20 @@ export default async function Home({
         followingMeta={
           <>
             {/* keyed: a server element passed as a client prop trips React 19's dev key check otherwise */}
-            <PeopleSheet key="people" count={followed.length} label={`${followed.length} ${followed.length === 1 ? "person" : "people"}`}>
-              <FollowPanel people={people} />
-              <ThreadParticipants people={participants} />
+            {newCount > 0 && <span className="mr-3">{newCount} new</span>}
+            <PeopleSheet key="people">
+              <PeopleTabs
+                followingCount={followed.length}
+                followersCount={readers.length}
+                following={
+                  <>
+                    <FollowPanel people={people} />
+                    <ThreadParticipants people={participants} />
+                  </>
+                }
+                followers={<ReadersPanel readers={readers} />}
+              />
             </PeopleSheet>
-            {newCount > 0 && ` · ${newCount} new`}
           </>
         }
         following={
@@ -236,8 +246,7 @@ export default async function Home({
                 <PeopleSheet
                   key="readers"
                   count={readers.length}
-                  title="Readers"
-                  triggerClassName="hover:text-foreground hover:underline hover:underline-offset-4"
+                  triggerClassName="underline decoration-dotted decoration-1 underline-offset-4 hover:text-foreground hover:decoration-solid"
                   label={
                     <>
                       <b className="mr-1 font-semibold text-foreground tabular-nums">{readers.length}</b>
@@ -245,7 +254,13 @@ export default async function Home({
                     </>
                   }
                 >
-                  <ReadersPanel readers={readers} />
+                  <PeopleTabs
+                    initial="followers"
+                    followingCount={followed.length}
+                    followersCount={readers.length}
+                    following={<FollowPanel people={people} />}
+                    followers={<ReadersPanel readers={readers} />}
+                  />
                 </PeopleSheet>
               }
               following={

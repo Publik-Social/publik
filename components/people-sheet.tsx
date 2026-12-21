@@ -18,7 +18,8 @@ export function PeopleSheet({
   title = "People",
   triggerClassName = "tracking-[inherit] uppercase hover:text-foreground hover:underline hover:underline-offset-4",
 }: {
-  count: number;
+  /** shown on the People button; left out when it would add up two lists */
+  count?: number;
   children: React.ReactNode;
   /** a plain text trigger ("186 people") instead of the People button */
   label?: React.ReactNode;
@@ -45,12 +46,12 @@ export function PeopleSheet({
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className={buttonVariants({ variant: "secondary", size: "sm" })}
+        className={buttonVariants({ variant: "secondary", size: "sm", className: "font-sans tracking-normal normal-case" })}
         aria-haspopup="dialog"
       >
         <Users className="size-4" strokeWidth={2} />
         People
-        <span className="font-semibold text-foreground">{count}</span>
+        {count != null && <span className="font-semibold text-foreground">{count}</span>}
       </button>
       )}
       <dialog
