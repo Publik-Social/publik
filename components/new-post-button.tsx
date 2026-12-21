@@ -31,7 +31,7 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
         onClick={() => setOpen(true)}
         className={
           pill
-            ? "flex size-10 shrink-0 items-center justify-center rounded-full text-foreground ring-1 ring-foreground transition hover:bg-muted active:scale-95"
+            ? "flex size-10 shrink-0 items-center justify-center rounded-[12px] text-foreground ring-1 ring-foreground transition hover:bg-muted active:scale-95"
             : "flex h-10 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
         }
       >
