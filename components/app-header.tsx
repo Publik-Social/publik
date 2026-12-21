@@ -5,12 +5,7 @@ import { BellIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { HeaderSettle } from "@/components/header-settle";
 import { ContentsMenu, PillNav } from "@/components/pill-nav";
-
-/** New-things dot on a header icon; the count lives in the aria-label. */
-function Dot({ n }: { n: number }) {
-  if (n <= 0) return null;
-  return <span aria-hidden className="absolute top-[9px] right-[10px] size-1.5 rounded-full bg-highlight ring-2 ring-background" />;
-}
+import { CountLink, LiveCounts } from "@/components/live-counts";
 
 /** Quiet square-ish icon button used across the header chrome. */
 export const iconButton =
@@ -170,24 +165,26 @@ export function AppHeader({
           <ThemeToggle />
         ) : authed ? (
           <>
-            <Link
+            <CountLink
               href="/inbox"
+              label="Inbox"
+              noun="unread"
+              which="unread"
+              initial={{ unread, activity }}
               className={`${iconButton} max-lg:hidden`}
-              aria-label={`Inbox${unread > 0 ? `, ${unread} unread` : ""}`}
-              title="Inbox"
             >
               <Inbox className="size-[19px]" strokeWidth={1.4} />
-              <Dot n={unread} />
-            </Link>
-            <Link
+            </CountLink>
+            <CountLink
               href="/activity"
+              label="Activity"
+              noun="new"
+              which="activity"
+              initial={{ unread, activity }}
               className={`${iconButton} max-lg:hidden`}
-              aria-label={`Activity${activity > 0 ? `, ${activity} new` : ""}`}
-              title="Activity"
             >
               <BellIcon className="size-[20px]" />
-              <Dot n={activity} />
-            </Link>
+            </CountLink>
             {action && <span className="head-action ml-1.5 flex">{action}</span>}
             {/* her tile: the same Contents as the phone pill (Settings and the theme live there) */}
             <span className="max-lg:hidden">
@@ -217,6 +214,7 @@ export function AppHeader({
     </header>
     {/* beside the header, never inside it: the header's backdrop-filter makes it the
         containing block for fixed children (Safari), which pinned the bar to the top */}
+    {authed && !bare && <LiveCounts />}
     {authed && !dim && !bare && current !== "compose" && (
       <PillNav me={me} unread={unread} activity={activity} panes={panes} context={pill} write={tabs} />
     )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveCounts } from "@/components/live-counts";
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import { ChevronDown, FileText, Inbox, Layers, Settings, X } from "lucide-react";
@@ -76,8 +77,8 @@ export function PillNav({
  */
 export function ContentsMenu({
   me,
-  unread,
-  activity,
+  unread: pageUnread,
+  activity: pageActivity,
   panes,
   variant = "pill",
 }: {
@@ -88,6 +89,8 @@ export function ContentsMenu({
   /** "pill": the round face in the phone pill; "header": face and chevron, top right on desktop */
   variant?: "pill" | "header";
 }) {
+  // kept current by the minute poll (components/live-counts)
+  const { unread, activity } = useLiveCounts({ unread: pageUnread, activity: pageActivity });
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => ref.current?.close();
   const news = unread + activity;
