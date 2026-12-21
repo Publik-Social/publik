@@ -16,6 +16,7 @@ import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
+import { splitTrailingHashtags } from "@/lib/hashtags";
 import type { ExtractedMedia } from "@/lib/threading";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
@@ -129,7 +130,9 @@ function Row({
     }
   })();
   // a reply's leading @mentions become the context line, as the mock's "X reposted"
-  const { mentions, rest: text } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
+  const { mentions, rest: written } = item.in_reply_to ? splitLeadingMentions(item.content) : { mentions: [], rest: item.content };
+  // the hashtag pile a post ends with becomes one quiet line under it
+  const { text, tags } = written ? splitTrailingHashtags(written) : { text: written, tags: [] as string[] };
   const answering = followsAbove ? null : (replyTo ?? (mentions[0] ? mentions[0].replace(/^@/, "").split("@")[0] : null));
   const [replying, setReplying] = useState(false);
   const [more, setMore] = useState(false);
@@ -200,6 +203,7 @@ function Row({
                 </>
               ))}
           </div>
+          {tags.length > 0 && <TagLine tags={tags} />}
           {item.kind === "video" ? (
             <div
               className="group relative mt-3 aspect-video w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted"
@@ -584,6 +588,33 @@ function RemoteArticleCard({
     <a href={article.url} target="_blank" rel="noopener noreferrer" className={className}>
       {body}
     </a>
+  );
+}
+
+/** A post's closing hashtags, quiet and small: the first few, then "+N" to show the rest. */
+function TagLine({ tags }: { tags: string[] }) {
+  const [all, setAll] = useState(false);
+  const SHOWN = 3;
+  const shown = all ? tags : tags.slice(0, SHOWN);
+  return (
+    <p className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[13px] leading-5 text-muted-foreground">
+      {shown.map((t) => (
+        <span key={t} className="break-all">{t}</span>
+      ))}
+      {!all && tags.length > SHOWN && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAll(true);
+          }}
+          aria-label={`Show ${tags.length - SHOWN} more hashtags`}
+          className="font-medium hover:text-highlight"
+        >
+          +{tags.length - SHOWN}
+        </button>
+      )}
+    </p>
   );
 }
 
