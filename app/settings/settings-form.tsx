@@ -385,7 +385,7 @@ export default function SettingsForm({
       </div>
 
       <div className="flex items-center gap-3 border-t pt-5">
-        <Button type="submit" className="h-10 px-6 font-semibold" disabled={uploading || headerUploading}>
+        <Button type="submit" disabled={uploading || headerUploading}>
           Save changes
         </Button>
         {justSaved ? (
@@ -432,7 +432,7 @@ function ReadLanguagesRow({ value, onChange }: { value: string[]; onChange: (cod
             </button>
           </span>
         ))}
-        <label className="relative flex h-8 cursor-pointer items-center rounded-lg border border-dashed px-3 text-[13.5px] font-medium text-muted-foreground hover:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+        <label className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-tonal px-3.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tonal-hover hover:text-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/35">
           Add a language
           <select
             aria-label="Add a language you read"
@@ -520,7 +520,7 @@ function SwitchRow({
       />
       <span
         aria-hidden
-        className="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-muted-foreground/30 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-4"
+        className="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-muted-foreground/30 transition-colors peer-checked:bg-action peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-4"
       />
     </label>
   );

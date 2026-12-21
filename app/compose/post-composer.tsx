@@ -13,6 +13,7 @@ import type { Visibility } from "@/lib/privacy";
 import { createPostAction } from "@/app/actions";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
+import { fieldClass } from "@/components/ui/input";
 
 /**
  * The one composer for notes, photos and video (new-post workshop,
@@ -259,7 +260,7 @@ export function PostComposer({
         <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-highlight uppercase" aria-live="polite">
           {kicker}
         </span>
-        <Button type="button" onClick={submit} disabled={!ready} className="h-9 rounded-lg px-4 font-semibold sm:invisible">
+        <Button type="button" onClick={submit} disabled={!ready} className="sm:invisible">
           Post
         </Button>
       </div>
@@ -432,7 +433,7 @@ export function PostComposer({
         <span className="flex-1" />
         <CountRing used={body.length} />
         <span className="text-[12px] text-muted-foreground max-sm:hidden">⌘↵</span>
-        <Button type="button" onClick={submit} disabled={!ready} className="h-9 rounded-lg px-5 font-semibold max-sm:hidden">
+        <Button type="button" onClick={submit} disabled={!ready} className="max-sm:hidden">
           Post
         </Button>
       </div>
@@ -458,10 +459,10 @@ export function PostComposer({
               }
             }}
             placeholder="A snowy street seen from a kitchen window, early morning"
-            className="mt-2 w-full resize-none rounded-lg border bg-background px-3 py-2 text-[15px] outline-none focus:ring-2 focus:ring-ring"
+            className={`${fieldClass} mt-2 resize-none px-3.5 py-[11px]`}
           />
           <div className="mt-3 flex justify-end">
-            <Button type="button" onClick={() => setAltFor(null)} className="h-9 rounded-lg px-5">
+            <Button type="button" onClick={() => setAltFor(null)}>
               Done
             </Button>
           </div>
@@ -479,7 +480,6 @@ export function PostComposer({
             <Button
               type="button"
               variant="ghost"
-              className="h-9 rounded-lg px-4"
               onClick={() => {
                 setAskAlt(false);
                 confirmed.current = true;
@@ -490,7 +490,6 @@ export function PostComposer({
             </Button>
             <Button
               type="button"
-              className="h-9 rounded-lg px-4"
               onClick={() => {
                 setAskAlt(false);
                 setAltFor(images.find((i) => !i.alt.trim())?.key ?? null);

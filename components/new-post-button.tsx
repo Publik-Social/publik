@@ -31,8 +31,8 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
         onClick={() => setOpen(true)}
         className={
           pill
-            ? "flex size-10 shrink-0 items-center justify-center rounded-[12px] text-foreground ring-1 ring-foreground transition hover:bg-muted active:scale-95"
-            : "flex h-10 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-95"
+            ? "flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-tonal text-foreground transition hover:bg-tonal-hover active:scale-95"
+            : "flex h-10 w-12 items-center justify-center rounded-lg bg-action text-action-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(15_29_54/0.16)] transition hover:bg-action-hover active:scale-95"
         }
       >
         {pill ? <PenLine className="size-[18px]" strokeWidth={1.5} /> : <PlusIcon className="size-[23px]" strokeWidth={1.6} />}

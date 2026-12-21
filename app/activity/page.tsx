@@ -21,6 +21,7 @@ import { FilterTabs } from "@/components/filter-tabs";
 import { ActivityReply } from "@/components/activity-reply";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { followingStates, type FollowState } from "@/lib/followers";
+import { buttonVariants } from "@/components/ui/button";
 
 const REASON: Record<ActivityReason, { icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }> = {
   reply: { icon: ReplyMark },
@@ -204,7 +205,7 @@ function RequestRow({ req, now, back }: { req: FollowRequest; now: number; back:
         <button
           name="decision"
           value="reject"
-          className="h-8 rounded-lg border px-3.5 text-[13.5px] font-medium transition-colors hover:bg-muted"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
           Decline
         </button>
@@ -213,14 +214,14 @@ function RequestRow({ req, now, back }: { req: FollowRequest; now: number; back:
             <button
               name="decision"
               value="accept"
-              className="h-8 rounded-lg border px-3.5 text-[13.5px] font-medium transition-colors hover:bg-muted"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
             >
               Accept
             </button>
             <button
               name="decision"
               value="accept-follow"
-              className="h-8 rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              className={buttonVariants({ size: "sm" })}
             >
               Accept and follow back
             </button>
@@ -229,7 +230,7 @@ function RequestRow({ req, now, back }: { req: FollowRequest; now: number; back:
           <button
             name="decision"
             value="accept"
-            className="h-8 rounded-lg bg-primary px-3.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            className={buttonVariants({ size: "sm" })}
           >
             Accept
           </button>

@@ -33,6 +33,7 @@ import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
 import { frame } from "@/components/page-frame";
 import { AppHeader, type Me } from "@/components/app-header";
+import { fieldClass } from "@/components/ui/input";
 
 export type ArticleEditorInitial = {
   id: string | null;
@@ -310,23 +311,22 @@ export function ArticleEditor({
                 >
                   View
                 </Link>
-                <Button className="h-9 px-5 font-semibold" disabled={!dirty || status.kind === "saving"} onClick={update}>
+                <Button disabled={!dirty || status.kind === "saving"} onClick={update}>
                   Update
                 </Button>
               </>
             ) : confirming ? (
               <span className="flex items-center gap-2">
                 <AudienceToggle value={audience} onChange={setAudience} />
-                <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)} disabled={publishing}>
+                <Button variant="ghost" onClick={() => setConfirming(false)} disabled={publishing}>
                   Cancel
                 </Button>
-                <Button className="h-9 px-5 font-semibold" onClick={publish} disabled={publishing}>
+                <Button onClick={publish} disabled={publishing}>
                   {publishing ? "Publishing…" : "Publish now"}
                 </Button>
               </span>
             ) : (
               <Button
-                className="h-9 px-5 font-semibold"
                 disabled={!title.trim() || !html || coverBusy}
                 onClick={() => setConfirming(true)}
               >
@@ -566,9 +566,9 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
             onKeyDown={(e) => e.key === "Escape" && setLinking(false)}
             placeholder="Paste a link, or leave empty to remove it"
             aria-label="Link address"
-            className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className={`${fieldClass} h-8 flex-1 px-3`}
           />
-          <Button type="submit" size="sm" className="h-8 px-3">
+          <Button type="submit" size="sm">
             {href.trim() ? "Apply" : "Remove"}
           </Button>
         </form>
@@ -586,7 +586,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
               maxLength={CAPTION_MAX}
               onChange={(e) => editor.chain().updateAttributes("image", { caption: e.target.value }).run()}
               placeholder="Shown under the picture (optional)"
-              className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className={`${fieldClass} h-8 flex-1 px-3`}
             />
             <span role="group" aria-label="Image size" className="flex shrink-0 rounded-full border p-0.5">
               {(
@@ -621,7 +621,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
               value={state.alt}
               onChange={(e) => editor.chain().updateAttributes("image", { alt: e.target.value }).run()}
               placeholder="What's in the picture, for people who can't see it"
-              className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className={`${fieldClass} h-8 flex-1 px-3`}
             />
           </div>
         </div>

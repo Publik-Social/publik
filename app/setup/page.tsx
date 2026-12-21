@@ -11,6 +11,8 @@ import { NAME_MAX } from "@/lib/profile";
 import { StartFromDownload } from "@/components/start-from-download";
 import { getSetting } from "@/lib/settings";
 import { HANDLE_MAX, PASSWORD_MIN, handleFromEnv, needsSetup, setupCodeRequired } from "@/lib/setup";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
 
 export const metadata = { title: "Set up Publik" };
 export const dynamic = "force-dynamic";
@@ -24,8 +26,7 @@ const ERRORS: Record<string, string> = {
   wait: "Too many wrong tries. Wait 15 minutes, then try again.",
 };
 
-const field =
-  "h-11 w-full rounded-lg border border-input bg-transparent px-4 text-[16px] leading-[22px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[15px]";
+const field = `${fieldClass} h-11 px-3.5`;
 
 export default async function SetupPage({
   searchParams,
@@ -105,7 +106,7 @@ export default async function SetupPage({
 
           <button
             type="submit"
-            className="h-11 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.99]"
+            className={buttonVariants({ size: "lg" })}
           >
             Create my Publik
           </button>

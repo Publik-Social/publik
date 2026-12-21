@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { StoryViewer, type StoryItem } from "@/components/story-viewer";
+import { buttonVariants } from "@/components/ui/button";
 
 const SEEN_KEY = "publik:stories-seen-until";
 
@@ -133,7 +134,7 @@ export function StoryAvatar({
             href="/compose?kind=story"
             aria-label="New story"
             title="New story"
-            className="absolute -right-2 -bottom-1.5 flex size-7 items-center justify-center rounded-full border-[3px] border-background bg-primary text-primary-foreground transition-transform hover:scale-110"
+            className="absolute -right-2 -bottom-1.5 flex size-7 items-center justify-center rounded-full border-[3px] border-background bg-action text-action-foreground transition-transform hover:scale-110"
           >
             <Plus className="size-3.5" strokeWidth={1.8} />
           </Link>
@@ -169,7 +170,7 @@ export function StoryAvatar({
         ) : visitor ? (
           <a
             href="#follow"
-            className="absolute top-0 right-0 flex h-[38px] items-center rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground transition hover:opacity-90 max-sm:static max-sm:col-span-2 max-sm:w-fit"
+            className={buttonVariants({ className: "absolute top-0 right-0 max-sm:static max-sm:col-span-2 max-sm:w-fit" })}
           >
             Follow
           </a>

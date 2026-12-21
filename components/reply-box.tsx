@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { replyAction, replyDirectAction } from "@/app/actions";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldShellClass } from "@/components/ui/input";
 
 const MAX = 5000; // mirrors lib/reply REPLY_MAX (server enforces it)
 
@@ -60,7 +62,7 @@ export function ReplyBox({
 
   return (
     <form
-      className="mt-2 rounded-2xl bg-muted/40 p-2.5 ring-1 ring-border focus-within:ring-2 focus-within:ring-primary/60"
+      className={`mt-2 ${fieldShellClass} rounded-xl`}
       onSubmit={(e) => {
         e.preventDefault();
         send();
@@ -68,7 +70,7 @@ export function ReplyBox({
       onClick={(e) => e.stopPropagation()}
     >
       {handle && showAudience && (
-        <p className="px-1 pb-1 text-[13px] text-muted-foreground">
+        <p className="px-3.5 pt-2.5 text-[13px] text-muted-foreground">
           {directItemId ? "Only " : "Replying to "}
           <span className="font-medium text-highlight">{handle}</span>
           {directItemId && " will see this"}
@@ -88,10 +90,10 @@ export function ReplyBox({
           }
           if (e.key === "Escape" && !text) onDone({ delivered: true });
         }}
-        className="block max-h-48 min-h-[2.75rem] w-full resize-y bg-transparent px-1 text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
+        className="block field-sizing-content max-h-48 min-h-[3.25rem] w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16.5px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
       />
-      <div className="mt-1 flex items-center justify-end gap-2">
-        {error && <span className="mr-auto px-1 text-[13px] font-medium text-destructive">{error}</span>}
+      <div className="flex items-center justify-end gap-2.5 px-2 pb-2">
+        {error && <span className="mr-auto px-1.5 text-[13px] font-medium text-destructive">{error}</span>}
         {left < 200 && (
           <span className={`text-[13px] tabular-nums ${left < 0 ? "text-destructive" : "text-muted-foreground"}`}>{left}</span>
         )}
@@ -99,7 +101,7 @@ export function ReplyBox({
         <button
           type="submit"
           disabled={pending || !text.trim() || left < 0}
-          className="rounded-lg bg-primary px-3.5 py-1.5 text-[13.5px] font-medium text-primary-foreground transition-opacity hover:bg-primary/90 disabled:opacity-50"
+          className={buttonVariants({ size: "sm" })}
         >
           {pending ? "Sending…" : submitLabel}
         </button>

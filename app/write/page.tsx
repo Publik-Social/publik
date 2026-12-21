@@ -8,6 +8,7 @@ import { isAuthed } from "@/lib/auth";
 import { listArticleDrafts } from "@/lib/articles";
 import { defaultVisibility } from "@/lib/privacy";
 import { relative, requestClock } from "@/lib/relative";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Write" };
 
@@ -31,7 +32,7 @@ export default async function WritePage() {
               <li key={d.id}>
                 <Link
                   href={`/write/${d.id}`}
-                  className="flex h-8 max-w-[280px] items-center gap-1.5 rounded-lg border px-3 text-[13.5px] transition-colors hover:bg-muted"
+                  className={buttonVariants({ variant: "secondary", size: "sm", className: "max-w-[280px]" })}
                 >
                   <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate font-medium">{d.title || "Untitled"}</span>

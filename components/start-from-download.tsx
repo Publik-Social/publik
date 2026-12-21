@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
 
 const ERRORS: Record<string, string> = {
   "not-a-download": "That file isn't a Publik download. Pick the .tar file you got from Download everything.",
@@ -64,7 +66,7 @@ export function StartFromDownload({ codeRequired }: { codeRequired: boolean }) {
           <input
             ref={codeRef}
             autoComplete="off"
-            className="h-11 w-full rounded-lg border border-input bg-transparent px-4 text-[16px] outline-none focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[15px]"
+            className={`${fieldClass} h-11 px-3.5`}
           />
         </label>
       )}
@@ -73,7 +75,7 @@ export function StartFromDownload({ codeRequired }: { codeRequired: boolean }) {
         type="button"
         onClick={start}
         disabled={busy}
-        className="h-11 rounded-lg border border-foreground text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
+        className={buttonVariants({ variant: "secondary", size: "lg" })}
       >
         {busy ? "Loading your Publik…" : "Load this download"}
       </button>

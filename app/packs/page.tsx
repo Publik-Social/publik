@@ -6,6 +6,8 @@ import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { PacksHeader } from "@/lib/packs-header";
 import { listMyPacks, listStarterPacks } from "@/lib/starter-packs";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldShellClass } from "@/components/ui/input";
 
 export const metadata: Metadata = { title: "Starter packs" };
 
@@ -92,7 +94,7 @@ export default async function PacksPage({ searchParams }: { searchParams: Promis
             <div className={sectionHead}>
               <h2 className={sectionTitle}>Got a link to a pack?</h2>
             </div>
-            <form action="/packs/open" method="get" className="flex h-[46px] items-center gap-2 rounded-lg border bg-card pr-1.5 pl-3 transition focus-within:border-ring/60">
+            <form action="/packs/open" method="get" className={`flex h-[46px] items-center gap-2 pr-1.5 pl-3 ${fieldShellClass}`}>
               <input
                 name="link"
                 type="url"
@@ -103,7 +105,7 @@ export default async function PacksPage({ searchParams }: { searchParams: Promis
                 spellCheck={false}
                 className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:font-serif placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
               />
-              <button type="submit" className="h-8 shrink-0 rounded-lg bg-primary px-3 text-[13.5px] font-medium text-primary-foreground transition hover:opacity-90">
+              <button type="submit" className={buttonVariants({ size: "sm" })}>
                 Open
               </button>
             </form>

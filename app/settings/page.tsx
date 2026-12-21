@@ -16,6 +16,8 @@ import { changePasswordAction, logoutAction } from "@/app/actions";
 import { passwordFromEnv } from "@/lib/auth";
 import { PASSWORD_MIN } from "@/lib/setup";
 import { availableUpdate, REPO_URL, VERSION } from "@/lib/version";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
 
 const PASSWORD_NOTES: Record<string, string> = {
   changed: "Password changed. Your other devices are signed out.",
@@ -25,8 +27,7 @@ const PASSWORD_NOTES: Record<string, string> = {
   wait: "Too many wrong tries. Wait 15 minutes, then try again.",
 };
 
-const passwordField =
-  "h-[38px] w-full rounded-lg border border-input bg-transparent px-3 text-[16px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[14.5px]";
+const passwordField = `${fieldClass} h-[38px] px-3`;
 
 /** The wrench drawer: her identity (name, bio, avatar) — the actor behind the handle. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; password?: string }> }) {
@@ -82,7 +83,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <input type="password" name="confirm" required minLength={PASSWORD_MIN} autoComplete="new-password" placeholder="New password again" aria-label="New password again" className={passwordField} />
                 <button
                   type="submit"
-                  className="flex h-[38px] w-fit items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+                  className={buttonVariants({ variant: "secondary", className: "w-fit" })}
                 >
                   Change password
                 </button>
@@ -101,7 +102,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <a
                 href="/api/export"
                 download
-                className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+                className={buttonVariants({ variant: "secondary" })}
               >
                 Download
               </a>
@@ -125,7 +126,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <form action={logoutAction}>
                 <button
                   type="submit"
-                  className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+                  className={buttonVariants({ variant: "secondary" })}
                 >
                   Log out
                 </button>

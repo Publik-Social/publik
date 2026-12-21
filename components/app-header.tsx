@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { HeaderSettle } from "@/components/header-settle";
 import { ContentsMenu, PillNav } from "@/components/pill-nav";
 import { CountLink, LiveCounts } from "@/components/live-counts";
+import { buttonVariants } from "@/components/ui/button";
 
 /** Quiet square-ish icon button used across the header chrome. */
 export const iconButton =
@@ -201,7 +202,7 @@ export function AppHeader({
           <ThemeToggle />
           <Link
             href="/login"
-            className="ml-1 flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 active:scale-[0.97]"
+            className={buttonVariants({ className: "ml-1" })}
           >
             <LogIn className="size-4" strokeWidth={1.6} />
             Log in

@@ -134,7 +134,7 @@ export function QuickNote({
               <span className="max-sm:hidden">Essay</span>
               {drafts > 0 && <DraftBadge n={drafts} />}
             </Link>
-            <Button type="submit" className="h-9 rounded-lg px-4 disabled:opacity-100" disabled={length === 0}>
+            <Button type="submit" className="disabled:opacity-100" disabled={length === 0}>
               Post
             </Button>
           </span>
@@ -161,7 +161,7 @@ export function QuickNote({
             <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
             <AudienceToggle value={audience} onChange={setAudience} />
             <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
-            <Button type="submit" className="h-9 rounded-lg px-4" disabled={length === 0}>
+            <Button type="submit" disabled={length === 0}>
               Post
             </Button>
           </div>
@@ -173,7 +173,7 @@ export function QuickNote({
 
 /** Media / Essay: a quiet bordered chip with a tinted icon tile (design round 3). */
 const chip =
-  "flex h-9 items-center gap-2 rounded-lg border bg-card pr-3 pl-1.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-muted max-sm:border-0 max-sm:bg-transparent max-sm:p-0";
+  "flex h-[38px] items-center gap-2 rounded-lg bg-tonal pr-3.5 pl-[7px] text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tonal-hover hover:text-foreground max-sm:bg-transparent max-sm:p-0";
 
 /** the tinted icon tile; on phones it grows into the button itself (36px), as in the mock */
 function Tile({ children }: { children: React.ReactNode }) {

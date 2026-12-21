@@ -8,6 +8,8 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { needsSetup } from "@/lib/setup";
 import { safeNext } from "@/lib/auth";
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
 
 // never prerender: at build time there is no password yet, which would bake
 // the redirect to /setup into the page
@@ -52,11 +54,11 @@ export default async function LoginPage({
             aria-label="Password"
             autoComplete="current-password"
             autoFocus
-            className="h-11 w-full rounded-lg border border-input bg-transparent px-4 text-[16px] leading-[22px] outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 sm:text-[15px]"
+            className={`${fieldClass} h-11 px-3.5`}
           />
           <button
             type="submit"
-            className="h-11 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.99]"
+            className={buttonVariants({ size: "lg" })}
           >
             Log in
           </button>
