@@ -38,6 +38,7 @@ export default function SettingsForm({
   initialFields = [],
   initialLocked = false,
   initialAudience = "private",
+  initialShowSensitive = false,
   pendingRequests = 0,
   handle,
   justSaved,
@@ -54,6 +55,8 @@ export default function SettingsForm({
   initialLocked?: boolean;
   /** who new posts go to unless she picks otherwise in the composer */
   initialAudience?: "public" | "private";
+  /** "Show sensitive posts" is on */
+  initialShowSensitive?: boolean;
   /** follow requests waiting — turning approval off accepts them */
   pendingRequests?: number;
   /** the action rejected the staged header media */
@@ -80,6 +83,7 @@ export default function SettingsForm({
   const [fields, setFields] = useState(blankFields);
   const [locked, setLocked] = useState(initialLocked);
   const [audience, setAudience] = useState(initialAudience);
+  const [sensitive, setSensitive] = useState(initialShowSensitive);
   const approving = locked;
   const wasApproving = initialLocked;
   const fieldsChanged = JSON.stringify(fields) !== JSON.stringify(blankFields());
@@ -358,6 +362,17 @@ export default function SettingsForm({
                 : !approving && wasApproving && pendingRequests > 0
                   ? `Saving will accept the ${pendingRequests} ${pendingRequests === 1 ? "request" : "requests"} waiting in Activity.`
                   : "Follow requests wait in Activity until you accept or decline them. People who already follow you stay."
+            }
+          />
+          <SwitchRow
+            name="show_sensitive"
+            checked={sensitive}
+            onChange={setSensitive}
+            title="Show sensitive posts"
+            description={
+              sensitive
+                ? "Posts with a content warning show in your feed, blurred until you tap Show."
+                : "Posts with a content warning stay out of your feed. Replies and mentions to you still come through, folded."
             }
           />
         </div>

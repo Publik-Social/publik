@@ -4,6 +4,7 @@
  * paragraph, credits under pull quotes, the replies that reached this
  * server, and one more essay to read next.
  */
+import { warningOf } from "@/lib/sensitive";
 import { db } from "@/db/client";
 import { localPostIdOf } from "@/lib/activity";
 import { isPublicObject } from "@/lib/addressing";
@@ -40,6 +41,8 @@ export type ArticleReply = {
   handle: string | null;
   avatar: string | null;
   text: string;
+  /** marked sensitive by its author: the warning it folds behind (lib/sensitive) */
+  warning: string | null;
   at: string;
 };
 
@@ -51,7 +54,7 @@ export type ArticleReply = {
 export function repliesTo(postId: string, { publicOnly }: { publicOnly: boolean }): ArticleReply[] {
   const rows = db
     .prepare(
-      `SELECT object_uri, actor_uri, actor_name, actor_handle, actor_avatar, content, in_reply_to, object_json,
+      `SELECT object_uri, actor_uri, actor_name, actor_handle, actor_avatar, content, summary, in_reply_to, object_json,
               COALESCE(occurred_at, created_at) AS at
          FROM inbox_items
         WHERE activity_type = 'Create' AND direct = 0 AND in_reply_to LIKE ?
@@ -64,6 +67,7 @@ export function repliesTo(postId: string, { publicOnly }: { publicOnly: boolean 
     actor_handle: string | null;
     actor_avatar: string | null;
     content: string | null;
+    summary: string | null;
     in_reply_to: string;
     object_json: string | null;
     at: string;
@@ -78,12 +82,16 @@ export function repliesTo(postId: string, { publicOnly }: { publicOnly: boolean 
     if (publicOnly && !isPublicObject(r.object_json)) continue;
     const text = stripHtml(r.content ?? "").trim();
     if (!text) continue;
+    // visitors to her pages never see a reply its author marked sensitive
+    const warning = warningOf(r.object_json, r.summary);
+    if (warning && publicOnly) continue;
     out.push({
       uri: r.object_uri ?? r.actor_uri,
       name: r.actor_name || r.actor_handle || r.actor_uri,
       handle: r.actor_handle,
       avatar: r.actor_avatar,
       text,
+      warning,
       at: r.at,
     });
   }
