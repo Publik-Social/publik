@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { unfollowAction } from "@/app/actions";
 import { FollowForm } from "@/components/follow-form";
 import { PersonRow } from "@/components/person-row";
@@ -21,6 +22,9 @@ export function FollowPanel({ people }: { people: Person[] }) {
   return (
     <section aria-label="Following">
       <FollowForm />
+      <p className="mt-2 px-1 text-[13.5px] text-muted-foreground">
+        Or find people in <Link href="/packs" className="font-medium text-highlight hover:underline">starter packs</Link>, and make your own to share.
+      </p>
       <div className="mt-6 flex items-baseline justify-between border-b border-foreground pb-2.5">
         <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">Following</h3>
         <span className="text-[13.5px] text-muted-foreground tabular-nums">

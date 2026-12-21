@@ -198,6 +198,16 @@ CREATE TABLE IF NOT EXISTS boosts_sent (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
+-- starter packs she made (lib/starter-packs.ts): people_json is [{ handle, name, about }]
+CREATE TABLE IF NOT EXISTS starter_packs (
+  slug        TEXT PRIMARY KEY,
+  title       TEXT NOT NULL,
+  description TEXT,
+  people_json TEXT NOT NULL DEFAULT '[]',
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- her sign-in sessions (lib/auth.ts): only a hash of each cookie token is kept
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash  TEXT PRIMARY KEY,

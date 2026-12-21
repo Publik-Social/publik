@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
@@ -170,10 +171,19 @@ export default async function Home({
               }))}
             />
             <FollowForm shortcut error={follow} />
-            {people.length === 0 && (
+            {people.length === 0 ? (
               <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
-                Nobody yet. Follow people by their address; their posts arrive here once they accept.
+                Nobody yet. Follow people by their address, or{" "}
+                <Link href="/packs" className="font-medium text-highlight hover:underline">start with a starter pack</Link>; their
+                posts arrive here once they accept.
               </p>
+            ) : (
+              people.length < 20 && (
+                <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
+                  Looking for more people?{" "}
+                  <Link href="/packs" className="font-medium text-highlight hover:underline">Browse starter packs</Link>
+                </p>
+              )
             )}
 
             <Stream
