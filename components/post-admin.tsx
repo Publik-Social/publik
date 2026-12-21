@@ -7,6 +7,7 @@ import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { deletePostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
 import { EditPostDialog } from "@/components/edit-post-dialog";
+import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/posts";
 import type { Reactions } from "@/lib/reactions";
 
@@ -76,24 +77,21 @@ export function PostAdmin({
         </span>
       )}
       {confirming ? (
-        <span className="ml-auto flex items-center gap-1.5 pl-2 text-muted-foreground">
-          Delete this post everywhere?
+        // two short buttons so it fits a narrow card in the two-column grid
+        <span
+          role="group"
+          aria-label="Delete this post everywhere?"
+          className="ml-auto flex items-center gap-1.5 pl-2"
+        >
           <form action={deletePostAction} className="inline">
             <input type="hidden" name="id" value={post.id} />
-            <button
-              type="submit"
-              className="rounded-lg bg-destructive px-2.5 py-1 font-medium text-white hover:bg-destructive/90"
-            >
-              Yes, delete
-            </button>
+            <Button type="submit" variant="destructive" size="sm" title="Deletes it here and on every server that has a copy">
+              Delete
+            </Button>
           </form>
-          <button
-            type="button"
-            className="rounded-lg px-2.5 py-1 font-medium text-foreground hover:bg-muted"
-            onClick={() => setConfirming(false)}
-          >
+          <Button type="button" variant="secondary" size="sm" autoFocus onClick={() => setConfirming(false)}>
             Keep
-          </button>
+          </Button>
         </span>
       ) : (
         <div className="ml-auto">
