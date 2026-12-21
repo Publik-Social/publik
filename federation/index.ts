@@ -37,6 +37,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { backfillParent, avatarFromActor, mediaFromJson } from "@/lib/threading";
 import { kindForMedia } from "@/lib/attachments";
+import { essayNoteHtml, essayNoteOfJson, inlineAlts } from "@/lib/note-essay";
 import { config, ENV_ORIGIN } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
@@ -243,7 +244,8 @@ federation.setOutboxDispatcher("/users/{identifier}/outbox", async (context, ide
 /* ------------------------------------------------------------------ *
  * Canonical store -> ActivityPub mapping (brief §5). One dispatcher,
  * one URL per post: Note (note), Note + Image attachments (photo),
- * Article (canonical url), Video + poster (video, no server transcoding).
+ * Article (canonical url; a followers-only essay goes as a Note, see
+ * lib/note-essay), Video + poster (video, no server transcoding).
  * Stories never federate.
  * ------------------------------------------------------------------ */
 
@@ -318,6 +320,27 @@ export async function buildPostObject(
     // WordPress…); Mastodon shows the title, the subtitle and a link card
     // for url, built from the reading page's Open Graph tags
     const html = absoluteArticleHtml(article?.content_html ?? "", origin);
+    if (post.visibility === "private") {
+      const alts = inlineAlts(html);
+      return new Note({
+        ...base,
+        name: post.title ?? undefined,
+        ...text(essayNoteHtml(post.title ?? "", post.subtitle, html)),
+        url: post.slug ? new URL(`/a/${post.slug}`, context.url) : undefined,
+        image: post.cover ? new Image({ url: new URL(post.cover.path, context.url), mediaType: post.cover.mime.includes("/") ? post.cover.mime : undefined }) : undefined,
+        // the cover comes first (attachMedia puts it there)
+        attachments: post.media
+          .filter((m) => m.media_type !== "video")
+          .map(
+            (m) =>
+              new Image({
+                url: new URL(m.path, context.url),
+                mediaType: m.mime.includes("/") ? m.mime : undefined,
+                name: m.alt_text ?? alts.get(m.id),
+              }),
+          ),
+      }) as unknown as APObject;
+    }
     return new Article({
       ...base,
       name: post.title ?? undefined,
@@ -604,7 +627,9 @@ federation
     const content = object.content?.toString();
     // read from the JSON, not Fedify's accessors: those dropped the media
     // type, so every clip and GIF was stored (and shown) as a broken photo
-    const media = mediaFromJson(objectJson);
+    // a followers-only essay from another Publik: its pictures are in the text
+    const essay = essayNoteOfJson(objectJson);
+    const media = essay ? [] : mediaFromJson(objectJson);
     const myUri = context.getActorUri(config.handle).href;
     const allAddressing = [
       ...(create.toIds ?? []).map(String),
@@ -633,10 +658,10 @@ federation
       objectUri: object.id?.href,
       kind: kindForMedia(
         media,
-        deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
+        deriveKind({ types: essay || object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
       ),
-      summary: object.summary?.toString() ?? null,
-      content: content ?? null,
+      summary: essay ? essay.summary : (object.summary?.toString() ?? null),
+      content: essay ? essay.html : (content ?? null),
       media,
       inReplyTo: inReplyTo?.href ?? null,
       isMention: addressed === true,
@@ -687,17 +712,19 @@ federation
     const objectJson = JSON.stringify(await object.toJsonLd());
     // an edit replaces the whole stored copy, attachments included: without
     // them an edited photo post lost its pictures (and became a "note")
-    const media = mediaFromJson(objectJson);
+    // a followers-only essay from another Publik: its pictures are in the text
+    const essay = essayNoteOfJson(objectJson);
+    const media = essay ? [] : mediaFromJson(objectJson);
     upsertInboxItem({
       activityType: "Create",
       actorUri: update.actorId.href,
       objectUri: object.id?.href,
       kind: kindForMedia(
         media,
-        deriveKind({ types: object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
+        deriveKind({ types: essay || object instanceof Article ? ["Article"] : [], hasMedia: media.length > 0, summary: object.summary != null }),
       ),
-      summary: object.summary?.toString() ?? null,
-      content: content ?? null,
+      summary: essay ? essay.summary : (object.summary?.toString() ?? null),
+      content: essay ? essay.html : (content ?? null),
       media,
       occurredAt: object.published?.toString() ?? null,
       objectJson,

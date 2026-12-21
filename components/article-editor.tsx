@@ -93,7 +93,7 @@ export function ArticleEditor({
   /** her address and name/avatar, for the running head */
   handle: string;
   me: Me;
-  /** who the essay goes to unless she changes it when publishing */
+  /** who the essay goes to unless she changes it; for a published one, who sees it now */
   defaultAudience?: Visibility;
   /** shown under the top bar (the drafts list on /write) */
   children?: ReactNode;
@@ -107,6 +107,9 @@ export function ArticleEditor({
   const [coverId, setCoverId] = useState(initial.coverId);
   const [coverBusy, setCoverBusy] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // a published essay: who sees it as last saved, and the question before that changes
+  const [savedAudience, setSavedAudience] = useState<Visibility>(defaultAudience);
+  const audienceChanged = initial.published && audience !== savedAudience;
   const [confirming, setConfirming] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const subtitleRef = useRef<HTMLTextAreaElement>(null);
@@ -218,11 +221,11 @@ export function ArticleEditor({
 
   // leaving with unsaved changes asks first
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !audienceChanged) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, audienceChanged]);
 
   const input = (): ArticleSave => ({ id, title, subtitle, html, coverId });
 
@@ -239,10 +242,19 @@ export function ArticleEditor({
 
   async function update() {
     if (!id) return;
+    setConfirming(false);
     setStatus({ kind: "saving" });
-    const r = await settle(updateArticleAction({ ...input(), id }));
+    const sent = latest.current;
+    const r = await settle(updateArticleAction({ ...input(), id }, audienceChanged ? audience : undefined));
     if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't save." });
-    setSavedSnap(snapshot(latest.current));
+    setSavedSnap(snapshot(sent));
+    setSavedAudience(audience);
+    if (r.id !== id) {
+      // followers only from now on: a new copy with a new id, so this editor's
+      // address is gone. The essay's own stays (and shows a failed delivery).
+      router.replace(`/a/${r.slug}`);
+      return;
+    }
     setStatus(
       r.delivered
         ? { kind: "saved", at: new Date() }
@@ -269,7 +281,7 @@ export function ArticleEditor({
         : status.kind === "error"
           ? status.message
           : initial.published
-            ? dirty
+            ? dirty || audienceChanged
               ? "Unsaved changes"
               : status.kind === "saved"
                 ? `Updated ${time(status.at)}`
@@ -311,7 +323,18 @@ export function ArticleEditor({
                 >
                   View
                 </Link>
-                <Button disabled={!dirty || status.kind === "saving"} onClick={update}>
+                <AudienceToggle
+                  value={audience}
+                  onChange={(next) => {
+                    setAudience(next);
+                    setConfirming(false);
+                  }}
+                  disabled={status.kind === "saving"}
+                />
+                <Button
+                  disabled={(!dirty && !audienceChanged) || status.kind === "saving"}
+                  onClick={() => (audienceChanged ? setConfirming(true) : void update())}
+                >
                   Update
                 </Button>
               </>
@@ -336,6 +359,35 @@ export function ArticleEditor({
           </span>
         }
       />
+
+      {confirming && audienceChanged && (
+        <div className={`${frame} pt-4`}>
+          <div role="group" aria-label="Change who sees this essay" className="flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            <p className="max-w-[620px] text-sm text-ink-2">
+              <span className="block font-medium text-foreground">
+                {audience === "private" ? "Show this essay to followers only?" : "Show this essay to everyone?"}
+              </span>
+              {audience === "private"
+                ? "It leaves your website and RSS, and other servers are asked to delete their copies. Your followers get a new one, without the likes, reposts and replies so far. Copies people saved, or servers that ignore the request, can't be taken back."
+                : "It appears on your website and in RSS, and anyone with the link can read it. Some apps, like Mastodon, still won't let followers repost the copy they already have."}
+            </p>
+            <span className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setAudience(savedAudience);
+                  setConfirming(false);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button autoFocus onClick={update}>
+                {audience === "private" ? "Followers only" : "Show everyone"}
+              </Button>
+            </span>
+          </div>
+        </div>
+      )}
 
       {children}
 

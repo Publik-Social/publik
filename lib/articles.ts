@@ -232,6 +232,8 @@ export function updateArticle(
   id: string,
   input: ArticleInput,
   now = new Date(),
+  /** a published article only: who sees it from now on; unchanged when absent */
+  visibility?: Visibility,
 ): { ok: true; published: boolean } | { ok: false; error: ArticleError } {
   const row = db.prepare("SELECT kind, published_at FROM posts WHERE id = ?").get(id) as
     | { kind: string; published_at: string | null }
@@ -245,12 +247,31 @@ export function updateArticle(
   transaction(() => {
     db.prepare(
       `UPDATE posts SET title = ?, subtitle = ?, body = ?, content_html = ?, cover_media_id = ?,
+         visibility = CASE WHEN published_at IS NOT NULL THEN COALESCE(?, visibility) ELSE visibility END,
          edited_at = CASE WHEN published_at IS NOT NULL THEN ? ELSE edited_at END
        WHERE id = ?`,
-    ).run(c.title, c.subtitle, c.text, c.html, input.coverId ?? null, now.toISOString(), id);
+    ).run(c.title, c.subtitle, c.text, c.html, input.coverId ?? null, visibility ?? null, now.toISOString(), id);
     attachMedia(id, c.html, input.coverId ?? null);
   });
   return { ok: true, published };
+}
+
+/**
+ * Give a published article a new id, keeping its address (/a/{slug}), date
+ * and pictures. Going from everyone to followers only needs this: other
+ * servers keep the audience a post arrived with, so an Update carrying the
+ * full text would land in copies that are still public. The old id is
+ * deleted out there instead, and servers never take a deleted id again.
+ */
+export function renewArticleId(id: string): string {
+  const next = newId();
+  transaction(() => {
+    // media rows point at the post: check them at COMMIT, not in between
+    db.exec("PRAGMA defer_foreign_keys = ON");
+    db.prepare("UPDATE posts SET id = ? WHERE id = ? AND kind = 'article'").run(next, id);
+    db.prepare("UPDATE media SET post_id = ? WHERE post_id = ?").run(next, id);
+  });
+  return next;
 }
 
 /** Publish a draft: it gets its address and a date. Idempotent for published articles. */

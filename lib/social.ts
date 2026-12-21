@@ -4,6 +4,7 @@ import { stripHtml } from "@/lib/text";
 import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
+import { essayNoteOf } from "@/lib/note-essay";
 import { mediaFromJson } from "@/lib/attachments";
 import { hiddenActors } from "@/lib/muted";
 import { showSensitive, warningOf } from "@/lib/sensitive";
@@ -203,7 +204,7 @@ function hrefOf(value: unknown): string | null {
   return httpUrl(value);
 }
 
-/** Title, address and cover of a stored Article object, or null for anything else. */
+/** Title, address and cover of a stored Article (or an essay sent as a Note), or null for anything else. */
 export function articleOf(objectJson: string | null): RemoteArticle | null {
   if (!objectJson) return null;
   let o: Record<string, unknown>;
@@ -213,7 +214,7 @@ export function articleOf(objectJson: string | null): RemoteArticle | null {
     return null;
   }
   const types = Array.isArray(o.type) ? o.type : [o.type];
-  if (!types.includes("Article")) return null;
+  if (!types.includes("Article") && !essayNoteOf(o)) return null;
   const nameMap = o.nameMap && typeof o.nameMap === "object" ? Object.values(o.nameMap as Record<string, unknown>) : [];
   const title = [o.name, ...nameMap].find((n): n is string => typeof n === "string" && n.trim() !== "");
   const url = hrefOf(o.url) ?? httpUrl(o.id);

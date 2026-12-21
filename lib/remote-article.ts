@@ -9,6 +9,7 @@
  */
 import sanitizeHtml from "sanitize-html";
 import { db } from "@/db/client";
+import { essayNoteOf } from "@/lib/note-essay";
 import { articleOf } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
 
@@ -85,8 +86,10 @@ export function getRemoteArticle(objectUri: string): RemoteArticleView | null {
   const o = JSON.parse(row.object_json) as Record<string, unknown>;
   const first = (v: unknown, map: unknown): string | null =>
     typeof v === "string" ? v : map && typeof map === "object" ? ((Object.values(map).find((x) => typeof x === "string") as string) ?? null) : null;
-  const html = sanitizeRemoteHtml(first(o.content, o.contentMap) ?? "");
-  const summaryHtml = first(o.summary, o.summaryMap);
+  // an essay sent as a Note opens with its title and subtitle; the reader shows those itself
+  const note = essayNoteOf(o);
+  const html = sanitizeRemoteHtml(note ? note.html : (first(o.content, o.contentMap) ?? ""));
+  const summaryHtml = note ? note.summary : first(o.summary, o.summaryMap);
   const attributed = (Array.isArray(o.attributedTo) ? o.attributedTo[0] : o.attributedTo) as unknown;
   const authorUri =
     typeof attributed === "string" ? attributed : (attributed as { id?: unknown } | null)?.id?.toString() ?? row.actor_uri;
