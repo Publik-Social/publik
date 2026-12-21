@@ -246,7 +246,7 @@ export default async function Home({
                 <PeopleSheet
                   key="readers"
                   count={readers.length}
-                  triggerClassName="underline decoration-dotted decoration-1 underline-offset-4 hover:text-foreground hover:decoration-solid"
+                  triggerClassName="hover:text-foreground"
                   label={
                     <>
                       <b className="mr-1 font-semibold text-foreground tabular-nums">{readers.length}</b>
@@ -268,7 +268,7 @@ export default async function Home({
                   key="following"
                   count={followed.length}
                   title="Following"
-                  triggerClassName="underline decoration-dotted decoration-1 underline-offset-4 hover:text-foreground hover:decoration-solid"
+                  triggerClassName="hover:text-foreground"
                   label={
                     <>
                       <b className="mr-1 font-semibold text-foreground tabular-nums">{followed.length}</b>following
