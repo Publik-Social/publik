@@ -263,7 +263,7 @@ export default async function Home({
               }
             />
 
-            <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-sm:pl-4">
+            <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-lg:hidden">
               <QuickNote defaultAudience={defaultVisibility()} drafts={listArticleDrafts().length} me={profile} />
             </section>
 
