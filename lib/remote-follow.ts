@@ -68,7 +68,8 @@ export function isPrivateAddress(ip: string): boolean {
   return true;
 }
 
-async function publicHttpsUrl(raw: string, deps: RemoteFollowDeps): Promise<URL | null> {
+/** `raw` as a URL when it is https on a public hostname (every address it resolves to public), else null. */
+export async function publicHttpsUrl(raw: string, deps: RemoteFollowDeps = defaultDeps): Promise<URL | null> {
   let url: URL;
   try {
     url = new URL(raw);

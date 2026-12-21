@@ -10,6 +10,8 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { BoostButton } from "@/components/boost-button";
 import { RepostMark } from "@/components/icons";
 import { RichText } from "@/components/rich-text";
+import { VideoEmbed } from "@/components/video-embed";
+import { findVideoLink } from "@/lib/video-links";
 import { relative } from "@/lib/relative";
 import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
 import { profileHref } from "@/lib/people-href";
@@ -48,6 +50,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
   const text = repost.text;
   const short = text && !image && isShortNote(text) && text.length <= 120 && !/https?:\/\//.test(text);
   const original = repost.url ?? repost.object_uri;
+  const videoLink = repost.media.length === 0 ? findVideoLink(text) : null;
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const byline = (
@@ -111,6 +114,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
       {image && (
         <FramedImage src={image.url} alt={image.alt ?? ""} className="mt-3 rounded-(--r-media) bg-muted" />
       )}
+      {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
       </div>
       {!admin && <Attribution name={name} href={who} domain={domainOf(author.handle)} />}
       {admin && (
@@ -162,6 +166,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
               ))}
             </div>
           )}
+          {videoLink && <VideoEmbed video={videoLink} />}
           <a
             href={original}
             target="_blank"

@@ -21,6 +21,8 @@ import { reactionsFor } from "@/lib/reactions";
 import { relative, requestClock } from "@/lib/relative";
 import { isShortNote } from "@/lib/short-note";
 import { buttonVariants } from "@/components/ui/button";
+import { VideoEmbed } from "@/components/video-embed";
+import { findVideoLink } from "@/lib/video-links";
 
 /**
  * Permalink page for a post. Same URL as the ActivityPub object:
@@ -55,7 +57,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const at = post.published_at ?? post.created_at;
   // a styled story shows its text in the story itself, not again above it
   const text = post.kind === "story" && post.story_style ? "" : (post.body?.trim() ?? "");
-  const short = isShortNote(text);
+  const videoLink = post.media.length === 0 ? findVideoLink(text) : null;
+  const short = isShortNote(text) && !videoLink;
   const shareTitle = post.title ?? (text ? text.slice(0, 80) : `${KIND[post.kind] ?? "Post"} by ${profile.name}`);
 
   return (
@@ -123,6 +126,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 ))}
               </div>
             ))}
+
+          {videoLink && <VideoEmbed video={videoLink} className="mt-5 max-w-[760px]" />}
 
           {post.url && (
             <a
