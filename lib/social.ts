@@ -5,6 +5,7 @@ import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 import { mediaFromJson } from "@/lib/attachments";
+import { hiddenActors } from "@/lib/muted";
 import { showSensitive, warningOf } from "@/lib/sensitive";
 import { languageOf, readLanguages, readsLanguage } from "@/lib/languages";
 
@@ -418,9 +419,17 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
   );
   // posts marked sensitive stay out unless she chose to see them (folded)
   const showing = showSensitive();
+  // people she muted or blocked, and reposts of their posts, stay out of the feed
+  // (on their own profile page she still sees what reached her)
+  const hidden = actorUri ? new Set<string>() : hiddenActors();
   return rows.flatMap(({ object_json, ...r }) => {
     const warning = warningOf(object_json, r.summary);
     if (warning && !showing) return [];
+    if (hidden.has(r.actor_uri)) return [];
+    if (r.activity_type === "Announce" && hidden.size > 0) {
+      const author = authorUriOf(object_json);
+      if (author && hidden.has(author)) return [];
+    }
     return [{
     ...r,
     // reposts stored before they kept their photos: read them from the copy

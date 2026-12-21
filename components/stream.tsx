@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { createContext, Fragment, useContext, useState, useTransition } from "react";
 import Link from "next/link";
-import { Play } from "lucide-react";
+import { Ban, Play, UserMinus, UserPlus, VolumeX } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -10,7 +10,8 @@ import { MediaViewer } from "@/components/media-viewer";
 import { VideoThumb } from "@/components/video-thumb";
 import { LikeButton } from "@/components/like-button";
 import { BoostButton } from "@/components/boost-button";
-import { PostMoreMenu } from "@/components/post-more-menu";
+import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
+import { muteAction, toggleFollowAction, unmuteAction } from "@/app/actions";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
 import { RichText } from "@/components/rich-text";
@@ -26,6 +27,65 @@ import { profileHref } from "@/lib/people-href";
 import { isShortNote, SHORT_NOTE_CLASS, NOTE_CLASS } from "@/lib/short-note";
 
 type DirectRow = StreamRow["item"];
+
+type FollowState = "none" | "pending" | "accepted";
+type Hidden = { kind: "mute" | "block"; name: string; at: string };
+
+/**
+ * Who she follows and who she muted, shared by every row: following
+ * someone from one post shows them as followed on all their posts, and
+ * muting hides all of them at once (with an undo line where she did it).
+ */
+const People = createContext<{
+  enabled: boolean;
+  stateOf: (uri: string) => FollowState;
+  setState: (uri: string, state: FollowState) => void;
+  hidden: Map<string, Hidden>;
+  hide: (uri: string, h: Hidden) => void;
+  unhide: (uri: string) => void;
+}>({ enabled: false, stateOf: () => "none", setState: () => {}, hidden: new Map(), hide: () => {}, unhide: () => {} });
+
+/** "Lea" from "Lea Andersson": menu items stay short */
+function firstName(item: DirectRow): string {
+  const n = displayName(item);
+  return n.startsWith("@") ? n : (n.split(/\s+/)[0] ?? n);
+}
+
+/** The small Follow next to the name of someone she doesn't follow. */
+function FollowChip({ item }: { item: DirectRow }) {
+  const people = useContext(People);
+  const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
+  const state = people.stateOf(item.actor_uri);
+  if (!people.enabled || item.mine || !/^https?:\/\//.test(item.actor_uri)) return null;
+  // once followed the chip goes; "Requested" stays until they accept
+  if (state === "accepted") return null;
+  return (
+    <button
+      type="button"
+      disabled={pending || state === "pending"}
+      title={failed ? "Couldn\u2019t reach their server. Try again." : state === "pending" ? "Waiting for them to accept" : `Follow ${displayName(item)}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        setFailed(false);
+        startTransition(async () => {
+          const r = await toggleFollowAction(item.actor_uri, true).catch(() => ({ ok: false, state: "none" as const }));
+          if (r.ok) people.setState(item.actor_uri, r.state);
+          else setFailed(true);
+        });
+      }}
+      className={`shrink-0 self-center rounded-full px-2 py-px text-[12px] leading-[18px] font-medium transition-colors ${
+        failed
+          ? "bg-destructive/10 text-destructive"
+          : state === "pending"
+            ? "bg-muted text-muted-foreground"
+            : "bg-muted text-foreground hover:bg-foreground hover:text-background"
+      }`}
+    >
+      {pending ? "\u2026" : failed ? "Retry" : state === "pending" ? "Requested" : "Follow"}
+    </button>
+  );
+}
 
 /** Name, else handle, else the actor's server — never a blank author line. */
 function displayName(item: DirectRow): string {
@@ -84,6 +144,7 @@ function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fres
           {domainOf(item.actor_handle)}
         </span>
       )}
+      <FollowChip item={item} />
       <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 text-[13.5px] whitespace-nowrap text-muted-foreground">
         {fresh && <span aria-label="New since your last visit" className="size-1.5 rounded-full bg-highlight" />}
         {item.occurred_at ? relative(item.occurred_at, now) : ""}
@@ -143,6 +204,76 @@ function Row({
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
   // a YouTube/Vimeo/PeerTube link in a post without its own media plays in place
   const videoLink = media.length === 0 && item.kind !== "video" ? findVideoLink(text) : null;
+  const people = useContext(People);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [busy, startBusy] = useTransition();
+  const hidden = people.hidden.get(item.actor_uri);
+  const who = { handle: item.actor_handle, name: item.actor_name, avatar: item.actor_avatar };
+
+  if (hidden) {
+    // every post of theirs goes; the one she acted on keeps an undo line
+    if (hidden.at !== row.item.id) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-4 pl-[54px] text-[13.5px] text-muted-foreground">
+        <span>
+          {hidden.kind === "block"
+            ? `You blocked ${hidden.name}. They can\u2019t follow you, and nothing more from them reaches you.`
+            : `You muted ${hidden.name}. Their posts are hidden, and they aren\u2019t told.`}
+        </span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            startBusy(async () => {
+              const r = await unmuteAction(item.actor_uri).catch(() => ({ ok: false }));
+              if (r.ok) people.unhide(item.actor_uri);
+            })
+          }
+          className="font-medium text-foreground hover:underline"
+        >
+          {busy ? "\u2026" : "Undo"}
+        </button>
+      </div>
+    );
+  }
+
+  const hideAs = (kind: "mute" | "block") =>
+    startBusy(async () => {
+      const r = await muteAction(item.actor_uri, kind, who).catch(() => ({ ok: false }));
+      if (r.ok) {
+        setConfirmBlock(false);
+        if (kind === "block") people.setState(item.actor_uri, "none");
+        people.hide(item.actor_uri, { kind, name: displayName(item), at: row.item.id });
+      } else setNotice("Something went wrong. Try again.");
+    });
+  const followState = people.stateOf(item.actor_uri);
+  const personItems: MenuItem[] =
+    people.enabled && !item.mine && /^https?:\/\//.test(item.actor_uri)
+      ? [
+          followState === "none"
+            ? {
+                label: `Follow ${firstName(item)}`,
+                icon: UserPlus,
+                onSelect: () =>
+                  startBusy(async () => {
+                    const r = await toggleFollowAction(item.actor_uri, true).catch(() => ({ ok: false, state: "none" as const }));
+                    if (r.ok) people.setState(item.actor_uri, r.state);
+                    else setNotice("Couldn\u2019t reach their server. Try again.");
+                  }),
+              }
+            : {
+                label: followState === "pending" ? "Cancel follow request" : `Unfollow ${firstName(item)}`,
+                icon: UserMinus,
+                onSelect: () =>
+                  startBusy(async () => {
+                    const r = await toggleFollowAction(item.actor_uri, false).catch(() => ({ ok: false, state: followState }));
+                    if (r.ok) people.setState(item.actor_uri, "none");
+                  }),
+              },
+          { label: `Mute ${firstName(item)}`, icon: VolumeX, onSelect: () => hideAs("mute") },
+          { label: `Block ${firstName(item)}`, icon: Ban, onSelect: () => setConfirmBlock(true), destructive: true },
+        ]
+      : [];
 
   return (
     <article className={`relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`}>
@@ -275,7 +406,7 @@ function Row({
             />
             <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} count={item.likes ?? null} />
             <div className="ml-auto">
-              <PostMoreMenu url={objectUri} />
+              <PostMoreMenu url={objectUri} items={personItems} />
             </div>
           </div>
         )}
@@ -288,6 +419,31 @@ function Row({
               setNotice(delivered ? null : "Reply saved to your profile, but their server didn't answer. Retry from there.");
             }}
           />
+        )}
+        {confirmBlock && (
+          <div className="mt-2 rounded-xl bg-destructive/[0.07] p-3 text-[13.5px]">
+            <p className="text-foreground">
+              Block {displayName(item)}? You stop following each other, their server is told, and nothing more from them
+              reaches you. You can unblock them in Settings.
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => hideAs("block")}
+                className="rounded-lg bg-destructive px-3 py-1.5 text-[13px] font-medium text-white hover:bg-destructive/90"
+              >
+                {busy ? "Blocking\u2026" : "Block"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmBlock(false)}
+                className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         )}
         {notice && <p className="mt-1.5 text-[13px] font-medium text-destructive">{notice}</p>}
       </div>
@@ -397,6 +553,8 @@ export function Stream({
   liked = [],
   boosted = [],
   followed = [],
+  requested = [],
+  peopleActions = false,
   since = null,
   sinceLabel = null,
   toolbar,
@@ -416,6 +574,10 @@ export function Stream({
   boosted?: string[];
   /** actor URIs she follows — only their posts count as "new" (never thread context) */
   followed?: string[];
+  /** actor URIs she asked to follow, still waiting */
+  requested?: string[];
+  /** Follow chips by names, and Follow / Unfollow / Mute / Block in the ⋯ menu (her own feed) */
+  peopleActions?: boolean;
   /** ISO start of "new" for this visit (lib/visit); null on the first visit */
   since?: string | null;
   /** server-formatted "2h ago" for since */
@@ -440,6 +602,23 @@ export function Stream({
   } | null>(null);
   const likedSet = new Set(liked);
   const boostedSet = new Set(boosted);
+  const [states, setStates] = useState<Map<string, FollowState>>(
+    () => new Map<string, FollowState>([...requested.map((u) => [u, "pending"] as const), ...followed.map((u) => [u, "accepted"] as const)]),
+  );
+  const [hiddenPeople, setHiddenPeople] = useState<Map<string, Hidden>>(() => new Map());
+  const peopleValue = {
+    enabled: peopleActions,
+    stateOf: (uri: string) => states.get(uri) ?? "none",
+    setState: (uri: string, state: FollowState) => setStates((m) => new Map(m).set(uri, state)),
+    hidden: hiddenPeople,
+    hide: (uri: string, h: Hidden) => setHiddenPeople((m) => new Map(m).set(uri, h)),
+    unhide: (uri: string) =>
+      setHiddenPeople((m) => {
+        const next = new Map(m);
+        next.delete(uri);
+        return next;
+      }),
+  };
   const visible = rows.filter((r) => filter === "all" || r.item.kind === filter);
 
   // group consecutive rows by their thread root so replies hang together
@@ -462,6 +641,7 @@ export function Stream({
   const dividerAt = newCount > 0 ? newFlags.findIndex((n, i) => !n && newFlags.slice(0, i).some(Boolean)) : -1;
 
   return (
+    <People.Provider value={peopleValue}>
     <section className="flex flex-col gap-3" aria-label={label}>
       {showFilters && (
       <div className="flex items-center gap-2">
@@ -542,6 +722,7 @@ export function Stream({
         <LightboxFor lightbox={lightbox} now={now} onClose={() => setLightbox(null)} />
       )}
     </section>
+    </People.Provider>
   );
 }
 

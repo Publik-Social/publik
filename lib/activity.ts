@@ -82,7 +82,7 @@ function candidates(): Candidate[] {
         `SELECT id, activity_type, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, in_reply_to,
                 is_mention, direct, content, summary, object_json, occurred_at, read_at
          FROM inbox_items
-         WHERE direct = 0 AND (
+         WHERE direct = 0 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) AND (
            activity_type IN ('Announce', 'Like', 'Follow')
            OR (activity_type = 'Create' AND (is_mention = 1 OR in_reply_to LIKE '%/posts/%'))
          )

@@ -166,7 +166,7 @@ export function remoteStoryGroups(now = new Date()): RemoteStoryGroup[] {
   const rows = db
     .prepare(
       `SELECT object_uri, actor_uri, actor_name, actor_handle, actor_avatar, body, media_json, published_at, expires_at, style
-       FROM remote_stories WHERE expires_at > ? ORDER BY published_at ASC`,
+       FROM remote_stories WHERE expires_at > ? AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) ORDER BY published_at ASC`,
     )
     .all(now.toISOString()) as Record<string, string>[];
   const groups = new Map<string, RemoteStoryGroup>();
