@@ -11,7 +11,8 @@ import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { db } from "@/db/client";
-import { getRemoteProfile } from "@/lib/remote-profile";
+import { getRemoteProfile, mostlyPhotos } from "@/lib/remote-profile";
+import { showSensitive } from "@/lib/sensitive";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
 import { listFollowingRows, unreadCount, type FollowingItem } from "@/lib/social";
@@ -81,16 +82,22 @@ export default async function PersonPage({
 
   const p = result.profile;
   const follow = db.prepare("SELECT state FROM following WHERE actor_uri = ?").get(p.actorUri) as { state: string } | undefined;
-  const filter = stream && ["note", "photo", "article", "video"].includes(stream) ? stream : "all";
   const encoded = encodeURIComponent(p.handle);
   // their outbox only shows public posts (a Publik outbox shows none), so
   // add what reached her inbox: followers-only posts too once she follows
   const merged = mergeRows(listFollowingRows(p.actorUri).filter((r) => r.activity_type === "Announce" || !r.in_reply_to), p.rows);
   // their boosts show the writer's name and picture, not theirs: what's known now, the rest looked up after the page
+  const showing = showSensitive();
   // what they pinned comes first, and not again by date
   const pinned = p.pinned ?? [];
   const pinnedUris = new Set(pinned.map((r) => r.object_uri));
-  const ordered = [...pinned, ...merged.filter((r) => r.activity_type !== "Create" || !pinnedUris.has(r.object_uri))];
+  const ordered = [...pinned, ...merged.filter((r) => r.activity_type !== "Create" || !pinnedUris.has(r.object_uri))].filter(
+    // posts marked sensitive stay out unless she chose to see them, wherever they came from
+    (r) => !r.warning || showing,
+  );
+  // a mostly-photo account opens on its photo grid; a Publik person's page looks like their own site
+  const opensOnPhotos = !p.publik && mostlyPhotos(ordered);
+  const filter = stream && ["all", "note", "photo", "article", "video"].includes(stream) ? stream : opensOnPhotos ? "photo" : "all";
   const { rows: streamRows, missing } = withAvatars(
     ordered.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );
@@ -153,6 +160,9 @@ export default async function PersonPage({
             liked={likedUris()}
             boosted={boostedUris()}
             filterBase={`/people/${encoded}`}
+            allHref={opensOnPhotos ? `/people/${encoded}?stream=all` : undefined}
+            layout={p.publik ? "columns" : "rows"}
+            photoGrid
             label={`Posts by ${p.name}`}
             empty={
               follow?.state === "accepted"
