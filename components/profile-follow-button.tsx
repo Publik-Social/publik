@@ -5,8 +5,23 @@ import { toggleFollowAction } from "@/app/actions";
 
 type State = "none" | "pending" | "accepted";
 
-/** Follow / Requested / Following toggle for a profile page. */
-export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: string; initial: State; locked: boolean }) {
+/**
+ * Follow / Requested / Following toggle for a profile page; `small` is the
+ * row version in people lists, where Follow can read "Follow back".
+ */
+export function ProfileFollowButton({
+  actorUri,
+  initial,
+  locked,
+  small = false,
+  followLabel,
+}: {
+  actorUri: string;
+  initial: State;
+  locked: boolean;
+  small?: boolean;
+  followLabel?: string;
+}) {
   const [state, setState] = useState<State>(initial);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState(false);
@@ -14,9 +29,7 @@ export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: s
 
   const label =
     state === "none"
-      ? locked
-        ? "Request to follow"
-        : "Follow"
+      ? (followLabel ?? (locked ? "Request to follow" : "Follow"))
       : state === "pending"
         ? hover
           ? "Cancel request"
@@ -41,7 +54,7 @@ export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: s
             else setFailed(true);
           });
         }}
-        className={`h-[38px] min-w-[7.5rem] rounded-lg px-4 text-[14.5px] font-medium transition-colors disabled:opacity-60 ${
+        className={`${small ? "h-8 min-w-[6.5rem] px-3 text-[13.5px]" : "h-[38px] min-w-[7.5rem] px-4 text-[14.5px]"} rounded-lg font-medium transition-colors disabled:opacity-60 ${
           state === "none"
             ? "bg-primary text-primary-foreground hover:bg-primary/90"
             : hover
@@ -51,7 +64,7 @@ export function ProfileFollowButton({ actorUri, initial, locked }: { actorUri: s
       >
         {pending ? "…" : label}
       </button>
-      {failed && <span className="text-[13px] text-destructive">Couldn&rsquo;t reach their server</span>}
+      {failed && <span className={`text-destructive ${small ? "text-[12px]" : "text-[13px]"}`}>Couldn&rsquo;t reach their server</span>}
     </div>
   );
 }

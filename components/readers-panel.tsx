@@ -1,0 +1,42 @@
+import { PersonRow } from "@/components/person-row";
+import { ProfileFollowButton } from "@/components/profile-follow-button";
+import type { Follower } from "@/lib/followers";
+
+/**
+ * The Readers sheet: everyone who follows her, newest first, each with a
+ * Follow back button (or Following, when she already does).
+ */
+export function ReadersPanel({ readers }: { readers: Follower[] }) {
+  const mutual = readers.filter((r) => r.back === "accepted").length;
+  return (
+    <section aria-label="Readers">
+      <div className="flex items-baseline justify-between border-b border-foreground pb-2.5">
+        <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">Following you</h3>
+        <span className="text-[13.5px] text-muted-foreground tabular-nums">
+          {readers.length}
+          {mutual > 0 && ` · you follow ${mutual === readers.length ? "all" : mutual} back`}
+        </span>
+      </div>
+      {readers.length === 0 ? (
+        <p className="py-4 text-[14.5px] text-muted-foreground">
+          Nobody yet. Share your address so people can follow you from Publik, Mastodon or any app like them.
+        </p>
+      ) : (
+        <ul className="divide-y">
+          {readers.map((r) => (
+            <PersonRow
+              key={r.actor_uri}
+              uri={r.actor_uri}
+              handle={r.handle}
+              name={r.name}
+              avatar={r.avatar}
+              action={
+                <ProfileFollowButton actorUri={r.actor_uri} initial={r.back} locked={false} small followLabel="Follow back" />
+              }
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

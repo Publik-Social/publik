@@ -64,10 +64,25 @@ export function dropFollowRequest(actorUri: string): boolean {
   return db.prepare("DELETE FROM follow_requests WHERE actor_uri = ?").run(actorUri).changes > 0;
 }
 
-export function addFollower(f: { actor_uri: string; inbox_uri: string; shared_inbox: string | null; follow_activity: string }): void {
+export function addFollower(f: {
+  actor_uri: string;
+  inbox_uri: string;
+  shared_inbox: string | null;
+  follow_activity: string;
+  handle?: string | null;
+  name?: string | null;
+  avatar?: string | null;
+}): void {
   db.prepare(
-    "INSERT OR REPLACE INTO followers (follower_uri, inbox_uri, shared_inbox, follow_activity) VALUES (?, ?, ?, ?)",
-  ).run(f.actor_uri, f.inbox_uri, f.shared_inbox, f.follow_activity);
+    `INSERT INTO followers (follower_uri, inbox_uri, shared_inbox, follow_activity, handle, name, avatar)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(follower_uri) DO UPDATE SET
+       inbox_uri = excluded.inbox_uri, shared_inbox = excluded.shared_inbox,
+       follow_activity = excluded.follow_activity,
+       handle = COALESCE(excluded.handle, followers.handle),
+       name = COALESCE(excluded.name, followers.name),
+       avatar = COALESCE(excluded.avatar, followers.avatar)`,
+  ).run(f.actor_uri, f.inbox_uri, f.shared_inbox, f.follow_activity, f.handle ?? null, f.name ?? null, f.avatar ?? null);
 }
 
 export type FollowReplyDeps = {

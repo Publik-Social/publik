@@ -485,15 +485,16 @@ federation
       follow_activity: follow.id.href,
     };
     const already = db.prepare("SELECT 1 FROM followers WHERE follower_uri = ?").get(row.actor_uri) != null;
+    // who they are, for the Readers list and Activity
+    const who = {
+      handle: `@${follower.preferredUsername?.toString() ?? "?"}@${follow.actorId.host}`,
+      name: follower.name?.toString() ?? null,
+      avatar: await avatarFromActor(context, follower).catch(() => null),
+    };
     // Approval on: a new follower waits for her. Someone who already follows
     // (their server lost state and asks again) is simply re-accepted.
     if (isLocked() && !already) {
-      recordFollowRequest({
-        ...row,
-        handle: `@${follower.preferredUsername?.toString() ?? "?"}@${follow.actorId.host}`,
-        name: follower.name?.toString() ?? null,
-        avatar: await avatarFromActor(context, follower).catch(() => null),
-      });
+      recordFollowRequest({ ...row, ...who });
       revalidatePath("/activity");
       return;
     }
@@ -506,7 +507,7 @@ federation
         object: follow.id,
       }),
     );
-    addFollower(row);
+    addFollower({ ...row, ...who });
     dropFollowRequest(row.actor_uri);
     revalidatePath("/");
   })
