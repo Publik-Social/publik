@@ -1,3 +1,4 @@
+import { ArchiveColumns } from "@/components/archive-columns";
 import { ArchiveItem } from "@/components/archive-item";
 import { PhotoGrid } from "@/components/photo-grid";
 import { VideoGrid } from "@/components/video-grid";
@@ -26,13 +27,17 @@ export function formatTabs(active: string, base = "/", counts?: Record<string, n
   }));
 }
 
-const inPairs = (entries: Entry[]): Entry[][] =>
-  Array.from({ length: Math.ceil(entries.length / 2) }, (_, i) => entries.slice(i * 2, i * 2 + 2));
+/** Roughly how tall a post stands in a column, for the first paint (ArchiveColumns measures the real thing). */
+function guessHeight({ post, repost }: Entry): number {
+  const text = post ? (post.full_article ? (post.subtitle ?? "") : post.body) : (repost.text ?? "");
+  const pictures = post ? post.media.length > 0 && (!post.full_article || post.cover != null) : repost.media.length > 0;
+  return 110 + Math.min(12, Math.ceil(text.length / 55)) * 25 + (pictures ? 420 : 0);
+}
 
 /**
  * Her posts, set as a page (design round 3): the newest essay leads in
- * large type when it is the newest post, then the rest two-up between
- * hairlines (one column on phones), closing with a quiet line. Photos and
+ * large type when it is the newest post, then the rest in two columns
+ * between hairlines (one column on phones), closing with a quiet line. Photos and
  * Video keep their grids. Shared by the public page, /profile and the
  * signed-in Profile pane.
  */
@@ -94,38 +99,33 @@ export function Archive({
   // one large essay per page: a pinned one takes the place of the newest
   const pinnedLead = isEssay(top[0]) ? top[0] : null;
   const lead = !pinnedLead && isEssay(first?.post) ? first.post! : null;
-  const pairs = inPairs(lead ? entries.slice(1) : entries);
-  const pinnedPairs = inPairs((pinnedLead ? top.slice(1) : top).map((p) => ({ post: p, at: p.published_at ?? p.created_at })));
+  const rest = lead ? entries.slice(1) : entries;
+  const pinnedRest: Entry[] = (pinnedLead ? top.slice(1) : top).map((p) => ({ post: p, at: p.published_at ?? p.created_at }));
   const month = since ? new Date(since).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) : null;
   const count = total ?? posts.length;
 
-  const row = (pair: Entry[], isPinned = false) => (
-    <div
-      key={pair[0].post?.id ?? pair[0].repost!.object_uri}
-      className={`grid border-b ${pair.length === 2 ? "sm:grid-cols-[1.1fr_1fr]" : ""} max-sm:divide-y`}
-    >
-      {pair.map((entry, i) => (
-        <div
-          key={entry.post?.id ?? entry.repost!.object_uri}
-          id={entry.post ? `post-${entry.post.id}` : undefined}
-          className={`min-w-0 ${pair.length === 2 ? (i === 0 ? "sm:pr-6" : "sm:border-l sm:pl-6") : ""}`}
-        >
-          {entry.post ? (
-            <ArchiveItem post={entry.post} now={now} admin={admin} pinned={isPinned} />
+  const columns = (list: Entry[], isPinned = false) =>
+    list.length > 0 && (
+      <ArchiveColumns
+        items={list.map((entry) => ({
+          key: entry.post?.id ?? entry.repost!.object_uri,
+          id: entry.post ? `post-${entry.post.id}` : undefined,
+          guess: guessHeight(entry),
+          node: entry.post ? (
+            <ArchiveItem key="post" post={entry.post} now={now} admin={admin} pinned={isPinned} />
           ) : (
-            <RepostItem repost={entry.repost!} now={now} admin={admin} />
-          )}
-        </div>
-      ))}
-    </div>
-  );
+            <RepostItem key="repost" repost={entry.repost!} now={now} admin={admin} />
+          ),
+        }))}
+      />
+    );
 
   return (
     <div className="-mt-3">
       {pinnedLead && <ArchiveItem post={pinnedLead} now={now} admin={admin} lead pinned />}
-      {pinnedPairs.map((pair) => row(pair, true))}
+      {columns(pinnedRest, true)}
       {lead && <ArchiveItem post={lead} now={now} admin={admin} lead />}
-      {pairs.map((pair) => row(pair))}
+      {columns(rest)}
       <div className="pt-[38px] text-center">
         {hasMore ? (
           <p className="font-serif text-[23px] text-ink-2 italic">Older posts stay in the archive.</p>
