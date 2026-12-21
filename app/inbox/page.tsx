@@ -38,7 +38,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="min-h-screen pb-10">
-      <AppHeader handle={config.displayHandle} me={getProfile()} current="inbox" unread={unread} activity={unreadActivityCounts().total} authed back="/" />
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="inbox" unread={unread} activity={unreadActivityCounts().total} authed back="/" folio={{ section: "Messages", detail: chosen ? (chosen.name ?? chosen.handle ?? undefined) : undefined }} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead
           title="Messages"

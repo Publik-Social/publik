@@ -1,6 +1,7 @@
 "use client";
 
 import { AppHeader, type Me } from "@/components/app-header";
+import { Today } from "@/components/today";
 
 /**
  * The split home: other people left, your home right (2026-12-18). Desktop
@@ -34,7 +35,7 @@ export function SplitHome({
     <>
       <input type="radio" name="pane" id="pane-following" defaultChecked={initialPane === "following"} className="sr-only" />
       <input type="radio" name="pane" id="pane-own" defaultChecked={initialPane === "own"} className="sr-only" />
-      <AppHeader handle={handle} me={me} unread={unread} activity={activity} authed={authed} panes />
+      <AppHeader handle={handle} me={me} unread={unread} activity={activity} authed={authed} panes folio={{ section: <Today /> }} />
       <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.18fr)] lg:overflow-hidden">
         <section
           aria-label="People you follow"

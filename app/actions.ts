@@ -631,3 +631,10 @@ export async function remoteFollowAction(address: string): Promise<{ url: string
   const url = await subscribeUrl(address, config.displayHandle.replace(/^@/, ""));
   return url ? { url } : { error: "unreachable" };
 }
+
+/** The people behind someone's readers / following count, for the sheet on their profile. */
+export async function remotePeopleAction(actorUri: string, which: "readers" | "following") {
+  if (!(await isAuthed())) return { ok: false as const, error: "unknown" as const };
+  const { remotePeople } = await import("@/lib/remote-people");
+  return remotePeople(String(actorUri), which === "readers" ? "readers" : "following");
+}

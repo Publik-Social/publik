@@ -43,7 +43,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
 
   return (
     <main className="min-h-screen pb-24">
-      <AppHeader handle={config.displayHandle} me={profile} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
+      <AppHeader handle={config.displayHandle} me={profile} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" folio={{ section: "Your page", detail: "As others see it" }} />
       <div className={`${frame} flex flex-col gap-4 pt-6 sm:pt-9`}>
           <PageHead title="Profile" aside="As others see it" className="mb-3" />
           <StoryAvatar
@@ -51,6 +51,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
             name={profile.name}
             handle={config.displayHandle}
             avatarSrc={profile.avatarUrl}
+            banner={profile.headerUrl}
             bio={profile.bio}
             tagline={profile.tagline}
             now={now}

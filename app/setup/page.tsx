@@ -1,3 +1,6 @@
+import { getProfile } from "@/lib/profile";
+import { config } from "@/lib/config";
+import { AppHeader } from "@/components/app-header";
 import { redirect } from "next/navigation";
 import { setupAction } from "@/app/actions";
 import { ENV_ORIGIN, HANDLE_KEY } from "@/lib/config";
@@ -36,7 +39,9 @@ export default async function SetupPage({
   const domain = (ENV_ORIGIN ?? originFromHeaders(await headers())).replace(/^https?:\/\//, "");
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center px-5 py-10">
+    <>
+      <AppHeader handle={config.displayHandle} me={getProfile()} bare folio={{ section: "Set up" }} />
+    <main className="relative flex min-h-[calc(100dvh-60px)] items-center justify-center px-5 py-10">
       <div className="surface relative flex w-full max-w-sm flex-col gap-5 p-7">
         <div className="flex flex-col gap-1.5">
           <h1 className="font-display text-[30px] leading-tight tracking-[-0.02em]">Set up your Publik</h1>
@@ -109,5 +114,6 @@ export default async function SetupPage({
         {!imported && <StartFromDownload codeRequired={setupCodeRequired()} />}
       </div>
     </main>
+    </>
   );
 }

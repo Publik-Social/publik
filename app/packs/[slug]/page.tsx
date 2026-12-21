@@ -36,7 +36,7 @@ export default async function MyPackPage({
   const link = `${config.origin}/packs/${slug}`;
   return (
     <main className="min-h-screen pb-24">
-      <PacksHeader authed={authed} back="/packs" />
+      <PacksHeader authed={authed} back="/packs" detail={pack.title} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead title={pack.title} aside={`${pack.people.length} ${pack.people.length === 1 ? "person" : "people"}`} />
         <div className={`${measure} pt-4`}>

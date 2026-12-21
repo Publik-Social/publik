@@ -106,6 +106,7 @@ export default async function ArticlePage({ params }: Props) {
         authed={authed}
         tabs={false}
         back="/"
+        folio={{ section: `Essay · ${minutes} min`, detail: authed ? undefined : domainOf(config.displayHandle) }}
         action={
           authed ? (
             <Link

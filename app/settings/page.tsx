@@ -34,7 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const update = availableUpdate();
   return (
     <main className="min-h-screen pb-24">
-      <AppHeader handle={config.displayHandle} me={profile} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" />
+      <AppHeader handle={config.displayHandle} me={profile} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" folio={{ section: "Settings" }} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead title="Settings" />
         <div className={`${measure} flex flex-col gap-6 pt-7 sm:pt-9`}>

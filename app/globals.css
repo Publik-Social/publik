@@ -241,6 +241,25 @@ button, a, [role="button"], input, textarea, select {
   -webkit-backdrop-filter: saturate(180%) blur(16px);
 }
 
+/* the running head (header workshop 2026-12-21): settles from 60/54 to 44px
+   once the page scrolls; in focus mode (the editor) the desk steps back */
+.app-blur-header .running-head { transition: height 0.2s ease; }
+.app-blur-header .running-head .head-chrome span[aria-hidden] { transition: font-size 0.2s ease; }
+.app-blur-header[data-settled] .running-head { height: 44px; }
+.app-blur-header[data-settled] .running-head .head-chrome span[aria-hidden] { font-size: 24px; }
+.app-blur-header[data-dim] .running-head > :not(.folio):not(.ml-auto),
+.app-blur-header[data-dim] .running-head > .ml-auto > :not(.head-action) {
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+.app-blur-header[data-dim]:hover .running-head > *,
+.app-blur-header[data-dim]:hover .running-head > .ml-auto > *,
+.app-blur-header[data-dim]:focus-within .running-head > *,
+.app-blur-header[data-dim]:focus-within .running-head > .ml-auto > * { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .app-blur-header .running-head, .app-blur-header .running-head * { transition: none !important; }
+}
+
 /* panels: hairline border, no shadow (Fine Print: nothing floats) */
 .surface {
   background: var(--card);
@@ -277,30 +296,6 @@ button, a, [role="button"], input, textarea, select {
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent) transparent;
 }
 
-/* phone tab bar (design round 3): translucent like the header */
-.tabbar {
-  background: color-mix(in oklab, var(--background) 90%, transparent);
-  backdrop-filter: saturate(180%) blur(16px);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-.tab-item[data-on],
-#pane-following:checked ~ * .tab-item[for="pane-following"],
-#pane-own:checked ~ * .tab-item[for="pane-own"] {
-  color: var(--foreground);
-  font-weight: 500;
-}
-.tab-item[data-on] .me-tile,
-#pane-own:checked ~ * .tab-item[for="pane-own"] .me-tile {
-  outline: 1.5px solid var(--foreground);
-  outline-offset: 2px;
-}
-/* the page scrolls clear of the fixed bar */
-@media (width < 64rem) {
-  body:has(.tabbar) {
-    padding-bottom: calc(78px + env(safe-area-inset-bottom));
-  }
-}
 @media (width < 64rem) {
   [data-pane] {
     display: none;
@@ -310,6 +305,26 @@ button, a, [role="button"], input, textarea, select {
   #pane-own:checked ~ * [data-pane="own"],
   #pane-own:checked ~ [data-pane="own"] {
     display: block;
+  }
+}
+
+/* the phone pill (header workshop 2026-12-21): floats above the home indicator */
+.pill-nav { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.pill {
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  box-shadow: 0 0 0 1px var(--border), 0 8px 24px -12px color-mix(in oklab, var(--foreground) 35%, transparent);
+}
+#pane-following:checked ~ * .pill-seg[for="pane-following"],
+#pane-own:checked ~ * .pill-seg[for="pane-own"] {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--border);
+}
+@media (width < 64rem) {
+  body:has(.pill-nav) {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
   }
 }
 

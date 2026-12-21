@@ -60,7 +60,7 @@ export default async function Home({
     const firstPublic = firstPostAt({ visitor: true });
     return (
       <main className="min-h-screen pb-24">
-        <AppHeader handle={config.displayHandle} me={profile} />
+        <AppHeader handle={config.displayHandle} me={profile} folio={{ section: domainOf(config.displayHandle) }} />
 
         <div className={`${frame} flex flex-col gap-4 pt-[30px] sm:pt-9`}>
           <StoryAvatar
@@ -69,6 +69,7 @@ export default async function Home({
             name={profile.name}
             handle={config.displayHandle}
             avatarSrc={profile.avatarUrl}
+            banner={profile.headerUrl}
             bio={profile.bio}
             tagline={profile.tagline}
             now={now}
@@ -224,6 +225,7 @@ export default async function Home({
               name={profile.name}
               handle={config.displayHandle}
               avatarSrc={profile.avatarUrl}
+              banner={profile.headerUrl}
               bio={profile.bio}
               tagline={profile.tagline}
               now={now}
@@ -242,6 +244,21 @@ export default async function Home({
                   }
                 >
                   <ReadersPanel readers={readers} />
+                </PeopleSheet>
+              }
+              following={
+                <PeopleSheet
+                  key="following"
+                  count={followed.length}
+                  title="Following"
+                  triggerClassName="hover:text-foreground hover:underline hover:underline-offset-4"
+                  label={
+                    <>
+                      <b className="mr-1 font-semibold text-foreground tabular-nums">{followed.length}</b>following
+                    </>
+                  }
+                >
+                  <FollowPanel people={people} />
                 </PeopleSheet>
               }
             />

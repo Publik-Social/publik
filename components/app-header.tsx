@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { NewPostButton } from "@/components/new-post-button";
 import type { ReactNode } from "react";
 import { ArrowLeft, Inbox, LogIn } from "lucide-react";
-import { BellIcon, HomeIcon } from "@/components/icons";
+import { BellIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { HeaderSettle } from "@/components/header-settle";
+import { PillNav } from "@/components/pill-nav";
 
 /** New-things dot on a header icon; the count lives in the aria-label. */
 function Dot({ n }: { n: number }) {
@@ -58,6 +59,14 @@ export function Brand({
 
 export type TabKey = "feed" | "inbox" | "compose" | "activity" | "me";
 
+/**
+ * The running head's folio: where you are, in Geist Mono caps after a short
+ * rule, like a magazine page's running head ("PEOPLE / mira@writing.exchange",
+ * "NOTE · 21 DEC", "MONDAY 21 DECEMBER"). `detail` is the dimmer part after
+ * the section and drops on phones.
+ */
+export type Folio = { section: ReactNode; detail?: ReactNode };
+
 /** What the header and tab bar need to know about her. */
 export type Me = { name: string; avatarUrl: string | null };
 
@@ -79,8 +88,10 @@ export type Me = { name: string; avatarUrl: string | null };
  * padded by --gutter so the brand shares its left edge with the page
  * frame. `back` puts a back arrow before her name, `action` is the one
  * page action on the right (Edit, Follow); for visitors it takes the place
- * of "Log in". `children` render under the row (the reading progress line),
- * and `tabs={false}` keeps the phone tab bar off reading pages.
+ * of "Log in". `children` render under the row (the reading progress line).
+ * On phones the navigation is the floating pill (components/pill-nav,
+ * 2026-12-21, replacing the five-item tab bar); `tabs={false}` drops its
+ * write button on reading pages.
  */
 export function AppHeader({
   handle,
@@ -93,6 +104,10 @@ export function AppHeader({
   back,
   action,
   tabs = true,
+  folio,
+  dim = false,
+  bare = false,
+  pill,
   children,
 }: {
   handle: string;
@@ -110,15 +125,24 @@ export function AppHeader({
   back?: string;
   /** the page's one action, at the right edge */
   action?: ReactNode;
-  /** the phone tab bar (signed in); off on reading pages */
+  /** the write button in the phone pill (signed in); off on reading pages, where the pill is just you */
   tabs?: boolean;
+  /** where you are, after the wordmark (the running head) */
+  folio?: Folio;
+  /** focus mode (the editor): everything but the folio and the action steps back */
+  dim?: boolean;
+  /** sign-in, setup, log out: the wordmark and folio, only the moon on the right */
+  bare?: boolean;
+  /** the page's own control in the middle of the phone pill (Follow on a profile) */
+  pill?: ReactNode;
   /** under the row, inside the sticky header */
   children?: ReactNode;
 }) {
   return (
     <>
-    <header className="app-blur-header border-b">
-      <div className="flex h-[54px] items-center gap-2 px-(--gutter) sm:h-[60px] sm:gap-4">
+    <header className="app-blur-header border-b" {...(dim ? { "data-dim": "" } : {})}>
+      <HeaderSettle />
+      <div className="running-head flex h-[54px] items-center gap-2 px-(--gutter) sm:h-[60px] sm:gap-4">
       {back && (
         <Link
           href={back}
@@ -128,9 +152,23 @@ export function AppHeader({
           <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
         </Link>
       )}
-      <Brand name={me?.name} domain={domainOf(handle)} />
+      <span className="head-chrome flex shrink-0"><Brand name={me?.name} domain={domainOf(handle)} /></span>
+      {folio && (
+        <p className="folio flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium tracking-[0.06em] uppercase tabular-nums sm:gap-4">
+          <span aria-hidden className="h-[18px] w-px shrink-0 bg-border" />
+          <span className="min-w-0 truncate text-ink-2">{folio.section}</span>
+          {folio.detail && (
+            <span className="min-w-0 shrink-[2] truncate text-muted-foreground max-sm:hidden">
+              <span aria-hidden className="mr-2 sm:mr-3">/</span>
+              {folio.detail}
+            </span>
+          )}
+        </p>
+      )}
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {authed ? (
+        {bare ? (
+          <ThemeToggle />
+        ) : authed ? (
           <>
             <Link
               href="/inbox"
@@ -151,7 +189,7 @@ export function AppHeader({
               <Dot n={activity} />
             </Link>
             <ThemeToggle className="max-lg:hidden" />
-            {action && <span className="ml-1.5 flex">{action}</span>}
+            {action && <span className="head-action ml-1.5 flex">{action}</span>}
           </>
         ) : action ? (
           <>
@@ -176,121 +214,9 @@ export function AppHeader({
     </header>
     {/* beside the header, never inside it: the header's backdrop-filter makes it the
         containing block for fixed children (Safari), which pinned the bar to the top */}
-    {authed && tabs && <TabBar me={me} unread={unread} activity={activity} current={current} panes={panes} />}
+    {authed && !dim && !bare && current !== "compose" && (
+      <PillNav me={me} unread={unread} activity={activity} panes={panes} context={pill} write={tabs} />
+    )}
     </>
-  );
-}
-
-const tabItem =
-  "tab-item relative flex w-[70px] min-w-0 cursor-pointer flex-col items-center gap-1 text-[11.5px] text-muted-foreground transition-colors";
-
-/**
- * Phone tab bar (fixed to the bottom, hidden from lg up). On the split
- * home, Following and her page are labels for the pane radios, so the
- * active one follows the radio in CSS (globals.css .tab-item); elsewhere
- * they are links and `current` marks the page.
- */
-function TabBar({
-  me,
-  unread,
-  activity,
-  current,
-  panes,
-}: {
-  me?: Me;
-  unread: number;
-  activity: number;
-  current?: TabKey;
-  panes: boolean;
-}) {
-  const on = (k: TabKey) => (current === k ? { "aria-current": "page" as const, "data-on": "" } : {});
-  const first = (me?.name ?? "").split(/\s+/)[0];
-  const feed = (
-    <>
-      <HomeIcon className="size-[23px]" />
-      Following
-    </>
-  );
-  const mine = (
-    <>
-      <MeTile me={me} />
-      <span className="max-w-full truncate px-1">{first}</span>
-    </>
-  );
-  return (
-    <nav aria-label="Main" className="tabbar fixed inset-x-0 bottom-0 z-40 border-t lg:hidden">
-      <div className="mx-auto flex h-[78px] max-w-[600px] items-start justify-around pt-[9px]">
-        {panes ? (
-          <label htmlFor="pane-following" className={tabItem}>
-            {feed}
-          </label>
-        ) : (
-          <Link href="/" className={tabItem} {...on("feed")}>
-            {feed}
-          </Link>
-        )}
-        <Link href="/inbox" className={tabItem} {...on("inbox")} aria-label={`Inbox${unread > 0 ? `, ${unread} unread` : ""}`}>
-          <span className="relative">
-            <Inbox className="size-[23px]" strokeWidth={1.4} />
-            <TabDot n={unread} />
-          </span>
-          Inbox
-        </Link>
-        <span className="flex w-[70px] justify-center">
-          <NewPostButton current={current === "compose"} />
-        </span>
-        <Link
-          href="/activity"
-          className={tabItem}
-          {...on("activity")}
-          aria-label={`Activity${activity > 0 ? `, ${activity} new` : ""}`}
-        >
-          <span className="relative">
-            <BellIcon className="size-[23px]" />
-            <TabDot n={activity} />
-          </span>
-          Activity
-        </Link>
-        {panes ? (
-          <label htmlFor="pane-own" className={tabItem}>
-            {mine}
-          </label>
-        ) : (
-          <Link href="/?pane=own" className={tabItem} {...on("me")}>
-            {mine}
-          </Link>
-        )}
-      </div>
-    </nav>
-  );
-}
-
-function TabDot({ n }: { n: number }) {
-  if (n <= 0) return null;
-  return <span aria-hidden className="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-highlight ring-2 ring-background" />;
-}
-
-/** Her avatar at tab-bar size: below 28px the arch can't read, so a soft tile. */
-function MeTile({ me }: { me?: Me }) {
-  const name = me?.name ?? "";
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-  return (
-    <span
-      aria-hidden
-      className="me-tile flex size-[23px] items-center justify-center overflow-hidden bg-muted text-[9px] font-semibold text-ink-2"
-      style={{ borderRadius: "var(--av-r-xs)" }}
-    >
-      {me?.avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={me.avatarUrl} alt="" className="size-full object-cover" />
-      ) : (
-        initials
-      )}
-    </span>
   );
 }

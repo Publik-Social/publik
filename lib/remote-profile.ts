@@ -15,6 +15,7 @@ import { deriveKind, type FollowingItem } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
 import { mediaFromJson } from "@/lib/threading";
 import { normalizeTarget, safeUrl } from "@/lib/people-href";
+import { storiesCollectionOf } from "@/lib/remote-stories";
 
 export type RemoteProfile = {
   actorUri: string;
@@ -33,6 +34,11 @@ export type RemoteProfile = {
   bot: boolean;
   /** they approve followers by hand */
   locked: boolean;
+  /** they run Publik: their profile page is their own site, not "a server" */
+  publik?: boolean;
+  /** their followers / following collections, for the lists behind the counts */
+  followersUri?: string | null;
+  followingUri?: string | null;
   rows: FollowingItem[];
   fetchedAt: string;
 };
@@ -239,6 +245,10 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     joined: typeof actor.published === "string" ? actor.published : null,
     bot: actor.type === "Service" || actor.type === "Application",
     locked: actor.manuallyApprovesFollowers === true,
+    // Publik advertises its stories collection; Mastodon & co. don't
+    publik: storiesCollectionOf(actor) != null,
+    followersUri: idOf(actor.followers),
+    followingUri: idOf(actor.following),
     rows,
     fetchedAt,
   };

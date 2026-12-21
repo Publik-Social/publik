@@ -64,6 +64,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         authed={authed}
         tabs={false}
         back="/"
+        folio={{ section: <>{KIND[post.kind] ?? "Post"} · {shortDate(at)}</> }}
         action={
           authed ? undefined : (
             <a
@@ -177,6 +178,10 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
 /** the kicker's first word */
 const KIND: Record<string, string> = { note: "Note", photo: "Photo", video: "Video", story: "Story", article: "Link" };
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
 
 function longDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

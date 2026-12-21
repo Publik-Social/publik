@@ -94,7 +94,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   return (
     <main className="min-h-screen pb-24">
       {/* activity badge is 0 here: you're looking at it */}
-      <AppHeader handle={config.displayHandle} me={getProfile()} current="activity" unread={unreadCount()} activity={0} authed back="/" />
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="activity" unread={unreadCount()} activity={0} authed back="/" folio={{ section: "Activity" }} />
       <MarkActivityRead when={unreadItems > 0} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead title="Activity" aside={unreadItems > 0 ? `${unreadItems} new` : undefined} />
