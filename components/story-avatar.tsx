@@ -34,6 +34,8 @@ export function StoryAvatar({
   action,
   extra,
   aside,
+  banner,
+  remote = false,
 }: {
   /** live stories, oldest first */
   stories: StoryItem[];
@@ -62,6 +64,10 @@ export function StoryAvatar({
   extra?: React.ReactNode;
   /** at the right end of the counts line ("Visit mira.se") */
   aside?: React.ReactNode;
+  /** the wide header image (Settings), a rounded band above the masthead */
+  banner?: string | null;
+  /** remote images: don't leak her page URL to their server */
+  remote?: boolean;
 }) {
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -94,6 +100,12 @@ export function StoryAvatar({
 
   return (
     <div>
+      {banner && (
+        <div className="mb-5 h-28 w-full overflow-hidden rounded-(--r-media) bg-muted sm:mb-6 sm:h-40">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner} alt="" className="h-full w-full object-cover" {...(remote ? { referrerPolicy: "no-referrer" as const } : {})} />
+        </div>
+      )}
       {/* the mock's .prof: avatar | kicker, name, address, bio; settings cog pinned top right */}
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 pt-1.5 pb-6 sm:gap-x-[26px] sm:pt-1">
         <div className="relative row-span-1 sm:row-span-2">

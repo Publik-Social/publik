@@ -69,6 +69,7 @@ export default async function Home({
             name={profile.name}
             handle={config.displayHandle}
             avatarSrc={profile.avatarUrl}
+            banner={profile.headerUrl}
             bio={profile.bio}
             tagline={profile.tagline}
             now={now}
@@ -224,6 +225,7 @@ export default async function Home({
               name={profile.name}
               handle={config.displayHandle}
               avatarSrc={profile.avatarUrl}
+              banner={profile.headerUrl}
               bio={profile.bio}
               tagline={profile.tagline}
               now={now}

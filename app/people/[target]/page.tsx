@@ -101,6 +101,8 @@ export default async function PersonPage({
           name={p.name}
           handle={p.handle}
           avatarSrc={p.avatar}
+          banner={p.header}
+          remote
           bio={p.bio}
           now={now}
           stats={{ posts: p.posts, readers: p.followers, following: p.following }}

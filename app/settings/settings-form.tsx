@@ -164,7 +164,7 @@ export default function SettingsForm({
       <input type="hidden" name="header_remove" value={header.state === "removed" ? "1" : ""} />
 
       <div className="grid gap-3">
-        <Label>Header image for other apps</Label>
+        <Label>Header image</Label>
         <button
           type="button"
           onClick={() => headerFileRef.current?.click()}
