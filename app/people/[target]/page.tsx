@@ -17,6 +17,8 @@ import { boostedUris } from "@/lib/boosts";
 import { listFollowingRows, unreadCount, type FollowingItem } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { requestClock } from "@/lib/relative";
+import { after } from "next/server";
+import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 
 
 /**
@@ -82,7 +84,13 @@ export default async function PersonPage({
   const encoded = encodeURIComponent(p.handle);
   // their outbox only shows public posts (a Publik outbox shows none), so
   // add what reached her inbox: followers-only posts too once she follows
-  const rows = mergeRows(listFollowingRows(p.actorUri).filter((r) => r.activity_type === "Announce" || !r.in_reply_to), p.rows);
+  const merged = mergeRows(listFollowingRows(p.actorUri).filter((r) => r.activity_type === "Announce" || !r.in_reply_to), p.rows);
+  // their boosts show the writer's name and picture, not theirs: what's known now, the rest looked up after the page
+  const { rows: streamRows, missing } = withAvatars(
+    merged.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
+  );
+  if (missing.length > 0) after(() => fetchActorCards(missing).then(() => undefined));
+  const rows = streamRows.map((r) => r.item);
   const hasPrivate = rows.some((r) => r.boostable === false);
   // a Publik person's profile page is their own site; anyone else's lives on a server
   const home = p.url ?? p.actorUri;
@@ -133,7 +141,7 @@ export default async function PersonPage({
 
           <Stream
             now={now}
-            rows={rows.map((item) => ({ item, depth: 0, unknownParent: false, replyingToMine: false, rootId: item.id }))}
+            rows={streamRows}
             filter={filter}
             liked={likedUris()}
             boosted={boostedUris()}
@@ -161,6 +169,15 @@ export default async function PersonPage({
 }
 
 /** what reached her first (it has replies and counts), then their outbox; newest first */
+/** A boost from a profile cached before boosts kept their writer: find it from the copy kept then. */
+function withOrigin(item: FollowingItem): FollowingItem {
+  if (item.activity_type !== "Announce" || item.origin || !item.object_uri) return item;
+  const seen = db.prepare("SELECT actor_uri FROM remote_objects WHERE object_uri = ?").get(item.object_uri) as
+    | { actor_uri: string }
+    | undefined;
+  return seen ? { ...item, origin: { uri: seen.actor_uri, name: null, handle: null, avatar: null } } : item;
+}
+
 function mergeRows(local: FollowingItem[], remote: FollowingItem[]): FollowingItem[] {
   const key = (r: FollowingItem) => `${r.activity_type}:${r.object_uri ?? r.id}`;
   const seen = new Set(local.map(key));

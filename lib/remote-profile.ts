@@ -162,6 +162,10 @@ function toRow(
     occurred_at: typeof obj.published === "string" ? obj.published : null,
     read_at: null,
     boostable: isPublicObject(json),
+    // a boost on their profile is someone else's post: say whose (name and picture are filled in later)
+    ...(activityType === "Announce"
+      ? { origin: { uri: attributedTo(obj) ?? objectUri, name: null, handle: null, avatar: null } }
+      : {}),
   };
 }
 

@@ -62,9 +62,7 @@ export function withAvatars(rows: StreamRow[]): { rows: StreamRow[]; missing: st
     }
     if (item.origin && (!item.origin.avatar || !item.origin.name || !item.origin.handle)) {
       // a repost's writer: picture, and name and address when the repost didn't carry them
-      const card = db.prepare("SELECT name, handle FROM actor_cards WHERE actor_uri = ?").get(item.origin.uri) as
-        | { name: string | null; handle: string | null }
-        | undefined;
+      const card = knownPerson(item.origin.uri);
       const avatar = item.origin.avatar ?? lookup(item.origin.uri);
       item.origin = {
         ...item.origin,
@@ -72,7 +70,7 @@ export function withAvatars(rows: StreamRow[]): { rows: StreamRow[]; missing: st
         name: item.origin.name ?? card?.name ?? null,
         handle: item.origin.handle ?? card?.handle ?? null,
       };
-      if (!avatar) missing.add(item.origin.uri);
+      if (!avatar || !item.origin.handle) missing.add(item.origin.uri);
     }
     return { ...row, item };
   });
