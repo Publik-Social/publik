@@ -588,6 +588,18 @@ export function collapseReposts(rows: FollowingItem[], followed?: Set<string>): 
       .map((x) => ({ uri: x.actor_uri, name: x.actor_name, handle: x.actor_handle }));
     out.push({
       ...shown,
+      // the post's own copy is the one kept up to date (edits arrive on it)
+      ...(original && original !== shown
+        ? {
+            content: original.content ?? shown.content,
+            summary: original.summary ?? shown.summary,
+            media_json: original.media_json ?? shown.media_json,
+            kind: original.kind ?? shown.kind,
+            warning: original.warning ?? shown.warning,
+            article: original.article ?? shown.article,
+            mentions: original.mentions ?? shown.mentions,
+          }
+        : {}),
       // the post's own row knows its thread and reply count best
       in_reply_to: shown.in_reply_to ?? original?.in_reply_to ?? null,
       replies: Math.max(...all.map((x) => x.replies ?? 0)),
