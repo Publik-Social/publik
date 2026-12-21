@@ -200,3 +200,8 @@ export function isKnownStoryMedia(url: string, now = new Date()): boolean {
     .all(now.toISOString()) as { media_json: string }[];
   return rows.some((r) => (JSON.parse(r.media_json) as RemoteStoryMedia[]).some((m) => m.url === url));
 }
+
+/** Their Delete for one of their stories: drop our copy, only if that actor posted it. */
+export function deleteRemoteStory(objectUri: string, actorUri: string): void {
+  db.prepare("DELETE FROM remote_stories WHERE object_uri = ? AND actor_uri = ?").run(objectUri, actorUri);
+}
