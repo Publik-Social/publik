@@ -43,3 +43,6 @@ next-env.d.ts
 # Spike data
 /data/*.db*
 /data/uploads/
+
+# this build's name (scripts/deployment-id.mjs)
+/.deployment-id

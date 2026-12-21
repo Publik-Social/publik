@@ -5,7 +5,7 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "build": "node scripts/deployment-id.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "reset-password": "node scripts/reset-password.mjs"
