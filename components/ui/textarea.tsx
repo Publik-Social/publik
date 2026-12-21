@@ -1,14 +1,12 @@
 import * as React from "react"
 import { cn } from "cn"
+import { fieldClass } from "@/components/ui/input"
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       data-slot="textarea"
-      className={cn(
-        "flex field-sizing-content min-h-[66px] w-full rounded-lg border border-input bg-card px-3.5 py-[11px] text-[16px] leading-[22px] transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 sm:text-[15px] dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-        className
-      )}
+      className={cn(fieldClass, "flex field-sizing-content min-h-[66px] px-3.5 py-[11px]", className)}
       {...props}
     />
   )
