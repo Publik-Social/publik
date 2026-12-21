@@ -12,6 +12,16 @@ import { likePost, unlikePost } from "@/lib/likes";
 import { boostPost, unboostPost } from "@/lib/boosts";
 import { editPost, updateActivityFor } from "@/lib/edit";
 import { prepareReply } from "@/lib/reply";
+import {
+  getStarterPack,
+  followStates,
+  getMyPack,
+  fetchRemotePack,
+  normalizeHandle,
+  freshSlug,
+  saveMyPack,
+  deleteMyPack,
+} from "@/lib/starter-packs";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { publishPost } from "@/lib/publish";
 import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef } from "@/lib/posts";
@@ -313,14 +323,98 @@ export async function deletePostAction(formData: FormData) {
 }
 
 
+/** a same-site path to come back to after a form, or null */
+function backTo(formData: FormData): string | null {
+  const next = String(formData.get("next") ?? "");
+  return next.startsWith("/") && !next.startsWith("//") ? next : null;
+}
+
 export async function followAction(formData: FormData) {
   await gate();
   const result = await followHandle(String(formData.get("handle") ?? ""));
+  const next = backTo(formData);
   revalidatePath("/following");
+  if (next) revalidatePath(next.split("?")[0]);
   if (!result.ok) {
-    redirect(`/following?error=${result.error}`);
+    redirect(next ? `${next}${next.includes("?") ? "&" : "?"}error=${result.error}` : `/following?error=${result.error}`);
   }
-  redirect("/");
+  redirect(next ?? "/");
+}
+
+/**
+ * Follow everyone in a starter pack she doesn't follow yet: one of the
+ * picks, one of her own, or another Publik's pack opened from its link.
+ * Each follow is a lookup plus a signed Follow to their server, so a few
+ * run at a time; one slow or missing server doesn't stop the rest.
+ */
+export async function followPackAction(formData: FormData) {
+  await gate();
+  const source = String(formData.get("source") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const link = String(formData.get("link") ?? "");
+  const pack =
+    source === "pick" ? getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
+  const back =
+    source === "pick" ? `/packs/picks/${slug}` : source === "mine" ? `/packs/${slug}` : `/packs/open?link=${encodeURIComponent(link)}`;
+  if (!pack) redirect("/packs?error=pack");
+  const states = followStates();
+  const todo = pack.people.filter((p) => !states.has(p.handle.toLowerCase())).map((p) => p.handle);
+  let followed = 0;
+  let failed = 0;
+  for (let i = 0; i < todo.length; i += 4) {
+    const results = await Promise.all(todo.slice(i, i + 4).map((h) => followHandle(h)));
+    for (const r of results) {
+      if (r.ok) followed++;
+      else failed++;
+    }
+  }
+  revalidatePath("/");
+  revalidatePath(back.split("?")[0]);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}followed=${followed}&failed=${failed}`);
+}
+
+/** Her own pack: title, a line about it, and who's in it. */
+export async function savePackAction(formData: FormData) {
+  await gate();
+  const title = String(formData.get("title") ?? "").trim().slice(0, 120);
+  const description = String(formData.get("description") ?? "").trim().slice(0, 500) || null;
+  const existing = String(formData.get("slug") ?? "");
+  if (!title) redirect(existing ? `/packs/${existing}/edit?error=title` : "/packs/new?error=title");
+  const people: { handle: string; name: string | null; about: string | null }[] = [];
+  const seen = new Set<string>();
+  const add = (handle: string | null, name: string | null, about: string | null) => {
+    if (!handle || seen.has(handle.toLowerCase())) return;
+    seen.add(handle.toLowerCase());
+    people.push({ handle, name, about });
+  };
+  // people she follows, ticked in the list, each with an optional line
+  for (const h of formData.getAll("person")) {
+    const handle = normalizeHandle(h);
+    if (!handle) continue;
+    const name = String(formData.get(`name:${h}`) ?? "").trim() || null;
+    const about = String(formData.get(`about:${h}`) ?? "").trim().slice(0, 200) || null;
+    add(handle, name, about);
+  }
+  // anyone else, one address per line
+  let bad = 0;
+  for (const line of String(formData.get("more") ?? "").split(/[\n,]+/)) {
+    if (!line.trim()) continue;
+    const handle = normalizeHandle(line.trim().split(/\s+/)[0]);
+    if (handle) add(handle, null, null);
+    else bad++;
+  }
+  const slug = existing && getMyPack(existing) ? existing : freshSlug(title);
+  saveMyPack(slug, title, description, people.slice(0, 150));
+  revalidatePath("/packs");
+  revalidatePath(`/packs/${slug}`);
+  redirect(`/packs/${slug}${bad ? `?skipped=${bad}` : ""}`);
+}
+
+export async function deletePackAction(formData: FormData) {
+  await gate();
+  deleteMyPack(String(formData.get("slug") ?? ""));
+  revalidatePath("/packs");
+  redirect("/packs");
 }
 
 export async function unfollowAction(formData: FormData) {

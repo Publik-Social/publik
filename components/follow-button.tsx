@@ -17,10 +17,11 @@ function Submit({ label }: { label: string }) {
 }
 
 /** One-tap follow for a person spotted in a thread. */
-export function FollowButton({ handle, label = "Follow" }: { handle: string; label?: string }) {
+export function FollowButton({ handle, label = "Follow", next }: { handle: string; label?: string; next?: string }) {
   return (
     <form action={followAction} className="inline">
       <input type="hidden" name="handle" value={handle} />
+      {next && <input type="hidden" name="next" value={next} />}
       <Submit label={label} />
     </form>
   );
