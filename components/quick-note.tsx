@@ -173,7 +173,7 @@ export function QuickNote({
 
 /** Media / Essay: a quiet bordered chip with a tinted icon tile (design round 3). */
 const chip =
-  "flex h-[38px] items-center gap-2 rounded-lg bg-tonal pr-3.5 pl-[7px] text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tonal-hover hover:text-foreground max-sm:bg-transparent max-sm:p-0";
+  "flex h-[38px] items-center gap-2 rounded-lg border border-tonal-edge bg-tonal pr-3.5 pl-[6px] text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tonal-hover hover:text-foreground max-sm:border-0 max-sm:bg-transparent max-sm:p-0";
 
 /** the tinted icon tile; on phones it grows into the button itself (36px), as in the mock */
 function Tile({ children }: { children: React.ReactNode }) {

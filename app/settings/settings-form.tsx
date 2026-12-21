@@ -432,7 +432,7 @@ function ReadLanguagesRow({ value, onChange }: { value: string[]; onChange: (cod
             </button>
           </span>
         ))}
-        <label className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-tonal px-3.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tonal-hover hover:text-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/35">
+        <label className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-tonal-edge bg-tonal px-3.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-tonal-hover hover:text-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/35">
           Add a language
           <select
             aria-label="Add a language you read"

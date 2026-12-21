@@ -10,8 +10,9 @@ import { Slot } from "radix-ui"
  *   md  38px  page actions (header, settings rows, Save)
  *   lg  44px  whole-width form buttons (log in, set up)
  * Variants:
- *   default    the one main action on a screen: solid blue, white text
- *   secondary  everything else: a soft warm tone, no outline
+ *   default    the one main action on a screen: solid ink
+ *   secondary  everything else: a see-through tint of the ink with a faint
+ *              edge, so it adapts to white cards and the paper alike
  *   outline    a white button with a hairline, for use on tinted ground
  *   ghost      text only, a tone on hover (toolbars, "Reply")
  *   destructive  tonal red
@@ -23,9 +24,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-action text-action-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(15_29_54/0.16)] hover:bg-action-hover",
+          "bg-action text-action-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.10),0_1px_2px_rgb(15_29_54/0.18)] hover:bg-action-hover",
         secondary:
-          "bg-tonal text-foreground hover:bg-tonal-hover aria-expanded:bg-tonal-hover",
+          "border-tonal-edge bg-tonal text-foreground hover:bg-tonal-hover aria-expanded:bg-tonal-hover",
         outline:
           "border-field-border bg-field text-foreground hover:border-field-border-hover hover:bg-tonal/60 aria-expanded:bg-tonal/60",
         ghost:
