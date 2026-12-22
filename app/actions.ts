@@ -444,7 +444,7 @@ export async function followPackAction(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const link = String(formData.get("link") ?? "");
   const pack =
-    source === "pick" ? getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
+    source === "pick" ? await getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
   const back =
     source === "pick" ? `/packs/picks/${slug}` : source === "mine" ? `/packs/${slug}` : `/packs/open?link=${encodeURIComponent(link)}`;
   if (!pack) redirect("/packs?error=pack");

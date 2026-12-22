@@ -15,7 +15,7 @@ export default async function PickPage({
 }) {
   if (!(await isAuthed())) redirect("/login");
   const { slug } = await params;
-  const pack = getStarterPack(slug);
+  const pack = await getStarterPack(slug);
   if (!pack) notFound();
   return (
     <main className="min-h-screen pb-24">
