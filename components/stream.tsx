@@ -207,6 +207,7 @@ function Row({
   liked,
   boosted,
   onOpenMedia,
+  lead = false,
   replyTo = null,
   followsAbove = false,
   inThread = { above: false, below: false },
@@ -215,6 +216,8 @@ function Row({
 }: {
   row: StreamRow;
   now: number;
+  /** the large essay at the top of a page, as on her own */
+  lead?: boolean;
   /** who this reply answers, when that post is in the stream */
   replyTo?: string | null;
   /** directly under the post it answers: the inset rule says so, no context line */
@@ -326,7 +329,7 @@ function Row({
   return (
     <article
       className={
-        asPage ? "relative flex min-w-0 pt-[22px] pb-4" : `relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`
+        asPage ? `relative flex min-w-0 pt-[22px] pb-4 ${lead ? "border-b" : ""}` : `relative flex flex-wrap gap-x-3.5 ${inThread.above ? "pt-4" : "pt-5"} ${inThread.below ? "pb-4" : "pb-5"}`
       }
     >
       {asPage ? null : item.pinned ? (
@@ -362,6 +365,7 @@ function Row({
         );
       })()}
       <div className="min-w-0 flex-1">
+        {lead && item.article && objectUri && <LeadPicture item={item} href={`/read?uri=${encodeURIComponent(objectUri)}`} media={media} />}
         {asPage ? <PageMeta item={item} reposted={reposter != null} now={now} /> : <Meta item={item} now={now} fresh={fresh} />}
         {(() => {
           const content = item.episode && objectUri ? (
@@ -370,6 +374,7 @@ function Row({
           <RemoteArticleCard
             article={item.article}
             asPage={asPage}
+            lead={lead}
             readHref={objectUri ? `/read?uri=${encodeURIComponent(objectUri)}` : null}
             teaser={item.summary ?? item.content}
             image={item.article.image ?? media.find((m) => m.type === "image")?.url ?? null}
@@ -660,7 +665,7 @@ export function Stream({
   allHref?: string;
   /** "columns": two columns without gaps, as on a Publik person's own page */
   layout?: "rows" | "columns";
-  /** the Photos tab is a grid of the pictures, three across */
+  /** the Photos tab is a grid of the pictures, three across, and Video a grid of clips, two across */
   photoGrid?: boolean;
   label?: string;
   empty?: { title: string; text: string };
@@ -693,9 +698,12 @@ export function Stream({
         return next;
       }),
   };
-  const tiles = photoGrid && filter === "photo";
+  const tiles = photoGrid && (filter === "photo" || filter === "video");
   // a grid shows no names, so it leaves out other people's photos they reposted
   const visible = rows.filter((r) => (filter === "all" || r.item.kind === filter) && !(tiles && r.item.activity_type === "Announce"));
+
+  // a page opens on its newest essay in large type, when that comes first (components/archive)
+  const pageLead = layout === "columns" && visible[0]?.item.article && visible[0].item.activity_type === "Create" ? visible[0] : null;
 
   // group consecutive rows by their thread root so replies hang together
   const groups: StreamRow[][] = [];
@@ -757,12 +765,15 @@ export function Stream({
           <p className="mt-1 text-sm text-muted-foreground">{empty.text}</p>
         </div>
       ) : tiles ? (
-        <PhotoTiles rows={visible} onOpenMedia={(items, index, item) => setLightbox({ items, index, item })} />
+        <MediaTiles rows={visible} video={filter === "video"} onOpenMedia={(items, index, item) => setLightbox({ items, index, item })} />
       ) : layout === "columns" ? (
         <AsPage.Provider value={true}>
           <div className="-mt-3">
+            {pageLead && (
+              <Row row={pageLead} lead now={now} liked={likedSet} boosted={boostedSet} onOpenMedia={(items, index, item) => setLightbox({ items, index, item })} />
+            )}
             <ArchiveColumns
-              items={visible.map((row) => ({
+              items={(pageLead ? visible.slice(1) : visible).map((row) => ({
                 key: row.item.id,
                 guess: 110 + Math.min(12, Math.ceil((row.item.content?.length ?? 0) / 55)) * 25 + (row.item.media_json && !row.item.article ? 420 : 0),
                 node: (
@@ -825,12 +836,14 @@ export function Stream({
   );
 }
 
-/** The Photos tab on someone's profile: the first picture of each post, set like her own (components/photo-grid). */
-function PhotoTiles({
+/** The Photos and Video tabs on someone's profile, set like her own (components/photo-grid, components/video-grid). */
+function MediaTiles({
   rows,
+  video,
   onOpenMedia,
 }: {
   rows: StreamRow[];
+  video: boolean;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
   const cells = rows.flatMap(({ item }) => {
@@ -838,33 +851,49 @@ function PhotoTiles({
     try {
       media = item.media_json ? JSON.parse(item.media_json) : [];
     } catch {}
-    const at = media.findIndex((m) => m.type === "image");
+    const at = media.findIndex((m) => m.type === (video ? "video" : "image"));
     return at < 0 ? [] : [{ item, media, at }];
   });
   return (
-    <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-2xl" role="group" aria-label="Photo grid">
+    <div className={`grid gap-1 overflow-hidden rounded-(--r-media) ${video ? "grid-cols-2" : "grid-cols-3"}`} role="group" aria-label={video ? "Video grid" : "Photo grid"}>
       {cells.map(({ item, media, at }) => (
         <button
           key={item.id}
           type="button"
           onClick={() => onOpenMedia(media, at, item)}
-          className="group relative aspect-[4/5] overflow-hidden bg-muted"
-          aria-label={item.warning ? `Content warning: ${item.warning}. Show photo` : media.length > 1 ? `Open post with ${media.length} images` : "Open photo"}
+          className={`group relative overflow-hidden bg-muted ${video ? "aspect-video" : "aspect-[4/5]"}`}
+          aria-label={item.warning ? `Content warning: ${item.warning}. Show ${video ? "video" : "photo"}` : video ? "Play video" : media.length > 1 ? `Open post with ${media.length} images` : "Open photo"}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={media[at].url}
-            alt={item.warning ? "" : (media[at].alt ?? "")}
-            loading="lazy"
-            className={`h-full w-full object-cover transition-transform duration-300 ${item.warning ? "scale-110 blur-xl" : "group-hover:scale-105"}`}
-          />
+          {video ? (
+            <VideoThumb
+              src={media[at].url}
+              poster={media.find((m) => m.type === "image")?.url}
+              alt=""
+              className={item.warning ? "scale-110 blur-xl" : "transition-transform duration-300 group-hover:scale-105"}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={media[at].url}
+              alt={item.warning ? "" : (media[at].alt ?? "")}
+              loading="lazy"
+              className={`h-full w-full object-cover transition-transform duration-300 ${item.warning ? "scale-110 blur-xl" : "group-hover:scale-105"}`}
+            />
+          )}
           {item.warning && (
             <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-tile/70 p-2 text-center text-[13px] leading-snug font-medium">
               <EyeOff className="size-4" strokeWidth={1.6} />
               <span className="line-clamp-3">{item.warning}</span>
             </span>
           )}
-          {media.length > 1 && (
+          {video && !item.warning && (
+            <span className="absolute inset-0 flex items-center justify-center">
+              <span className="flex size-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+                <Play className="ml-0.5 size-4 fill-current" />
+              </span>
+            </span>
+          )}
+          {!video && media.length > 1 && (
             <span className="absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
               <Layers className="size-3" />
               {media.length}
@@ -876,6 +905,18 @@ function PhotoTiles({
   );
 }
 
+/** The cover over a page's large essay. */
+function LeadPicture({ item, media, href }: { item: DirectRow; media: ExtractedMedia[]; href: string }) {
+  const src = item.article?.image ?? media.find((m) => m.type === "image")?.url;
+  if (!src || item.warning) return null;
+  return (
+    <Link href={href} className="mb-[18px] block">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" onError={(e) => (e.currentTarget.style.display = "none")} className="aspect-[16/7] w-full rounded-(--r-media) bg-muted object-cover" />
+    </Link>
+  );
+}
+
 /** Someone's article in the feed: opens in Publik's reader (/read), or on their site when we can't. */
 function RemoteArticleCard({
   article,
@@ -883,9 +924,12 @@ function RemoteArticleCard({
   teaser,
   image,
   asPage = false,
+  lead = false,
 }: {
   /** in columns, where the line above already says Essay */
   asPage?: boolean;
+  /** large, at the top of a page; its picture stands above (LeadPicture) */
+  lead?: boolean;
   article: RemoteArticle;
   readHref: string | null;
   teaser: string | null;
@@ -898,6 +942,22 @@ function RemoteArticleCard({
       return null;
     }
   })();
+  if (lead) {
+    const link = readHref ? { href: readHref } : { href: article.url, target: "_blank", rel: "noopener noreferrer" };
+    return (
+      <>
+        <h3 className="mt-2.5 max-w-[17ch] font-display text-[34px] leading-none tracking-[-0.022em] text-balance sm:text-[48px]">
+          <Link {...link} className="hover:underline hover:decoration-1 hover:underline-offset-[6px]">
+            {article.title}
+          </Link>
+        </h3>
+        {teaser && <p className="mt-3 line-clamp-6 max-w-[52ch] font-serif text-[17px] leading-[1.5] text-ink-2">{teaser}</p>}
+        <Link {...link} className="mt-[18px] mb-2 inline-flex items-center gap-1.5 border-b border-current pb-[3px] text-[14px] font-medium">
+          Read the essay <span aria-hidden>→</span>
+        </Link>
+      </>
+    );
+  }
   const className = `group grid grid-cols-[minmax(0,1fr)_auto] gap-4 ${asPage ? "mt-1" : "mt-3 border-t pt-3.5"}`;
   const body = (
     <>

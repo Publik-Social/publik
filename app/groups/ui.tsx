@@ -126,6 +126,10 @@ export function repliedBy(replies: GroupPost[]): string {
     const n = (r.actor_name || r.actor_handle || "Someone").split(" ")[0];
     if (!names.includes(n)) names.push(n);
   }
+  return repliedByNames(names);
+}
+
+export function repliedByNames(names: string[]): string {
   if (names.length === 1) return `${names[0]} replied`;
   if (names.length === 2) return `${names[0]} and ${names[1]} replied`;
   if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]} replied`;

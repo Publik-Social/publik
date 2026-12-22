@@ -20,7 +20,7 @@ export function PhotoGrid({
     );
   }
   return (
-    <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-2xl" aria-label="Photo grid">
+    <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-(--r-media)" aria-label="Photo grid">
       {cells.map((post) => (
         <Link
           key={post.id}

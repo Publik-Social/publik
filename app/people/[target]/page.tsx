@@ -11,6 +11,9 @@ import { NO_DIRECT_TEXT, noDirectReason } from "@/lib/direct-reach";
 import { hiddenActors } from "@/lib/muted";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { Stream } from "@/components/stream";
+import { sectionTabs } from "@/components/archive";
+import { FilterTabs } from "@/components/filter-tabs";
+import { PersonGroups, PersonPodcast } from "@/components/person-sections";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
@@ -101,9 +104,17 @@ export default async function PersonPage({
   );
   // a mostly-photo account opens on its photo grid; a Publik person's page looks like their own site
   const opensOnPhotos = !p.publik && mostlyPhotos(ordered);
-  const filter = stream && ["all", "note", "photo", "article", "video", "episode"].includes(stream) ? stream : opensOnPhotos ? "photo" : "all";
+  // a tab only for what there is; another Publik's tabs reach further back than its newest posts
+  const inPage = new Set(ordered.map((r) => r.object_uri));
+  const older = (p.older ?? []).filter((r) => !inPage.has(r.object_uri) && (!r.warning || showing));
+  const groups = p.card?.groups ?? [];
+  const there = ["article", "episode", "photo", "video", "note"].filter((k) => [...ordered, ...older].some((r) => r.kind === k && r.activity_type === "Create"));
+  if (groups.length > 0) there.push("groups");
+  const filter = stream && (stream === "all" || there.includes(stream)) ? stream : opensOnPhotos ? "photo" : "all";
+  const listed =
+    filter === "all" ? ordered : [...ordered, ...older].filter((r) => r.kind === filter).sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
   const { rows: streamRows, missing } = withAvatars(
-    ordered.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
+    listed.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );
   if (missing.length > 0) after(() => fetchActorCards(missing).then(() => undefined));
   // posts they deleted whose Delete never reached her: checked after the page, gone next time
@@ -126,6 +137,10 @@ export default async function PersonPage({
       locked={p.locked}
     />
   );
+  const tabs = sectionTabs(filter, there, opensOnPhotos ? `/people/${encoded}?stream=all` : `/people/${encoded}`, (k) => `/people/${encoded}?stream=${k}`, {
+    // Mastodon has sound files, not shows
+    episode: p.publik ? "Podcast" : "Audio",
+  });
   const cannotMessage = noDirectReason(p.actorUri);
   const actions = (
     <div className="flex items-start gap-2">
@@ -155,6 +170,7 @@ export default async function PersonPage({
           banner={p.header}
           remote
           bio={p.bio}
+          tagline={p.card?.tagline}
           now={now}
           stats={{ posts: p.posts, readers: p.followers, following: p.following }}
           readers={<RemotePeopleSheet key="readers" actorUri={p.actorUri} which="readers" count={p.followers} name={firstName} />}
@@ -173,14 +189,19 @@ export default async function PersonPage({
           }
         />
 
+        {tabs.length > 0 && <FilterTabs items={tabs} label={`Sections of ${p.name}`} />}
+        {filter === "groups" ? (
+          <PersonGroups groups={groups} host={firstName} joined={followStates(groups.map((g) => g.uri))} now={now} />
+        ) : filter === "episode" && p.card?.podcast ? (
+          <PersonPodcast show={p.card.podcast} rows={streamRows.map((r) => r.item)} />
+        ) : (
           <Stream
             now={now}
             rows={streamRows}
             filter={filter}
             liked={likedUris()}
             boosted={boostedUris()}
-            filterBase={`/people/${encoded}`}
-            allHref={opensOnPhotos ? `/people/${encoded}?stream=all` : undefined}
+            showFilters={false}
             layout={p.publik ? "columns" : "rows"}
             photoGrid
             label={`Posts by ${p.name}`}
@@ -190,6 +211,8 @@ export default async function PersonPage({
                 : { title: "No public posts to show", text: p.locked ? "Their posts are for followers. Follow them to see new ones here." : "Their server shares no recent public posts." }
             }
           />
+        )}
+        {filter !== "groups" && !(filter === "episode" && p.card?.podcast) && (
           <p className="pb-4 text-center text-[13px] text-muted-foreground">
             {follow?.state === "accepted"
               ? hasPrivate
@@ -200,8 +223,20 @@ export default async function PersonPage({
               {p.publik ? `See everything on ${host ?? "their site"}` : `See everything on ${host ?? "their server"}`}
             </a>
           </p>
+        )}
       </div>
     </main>
+  );
+}
+
+/** Which of these she follows, or has asked to. */
+function followStates(uris: string[]): Map<string, "accepted" | "pending"> {
+  const get = db.prepare("SELECT state FROM following WHERE actor_uri = ?");
+  return new Map(
+    uris.flatMap((u) => {
+      const row = get.get(u) as { state: string } | undefined;
+      return row ? [[u, row.state === "accepted" ? ("accepted" as const) : ("pending" as const)] as const] : [];
+    }),
   );
 }
 

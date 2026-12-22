@@ -27,14 +27,19 @@ const SECTIONS: { kind: string; label: string }[] = [
  */
 export function formatTabs(active: string, base: string, counts: Record<string, number>, owner = false) {
   const there = SECTIONS.filter((s) => featureShows(s.kind, counts, owner) ?? (counts[s.kind] ?? 0) > 0);
-  // when she only posts one kind of thing, its tab would repeat Everything
-  const posts = there.filter((s) => s.kind !== "groups" && s.kind !== "episode");
-  const same = posts.length === 1 && !(counts.episode > 0) ? posts[0].kind : null;
-  const shown = SECTIONS.filter((s) => s.kind === active || (there.includes(s) && s.kind !== same));
+  return sectionTabs(active, there.map((s) => s.kind), base, (k) => `${base}?kind=${k}`);
+}
+
+/** The tabs for the sections that have something, in the page's order. None when there is only Everything. */
+export function sectionTabs(active: string, there: string[], all: string, hrefOf: (kind: string) => string, labels: Record<string, string> = {}) {
+  // when someone only posts one kind of thing, its tab would repeat Everything
+  const posts = there.filter((k) => k !== "groups" && k !== "episode");
+  const same = posts.length === 1 && !there.includes("episode") ? posts[0] : null;
+  const shown = SECTIONS.filter((s) => s.kind === active || (there.includes(s.kind) && s.kind !== same));
   if (shown.length === 0) return [];
   return [
-    { href: base, label: "Everything", active: active === "all" },
-    ...shown.map((s) => ({ href: `${base}?kind=${s.kind}`, label: s.label, active: s.kind === active })),
+    { href: all, label: "Everything", active: active === "all" },
+    ...shown.map((s) => ({ href: hrefOf(s.kind), label: labels[s.kind] ?? s.label, active: s.kind === active })),
   ];
 }
 
