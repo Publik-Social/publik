@@ -1,5 +1,6 @@
 "use server";
 
+import { joinedGroup } from "@/lib/joined-groups";
 import { parseStoryStyle } from "@/lib/story-style";
 import { Add, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
@@ -295,7 +296,9 @@ export async function createPostAction(formData: FormData) {
   const storyStyle = kind === "story" ? parseStoryStyle(formData.get("story_style")) : null;
 
   const language = String(formData.get("language") ?? "") || null;
-  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language });
+  // "Post to": a group she joined (only those count, whatever the form says)
+  const toGroup = joinedGroup(String(formData.get("to_group") ?? ""));
+  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language, toGroup });
   // a question to her listeners: the replies can be kept for a later episode
   if (kind === "note" && formData.get("asking") === "1") markQuestion(id);
   if (kind !== "story") {

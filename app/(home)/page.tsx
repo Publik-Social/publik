@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
+import { joinedGroups } from "@/lib/joined-groups";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
 import { Archive, formatTabs, sectionFor, writingTally } from "@/components/archive";
@@ -302,7 +303,7 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-lg:hidden">
-              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={listArticleDrafts().length} me={profile} />
+              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={listArticleDrafts().length} me={profile} groups={joinedGroups()} />
             </section>
 
             {ownTabs.length > 0 && <FilterTabs items={ownTabs} />}
