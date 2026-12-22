@@ -289,10 +289,10 @@ export function insertGroupPost(p: {
   inReplyTo?: string | null;
   state: GroupPostState;
   publishedAt?: string | null;
-}): GroupPost {
+}): { post: GroupPost; created: boolean } {
   const now = new Date().toISOString();
   const id = newId();
-  db.prepare(
+  const result = db.prepare(
     `INSERT INTO group_posts (id, group_id, object_uri, local_id, actor_uri, actor_handle, actor_name, actor_avatar,
        title, content, media_json, url, in_reply_to, state, published_at, last_activity)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -315,9 +315,11 @@ export function insertGroupPost(p: {
     p.publishedAt ?? now,
     now,
   );
+  // two deliveries of the same post can arrive at once: only the first one counts
+  const created = Number(result.changes) > 0;
   // a reply keeps its thread near the top of the group page
-  if (p.inReplyTo && p.state === "shared") touchThread(p.groupId, p.inReplyTo, now);
-  return getGroupPost(p.groupId, p.objectUri)!;
+  if (created && p.inReplyTo && p.state === "shared") touchThread(p.groupId, p.inReplyTo, now);
+  return { post: getGroupPost(p.groupId, p.objectUri)!, created };
 }
 
 /** Walk up to the thread's first post and move its last activity forward. */

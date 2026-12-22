@@ -202,7 +202,7 @@ export async function unshareGroupPost(ctx: Ctx, post: GroupPost): Promise<void>
 export async function publishGroupNote(ctx: Ctx, groupId: string, body: string): Promise<GroupPost> {
   const localId = newGroupLocalId();
   const objectUri = ctx.getObjectUri(APObject, { id: localId }).href;
-  const post = insertGroupPost({
+  const { post } = insertGroupPost({
     groupId,
     objectUri,
     localId,
@@ -329,8 +329,8 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
   const groups = listGroups();
   if (groups.length === 0) return false;
   const actorUri = create.actorId.href;
-  // a post can only be posted by its own author
-  if (object.attributionId && object.attributionId.href !== actorUri) return false;
+  // a post can only be posted by its own author, and must name one
+  if (object.attributionId == null || object.attributionId.href !== actorUri) return false;
   const addressees = await addresseesOf(ctx, create, object);
   const parent = object.replyTargetId?.href ?? null;
   let took = false;
@@ -342,12 +342,14 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
     // phase 1 groups are public: a private post stays private, never shared
     if (!isPublic(addressees)) continue;
     if (getGroupPost(group.id, object.id.href)) continue;
-    const isReply = parent != null;
+    // only an answer inside one of the group's own threads is a reply; an answer
+    // to an outside post starts a new conversation and follows the group's rules
+    const isReply = inThread;
     const decision = postDecision(group, actorUri, isReply);
     if (decision === "refuse") continue;
     const objectJson = JSON.stringify(await object.toJsonLd());
     const media = mediaFromJson(objectJson);
-    const post = insertGroupPost({
+    const { post, created } = insertGroupPost({
       groupId: group.id,
       objectUri: object.id.href,
       actorUri,
@@ -364,7 +366,7 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
       publishedAt: object.published?.toString() ?? null,
     });
     took = true;
-    if (decision === "share" && !post.in_reply_to) await shareGroupPost(ctx, post);
+    if (created && decision === "share" && !post.in_reply_to) await shareGroupPost(ctx, post);
     revalidatePath(`/groups/${group.id}`);
   }
   return took;
