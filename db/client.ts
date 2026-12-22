@@ -291,6 +291,11 @@ CREATE TABLE IF NOT EXISTS article_schedule (
 );
 `;
 
+// Setting up and migrating is one locked step, up to the COMMIT below: next
+// build opens a new database from several processes at once, and two of them
+// could both see a column missing and both add it ("duplicate column name").
+// A failure stops the start-up, and SQLite undoes the half-done step.
+db.exec("BEGIN IMMEDIATE");
 db.exec(SCHEMA);
 
 // One-time migrations
@@ -386,6 +391,8 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_media_types'").get
   }
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_media_types', '1')").run();
 }
+
+db.exec("COMMIT");
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
