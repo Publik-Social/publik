@@ -239,8 +239,65 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at  TEXT NOT NULL,
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+
+-- people who get her essays by email (lib/email/readers.ts). Unsubscribing
+-- clears the address and keeps the row, so an old unsubscribe link still works.
+CREATE TABLE IF NOT EXISTS email_readers (
+  id             TEXT PRIMARY KEY,
+  email          TEXT UNIQUE,
+  state          TEXT NOT NULL CHECK (state IN ('pending', 'confirmed', 'unsubscribed', 'bounced', 'complained')),
+  confirm_token  TEXT UNIQUE,
+  leave_token    TEXT NOT NULL UNIQUE,
+  confirm_sent_at TEXT,
+  confirmed_at   TEXT,
+  left_at        TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- one row per emailed essay (lib/email/mailings.ts): an essay goes out once.
+-- The finished email is kept here while it sends, so an edit can't change it halfway.
+CREATE TABLE IF NOT EXISTS email_mailings (
+  id           TEXT PRIMARY KEY,
+  post_id      TEXT NOT NULL UNIQUE,
+  title        TEXT NOT NULL,
+  state        TEXT NOT NULL CHECK (state IN ('waiting', 'sending', 'sent', 'held', 'failed', 'cancelled')),
+  send_at      TEXT NOT NULL,
+  problem      TEXT,
+  tries        INTEGER NOT NULL DEFAULT 0,
+  next_try_at  TEXT,
+  content_json TEXT,
+  finished_at  TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE IF NOT EXISTS email_deliveries (
+  mailing_id   TEXT NOT NULL,
+  reader_id    TEXT NOT NULL,
+  state        TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'sent', 'failed')),
+  tried_at     TEXT,
+  PRIMARY KEY (mailing_id, reader_id)
+);
+
+-- how many emails left in each month ("2026-12", UTC)
+CREATE TABLE IF NOT EXISTS email_usage (
+  month        TEXT PRIMARY KEY,
+  sent         INTEGER NOT NULL DEFAULT 0
+);
+
+-- essays waiting for their day and time (lib/schedule.ts); the essay itself is still a draft
+CREATE TABLE IF NOT EXISTS article_schedule (
+  post_id      TEXT PRIMARY KEY,
+  publish_at   TEXT NOT NULL,
+  visibility   TEXT NOT NULL CHECK (visibility IN ('public', 'private')),
+  email        INTEGER NOT NULL DEFAULT 0,
+  problem      TEXT
+);
 `;
 
+// Setting up and migrating is one locked step, up to the COMMIT below: next
+// build opens a new database from several processes at once, and two of them
+// could both see a column missing and both add it ("duplicate column name").
+// A failure stops the start-up, and SQLite undoes the half-done step.
+db.exec("BEGIN IMMEDIATE");
 db.exec(SCHEMA);
 
 // One-time migrations
@@ -344,6 +401,8 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_media_types'").get
   }
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_media_types', '1')").run();
 }
+
+db.exec("COMMIT");
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);

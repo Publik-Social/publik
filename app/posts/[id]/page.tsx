@@ -14,6 +14,7 @@ import { ReactionBar, ReplyList } from "@/components/reading-footer";
 import { ShareButton } from "@/components/share-button";
 import { repliesTo } from "@/lib/article-page";
 import { isAuthed } from "@/lib/auth";
+import { emailOn } from "@/lib/email/config";
 import { config } from "@/lib/config";
 import { getPost, type Post } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
@@ -174,7 +175,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           <ReplyList replies={replies} now={now} className="mt-11" />
           {!authed && (
             <div className="mt-11">
-              <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} />
+              <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} byEmail={emailOn()} />
             </div>
           )}
         </footer>
