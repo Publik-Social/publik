@@ -168,6 +168,7 @@ async function push(id: string, tries: number, content: Letter & { replyTo: stri
   };
   const stop = (result: Exclude<SendResult, { ok: true }>) => {
     console.error("[email] essay paused:", result.detail);
+    if (result.why === "limit") return hold(id, "limit");
     if (result.why === "setup") {
       db.prepare("UPDATE email_mailings SET state = 'failed', problem = 'lettermint' WHERE id = ?").run(id);
       return;
@@ -182,12 +183,12 @@ async function push(id: string, tries: number, content: Letter & { replyTo: stri
     if (!readers.length) break;
     const result = await attempt(readers);
     if (result.ok) continue;
-    if (result.why === "later" || result.why === "setup") return stop(result);
+    if (result.why !== "refused" && result.why !== "conflict") return stop(result);
     // one address or key spoils the whole call: send this group one by one
     for (const r of readers) {
       const one = await attempt([r]);
       if (one.ok) continue;
-      if (one.why === "later" || one.why === "setup") return stop(one);
+      if (one.why !== "refused" && one.why !== "conflict") return stop(one);
       console.error("[email] one reader skipped:", one.detail);
       setDelivery(id, r.reader_id, "failed");
     }
