@@ -128,6 +128,10 @@ export function PostComposer({
             setError("A photo didn't upload. Try it again.");
           }
         })
+        .catch((e) => {
+          setImages((prev) => prev.filter((img) => img.key !== key));
+          setError(String(e instanceof Error ? e.message : e));
+        })
         .finally(() => setUploading((n) => n - 1));
     }
   };
@@ -148,7 +152,7 @@ export function PostComposer({
     setUploading((n) => n + 1);
     try {
       const [videoId, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
-      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg") : null;
+      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg").catch(() => null) : null;
       setVideo({
         videoId,
         posterId,

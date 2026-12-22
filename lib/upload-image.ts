@@ -22,16 +22,18 @@ export async function compressImage(file: File, max = 1600): Promise<Blob> {
   }
 }
 
-/** Upload an image; returns its media id, or null if the upload failed. */
+/** Upload an image; returns its media id, or null if the upload failed. Throws the server's words when her storage is full. */
 export async function uploadImage(blob: Blob, name = "image.jpg"): Promise<string | null> {
   const form = new FormData();
   form.append("file", new File([blob], name, { type: blob.type || "image/jpeg" }));
+  let res: Response;
+  let json: { id?: string; error?: string };
   try {
-    const res = await fetch("/api/media", { method: "POST", body: form });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { id?: string };
-    return json.id ?? null;
+    res = await fetch("/api/media", { method: "POST", body: form });
+    json = await res.json();
   } catch {
     return null;
   }
+  if (res.status === 507) throw new Error(json.error ?? "Your storage is full.");
+  return res.ok ? (json.id ?? null) : null;
 }

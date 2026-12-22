@@ -8,6 +8,8 @@ export function UsageMeter({
   used,
   limit,
   unit,
+  format = (v) => v.toLocaleString("en-GB"),
+  warnAt = 0.9,
   note,
   action,
 }: {
@@ -17,10 +19,13 @@ export function UsageMeter({
   limit: number | null;
   /** "emails" */
   unit: string;
+  /** how a number is written, e.g. bytes as "3.2 GB" */
+  format?: (v: number) => string;
+  /** the share of the limit where the bar turns to the warning colour */
+  warnAt?: number;
   note?: string;
   action?: React.ReactNode;
 }) {
-  const n = (v: number) => v.toLocaleString("en-GB");
   const share = limit ? Math.min(1, used / limit) : 0;
   const left = limit == null ? null : Math.max(0, limit - used);
   return (
@@ -29,8 +34,8 @@ export function UsageMeter({
         <div>
           <p className="text-sm font-medium">{label}</p>
           <p className="mt-1 font-serif text-[34px] leading-none tracking-[-0.02em] tabular-nums">
-            {n(used)}
-            <span className="ml-2 font-sans text-[14px] tracking-normal text-muted-foreground">{limit == null ? unit : `of ${n(limit)} ${unit}`}</span>
+            {format(used)}
+            <span className="ml-2 font-sans text-[14px] tracking-normal text-muted-foreground">{limit == null ? unit : `of ${format(limit)} ${unit}`}</span>
           </p>
         </div>
         {action}
@@ -44,11 +49,11 @@ export function UsageMeter({
           aria-valuenow={Math.min(used, limit)}
           className="mt-4 h-2 overflow-hidden rounded-full bg-muted"
         >
-          <div className={`h-full rounded-full ${share >= 0.9 ? "bg-destructive" : "bg-highlight"}`} style={{ width: `${share * 100}%` }} />
+          <div className={`h-full rounded-full ${share >= warnAt ? "bg-destructive" : "bg-highlight"}`} style={{ width: `${share * 100}%` }} />
         </div>
       )}
       <p className="mt-2.5 text-xs text-muted-foreground">
-        {left != null && (left > 0 ? `${n(left)} left. ` : "None left. ")}
+        {left != null && (left > 0 ? `${format(left)} left. ` : "None left. ")}
         {note}
       </p>
     </div>

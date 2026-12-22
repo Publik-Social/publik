@@ -80,6 +80,8 @@ All optional. Set them as environment variables on your host.
 | `ACTOR_HANDLE` | Fixes the handle instead of asking for it at setup. |
 | `FOLLOW_ON_SETUP` | Comma-separated addresses the new Publik follows right after setup, e.g. `@team@publik.social`. Used by hosted copies so the feed isn't empty on day one. |
 | `AUTH_PASSWORD` | Fixes the password instead of setting it at setup. |
+| `STORAGE_LIMIT_GB` | How much space uploads may take, like `10`. When it's full, new photos and videos are refused; nothing is deleted. Default: no limit. *Settings → Account* shows what's used either way. |
+| `STORAGE_MORE_URL` | Where *Add more* beside that counter goes, if you host Publik for others and sell more space. |
 | `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release. |
 
 ### Essays by email

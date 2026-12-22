@@ -9,6 +9,7 @@ import path from "node:path";
 import { db, newId, UPLOAD_DIR } from "@/db/client";
 import { getSetting, setSetting, profileMediaIds } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
+import { hasRoomFor } from "@/lib/storage";
 
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB clip cap (no server transcoding — brief §5)
@@ -38,6 +39,12 @@ export async function uploadMedia(file: File): Promise<{ id: string } | { error:
   }
   if (!(file.type in EXT)) {
     return { error: `unsupported ${isVideo ? "video" : "image"} format: ${file.type}`, status: 415 };
+  }
+  if (!hasRoomFor(file.size)) {
+    return {
+      error: `There isn't room for this ${isVideo ? "video" : "photo"}: your storage is full. See Settings, Account.`,
+      status: 507,
+    };
   }
   const id = newId();
   const ext = EXT[file.type];

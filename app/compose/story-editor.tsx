@@ -100,7 +100,7 @@ export function StoryEditor({ author }: { author: string }) {
       if (isVideo) {
         const [id, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
         const refs: StoryMedia["refs"] = [{ id, width: poster.width || undefined, height: poster.height || undefined }];
-        const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg") : null;
+        const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg").catch(() => null) : null;
         if (posterId) refs.push({ id: posterId });
         setMedia({ kind: "video", preview, refs, busy: false });
       } else {

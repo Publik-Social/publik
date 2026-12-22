@@ -2,12 +2,14 @@ import { redirect } from "next/navigation";
 import { changePasswordAction, logoutAction } from "@/app/actions";
 import { MutedList } from "@/components/muted-list";
 import { SettingsShell } from "@/components/settings-shell";
+import { UsageMeter } from "@/components/usage-meter";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/input";
 import { isAuthed, passwordFromEnv } from "@/lib/auth";
 import { listMuted } from "@/lib/muted";
 import { PASSWORD_MIN } from "@/lib/setup";
+import { formatBytes, storageEnv, storageUsed } from "@/lib/storage";
 import { availableUpdate, REPO_URL, VERSION } from "@/lib/version";
 
 const PASSWORD_NOTES: Record<string, string> = {
@@ -20,13 +22,54 @@ const PASSWORD_NOTES: Record<string, string> = {
 
 const passwordField = `${fieldClass} h-[38px] px-3`;
 
-/** Settings > Account: password, muted people, her data, this device, the version. */
+/** Settings > Account: storage, password, muted people, her data, this device, the version. */
 export default async function AccountSettingsPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const { password } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
   const update = availableUpdate();
+  const storage = storageUsed();
+  const limit = storageEnv.limit;
   return (
     <SettingsShell current="account">
+      <section id="storage" aria-label="Storage" className="flex flex-col gap-3">
+        <UsageMeter
+          label="Storage"
+          used={storage.total}
+          limit={limit}
+          unit="used"
+          format={formatBytes}
+          warnAt={0.8}
+          note={
+            limit == null
+              ? "Photos and videos you upload. Your writing doesn’t count."
+              : storage.total >= limit
+                ? "You can still write, but new photos and videos won’t upload. Nothing is deleted."
+                : storage.total >= limit * 0.8
+                  ? "Getting full. When it is, you can still write, but new photos and videos won’t upload. Nothing is deleted."
+                  : "Photos and videos count, your writing doesn’t."
+          }
+          action={
+            limit != null && storageEnv.moreUrl ? (
+              <a href={storageEnv.moreUrl} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                Add more
+              </a>
+            ) : undefined
+          }
+        />
+        {storage.total > 0 && (
+          <dl className="px-1 text-[13px]">
+            {[
+              ["Photos", storage.photos] as const,
+              ["Videos", storage.videos] as const,
+            ].map(([label, bytes]) => (
+              <div key={label} className="flex justify-between gap-4 py-1">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="tabular-nums">{formatBytes(bytes)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
       <section id="password" className="flex flex-col gap-3" aria-label="Password">
         <span>
           <span className="block text-sm font-medium">Password</span>
