@@ -18,6 +18,8 @@ import { stripHtml } from "@/lib/text";
 import { mediaFromJson } from "@/lib/threading";
 import { normalizeTarget, safeUrl } from "@/lib/people-href";
 import { storiesCollectionOf } from "@/lib/remote-stories";
+import { readPageCard, type PageCard } from "@/lib/page-card";
+import { PAGE_CARD_PATH } from "@/lib/page-card-path";
 
 export type RemoteProfile = {
   actorUri: string;
@@ -44,6 +46,10 @@ export type RemoteProfile = {
   rows: FollowingItem[];
   /** the posts they pinned, in their order (absent in copies cached before 2026-12-21) */
   pinned?: FollowingItem[];
+  /** another Publik's podcast, groups and the line above the name (lib/page-card); null from one that is older than 2026-12-23 */
+  card?: PageCard | null;
+  /** their newest essays, episodes, photos and videos that are older than the first page: for the tabs, not Everything */
+  older?: FollowingItem[];
   fetchedAt: string;
 };
 
@@ -227,6 +233,11 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
       : Promise.resolve(isObj(actor.featured) ? actor.featured : null),
   ]);
 
+  // Publik advertises its stories collection; Mastodon & co. don't
+  const publik = storiesCollectionOf(actor) != null;
+  const site = new URL(actorUri).origin;
+  const cardLoad = publik ? withTimeout(d.load(site + PAGE_CARD_PATH)).then((raw) => readPageCard(raw, site), () => null) : null;
+
   // newest page of public posts and boosts; replies stay on their server
   const rows: FollowingItem[] = [];
   const seen: { uri: string; author: string; json: string }[] = [];
@@ -272,6 +283,23 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     }
   }
 
+  // a tab reaches further back than the first page: fetch what its card names and the page didn't have
+  const card = await cardLoad;
+  const older: FollowingItem[] = [];
+  if (card) {
+    const have = new Set(seen.map((s) => s.uri));
+    const resolved = await Promise.allSettled(card.newest.filter((u) => !have.has(u)).map((u) => withTimeout(d.load(u))));
+    for (const r of resolved) {
+      if (r.status !== "fulfilled" || !isObj(r.value) || !isPublicObject(JSON.stringify(r.value))) continue;
+      const id = idOf(r.value.id);
+      const own = attributedTo(r.value) === actorUri && id != null && new URL(id).origin === site;
+      const row = own ? toRow(r.value, owner, "Create") : null;
+      if (!row) continue;
+      older.push(row);
+      seen.push({ uri: row.object_uri!, author: actorUri, json: JSON.stringify(r.value) });
+    }
+  }
+
   const fetchedAt = new Date().toISOString();
   const profile: RemoteProfile = {
     actorUri,
@@ -292,12 +320,13 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     joined: typeof actor.published === "string" ? actor.published : null,
     bot: actor.type === "Service" || actor.type === "Application",
     locked: actor.manuallyApprovesFollowers === true,
-    // Publik advertises its stories collection; Mastodon & co. don't
-    publik: storiesCollectionOf(actor) != null,
+    publik,
     followersUri: idOf(actor.followers),
     followingUri: idOf(actor.following),
     rows,
     pinned,
+    card,
+    older,
     fetchedAt,
   };
 

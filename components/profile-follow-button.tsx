@@ -16,12 +16,15 @@ export function ProfileFollowButton({
   locked,
   small = false,
   followLabel,
+  group = false,
 }: {
   actorUri: string;
   initial: State;
   locked: boolean;
   small?: boolean;
   followLabel?: string;
+  /** a group: following it is joining */
+  group?: boolean;
 }) {
   const [state, setState] = useState<State>(initial);
   const [failed, setFailed] = useState(false);
@@ -30,17 +33,21 @@ export function ProfileFollowButton({
 
   const label =
     state === "none"
-      ? (followLabel ?? (locked ? "Request to follow" : "Follow"))
+      ? (followLabel ?? (group ? "Join" : locked ? "Request to follow" : "Follow"))
       : state === "pending"
         ? hover
           ? "Cancel request"
           : "Requested"
         : hover
-          ? "Unfollow"
-          : "Following";
+          ? group
+            ? "Leave"
+            : "Unfollow"
+          : group
+            ? "Joined"
+            : "Following";
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={`flex flex-col gap-1 ${group ? "items-start" : "items-end"}`}>
       <button
         type="button"
         disabled={pending}

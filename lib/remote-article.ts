@@ -1,7 +1,7 @@
 /**
  * Someone else's article, read inside Publik (/read?uri=…). Built from
- * the copy that arrived in her inbox (a Create, or a boost carrying it);
- * nothing is fetched on open.
+ * the copy that arrived in her inbox (a Create, or a boost carrying it), or
+ * the one kept when she looked at their page; nothing is fetched on open.
  *
  * Their HTML is untrusted, so it goes through a stricter allowlist than
  * her own articles: text structure, links (new tab, no referrer) and
@@ -9,6 +9,7 @@
  */
 import sanitizeHtml from "sanitize-html";
 import { db } from "@/db/client";
+import { knownPerson } from "@/lib/actor-cards";
 import { essayNoteOf } from "@/lib/note-essay";
 import { articleOf } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
@@ -71,15 +72,25 @@ type Row = {
   object_json: string | null;
 };
 
+/** An essay she found on someone's page, which never came to her inbox (lib/remote-profile keeps it). */
+function seenOnTheirPage(objectUri: string): Row | null {
+  const seen = db.prepare("SELECT actor_uri, object_json FROM remote_objects WHERE object_uri = ?").get(objectUri) as
+    | { actor_uri: string; object_json: string }
+    | undefined;
+  if (!seen) return null;
+  const who = knownPerson(seen.actor_uri);
+  return { activity_type: "Create", actor_uri: seen.actor_uri, actor_name: who.name, actor_handle: who.handle, actor_avatar: who.avatar, object_json: seen.object_json };
+}
+
 export function getRemoteArticle(objectUri: string): RemoteArticleView | null {
   // her inbox copy; the author's own Create is preferred over a boost
-  const row = db
+  const row = (db
     .prepare(
       `SELECT activity_type, actor_uri, actor_name, actor_handle, actor_avatar, object_json FROM inbox_items
        WHERE object_uri = ? AND object_json IS NOT NULL AND activity_type IN ('Create', 'Announce')
        ORDER BY activity_type = 'Create' DESC LIMIT 1`,
     )
-    .get(objectUri) as Row | undefined;
+    .get(objectUri) as Row | undefined) ?? seenOnTheirPage(objectUri);
   if (!row?.object_json) return null;
   const card = articleOf(row.object_json);
   if (!card) return null;

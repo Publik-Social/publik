@@ -35,7 +35,7 @@ export function VideoGrid({ posts }: { posts: GridPost[] }) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl" aria-label="Video grid">
+    <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-(--r-media)" aria-label="Video grid">
       {cells.map(({ post, src, poster }) => (
         <Link
           key={post.id}

@@ -1,5 +1,7 @@
 import { fedifyWith } from "@fedify/next";
 import federation from "@/federation";
+import { NextResponse } from "next/server";
+import { PAGE_CARD_PATH } from "./lib/page-card-path";
 import { replaceHost } from "./lib/utils";
 
 const handle = fedifyWith(federation)();
@@ -12,6 +14,9 @@ const handle = fedifyWith(federation)();
 const JRD = /application\/(jrd|activity|ld)\+json|application\/xrd\+xml/;
 
 export default replaceHost((request: Request) => {
+  // another Publik asks for this one with the Accept header of a federation
+  // request, but it's a route of the app (app/api/page)
+  if (new URL(request.url).pathname === PAGE_CARD_PATH) return NextResponse.next();
   if (new URL(request.url).pathname === "/.well-known/webfinger" && !JRD.test(request.headers.get("accept") ?? "")) {
     const headers = new Headers(request.headers);
     headers.set("accept", "application/jrd+json");
