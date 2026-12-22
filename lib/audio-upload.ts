@@ -12,7 +12,8 @@ import { mkdir, open, rename, rm, stat, truncate, writeFile } from "node:fs/prom
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { db, newId, UPLOAD_DIR } from "@/db/client";
+import { db, UPLOAD_DIR } from "@/db/client";
+import { isMediaId, newMediaId } from "@/lib/media-id";
 import { AUDIO_LIMIT_MB, AUDIO_PIECE_BYTES } from "@/lib/audio-limits";
 import { maybeSweepOrphans } from "@/lib/media";
 import { hasRoomFor } from "@/lib/storage";
@@ -32,7 +33,7 @@ export async function startAudio(name: string, size: number): Promise<{ id: stri
     return { error: `That file is ${Math.round(size / 1024 / 1024)} MB. An episode can be up to ${AUDIO_LIMIT_MB} MB.`, status: 413 };
   }
   if (!hasRoomFor(size)) return { error: "There isn’t room for this episode: your storage is full. See Settings, Account.", status: 507 };
-  const id = newId();
+  const id = newMediaId();
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(partOf(id, ext), "");
   maybeSweepOrphans();
@@ -41,7 +42,7 @@ export async function startAudio(name: string, size: number): Promise<{ id: stri
 
 /** How much of it has arrived, or null when there is no such upload. */
 export async function audioProgress(id: string, ext: string): Promise<number | null> {
-  if (!/^[0-9a-f]{8}$/.test(id) || !isExt(ext)) return null;
+  if (!isMediaId(id) || !isExt(ext)) return null;
   const size = (file: string) => stat(file).then((s) => s.size, () => null);
   return (await size(partOf(id, ext))) ?? (await size(path.join(UPLOAD_DIR, `${id}.${ext}`)));
 }
@@ -92,7 +93,7 @@ export async function appendAudio(
 
 /** Stop an upload that hasn't finished (a finished one is deleted like any other media). */
 export async function dropAudio(id: string, ext: string): Promise<void> {
-  if (/^[0-9a-f]{8}$/.test(id) && isExt(ext)) await rm(partOf(id, ext), { force: true });
+  if (isMediaId(id) && isExt(ext)) await rm(partOf(id, ext), { force: true });
 }
 
 /** The first bytes say what a file is, whatever it is called. */
