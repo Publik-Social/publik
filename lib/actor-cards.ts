@@ -44,6 +44,52 @@ function knownAvatar(actorUri: string): string | null {
 }
 
 /**
+ * "@mo@hachyderm.io" from a profile address like https://hachyderm.io/users/mo
+ * (Mastodon, GoToSocial, Pixelfed), or from a post address under it. Only a
+ * stand-in while their profile can't be fetched: better than "?".
+ */
+export function handleFromUri(uri: string): string | null {
+  try {
+    const u = new URL(uri);
+    const m = /^\/(?:users|u|profile|accounts)\/([A-Za-z0-9_.-]+)|^\/@([A-Za-z0-9_.-]+)/.exec(u.pathname);
+    const name = m?.[1] ?? m?.[2];
+    return name ? `@${name}@${u.host}` : null;
+  } catch {
+    return null;
+  }
+}
+
+let repaired = false;
+
+/**
+ * Once per server start: posts fetched as the start of a thread were filed
+ * under the post's own address when their writer's profile couldn't be
+ * fetched (lib/threading backfillParent, before 2026-12-22). Such a row can
+ * never get a name or picture; file it under the writer the post names.
+ */
+export function repairSelfAuthored(): number {
+  if (repaired) return 0;
+  repaired = true;
+  const rows = db
+    .prepare("SELECT id, object_json FROM inbox_items WHERE activity_type = 'Create' AND actor_uri = object_uri AND object_json IS NOT NULL")
+    .all() as { id: string; object_json: string }[];
+  const fix = db.prepare("UPDATE inbox_items SET actor_uri = ?, actor_name = NULL, actor_handle = NULL, actor_avatar = NULL WHERE id = ?");
+  let fixed = 0;
+  for (const r of rows) {
+    try {
+      const a = (JSON.parse(r.object_json) as { attributedTo?: unknown }).attributedTo;
+      const first = Array.isArray(a) ? a[0] : a;
+      const uri = typeof first === "string" ? first : first && typeof first === "object" ? (first as { id?: unknown }).id : null;
+      if (typeof uri === "string" && /^https?:\/\//.test(uri)) {
+        fix.run(uri, r.id);
+        fixed++;
+      }
+    } catch {}
+  }
+  return fixed;
+}
+
+/**
  * The stream with every picture that's known filled in (post writers and
  * repost originals), plus the people still without one, to look up later.
  */
@@ -64,6 +110,8 @@ export function withAvatars(rows: StreamRow[]): { rows: StreamRow[]; missing: st
       item.actor_name = item.actor_name ?? known.name;
       item.actor_handle = item.actor_handle ?? known.handle;
       if (!item.actor_avatar || !item.actor_handle) missing.add(item.actor_uri);
+      // still nameless: their address names them, which reads better than "?"
+      if (!item.actor_name && !item.actor_handle) item.actor_handle = handleFromUri(item.actor_uri);
     }
     if (item.origin && (!item.origin.avatar || !item.origin.name || !item.origin.handle)) {
       // a repost's writer: picture, and name and address when the repost didn't carry them
@@ -75,6 +123,7 @@ export function withAvatars(rows: StreamRow[]): { rows: StreamRow[]; missing: st
         name: item.origin.name ?? card?.name ?? null,
         handle: item.origin.handle ?? card?.handle ?? null,
       };
+      if (!item.origin.name && !item.origin.handle) item.origin.handle = handleFromUri(item.origin.uri);
       if (!avatar || !item.origin.handle) missing.add(item.origin.uri);
     }
     return { ...row, item };
