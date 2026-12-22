@@ -342,6 +342,9 @@ export async function buildPostObject(
   // a reply names its parent, mentions the author (so it lands in their
   // notifications) and copies them in; everyone else is the usual audience
   const replyAuthor = post.in_reply_to && post.reply_to_actor ? new URL(post.reply_to_actor) : null;
+  const inGroup = post.to_group && post.visibility !== "private" ? new URL(post.to_group) : null;
+  // answering the group's own post: it is already the one copied in
+  const group = inGroup && inGroup.href !== replyAuthor?.href ? inGroup : null;
   const followers = context.getFollowersUri(config.handle);
   const base = {
     id: objectId,
@@ -351,16 +354,23 @@ export async function buildPostObject(
     // off public timelines and won't let anyone boost it.
     ...(post.visibility === "private"
       ? { tos: [followers], ccs: replyAuthor ? [replyAuthor] : [] }
-      : { tos: [PUBLIC_COLLECTION], ccs: replyAuthor ? [followers, replyAuthor] : [followers] }),
+      : { tos: [PUBLIC_COLLECTION], ccs: [followers, ...(replyAuthor ? [replyAuthor] : []), ...(group ? [group] : [])] }),
     published: safeInstant(post.published_at),
     // servers show "edited" and replace their copy when this moves forward
     updated: safeInstant(post.edited_at),
-    ...(replyAuthor && {
-      replyTarget: new URL(post.in_reply_to!),
-      tags: [new Mention({ href: replyAuthor, name: post.reply_to_handle ?? undefined })],
+    ...(replyAuthor && { replyTarget: new URL(post.in_reply_to!) }),
+    ...((replyAuthor || group) && {
+      tags: [
+        ...(replyAuthor ? [new Mention({ href: replyAuthor, name: post.reply_to_handle ?? undefined })] : []),
+        // posted to a group she joined: the group passes it on to its members
+        ...(group ? [new Mention({ href: group, name: post.to_group_handle ?? undefined })] : []),
+      ],
     }),
+    ...(inGroup && { audience: inGroup }),
   };
-  const mention = replyAuthor && post.reply_to_handle ? mentionHtml(replyAuthor, post.reply_to_handle) : "";
+  // a new conversation in a group names the group, the way Mastodon members do
+  const groupMention = group && !replyAuthor && post.to_group_handle ? mentionHtml(group, post.to_group_handle) : "";
+  const mention = (replyAuthor && post.reply_to_handle ? mentionHtml(replyAuthor, post.reply_to_handle) : "") + groupMention;
   const content = post.body || mention ? `<p>${mention}${bodyHtml(post)}</p>` : undefined;
   // the text, plus the same text labelled with its language (contentMap),
   // which apps use to filter and translate
@@ -483,6 +493,14 @@ export async function sendToAudience(context: FedifyRequestContext<unknown>, pos
     const author = await context.lookupObject(post.reply_to_actor, { documentLoader });
     if (!isActor(author) || author.id == null) throw new Error(`reply author not found: ${post.reply_to_actor}`);
     await context.sendActivity({ identifier: config.handle }, author, activity);
+  }
+  // posted to a group she joined: the group gets it and passes it on.
+  // Reaching it is the point, so an unreachable group is a failure too.
+  if (post.to_group && post.visibility !== "private" && post.to_group !== post.reply_to_actor) {
+    const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
+    const group = await context.lookupObject(post.to_group, { documentLoader });
+    if (!isActor(group) || group.id == null) throw new Error(`group not found: ${post.to_group}`);
+    await context.sendActivity({ identifier: config.handle }, group, activity);
   }
 }
 
@@ -816,10 +834,15 @@ federation
   })
   .on(Announce, async (context, announce) => {
     if (announce.actorId == null || isBlocked(announce.actorId.href)) return;
+    // a group passing on someone's whole activity (for forum apps): the plain
+    // boost of the same post arrives too, so this one adds nothing. Judged on
+    // what was sent: fetching an embedded activity from another server by its
+    // id (as Fedify does) brings back the post itself.
+    const sent = (await announce.toJsonLd()) as { object?: { type?: unknown } | string };
+    const sentType = typeof sent.object === "object" ? String(sent.object?.type ?? "") : "";
+    if (/^(as:)?(Create|Update|Delete)$/.test(sentType)) return;
     const actor = await announce.getActor(await signed(context));
     const boosted = await announce.getObject(await signed(context));
-    // a group passing on someone's whole activity (for forum apps): the plain
-    // boost of the same post arrives too, so this one adds nothing
     if (boosted instanceof Create || boosted instanceof Update || boosted instanceof Delete) return;
     upsertInboxItem({
       activityType: "Announce",
