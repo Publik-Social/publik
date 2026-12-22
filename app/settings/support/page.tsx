@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isAuthed } from "@/lib/auth";
+import { COMMUNITY_PAGE, hasCommunity } from "@/lib/community";
 import { emailConnected } from "@/lib/email/config";
 import { getSetting } from "@/lib/settings";
 import { SELLER_MAX, TEXT_MAX, euros, supportMode, supportOffered, supportReady, supportSettings } from "@/lib/support/config";
@@ -31,7 +32,28 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
   if (!(await isAuthed())) redirect("/login");
   if (!supportOffered()) notFound();
 
-  if (!emailConnected()) {
+  const community = hasCommunity();
+  const current = supportMode();
+  // whoever has supporters keeps this page, to see them and stop their payments
+  const hasSupporters = current != null && listSupporters(current).length > 0;
+  if (!community && !hasSupporters) {
+    return (
+      <SettingsShell current="support">
+        <section aria-label="Support" className="rounded-2xl border bg-card px-5 py-5">
+          <h2 className="text-sm font-medium">Let readers support you</h2>
+          <p className="mt-1.5 text-sm text-ink-2">
+            Readers can pay you every month, straight to your own account. It&rsquo;s part of Community, an add-on to your plan.
+          </p>
+          <Link href={COMMUNITY_PAGE} className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
+            See Community
+          </Link>
+        </section>
+      </SettingsShell>
+    );
+  }
+
+  const email = emailConnected();
+  if (!email && !hasSupporters) {
     return (
       <SettingsShell current="support">
         <section aria-label="Support" className="rounded-2xl border bg-card px-5 py-5">
@@ -53,6 +75,18 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
 
   return (
     <SettingsShell current="support">
+      {!community && (
+        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-ink-2">
+          You no longer have Community, so nobody new can support you. The people below still pay until they cancel or you stop
+          their payments. <Link href={COMMUNITY_PAGE} className="font-medium text-foreground underline underline-offset-4">Add Community again</Link>
+        </p>
+      )}
+      {!email && (
+        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-ink-2">
+          Email isn&rsquo;t connected, so nobody new can support you and receipts don&rsquo;t go out. The people below still pay.{" "}
+          <Link href="/settings/email" className="font-medium text-foreground underline underline-offset-4">Go to Email</Link>
+        </p>
+      )}
       <section id="mollie" aria-label="Mollie" className="flex scroll-mt-24 flex-col gap-4">
         {mode ? (
           <div className="flex items-center justify-between gap-4 rounded-2xl border bg-card px-4 py-3">
@@ -105,14 +139,14 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
             </Link>
           )}
           <SupportSettingsForm settings={supportSettings()} limits={{ text: TEXT_MAX, seller: SELLER_MAX }} saved={saved === "page"} error={error} />
-          <Supporters supporters={supporters} saved={saved} error={error} />
+          <Supporters supporters={supporters} email={email} saved={saved} error={error} />
         </>
       )}
     </SettingsShell>
   );
 }
 
-function Supporters({ supporters, saved, error }: { supporters: Supporter[]; saved?: string; error?: string }) {
+function Supporters({ supporters, email, saved, error }: { supporters: Supporter[]; email: boolean; saved?: string; error?: string }) {
   const active = supporters.filter((s) => s.state === "active");
   const monthly = active.reduce((sum, s) => sum + (s.period === "year" ? s.amount_cents / 12 : s.amount_cents), 0);
   const shown = supporters.filter((s) => s.state !== "ended" || s.refund_owed);
@@ -127,7 +161,7 @@ function Supporters({ supporters, saved, error }: { supporters: Supporter[]; sav
         Only you see this. Payments and payouts are in Mollie.
         {ended > 0 && ` ${ended} earlier ${ended === 1 ? "supporter has" : "supporters have"} left.`}
       </p>
-      {saved === "stopped" && <p className="mt-3 rounded-xl bg-muted px-3 py-2.5 text-sm">All payments are stopped, and everyone got an email.</p>}
+      {saved === "stopped" && <p className="mt-3 rounded-xl bg-muted px-3 py-2.5 text-sm">All payments are stopped{email ? ", and everyone got an email." : ". No emails went out, so tell the people below yourself."}</p>}
       {saved === "refund" && <p className="mt-3 rounded-xl bg-muted px-3 py-2.5 text-sm">Done. Nothing more to pay back there.</p>}
       {error === "stop" && <p className="mt-3 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">Some payments couldn&rsquo;t be stopped. Try again in a few minutes, or stop them in Mollie.</p>}
       {error === "refund" && <p className="mt-3 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">Mollie didn&rsquo;t make the refund. Often the balance there is too low. Add money or pay it back yourself.</p>}
@@ -167,8 +201,8 @@ function Supporters({ supporters, saved, error }: { supporters: Supporter[]; sav
           <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Stop all payments</summary>
           <form action={stopEveryoneAction} className="mt-2 flex flex-col items-start gap-3">
             <p className="text-sm text-ink-2">
-              Do this before you delete your Publik or leave Mollie. Nobody is charged again, support is turned off, and everyone
-              gets an email. It can&rsquo;t be undone: they would have to start again themselves.
+              Do this before you delete your Publik or leave Mollie. Nobody is charged again, support is turned off, and{" "}
+              {email ? "everyone gets an email" : "nobody gets an email, because email isn’t connected"}. It can&rsquo;t be undone: they would have to start again themselves.
             </p>
             <Button type="submit" variant="destructive">
               Stop all payments

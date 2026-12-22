@@ -1,13 +1,15 @@
 /**
  * What Publik does on its own every minute: publish scheduled essays, send
  * essay emails that are due, forget unconfirmed addresses, and once an hour
- * ask Mollie about payments it hasn't told us about.
+ * ask Mollie about payments it hasn't told us about, and the host (if any)
+ * whether the owner has Community.
  *
  * The timer starts in instrumentation.ts and calls POST /api/clock on this
  * same server, so the work runs like any request, with the federation and
  * page cache the rest of the app uses. The key is made at start-up and
  * never leaves the process, so nobody else can call it.
  */
+import { checkCommunityHourly } from "@/lib/community";
 import { dropUnconfirmed } from "@/lib/email/readers";
 import { sendDueMailings } from "@/lib/email/mailings";
 import { publishDue } from "@/lib/schedule";
@@ -24,6 +26,7 @@ export async function tick(): Promise<{ published: number }> {
     await sendDueMailings();
     dropUnconfirmed();
     await checkSupport();
+    await checkCommunityHourly();
     return { published };
   } finally {
     state.running = false;
