@@ -955,7 +955,7 @@ function LightboxFor({
   const uri = item.object_uri;
   // the clip and its preview arrive as separate attachments: the preview is the poster, not a slide
   const video = items.find((m) => m.type === "video");
-  const slides = video ? [{ url: video.url, type: "video" as const, alt: video.alt, poster: items.find((m) => m.type === "image")?.url }] : items;
+  const slides = video ? [{ url: video.url, type: "video" as const, alt: video.alt, poster: items.find((m) => m.type === "image")?.url }] : items.flatMap((m) => (m.type === "image" ? [{ url: m.url, type: m.type, alt: m.alt }] : []));
   return (
     <MediaViewer
       items={slides}

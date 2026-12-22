@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { PlayerPill } from "@/components/now-playing";
 import { ReloadOnUpdate } from "@/components/reload-on-update";
 
 /** The site is the person (design round 3): her name is the title, her bio the description. */
@@ -50,6 +51,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         {children}
         {modal}
+        <PlayerPill />
         <ReloadOnUpdate />
       </body>
     </html>

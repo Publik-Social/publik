@@ -340,7 +340,7 @@ button, a, [role="button"], input, textarea, select {
 }
 
 /* the phone pill (header workshop 2026-12-21): floats above the home indicator */
-.pill-nav { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.pill-nav, .player-pill { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .pill {
   background: color-mix(in oklab, var(--card) 88%, transparent);
   backdrop-filter: saturate(180%) blur(16px);
@@ -358,6 +358,13 @@ button, a, [role="button"], input, textarea, select {
     padding-bottom: calc(74px + env(safe-area-inset-bottom));
   }
 }
+
+/* what's playing has one pill: the navigation's own on phones, this one elsewhere */
+@media (width < 64rem) {
+  body:has(.pill-nav) .player-pill { display: none; }
+}
+/* the split home scrolls inside its panes, not the page */
+body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
 /* stories all watched: the ring stays as a quiet hint */
 .story-ring-seen {

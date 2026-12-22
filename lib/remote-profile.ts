@@ -155,6 +155,8 @@ function toRow(
   const types = [String(obj.type ?? "")];
   const kind = media.some((m) => m.type === "video")
     ? "video"
+    : media.some((m) => m.type === "audio")
+      ? "episode"
     : deriveKind({ types, hasMedia: media.length > 0, summary: obj.summary != null && obj.summary !== "" });
   const content = text(obj.content, obj.contentMap);
   const summary = text(obj.summary, obj.summaryMap) ?? text(obj.name, obj.nameMap);

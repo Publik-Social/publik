@@ -235,8 +235,9 @@ export type StreamRow = {
 
 export function deriveKind(
   input: { types?: string[]; hasMedia?: boolean; summary?: boolean },
-): "note" | "photo" | "article" | "video" | "story" {
+): "note" | "photo" | "article" | "video" | "story" | "episode" {
   if (input.types?.includes("Video")) return "video";
+  if (input.types?.includes("Audio")) return "episode";
   if (input.types?.includes("Article") || (input.hasMedia !== true && input.summary === true)) return "article";
   if (input.types?.includes("Image")) return "photo";
   if (input.hasMedia) return "photo";
@@ -257,7 +258,7 @@ export function boostedShape(objectJson: string | null): { media: ReturnType<typ
     type = typeof o.type === "string" ? o.type : "";
     summary = typeof o.summary === "string" && o.summary !== "";
   } catch {}
-  const kind = media.some((m) => m.type === "video") ? "video" : deriveKind({ types: [type], hasMedia: media.length > 0, summary });
+  const kind = media.some((m) => m.type === "video") ? "video" : media.some((m) => m.type === "audio") ? "episode" : deriveKind({ types: [type], hasMedia: media.length > 0, summary });
   return { media, kind };
 }
 
