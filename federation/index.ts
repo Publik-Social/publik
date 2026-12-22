@@ -220,7 +220,10 @@ federation
   })
   .setCounter((_context, identifier) =>
     identifier === config.handle ? countFollowers() : isGroupId(identifier) ? groupFollowerCount(identifier) : 0,
-  );
+  )
+  // who is in a group is nobody else's business: the list is only used to send
+  // the group's posts, never served. Her own readers list stays as it was.
+  .authorize((_context, identifier) => !isGroupId(identifier) || identifier === config.handle);
 
 federation
   .setFollowingDispatcher("/users/{identifier}/following", async (_context, identifier) => {
