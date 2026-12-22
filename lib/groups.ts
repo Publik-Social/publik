@@ -95,6 +95,11 @@ CREATE TABLE IF NOT EXISTS closed_groups (
 `);
 
 
+// a cover photo the owner uploaded (2026-12-22): a media row id
+if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_media_id")) {
+  db.exec("ALTER TABLE groups ADD COLUMN cover_media_id TEXT");
+}
+
 export type JoinMode = "open" | "approve";
 export type PostMode = "members" | "owner";
 
@@ -107,6 +112,8 @@ export type Group = {
   post_mode: PostMode;
   review_first_post: number;
   created_at: string;
+  /** the cover photo's media row, or null (the lettered cover is shown) */
+  cover_media_id: string | null;
 };
 
 export type MemberState = "member" | "pending" | "blocked";
@@ -211,17 +218,36 @@ export function updateGroup(
   ).run(g.name, g.summary, g.rules, g.join_mode, g.post_mode, g.review_first_post ? 1 : 0, id);
 }
 
+/** The cover photo's address and type, or null. */
+export function groupCover(group: Pick<Group, "cover_media_id">): { url: string; mime: string } | null {
+  if (!group.cover_media_id) return null;
+  const row = db.prepare("SELECT path, mime FROM media WHERE id = ?").get(group.cover_media_id) as { path: string; mime: string } | undefined;
+  return row ? { url: row.path, mime: row.mime } : null;
+}
+
+/**
+ * Set or clear the cover. Returns the media row it replaced, which the
+ * caller deletes once the new one is in place (a live cover can't be).
+ */
+export function setGroupCover(id: string, mediaId: string | null): string | null {
+  const prev = (db.prepare("SELECT cover_media_id FROM groups WHERE id = ?").get(id) as { cover_media_id: string | null } | undefined)?.cover_media_id ?? null;
+  db.prepare("UPDATE groups SET cover_media_id = ? WHERE id = ?").run(mediaId, id);
+  return prev && prev !== mediaId ? prev : null;
+}
+
 /** Closing a group drops its members and its list of shared posts; the posts themselves stay with their authors. */
 /**
  * Close a group: its members, posts and settings go, and the address is kept
  * aside. Its keys stay, so the Delete telling servers it's gone can still be
  * signed while it waits in the delivery queue.
  */
-export function deleteGroup(id: string): void {
+export function deleteGroup(id: string): string | null {
+  const cover = setGroupCover(id, null);
   db.prepare("DELETE FROM group_posts WHERE group_id = ?").run(id);
   db.prepare("DELETE FROM group_members WHERE group_id = ?").run(id);
   db.prepare("DELETE FROM groups WHERE id = ?").run(id);
   db.prepare("INSERT OR IGNORE INTO closed_groups (id, closed_at) VALUES (?, ?)").run(id, new Date().toISOString());
+  return cover;
 }
 
 export function isClosedGroupId(id: string | null | undefined): boolean {
