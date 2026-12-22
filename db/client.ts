@@ -377,12 +377,16 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
 }
 {
   const postCols = (db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).map((c) => c.name);
-  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at"];
+  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at", "to_group", "to_group_handle"];
   for (const col of added) {
     if (!postCols.includes(col)) db.exec(`ALTER TABLE posts ADD COLUMN ${col} TEXT`);
   }
   // an article's address (/a/{slug}) is unique; posts without one don't count
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS posts_slug ON posts(slug) WHERE slug IS NOT NULL");
+}
+// what kind of account she follows (2026-12-22): 'Group' marks a group she joined
+if (!(db.prepare("PRAGMA table_info(following)").all() as { name: string }[]).some((c) => c.name === "actor_type")) {
+  db.exec("ALTER TABLE following ADD COLUMN actor_type TEXT");
 }
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");
