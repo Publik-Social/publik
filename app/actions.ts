@@ -304,8 +304,6 @@ export async function deletePostAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const post = getPost(id);
   if (!post) redirect("/");
-  cancelMailing(id);
-  clearSchedule(id);
   await sendDelete(post);
   deletePostRows(id);
   revalidatePath("/");

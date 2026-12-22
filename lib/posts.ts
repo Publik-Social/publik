@@ -249,6 +249,9 @@ export function deletePostRows(id: string): void {
       // a missing file should not block the delete
     }
   }
+  // nothing may publish or email it later (lib/schedule.ts, lib/email/mailings.ts)
+  db.prepare("DELETE FROM article_schedule WHERE post_id = ?").run(id);
+  db.prepare("UPDATE email_mailings SET state = 'cancelled', problem = NULL WHERE post_id = ? AND state IN ('waiting', 'held')").run(id);
   db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM posts WHERE id = ?").run(id);
 }
