@@ -195,6 +195,13 @@ CREATE TABLE IF NOT EXISTS direct_sent (
 );
 CREATE INDEX IF NOT EXISTS direct_sent_to ON direct_sent(to_actor);
 
+-- people whose direct messages go straight into Messages, besides those she
+-- follows or has written to; everyone else waits in Requests (lib/direct)
+CREATE TABLE IF NOT EXISTS direct_accepted (
+  actor_uri   TEXT PRIMARY KEY,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- her outbound boosts (Announce), kept so Undo can embed the same id
 CREATE TABLE IF NOT EXISTS boosts_sent (
   object_uri  TEXT PRIMARY KEY,
@@ -310,6 +317,12 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
   for (const col of ["to_name", "to_avatar"]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE direct_sent ADD COLUMN ${col} TEXT`);
   }
+}
+
+// (2026-12-22) Requests: conversations from before it stay in Messages
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_direct_requests'").get()) {
+  db.exec("INSERT OR IGNORE INTO direct_accepted (actor_uri) SELECT DISTINCT actor_uri FROM inbox_items WHERE direct = 1");
+  db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_direct_requests', '1')").run();
 }
 
 // (2026-12-20) the look of a story from another Publik

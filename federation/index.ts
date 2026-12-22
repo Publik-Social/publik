@@ -42,7 +42,7 @@ import { config, ENV_ORIGIN } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
-import { getDirectSent, markDirectDelivery, type DirectSent } from "@/lib/direct";
+import { getDirectSent, keepIfKnown, markDirectDelivery, type DirectSent } from "@/lib/direct";
 import { absoluteArticleHtml, getArticle } from "@/lib/articles";
 import { type Context as FedifyContext, type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
@@ -702,6 +702,7 @@ federation
       occurredAt: object.published?.toString() ?? null,
       objectJson,
     });
+    if (direct) keepIfKnown(create.actorId.href);
     revalidatePath("/following");
     revalidatePath("/inbox");
 
