@@ -17,6 +17,8 @@ import { countReaders } from "@/lib/email/readers";
 import { mailingFor } from "@/lib/email/mailings";
 import { EssayEmailBar } from "@/components/essay-email-bar";
 import { emailOn } from "@/lib/email/config";
+import { supportOpen } from "@/lib/support/config";
+import { SupportCta } from "@/components/support-cta";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { buttonVariants } from "@/components/ui/button";
@@ -209,6 +211,7 @@ export default async function ArticlePage({ params }: Props) {
             )}
           </div>
 
+          {!authed && supportOpen() && <SupportCta name={profile.name} />}
           {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} byEmail={emailOn()} />}
 
           <ReplyList replies={replies} now={now} className="mt-11" />

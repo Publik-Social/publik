@@ -19,6 +19,7 @@ import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS, listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
 import { emailOn } from "@/lib/email/config";
+import { supportOpen } from "@/lib/support/config";
 import { needsSetup } from "@/lib/setup";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -81,6 +82,7 @@ export default async function Home({
             tagline={profile.tagline}
             now={now}
             tally={writingTally(visitorCounts, firstPublic)}
+            support={supportOpen()}
           />
           {hidden ? (
             <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Posts for followers">

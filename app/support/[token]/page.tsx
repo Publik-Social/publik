@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AppHeader } from "@/components/app-header";
+import { SupportEnd } from "@/components/support-end";
+import { SupportWaiting } from "@/components/support-waiting";
+import { buttonVariants } from "@/components/ui/button";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
+import { euros, supportSettings } from "@/lib/support/config";
+import { day, price } from "@/lib/support/letters";
+import { firstPaymentStatus, refreshPending, regretUntil, supporterByToken } from "@/lib/support/supporters";
+
+export const dynamic = "force-dynamic";
+// the address is the reader's private way in: keep it out of search and out of referrers
+export const metadata: Metadata = { title: "Your support", robots: { index: false }, referrer: "no-referrer" };
+
+/** /support/<token>: where Mollie sends them back to, and where every receipt links. */
+export default async function SupporterPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const found = supporterByToken(token);
+  if (!found) notFound();
+  const s = await refreshPending(found);
+  const profile = getProfile();
+  const first = profile.name.split(/\s+/)[0];
+  const status = firstPaymentStatus(s);
+  const regret = regretUntil(s);
+
+  const copy =
+    s.state === "pending"
+      ? status === "failed"
+        ? { title: "Nothing was charged.", text: "The payment wasn’t finished. You can try again whenever you like." }
+        : { title: "One moment…", text: "We’re waiting for Mollie to confirm your payment. With some banks this takes a while. You’ll get an email when it’s through, so you can close this page." }
+      : s.state === "active"
+        ? { title: "Thank you.", text: `You support ${first} with ${price(s)}. The next payment is on ${day(s.paid_until!)}.` }
+        : s.refund_owed
+          ? { title: "Your support has ended.", text: `Nothing more will be charged. ${first} will pay back ${euros(s.amount_cents)} within 14 days.` }
+          : { title: "Your support has ended.", text: `Nothing more will be charged. Thank you for supporting ${first}.` };
+
+  return (
+    <>
+      <AppHeader handle={config.displayHandle} me={profile} bare folio={{ section: "Your support" }} />
+      <main className="flex min-h-[calc(100dvh-60px)] items-center justify-center px-5 py-10">
+        <div className="surface flex w-full max-w-md flex-col items-start gap-3 p-7">
+          {s.mode === "test" && <p className="rounded-lg bg-muted px-2.5 py-1 text-[12.5px] font-medium text-ink-2">Test payment</p>}
+          <h1 className="font-serif text-[34px] leading-[1.05] tracking-[-0.022em]">{copy.title}</h1>
+          <p role="status" className="font-serif text-[18px] leading-[1.45] text-ink-2">
+            {copy.text}
+          </p>
+          {s.state === "pending" && status === "open" && <SupportWaiting />}
+          {s.state === "pending" && status === "failed" && (
+            <Link href="/support" className={buttonVariants({ className: "mt-2" })}>
+              Try again
+            </Link>
+          )}
+          {(s.state === "active" || regret) && (
+            <SupportEnd token={s.token} canCancel={s.state === "active"} regret={regret && day(regret)} back={euros(s.amount_cents)} />
+          )}
+          <Link href="/" className="mt-2 text-[14px] font-medium underline underline-offset-4">
+            Go to {first}&rsquo;s page
+          </Link>
+          <p className="mt-3 w-full border-t pt-3 text-[12.5px] leading-[1.5] whitespace-pre-line text-muted-foreground">{supportSettings().seller}</p>
+        </div>
+      </main>
+    </>
+  );
+}
