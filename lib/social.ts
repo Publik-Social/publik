@@ -3,6 +3,7 @@ import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
 import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { localPostIdOf } from "@/lib/activity";
 import { essayNoteOf } from "@/lib/note-essay";
 import { episodeOf, type EpisodeCard } from "@/lib/episode-note";
@@ -548,12 +549,14 @@ export function myReplyRows(): FollowingItem[] {
        WHERE in_reply_to IS NOT NULL AND published_at IS NOT NULL`,
     )
     .all() as { id: string; body: string; in_reply_to: string; published_at: string }[];
+  // her own picture, as on her other posts (it showed initials on her replies)
+  const avatar = rows.length > 0 ? getProfile().avatarUrl : null;
   return rows.map((r) => ({
     id: `mine:${r.id}`,
     activity_type: "Create",
     actor_uri: `${config.origin}/users/${config.handle}`,
     actor_name: config.actorName ?? config.handle,
-    actor_avatar: null,
+    actor_avatar: avatar,
     actor_handle: config.displayHandle,
     object_uri: `${config.origin}/posts/${r.id}`,
     kind: "note",
