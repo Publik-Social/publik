@@ -6,7 +6,7 @@ import { SettingsShell } from "@/components/settings-shell";
 import { UsageMeter } from "@/components/usage-meter";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { emailConnected, emailEnv, emailOn, replyTo } from "@/lib/email/config";
+import { emailConnected, emailEnv, emailOn, hostedBy, replyTo } from "@/lib/email/config";
 import { listMailings, type Mailing } from "@/lib/email/mailings";
 import { countReaders, listReaders } from "@/lib/email/readers";
 import { earlierMonths, sentThisMonth } from "@/lib/email/usage";
@@ -22,6 +22,12 @@ const PROBLEMS: Record<string, string> = {
   lettermint: "Stopped: Lettermint refused it. Check the key, the sender address and your plan there, then try again.",
 };
 
+const problem = (key: string | null) => {
+  const host = hostedBy();
+  if (key === "lettermint" && host) return `Stopped: ${host} couldn’t send it. Try again, and write to ${host} if it keeps happening.`;
+  return PROBLEMS[key ?? ""] ?? "Not sent.";
+};
+
 const people = (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "reader" : "readers"}`;
 
 /** Settings > Email: essays by email, who gets them, and how many went out. */
@@ -34,13 +40,22 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
       <SettingsShell current="email">
         <section aria-label="Essays by email" className="rounded-2xl border bg-card px-5 py-5">
           <h2 className="text-sm font-medium">Essays by email</h2>
-          <p className="mt-1.5 text-sm text-ink-2">
-            Let people get your new essays in their inbox. This Publik isn&rsquo;t connected to an email service yet, which
-            is set up on the server.
-          </p>
-          <a href={`${REPO_URL}#essays-by-email`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
-            How to connect it
-          </a>
+          {hostedBy() ? (
+            <p className="mt-1.5 text-sm text-ink-2">
+              Soon people can get your new essays in their inbox. {hostedBy()} runs your Publik, so there&rsquo;s nothing for you to
+              set up. You&rsquo;ll be able to turn it on here when it&rsquo;s ready.
+            </p>
+          ) : (
+            <>
+              <p className="mt-1.5 text-sm text-ink-2">
+                Let people get your new essays in their inbox. This Publik isn&rsquo;t connected to an email service yet, which
+                is set up on the server.
+              </p>
+              <a href={`${REPO_URL}#essays-by-email`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
+                How to connect it
+              </a>
+            </>
+          )}
         </section>
       </SettingsShell>
     );
@@ -152,7 +167,7 @@ function MailingRow({ mailing: m, waitingFor }: { mailing: Mailing; waitingFor: 
           ) : m.state === "cancelled" ? (
             "Not emailed: stopped"
           ) : (
-            PROBLEMS[m.problem ?? ""] ?? "Not sent."
+            problem(m.problem)
           )}
         </span>
       </span>
