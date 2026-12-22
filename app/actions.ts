@@ -37,7 +37,7 @@ import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
-import { getDirectSent, markConversationRead, prepareDirectTo } from "@/lib/direct";
+import { acceptDirect, deleteDirectRequest, getDirectSent, markConversationRead, prepareDirectTo } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { setShowSensitive } from "@/lib/sensitive";
@@ -535,6 +535,18 @@ export async function sendDirectAction(
 export async function markConversationReadAction(actorUri: string) {
   await gate();
   markConversationRead(actorUri);
+}
+
+/** What to do with a stranger's messages in Requests. Only a block is told to their server. */
+export async function directRequestAction(actorUri: string, what: "accept" | "delete" | "block", who: Who = {}): Promise<{ ok: boolean }> {
+  await gate();
+  if (!actorUriOk(actorUri)) return { ok: false };
+  if (what === "accept") acceptDirect(actorUri);
+  else if (what === "delete") deleteDirectRequest(actorUri);
+  else if (what === "block") await blockActor(actorUri, who);
+  else return { ok: false };
+  revalidatePath("/inbox");
+  return { ok: true };
 }
 
 /** Try a direct message again after a failed delivery. */

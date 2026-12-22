@@ -6,9 +6,10 @@ import { ReplyBox } from "@/components/reply-box";
 /**
  * The composer under an open conversation in Messages: always there, like
  * a chat. It writes to that person privately (lib/direct). In a new
- * conversation (`start`) the sent message opens as the conversation.
+ * conversation (`start`), or an answer to a request, the sent message opens
+ * as the conversation.
  */
-export function ChatComposer({ actorUri, handle, firstName, start = false }: { actorUri: string; handle: string | null; firstName: string; start?: boolean }) {
+export function ChatComposer({ actorUri, handle, firstName, start = false, autoFocus = start }: { actorUri: string; handle: string | null; firstName: string; start?: boolean; autoFocus?: boolean }) {
   const router = useRouter();
   return (
     <ReplyBox
@@ -16,7 +17,7 @@ export function ChatComposer({ actorUri, handle, firstName, start = false }: { a
       directTo={actorUri}
       handle={handle}
       showAudience={false}
-      autoFocus={start}
+      autoFocus={autoFocus}
       placeholder={`Write to ${firstName}`}
       submitLabel="Send"
       // a failed delivery shows "Not delivered. Retry" under the bubble

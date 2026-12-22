@@ -108,6 +108,33 @@ export function markDirectDelivery(id: string, state: "ok" | "failed"): void {
   db.prepare("UPDATE direct_sent SET delivery_state = ? WHERE id = ?").run(state, id);
 }
 
+/**
+ * SQL: the sender (actor_uri) is someone whose messages go straight into
+ * Messages. She follows them, has written to them, or accepted them.
+ * Anyone else waits in Requests, outside the unread count.
+ */
+export const DIRECT_KNOWN = `(actor_uri IN (SELECT actor_uri FROM following)
+  OR actor_uri IN (SELECT to_actor FROM direct_sent)
+  OR actor_uri IN (SELECT actor_uri FROM direct_accepted))`;
+
+/** Let this person's messages into Messages. */
+export function acceptDirect(actorUri: string): void {
+  db.prepare("INSERT OR IGNORE INTO direct_accepted (actor_uri) VALUES (?)").run(actorUri);
+}
+
+/**
+ * A message arrived: a conversation with someone known stays in Messages,
+ * even if she stops following them later.
+ */
+export function keepIfKnown(actorUri: string): void {
+  db.prepare(`INSERT OR IGNORE INTO direct_accepted (actor_uri) SELECT actor_uri FROM (SELECT ? AS actor_uri) WHERE ${DIRECT_KNOWN}`).run(actorUri);
+}
+
+/** Delete a request's messages here. Only a request: a conversation in Messages is never touched. */
+export function deleteDirectRequest(actorUri: string): void {
+  db.prepare(`DELETE FROM inbox_items WHERE direct = 1 AND actor_uri = ? AND NOT ${DIRECT_KNOWN}`).run(actorUri);
+}
+
 /** Answering someone reads their messages (and only theirs). */
 export function markConversationRead(actorUri: string): void {
   db.prepare(
@@ -160,13 +187,22 @@ function othersIn(objectJson: string | null, sender: string): string[] {
   }
 }
 
-/** Her direct messages grouped by person, newest conversation first. */
+/** Her direct messages grouped by person, newest conversation first. Strangers are in listDirectRequests. */
 export function listConversations(): Conversation[] {
+  return conversationsWhere(DIRECT_KNOWN, true);
+}
+
+/** Messages from people she doesn't know yet, waiting for her to accept, delete or block. */
+export function listDirectRequests(): Conversation[] {
+  return conversationsWhere(`NOT ${DIRECT_KNOWN}`, false);
+}
+
+function conversationsWhere(senders: string, withSent: boolean): Conversation[] {
   const received = db
     .prepare(
       `SELECT id, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, summary, content, read_at, object_json,
               COALESCE(occurred_at, created_at) AS at
-         FROM inbox_items WHERE direct = 1 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) ORDER BY at ASC`,
+         FROM inbox_items WHERE direct = 1 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) AND ${senders} ORDER BY at ASC`,
     )
     .all() as {
     id: string;
@@ -206,7 +242,7 @@ export function listConversations(): Conversation[] {
     if (r.read_at == null) c.unread++;
   }
   const hidden = new Set((db.prepare("SELECT actor_uri FROM muted_people").all() as { actor_uri: string }[]).map((r) => r.actor_uri));
-  for (const m of listDirectSent()) {
+  for (const m of withSent ? listDirectSent() : []) {
     if (hidden.has(m.to_actor)) continue;
     let c = byActor.get(m.to_actor);
     if (!c) {

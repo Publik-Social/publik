@@ -8,6 +8,7 @@ import { localPostIdOf } from "@/lib/activity";
 import { essayNoteOf } from "@/lib/note-essay";
 import { episodeOf, type EpisodeCard } from "@/lib/episode-note";
 import { mediaFromJson } from "@/lib/attachments";
+import { DIRECT_KNOWN } from "@/lib/direct";
 import { hiddenActors } from "@/lib/muted";
 import { showSensitive, warningOf } from "@/lib/sensitive";
 import { languageOf, readLanguages, readsLanguage } from "@/lib/languages";
@@ -519,14 +520,15 @@ export function countFollowers(): number {
 /** Marking read is an inbox-of-DMs affordance — direct items only. */
 export function markInboxRead(): void {
   db.prepare(
-    "UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE read_at IS NULL AND direct = 1",
+    `UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE read_at IS NULL AND direct = 1 AND ${DIRECT_KNOWN}`,
   ).run();
 }
 
-/** Unread = unread direct messages (the inbox badge). */
+/** Unread = unread direct messages (the inbox badge); requests and muted people don't count. */
 export function unreadCount(): number {
   return (db
-    .prepare("SELECT COUNT(*) AS n FROM inbox_items WHERE direct = 1 AND read_at IS NULL")
+    .prepare(`SELECT COUNT(*) AS n FROM inbox_items WHERE direct = 1 AND read_at IS NULL
+        AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) AND ${DIRECT_KNOWN}`)
     .get() as { n: number }).n;
 }
 

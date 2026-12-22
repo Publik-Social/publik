@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, CheckCheck, ExternalLink, Lock, Mail, PenLine } from "lucide-react";
+import { ArrowLeft, CheckCheck, ChevronRight, ExternalLink, Lock, Mail, PenLine } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame } from "@/components/page-frame";
 import { markInboxReadAction, retryDirectAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
+import { RequestActions } from "@/components/request-actions";
 import { ChatComposer } from "@/components/direct-reply";
 import { NewMessage, type MessagePerson } from "@/components/new-message";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
-import { listConversations, type Conversation, type ConversationMessage } from "@/lib/direct";
+import { listConversations, listDirectRequests, type Conversation, type ConversationMessage } from "@/lib/direct";
 import { unreadActivityCounts } from "@/lib/activity";
 import { NO_DIRECT_TEXT, noDirectReason } from "@/lib/direct-reach";
 import { listFollowers } from "@/lib/followers";
@@ -23,7 +24,7 @@ import { getRemoteProfile, type RemoteProfile } from "@/lib/remote-profile";
 import { listFollowing } from "@/lib/social";
 import { withoutLeadingMention } from "@/lib/text";
 
-const hrefOf = (c: Conversation) => `/inbox?with=${encodeURIComponent(c.actorUri)}`;
+const hrefOf = (c: Conversation, request = false) => `/inbox?${request ? "requests=1&" : ""}with=${encodeURIComponent(c.actorUri)}`;
 const nameOf = (c: Conversation) => c.name ?? c.handle ?? "Someone";
 
 /**
@@ -36,17 +37,26 @@ const nameOf = (c: Conversation) => c.name ?? c.handle ?? "Someone";
  *
  * Starting one (2026-12-22): ?new=1 asks who it's to, ?to=<address> looks
  * them up and shows who they are above an empty conversation.
+ *
+ * Requests (2026-12-22): messages from people she doesn't follow and hasn't
+ * written to wait in their own list (?requests=1), without a badge, until
+ * she accepts, answers, deletes or blocks. Nothing is loaded from their
+ * server before that: no picture, no link to the original.
  */
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ with?: string; to?: string; new?: string }> }) {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ with?: string; to?: string; new?: string; requests?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
-  const { with: withParam, to, new: isNew } = await searchParams;
+  const { with: withParam, to, new: isNew, requests: wantsRequests } = await searchParams;
   const now = requestClock();
-  const conversations = listConversations();
-  const unread = conversations.reduce((n, c) => n + c.unread, 0);
+  const known = listConversations();
+  const requests = listDirectRequests();
+  // a request opened by its person's address shows as one, wherever the link came from
+  const inRequests = requests.length > 0 && (Boolean(wantsRequests) || requests.some((c) => c.actorUri === withParam));
+  const conversations = inRequests ? requests : known;
+  const unread = known.reduce((n, c) => n + c.unread, 0);
   // on a wide screen the newest conversation is open when none is chosen
   const chosen = conversations.find((c) => c.actorUri === withParam) ?? null;
   const start = !chosen && (to || isNew) ? await startOf(typeof to === "string" ? to.trim() : "") : null;
-  if (start?.step === "write" && conversations.some((c) => c.actorUri === start.person.actorUri)) {
+  if (start?.step === "write" && [...known, ...requests].some((c) => c.actorUri === start.person.actorUri)) {
     redirect(`/inbox?with=${encodeURIComponent(start.person.actorUri)}`);
   }
   const open = start ? null : (chosen ?? conversations[0] ?? null);
@@ -83,11 +93,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           }
         />
 
-        {conversations.length === 0 && start ? (
+        {known.length + requests.length === 0 && start ? (
           <div className="mx-auto mt-5 max-w-(--measure) sm:mt-7">
             <StartPane start={start} />
           </div>
-        ) : conversations.length === 0 ? (
+        ) : known.length + requests.length === 0 ? (
           <div className="mx-auto mt-8 flex max-w-(--measure) flex-col items-center rounded-(--r-panel) bg-card px-6 py-16 text-center ring-1 ring-border">
             <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Mail className="size-5" />
@@ -100,11 +110,29 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-5 sm:mt-7 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)]">
             <nav aria-label="Conversations" className={`flex min-w-0 flex-col gap-1 ${pane ? "max-md:hidden" : ""}`}>
+              {inRequests ? (
+                <Link href="/inbox" className="mb-1 flex items-center gap-2 rounded-2xl px-3 py-2.5 text-[14.5px] font-medium hover:bg-muted/60">
+                  <ArrowLeft className="size-4 text-muted-foreground" /> Requests
+                </Link>
+              ) : (
+                requests.length > 0 && (
+                  <Link href="/inbox?requests=1" className="mb-1 flex items-center gap-2 rounded-2xl px-3 py-2.5 text-[14.5px] font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+                    Requests <span className="tabular-nums">{requests.length}</span>
+                    <ChevronRight className="ml-auto size-4" />
+                  </Link>
+                )
+              )}
               {conversations.map((c) => (
-                <ConversationLink key={c.actorUri} c={c} now={now} active={open?.actorUri === c.actorUri} />
+                <ConversationLink key={c.actorUri} c={c} now={now} active={open?.actorUri === c.actorUri} request={inRequests} />
               ))}
               <p className="mt-3 flex items-center gap-1.5 px-3 text-[13px] text-muted-foreground">
-                <Lock className="size-3" /> Only you and the other person see these.
+                {inRequests ? (
+                  "From people you don’t follow and haven’t written to. They can’t see that you’ve read these."
+                ) : (
+                  <>
+                    <Lock className="size-3" /> Only you and the other person see these.
+                  </>
+                )}
               </p>
             </nav>
             {start && (
@@ -114,7 +142,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             )}
             {open && (
               <div className={`min-w-0 ${chosen ? "" : "max-md:hidden"}`}>
-                <ConversationView key={open.actorUri} c={open} now={now} />
+                <ConversationView key={open.actorUri} c={open} now={now} request={inRequests} />
               </div>
             )}
           </div>
@@ -219,14 +247,14 @@ function preview(c: Conversation): string {
   return (last.from === "me" ? "You: " : "") + text.replace(/\s+/g, " ");
 }
 
-function ConversationLink({ c, now, active }: { c: Conversation; now: number; active: boolean }) {
+function ConversationLink({ c, now, active, request }: { c: Conversation; now: number; active: boolean; request: boolean }) {
   return (
     <Link
-      href={hrefOf(c)}
+      href={hrefOf(c, request)}
       aria-current={active ? "page" : undefined}
       className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors ${active ? "md:bg-tile" : "hover:bg-muted/60"}`}
     >
-      <ActorAvatar src={c.avatar} name={c.name} handle={c.handle} size={40} />
+      <ActorAvatar src={request ? null : c.avatar} name={c.name} handle={c.handle} size={40} />
       <span className="min-w-0 flex-1 leading-5">
         <span className="flex items-baseline gap-2">
           <span className={`truncate text-[14.5px] ${c.unread > 0 ? "font-semibold" : "font-medium"}`}>{nameOf(c)}</span>
@@ -257,7 +285,7 @@ function runsOf(messages: ConversationMessage[]): ConversationMessage[][] {
   return runs;
 }
 
-function ConversationView({ c, now }: { c: Conversation; now: number }) {
+function ConversationView({ c, now, request }: { c: Conversation; now: number; request: boolean }) {
   const name = nameOf(c);
   const last = [...c.messages].reverse().find((m) => m.from === "them");
   const firstName = name.split(/\s+/)[0];
@@ -269,10 +297,10 @@ function ConversationView({ c, now }: { c: Conversation; now: number }) {
     >
       <MarkConversationRead actorUri={c.actorUri} when={c.unread > 0} />
       <header className="flex items-center gap-3 border-b px-4 py-3">
-        <Link href="/inbox" aria-label="All conversations" className="-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden">
+        <Link href={request ? "/inbox?requests=1" : "/inbox"} aria-label={request ? "All requests" : "All conversations"} className="-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden">
           <ArrowLeft className="size-4" />
         </Link>
-        <ActorAvatar src={c.avatar} name={c.name} handle={c.handle} size={36} />
+        <ActorAvatar src={request ? null : c.avatar} name={c.name} handle={c.handle} size={36} />
         <div className="min-w-0 flex-1 leading-5">
           <p className="truncate text-[15px] font-semibold">{name}</p>
           {c.handle && <p className="truncate text-[13px] text-muted-foreground select-all">{c.handle}</p>}
@@ -283,22 +311,23 @@ function ConversationView({ c, now }: { c: Conversation; now: number }) {
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
         <ol className="flex flex-col gap-4 px-4 py-5">
           {runsOf(c.messages).map((run) => (
-            <Run key={`${run[0].from}:${run[0].id}`} run={run} now={now} />
+            <Run key={`${run[0].from}:${run[0].id}`} run={run} now={now} request={request} />
           ))}
         </ol>
       </div>
 
       <div className="border-t bg-background/60 px-3 pb-3">
+        {request && <RequestActions actorUri={c.actorUri} name={c.name} handle={c.handle} firstName={firstName} />}
         {last?.from === "them" && last.others.length > 0 && (
           <p className="px-1 pt-2.5 text-[13px] text-muted-foreground">Only {firstName} gets your answer, not the others.</p>
         )}
-        <ChatComposer actorUri={c.actorUri} handle={c.handle} firstName={firstName} />
+        <ChatComposer actorUri={c.actorUri} handle={c.handle} firstName={firstName} start={request} autoFocus={false} />
       </div>
     </section>
   );
 }
 
-function Run({ run, now }: { run: ConversationMessage[]; now: number }) {
+function Run({ run, now, request }: { run: ConversationMessage[]; now: number; request: boolean }) {
   const mine = run[0].from === "me";
   const end = run[run.length - 1];
   return (
@@ -309,7 +338,7 @@ function Run({ run, now }: { run: ConversationMessage[]; now: number }) {
       <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-muted-foreground">
         {end.from === "them" && end.others.length > 0 && <span className="break-all">Also to {end.others.join(", ")} ·</span>}
         {relative(end.at, now)}
-        {end.from === "them" && end.objectUri && /^https?:\/\//.test(end.objectUri) && (
+        {!request && end.from === "them" && end.objectUri && /^https?:\/\//.test(end.objectUri) && (
           <a href={end.objectUri} target="_blank" rel="noopener noreferrer" aria-label="Open original" className="rounded p-0.5 hover:text-foreground">
             <ExternalLink className="size-3" />
           </a>
