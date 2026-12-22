@@ -1,10 +1,14 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame, measure } from "@/components/page-frame";
 import { RemotePeopleSheet } from "@/components/remote-people-sheet";
 import { PersonFacts } from "@/components/person-facts";
 import { StoryAvatar } from "@/components/story-avatar";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Mail } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { NO_DIRECT_TEXT, noDirectReason } from "@/lib/direct-reach";
+import { hiddenActors } from "@/lib/muted";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { Stream } from "@/components/stream";
 import { isAuthed } from "@/lib/auth";
@@ -122,6 +126,17 @@ export default async function PersonPage({
       locked={p.locked}
     />
   );
+  const cannotMessage = noDirectReason(p.actorUri);
+  const actions = (
+    <div className="flex items-start gap-2">
+      {!cannotMessage && !hiddenActors().has(p.actorUri) && p.actorUri !== `${config.origin}/users/${config.handle}` && (
+        <Link href={`/inbox?to=${encodeURIComponent(p.actorUri)}`} prefetch={false} className={buttonVariants({ variant: "secondary" })}>
+          <Mail /> Message
+        </Link>
+      )}
+      {followButton}
+    </div>
+  );
   const firstName = p.name.split(/\s+/)[0] || p.name;
   const externalLabel = p.publik ? `Visit ${host ?? "their site"}` : host ? `Open on ${host}` : "Open on their server";
 
@@ -144,8 +159,13 @@ export default async function PersonPage({
           stats={{ posts: p.posts, readers: p.followers, following: p.following }}
           readers={<RemotePeopleSheet key="readers" actorUri={p.actorUri} which="readers" count={p.followers} name={firstName} />}
           following={<RemotePeopleSheet key="following" actorUri={p.actorUri} which="following" count={p.following} name={firstName} />}
-          action={followButton}
-          extra={<PersonFacts fields={p.fields} joined={p.joined} locked={p.locked} bot={p.bot} />}
+          action={actions}
+          extra={
+            <>
+              {cannotMessage && <p className="mb-3 text-[13.5px] text-muted-foreground">{NO_DIRECT_TEXT[cannotMessage]}</p>}
+              <PersonFacts fields={p.fields} joined={p.joined} locked={p.locked} bot={p.bot} />
+            </>
+          }
           aside={
             <a href={home} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground">
               {externalLabel} <ExternalLink className="size-3.5" />
