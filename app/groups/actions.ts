@@ -8,6 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/auth";
+import { hasCommunity } from "@/lib/community";
 import {
   createGroup,
   getGroup,
@@ -56,6 +57,8 @@ function ownGroup(id: string) {
 
 export async function createGroupAction(form: FormData) {
   await gate();
+  // starting a group takes the Community add-on on hosted Publik
+  if (!hasCommunity()) redirect("/groups?error=plan");
   if (listGroups().length >= MAX_GROUPS) redirect("/groups?error=limit");
   const id = field(form, "id", 40).toLowerCase().replace(/^@/, "");
   const name = field(form, "name", NAME_MAX);

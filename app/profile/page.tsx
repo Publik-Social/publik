@@ -58,7 +58,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
             now={now}
             tally={writingTally(counts, since)}
           />
-          <FilterTabs items={formatTabs(active, "/profile", counts)} />
+          <FilterTabs items={formatTabs(active, "/profile", counts, { groups: true, owner: true })} />
           <section aria-label="Published posts" className="flex flex-col gap-3">
             <Archive
               reposts={listReposts()}

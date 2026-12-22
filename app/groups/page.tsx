@@ -9,6 +9,7 @@ import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { countWaiting, groupActivity, groupHandle, listGroups, listMembers, MAX_GROUPS } from "@/lib/groups";
 import { createGroupAction } from "@/app/groups/actions";
+import { COMMUNITY_PAGE, hasCommunity } from "@/lib/community";
 import { GroupMark, field, primaryButton } from "@/app/groups/ui";
 
 export const metadata: Metadata = { title: "Groups" };
@@ -18,6 +19,7 @@ const ERRORS: Record<string, string> = {
   taken: "That address is taken. Try another.",
   name: "Give the group a name.",
   limit: "You can run one group for now.",
+  plan: "Starting a group takes the Community add-on.",
 };
 
 /**
@@ -29,6 +31,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
   const authed = await isAuthed();
   const groups = listGroups();
   const host = new URL(config.origin).host;
+  const canStart = hasCommunity();
 
   return (
     <main className="min-h-screen pb-24">
@@ -76,7 +79,20 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
             </section>
           )}
 
-          {authed && groups.length < MAX_GROUPS && (
+          {authed && !canStart && groups.length < MAX_GROUPS && (
+            <section className="rounded-(--r-panel) border bg-card p-5 sm:p-7" aria-label="Upgrade to start a group">
+              <h2 className="font-display text-[24px] leading-tight">Upgrade to start a group</h2>
+              <p className="mt-1 text-[14px] leading-[1.5] text-muted-foreground">
+                Groups come with the Community add-on, together with support from readers. Members always join free, from the app they
+                already use.
+              </p>
+              <Link href={COMMUNITY_PAGE} className={`${primaryButton} mt-5`}>
+                Upgrade to start a group
+              </Link>
+            </section>
+          )}
+
+          {authed && canStart && groups.length < MAX_GROUPS && (
             <section className="rounded-(--r-panel) border bg-card p-5 sm:p-7" aria-label="Start a group">
               <h2 className="font-display text-[24px] leading-tight">Start a group</h2>
               <p className="mt-1 text-[14px] text-muted-foreground">

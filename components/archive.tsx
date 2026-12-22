@@ -18,15 +18,22 @@ const ARCHIVE_TABS: { kind: string; label: string }[] = [
 ];
 
 /** Archive filter tabs with counts; `base` is the page they link to ("/" or "/profile"). */
-export function formatTabs(active: string, base = "/", counts?: Record<string, number>) {
+export function formatTabs(active: string, base = "/", counts?: Record<string, number>, opts: { groups?: boolean; owner?: boolean } = {}) {
   const tabs = ARCHIVE_TABS.map(({ kind: k, label }) => ({
     href: k === "all" ? base : `${base}?kind=${k}`,
     label,
     active: active === k,
     count: counts ? (counts[k] ?? 0) : undefined,
   }));
-  // a podcast has a page of its own, and no tab until there is an episode
-  return counts?.episode ? [...tabs, { href: "/podcast", label: "Podcast", active: false, count: counts.episode }] : tabs;
+  // a podcast has a page of its own. Visitors see the tab once there is an
+  // episode; she always does, leading to the podcast settings until then
+  const withPodcast = counts?.episode
+    ? [...tabs, { href: "/podcast", label: "Podcast", active: false, count: counts.episode }]
+    : opts.owner
+      ? [...tabs, { href: "/settings/podcast", label: "Podcast", active: false, count: undefined }]
+      : tabs;
+  // her groups have a page of their own too
+  return opts.groups ? [...withPodcast, { href: "/groups", label: "Groups", active: false, count: undefined }] : withPodcast;
 }
 
 /** Roughly how tall a post stands in a column, for the first paint (ArchiveColumns measures the real thing). */
