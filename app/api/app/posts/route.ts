@@ -1,5 +1,6 @@
 import { authedRequest } from "@/lib/auth";
-import { publishPost, deliverPost } from "@/lib/publish";
+import { deliver } from "@/lib/deliver";
+import { publishPost } from "@/lib/publish";
 import { getPost } from "@/lib/posts";
 import { parseVisibility } from "@/lib/privacy";
 import { appMediaRefs, serializePost } from "@/lib/app-json";
@@ -9,7 +10,7 @@ export const runtime = "nodejs";
 /**
  * POST /api/app/posts — publish from the native app's composer. v1 takes
  * notes and photo posts (the phone use case); the web composer keeps the
- * rest. Publish → federate goes through the same publishPost + deliverPost
+ * rest. Publish → federate goes through the same publishPost + deliver
  * path as the web's createPostAction, so failure states land here identically.
  */
 export async function POST(request: Request) {
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
   }
 
   const { id } = await publishPost({ kind, body: text, media, visibility });
-  const delivered = await deliverPost(id);
+  const delivered = await deliver(id);
   const post = getPost(id);
   return Response.json({ post: post ? serializePost(post) : null, delivered }, { status: 201 });
 }

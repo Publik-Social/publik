@@ -5,7 +5,7 @@ import { articleBlocks } from "@/lib/article-blocks";
 import { repliesTo } from "@/lib/article-page";
 import { db } from "@/db/client";
 import { deletePostRows, getPost } from "@/lib/posts";
-import { deliverDelete } from "@/lib/publish";
+import { sendDelete } from "@/lib/deliver";
 
 export const runtime = "nodejs";
 
@@ -43,7 +43,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (denied) return denied;
   const post = getPost((await params).id);
   if (!post) return appError("That post is gone.", 404);
-  await deliverDelete(post);
+  await sendDelete(post);
   deletePostRows(post.id);
   return Response.json({ ok: true });
 }

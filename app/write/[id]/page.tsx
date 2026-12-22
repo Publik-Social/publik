@@ -4,6 +4,8 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
+import { emailChoice } from "@/lib/email/choice";
+import { scheduleFor } from "@/lib/schedule";
 import { defaultVisibility } from "@/lib/privacy";
 
 export const metadata = { title: "Write" };
@@ -14,6 +16,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
   const { id } = await params;
   const article = getArticle(id);
   if (!article) notFound();
+  const schedule = article.published_at ? null : scheduleFor(article.id);
   return (
     <ArticleEditor
       handle={config.displayHandle}
@@ -28,7 +31,9 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
         published: article.published_at != null,
         slug: article.slug,
       }}
-      defaultAudience={article.published_at ? article.visibility : defaultVisibility()}
+      defaultAudience={article.published_at ? article.visibility : (schedule?.visibility ?? defaultVisibility())}
+      email={article.published_at ? null : emailChoice()}
+      schedule={schedule && { at: schedule.publish_at, email: schedule.email, problem: schedule.problem }}
     />
   );
 }

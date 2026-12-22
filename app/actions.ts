@@ -25,7 +25,8 @@ import {
 } from "@/lib/starter-packs";
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
-import { publishPost, deliverPost, deliverDelete } from "@/lib/publish";
+import { publishPost } from "@/lib/publish";
+import { deliver, sendDelete } from "@/lib/deliver";
 import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
@@ -34,13 +35,18 @@ import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
-import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
+import { getDirectSent, markConversationRead, prepareDirectTo } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
-import { createArticleDraft, getArticle, publishArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
+import { createArticleDraft, getArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
+import { clearSchedule, parsePublishAt, publishWithEmail, setSchedule } from "@/lib/schedule";
+import { cancelMailing, moveMailing, retryMailing, UNDO_MS } from "@/lib/email/mailings";
+import { cleanEmail } from "@/lib/email/address";
+import { emailConnected, setEmailOn, setReplyTo } from "@/lib/email/config";
+import { confirmReader, leave, removeReader, requestSignup, type SignupResult } from "@/lib/email/readers";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -92,11 +98,11 @@ export async function setupAction(formData: FormData) {
 export async function changePasswordAction(formData: FormData) {
   await gate();
   const ip = clientIp(await headers());
-  if (loginBlocked(ip)) redirect("/settings?password=wait#password");
+  if (loginBlocked(ip)) redirect("/settings/account?password=wait#password");
   const field = (key: string) => String(formData.get(key) ?? "");
   const result = await changePassword(field("current"), field("next"), field("confirm"), PASSWORD_MIN);
   if (result === "wrong") recordFailedLogin(ip);
-  redirect(`/settings?password=${result ?? "changed"}#password`);
+  redirect(`/settings/account?password=${result ?? "changed"}#password`);
 }
 
 export async function logoutAction() {
@@ -250,7 +256,7 @@ export async function createPostAction(formData: FormData) {
   const language = String(formData.get("language") ?? "") || null;
   const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language });
   if (kind !== "story") {
-    await deliverPost(id);
+    await deliver(id);
   }
   revalidatePath("/");
   redirect("/");
@@ -260,7 +266,7 @@ export async function createPostAction(formData: FormData) {
 export async function retryDeliveryAction(formData: FormData) {
   await gate();
   const id = String(formData.get("id") ?? "");
-  await deliverPost(id);
+  await deliver(id);
   revalidatePath("/");
 }
 
@@ -270,7 +276,7 @@ export async function deletePostAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const post = getPost(id);
   if (!post) redirect("/");
-  await deliverDelete(post);
+  await sendDelete(post);
   deletePostRows(id);
   revalidatePath("/");
   redirect("/");
@@ -332,7 +338,7 @@ export async function deleteStoryAction(id: string): Promise<{ ok: boolean }> {
   await gate();
   const post = getPost(id);
   if (!post || post.kind !== "story") return { ok: false };
-  await deliverDelete(post);
+  await sendDelete(post);
   deletePostRows(id);
   revalidatePath("/");
   revalidatePath("/profile");
@@ -371,7 +377,7 @@ export async function followPackAction(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const link = String(formData.get("link") ?? "");
   const pack =
-    source === "pick" ? getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
+    source === "pick" ? await getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
   const back =
     source === "pick" ? `/packs/picks/${slug}` : source === "mine" ? `/packs/${slug}` : `/packs/open?link=${encodeURIComponent(link)}`;
   if (!pack) redirect("/packs?error=pack");
@@ -450,20 +456,20 @@ export async function markInboxReadAction() {
 }
 
 /**
- * Answer a direct message in her inbox. The answer goes to that person
- * only (lib/direct, federation deliverDirect) and is never one of her posts.
- * Answering also reads that conversation.
+ * Write to someone privately: an answer, or the start of a conversation. It
+ * goes to that person only (lib/direct, federation deliverDirect) and is
+ * never one of her posts. Writing also reads that conversation.
  */
-export async function replyDirectAction(
-  itemId: string,
+export async function sendDirectAction(
+  actorUri: string,
   body: string,
 ): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
   await gate();
-  const prepared = prepareDirectReply(itemId, body);
+  if (!actorUriOk(actorUri) || typeof body !== "string") return { ok: false, error: "unknown-person" };
+  const prepared = prepareDirectTo(actorUri, body);
   if (!prepared.ok) return prepared;
   const state = await deliverDirect(prepared.id);
-  const sent = getDirectSent(prepared.id);
-  if (sent) markConversationRead(sent.to_actor);
+  markConversationRead(actorUri);
   revalidatePath("/inbox");
   return { ok: true, delivered: state === "ok" };
 }
@@ -540,7 +546,7 @@ export async function replyAction(
   if (!/^https?:\/\//.test(objectUri)) return { ok: false, error: "unknown-post" };
   const prepared = await prepareReply(objectUri, body);
   if (!prepared.ok) return prepared;
-  const state = await deliverPost(prepared.postId);
+  const state = await deliver(prepared.postId);
   revalidatePath("/");
   return { ok: true, delivered: state === "ok" };
 }
@@ -564,19 +570,92 @@ export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: 
   return r.ok ? { ok: true, id: input.id } : r;
 }
 
-/** Save, give it an address, and deliver it. */
+/** Save, give it an address, and deliver it. The email, if any, waits ten minutes so it can be stopped. */
 export async function publishArticleAction(
   input: ArticleSave,
   visibility?: Visibility,
+  email = false,
 ): Promise<{ ok: true; id: string; slug: string; delivered: boolean } | ArticleFail> {
   const saved = await saveArticleDraftAction(input);
   if (!saved.ok) return saved;
-  const p = publishArticle(saved.id, new Date(), parseVisibility(visibility));
+  const p = publishWithEmail(saved.id, parseVisibility(visibility), email === true ? new Date(Date.now() + UNDO_MS) : null);
   if (!p.ok) return p;
-  const state = await deliverPost(saved.id);
+  const state = await deliver(saved.id);
   revalidatePath("/");
   revalidatePath("/write");
   return { ok: true, id: saved.id, slug: p.slug, delivered: state === "ok" };
+}
+
+/** Save the draft and give it a day and time (lib/schedule.ts publishes it). */
+export async function scheduleArticleAction(
+  input: ArticleSave,
+  at: string,
+  visibility: Visibility,
+  email: boolean,
+): Promise<{ ok: true; id: string; at: string } | { ok: false; error: ArticleFail["error"] | "bad-time" }> {
+  const saved = await saveArticleDraftAction(input);
+  if (!saved.ok) return saved;
+  const draft = getArticle(saved.id);
+  if (!draft?.content_html) return { ok: false, error: "no-body" };
+  const when = parsePublishAt(String(at));
+  if (!when) return { ok: false, error: "bad-time" };
+  const audience = parseVisibility(visibility) ?? "private";
+  setSchedule(saved.id, when, audience, email === true && audience === "public");
+  revalidatePath("/write");
+  return { ok: true, id: saved.id, at: when.toISOString() };
+}
+
+/** Take the day and time off: it's an ordinary draft again. */
+export async function unscheduleArticleAction(id: string): Promise<void> {
+  await gate();
+  clearSchedule(String(id));
+  revalidatePath("/write");
+}
+
+/** Stop an essay's email before it goes out, or send one that was stopped. */
+export async function essayEmailAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("post") ?? "");
+  if (formData.get("do") === "send") retryMailing(id);
+  else cancelMailing(id);
+  revalidatePath("/settings/email");
+  const slug = getArticle(id)?.slug;
+  if (slug) revalidatePath(`/a/${slug}`);
+}
+
+/** Settings > Email: on or off, and where replies go. */
+export async function saveEmailSettingsAction(formData: FormData) {
+  await gate();
+  if (!emailConnected()) redirect("/settings/email");
+  const raw = String(formData.get("reply_to") ?? "").trim();
+  const address = raw ? cleanEmail(raw) : null;
+  if (raw && !address) redirect("/settings/email?error=reply");
+  setReplyTo(address);
+  setEmailOn(formData.get("email_essays") === "1");
+  revalidatePath("/");
+  redirect("/settings/email?saved=1");
+}
+
+export async function removeEmailReaderAction(formData: FormData) {
+  await gate();
+  removeReader(String(formData.get("id") ?? ""));
+  revalidatePath("/settings/email");
+}
+
+/* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */
+
+export async function requestEssaysAction(email: string, trap: string): Promise<SignupResult> {
+  // a field people never see; only bots fill it in
+  if (trap) return "sent";
+  return requestSignup(String(email).slice(0, 300), clientIp(await headers()));
+}
+
+export async function confirmEssaysAction(token: string): Promise<boolean> {
+  return confirmReader(String(token));
+}
+
+export async function leaveEssaysAction(token: string): Promise<boolean> {
+  return leave(String(token));
 }
 
 /**
@@ -596,10 +675,13 @@ export async function updateArticleAction(
   const r = updateArticle(input.id, input, new Date(), audience);
   if (!r.ok) return r;
   if (before && existing.visibility === "public" && audience === "private") {
+    // no longer for everyone: an email that hasn't left stays home
+    cancelMailing(input.id);
     const id = renewArticleId(input.id);
-    await deliverDelete(before);
+    moveMailing(input.id, id);
+    await sendDelete(before);
     // no revalidatePath: it would redraw the editor she is on, whose id is gone
-    return { ok: true, id, slug: existing.slug, delivered: (await deliverPost(id)) === "ok" };
+    return { ok: true, id, slug: existing.slug, delivered: (await deliver(id)) === "ok" };
   }
   const delivered = await deliverUpdate(input.id);
   revalidatePath("/");
@@ -681,6 +763,6 @@ export async function unmuteAction(actorUri: string): Promise<{ ok: boolean }> {
   await unmuteActor(actorUri);
   revalidatePath("/");
   revalidatePath("/activity");
-  revalidatePath("/settings");
+  revalidatePath("/settings/account");
   return { ok: true };
 }

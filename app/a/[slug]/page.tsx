@@ -13,6 +13,10 @@ import { reactionsFor } from "@/lib/reactions";
 import { requestClock } from "@/lib/relative";
 import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, type ArticleRow } from "@/lib/articles";
 import { isAuthed } from "@/lib/auth";
+import { countReaders } from "@/lib/email/readers";
+import { mailingFor } from "@/lib/email/mailings";
+import { EssayEmailBar } from "@/components/essay-email-bar";
+import { emailOn } from "@/lib/email/config";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { buttonVariants } from "@/components/ui/button";
@@ -89,6 +93,7 @@ export default async function ArticlePage({ params }: Props) {
   const counts = reactionsFor(article.id);
   const replies = repliesTo(article.id, { publicOnly: !authed });
   const next = moreFrom(article);
+  const mailing = authed ? mailingFor(article.id) : null;
   const now = requestClock();
 
   const domain = domainOf(config.displayHandle);
@@ -129,6 +134,8 @@ export default async function ArticlePage({ params }: Props) {
       >
         <ReadingProgress target="essay" />
       </AppHeader>
+
+      {mailing && <EssayEmailBar mailing={mailing} readers={countReaders().confirmed} />}
 
       <main>
         <article id="essay">
@@ -202,7 +209,7 @@ export default async function ArticlePage({ params }: Props) {
             )}
           </div>
 
-          {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} />}
+          {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} byEmail={emailOn()} />}
 
           <ReplyList replies={replies} now={now} className="mt-11" />
 

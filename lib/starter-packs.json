@@ -1,6 +1,12 @@
 {
   "packs": [
     {
+      "slug": "people-on-publik",
+      "title": "People on Publik",
+      "description": "Others who have their own Publik. The list grows as people join.",
+      "link": "https://publik.social/packs/people-on-publik"
+    },
+    {
       "slug": "photographers",
       "title": "Photographers",
       "description": "Landscape, wildlife, street and astro photography, much of it from Europe, some of it on Pixelfed.",

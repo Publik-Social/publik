@@ -1,5 +1,5 @@
 import { appBody, appError, appGate, webUri } from "@/lib/app-request";
-import { deliverPost } from "@/lib/publish";
+import { deliver } from "@/lib/deliver";
 import { prepareReply } from "@/lib/reply";
 
 export const runtime = "nodejs";
@@ -16,5 +16,5 @@ export async function POST(request: Request) {
     const say = { empty: "Write something first.", "too-long": "That reply is too long.", "unknown-post": "That post is gone.", "no-author": "Couldn\u2019t find who wrote that post." };
     return appError(say[prepared.error]);
   }
-  return Response.json({ ok: true, delivered: await deliverPost(prepared.postId) }, { status: 201 });
+  return Response.json({ ok: true, delivered: await deliver(prepared.postId) }, { status: 201 });
 }
