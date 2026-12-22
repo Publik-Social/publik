@@ -27,8 +27,8 @@ export async function POST(request: Request) {
       if (typeof body.replyTo !== "string" || typeof body.body !== "string") return appError("unknown message");
       const prepared = prepareDirectReply(body.replyTo, body.body);
       if (!prepared.ok) {
-        const say = { empty: "Write something first.", "too-long": "That message is too long.", "unknown-message": "That conversation is gone." };
-        return appError(say[prepared.error]);
+        const say: Record<string, string> = { empty: "Write something first.", "too-long": "That message is too long.", "unknown-message": "That conversation is gone." };
+        return appError(say[prepared.error] ?? "That message can’t be sent.");
       }
       const delivered = await deliverDirect(prepared.id);
       const sent = getDirectSent(prepared.id);
