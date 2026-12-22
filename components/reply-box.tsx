@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { replyAction, replyDirectAction } from "@/app/actions";
+import { replyAction, sendDirectAction } from "@/app/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { fieldShellClass } from "@/components/ui/input";
 
@@ -10,12 +10,12 @@ const MAX = 5000; // mirrors lib/reply REPLY_MAX (server enforces it)
 /**
  * Compact reply composer under a stream post. The reply becomes her note
  * (on her profile too) and goes to her followers and the author.
- * With `directItemId` it answers a direct message instead: only that person
- * gets it, and it is never one of her posts (lib/direct).
+ * With `directTo` it is a direct message to that person instead: only they
+ * get it, and it is never one of her posts (lib/direct).
  */
 export function ReplyBox({
   objectUri,
-  directItemId,
+  directTo,
   handle,
   onDone,
   placeholder = "Write your reply",
@@ -24,8 +24,8 @@ export function ReplyBox({
   showAudience = true,
 }: {
   objectUri: string;
-  /** inbox_items.id of the direct message being answered (private answer) */
-  directItemId?: string;
+  /** the person (actor address) a direct message goes to */
+  directTo?: string;
   /** who is being answered, e.g. "@kevin@cyberplace.social" */
   handle: string | null;
   onDone: (result: { delivered: boolean }) => void;
@@ -44,7 +44,7 @@ export function ReplyBox({
     if (!text.trim() || left < 0 || pending) return;
     setError(null);
     startTransition(async () => {
-      const r = await (directItemId ? replyDirectAction(directItemId, text) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
+      const r = await (directTo ? sendDirectAction(directTo, text) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
       if (r.ok) {
         setText("");
         onDone({ delivered: Boolean(r.delivered) });
@@ -54,6 +54,10 @@ export function ReplyBox({
             ? "Couldn't find who wrote this — try again later."
             : r.error === "unknown-post" || r.error === "unknown-message"
               ? "This post isn't available any more."
+              : r.error === "hidden"
+                ? "You've muted or blocked them. Undo that in Settings first."
+                : r.error === "unreachable"
+                  ? "Their app doesn't take private messages from here."
               : "Couldn't send — try again.",
         );
       }
@@ -71,9 +75,9 @@ export function ReplyBox({
     >
       {handle && showAudience && (
         <p className="px-3.5 pt-2.5 text-[13px] text-muted-foreground">
-          {directItemId ? "Only " : "Replying to "}
+          {directTo ? "Only " : "Replying to "}
           <span className="font-medium text-highlight">{handle}</span>
-          {directItemId && " will see this"}
+          {directTo && " will see this"}
         </p>
       )}
       <textarea

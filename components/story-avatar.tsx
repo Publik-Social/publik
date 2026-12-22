@@ -143,7 +143,7 @@ export function StoryAvatar({
           </Link>
           )}
         </div>
-        <div className="min-w-0 sm:pr-28">
+        <div className={`min-w-0 ${person ? "sm:pr-64" : "sm:pr-28"}`}>
           {tagline && <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">{tagline}</p>}
           {person ? (
             <h1 className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] break-words sm:text-[58px]">{name}</h1>
