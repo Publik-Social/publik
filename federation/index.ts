@@ -58,6 +58,7 @@ import {
   removeUndone,
   upsertInboxItem,
 } from "@/lib/social";
+import { bylineHolds } from "@/lib/authorship";
 import { localPostIdOf } from "@/lib/activity";
 import { isBlocked } from "@/lib/muted";
 import { fetchActorCards } from "@/lib/actor-cards";
@@ -768,6 +769,9 @@ federation
     const actor = await create.getActor(await signed(context));
     const object = await create.getObject(await signed(context));
     if (object == null) return;
+    const objectJson = JSON.stringify(await object.toJsonLd());
+    // people post their own words, from their own server
+    if (!bylineHolds(objectJson, object.id?.href, create.actorId.href)) return;
     // a post into one of her groups. If it isn't also for her (addressed to
     // her, or by someone she follows), it stays out of her own feed.
     if (await onGroupCreate(context, create, object, actor)) {
@@ -777,7 +781,6 @@ federation
         db.prepare("SELECT 1 FROM following WHERE actor_uri = ? AND state = 'accepted'").get(create.actorId.href) != null;
       if (!forHer) return;
     }
-    const objectJson = JSON.stringify(await object.toJsonLd());
     const content = object.content?.toString();
     // read from the JSON, not Fedify's accessors: those dropped the media
     // type, so every clip and GIF was stored (and shown) as a broken photo
@@ -844,6 +847,9 @@ federation
     const actor = await announce.getActor(await signed(context));
     const boosted = await announce.getObject(await signed(context));
     if (boosted instanceof Create || boosted instanceof Update || boosted instanceof Delete) return;
+    const boostedJson = boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null;
+    // a repost can't put words in the mouth of someone on another server
+    if (boostedJson != null && !bylineHolds(boostedJson, boosted?.id?.href)) return;
     upsertInboxItem({
       activityType: "Announce",
       activityId: announce.id?.href,
@@ -858,7 +864,7 @@ federation
       direct: false,
       // any kind of post: a Pixelfed photo or a Peertube video has its words here too
       content: boosted?.content?.toString() ?? null, // recordInbox strips
-      objectJson: boosted != null ? JSON.stringify(await boosted.toJsonLd()) : null,
+      objectJson: boostedJson,
     });
     // a repost carries the post, not its writer's profile: look up their picture now
     const writer = boosted?.attributionId?.href;
@@ -869,12 +875,13 @@ federation
     // Content edits overwrite the stored copy of the same object.
     const object = await update.getObject(await signed(context));
     if (object == null || update.actorId == null || isBlocked(update.actorId.href)) return;
+    const objectJson = JSON.stringify(await object.toJsonLd());
+    if (!bylineHolds(objectJson, object.id?.href, update.actorId.href)) return;
     // an edit of a post shared in one of her groups refreshes the group page
     await onGroupUpdate(context, update, object, update.actorId.href);
     // notes and articles; anything else we never stored
     if (!(object instanceof Note || object instanceof Article)) return;
     const content = object.content?.toString();
-    const objectJson = JSON.stringify(await object.toJsonLd());
     // an edit replaces the whole stored copy, attachments included: without
     // them an edited photo post lost its pictures (and became a "note")
     // a followers-only essay from another Publik: its pictures are in the text

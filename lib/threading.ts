@@ -11,6 +11,7 @@ import { federation } from "@/federation";
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { deriveKind, findInboxByObjectUri, upsertInboxItem } from "@/lib/social";
+import { bylineHolds } from "@/lib/authorship";
 import { getPostByUrl } from "@/lib/posts";
 import { kindForMedia, mediaFromJson } from "@/lib/attachments";
 
@@ -122,6 +123,10 @@ export async function backfillParent(
     return "not-found";
   }
   const objectJson = JSON.stringify(await parent.toJsonLd());
+  if (!bylineHolds(objectJson, parentUri, authorUri)) {
+    console.error("[thread] parent names a writer on another server:", parentUri);
+    return "not-found";
+  }
   const media = mediaFromJson(objectJson);
   upsertInboxItem({
     activityType: "Create",
