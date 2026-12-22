@@ -71,10 +71,9 @@ export function repairMissingMedia(): number {
   for (const row of rows) {
     const media = mediaFromJson(row.object_json);
     if (media.length === 0) continue;
-    const hasVideo = media.some((m) => m.type === "video");
     db.prepare("UPDATE inbox_items SET media_json = ?, kind = COALESCE(kind, ?) WHERE id = ?").run(
       JSON.stringify(media),
-      hasVideo ? "video" : "photo",
+      kindForMedia(media, "note"),
       row.id,
     );
     fixed++;

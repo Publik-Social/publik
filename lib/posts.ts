@@ -57,7 +57,28 @@ export type Post = {
   language: string | null;
   /** when she pinned it to the top of her profile (lib/pins); null when it isn't pinned */
   pinned_at: string | null;
+  /** a podcast episode's own facts; null for other kinds */
+  episode: Episode | null;
 };
+
+export type Episode = {
+  number: number;
+  guid: string;
+  /** how long it is */
+  seconds: number;
+  bytes: number;
+  /** what the post opens with in the feed */
+  lead: "text" | "picture";
+  /** a line from the episode, and when it is said (seconds) */
+  quote: string | null;
+  quote_at: number | null;
+  /** fetched by podcast apps and players, one per listener and day; nothing about who */
+  downloads: number;
+};
+
+/** An episode as an address: /podcast/12. Everything else has its own rule in postUrl. */
+export const episodePath = (post: { episode: { number: number } | null }): string | null =>
+  post.episode ? `/podcast/${post.episode.number}` : null;
 
 
 const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
@@ -132,7 +153,15 @@ function withMedia(row: Record<string, unknown>): Post {
     story_style: row.kind === "story" ? parseStoryStyle(row.story_style) : null,
     language: normalizeLanguage(row.language),
     pinned_at: (row.pinned_at as string | null) ?? null,
+    episode: row.kind === "episode" ? episodeRow(String(row.id)) : null,
   };
+}
+
+function episodeRow(postId: string): Episode | null {
+  const e = db
+    .prepare("SELECT number, guid, seconds, bytes, lead, quote, quote_at, downloads FROM episodes WHERE post_id = ?")
+    .get(postId) as Episode | undefined;
+  return e ? { ...e } : null;
 }
 
 /** body is the article's plain text, so this matches lib/articles' readingMinutes */
@@ -299,6 +328,10 @@ export function deletePostRows(id: string): void {
   // nothing may publish or email it later (lib/schedule.ts, lib/email/mailings.ts)
   db.prepare("DELETE FROM article_schedule WHERE post_id = ?").run(id);
   db.prepare("UPDATE email_mailings SET state = 'cancelled', problem = NULL WHERE post_id = ? AND state IN ('waiting', 'held')").run(id);
+  // a reply answered in this episode is waiting for an answer again
+  db.prepare("UPDATE kept_replies SET answered_in = NULL, answered_at = NULL WHERE answered_in = ?").run(id);
+  db.prepare("DELETE FROM episodes WHERE post_id = ?").run(id);
+  db.prepare("DELETE FROM listener_questions WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM posts WHERE id = ?").run(id);
 }

@@ -2,7 +2,7 @@
  * Reading a post's attachments out of its stored JSON. Kept free of other
  * imports so lib/social can use it without pulling in federation.
  */
-export type ExtractedMedia = { url: string; type: "image" | "video"; mime: string; alt: string };
+export type ExtractedMedia = { url: string; type: "image" | "video" | "audio"; mime: string; alt: string };
 
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)(\?|#|$)/i;
 const AUDIO_EXT = /\.(mp3|m4a|ogg|oga|opus|wav|flac|aac)(\?|#|$)/i;
@@ -26,25 +26,26 @@ function candidatesOf(value: unknown): Candidate[] {
 }
 
 /**
- * Image, video, or something a feed can't show (audio, PDFs…). The type is
+ * Image, video, audio, or something a feed can't show (PDFs…). The type is
  * read from the mediaType first, then the attachment's type, then the file
  * name: Mastodon sends videos and GIFs (as mp4) as "Document", and putting
  * one of those in an <img> is what left broken pictures in the feed.
  */
-function kindOf(attType: string, mime: string, href: string): "image" | "video" | null {
+function kindOf(attType: string, mime: string, href: string): "image" | "video" | "audio" | null {
   if (mime.startsWith("image/")) return "image";
   if (mime.startsWith("video/")) return "video";
-  if (mime) return null; // audio/…, application/…
-  if (attType === "Audio") return null;
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime) return null; // application/…
+  if (attType === "Audio") return "audio";
   if (attType === "Video" || VIDEO_EXT.test(href)) return "video";
-  if (AUDIO_EXT.test(href)) return null;
+  if (AUDIO_EXT.test(href)) return "audio";
   return "image";
 }
 
 /**
  * Media from a stored object JSON. Remote attachments commonly arrive as
  * {type: Document|Image|Video, url: string, mediaType: "image/…|video/…",
- * name: alt}; anything that is neither a picture nor a video is left out.
+ * name: alt}; anything that is no picture, video or audio is left out.
  */
 export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
   if (!objectJson) return [];
@@ -68,7 +69,7 @@ export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
       out.push({
         url: pick.href,
         type: pick.type,
-        mime: pick.mime || (pick.type === "video" ? "video/mp4" : "image/*"),
+        mime: pick.mime || { video: "video/mp4", audio: "audio/mpeg", image: "image/*" }[pick.type],
         alt: typeof a.name === "string" ? a.name : "",
       });
     }
@@ -78,9 +79,10 @@ export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
   }
 }
 
-/** The feed kind for a post with these media: any clip makes it a video post. */
+/** The feed kind for a post with these media: any clip makes it a video post, any audio an audio post. */
 export function kindForMedia(media: ExtractedMedia[], fallback: string | null): string | null {
   if (media.some((m) => m.type === "video")) return "video";
+  if (media.some((m) => m.type === "audio")) return "episode";
   if (media.length > 0 && (fallback == null || fallback === "note")) return "photo";
   return fallback;
 }

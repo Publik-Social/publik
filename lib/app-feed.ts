@@ -18,7 +18,7 @@ import type { ActivityItem } from "@/lib/activity";
 import type { Conversation } from "@/lib/direct";
 import type { FollowRequest } from "@/lib/follow-requests";
 import type { Repost } from "@/lib/reposts";
-import { serializeMedia } from "@/lib/app-json";
+import { appKind, serializeMedia } from "@/lib/app-json";
 import type { Post } from "@/lib/posts";
 import type { RemoteStoryGroup } from "@/lib/remote-stories";
 
@@ -43,7 +43,7 @@ export function appPerson(uri: string, name: string | null, handle: string | nul
 
 function appMedia(media: ExtractedMedia[]) {
   return media
-    .filter((m) => web(m.url))
+    .filter((m) => web(m.url) && m.type !== "audio")
     .map((m, i) => ({ id: `${i}:${m.url}`, type: m.type, mime: m.mime, alt: m.alt || null, width: null, height: null, url: m.url }));
 }
 
@@ -126,7 +126,8 @@ export function appThreads(rows: StreamRow[], since: string | null) {
           author: authorOf(item),
           repostedBy: repostLine(item),
           replyingTo: under ? null : (known ?? mentions[0]?.replace(/^@/, "").split("@")[0] ?? null),
-          kind: item.kind ?? "note",
+          // audio that isn't an episode is a plain note
+          kind: item.episode ? "article" : item.kind === "episode" ? "note" : (item.kind ?? "note"),
           summary: item.warning ? null : item.summary,
           warning: item.warning ?? null,
           text,
@@ -140,8 +141,10 @@ export function appThreads(rows: StreamRow[], since: string | null) {
                 image: web(item.article.image ?? media.find((m) => m.type === "image")?.url),
                 teaser: item.summary ?? item.content,
               }
-            : null,
-          media: item.article ? [] : appMedia(media),
+            : item.episode
+              ? { title: item.episode.title, url: item.episode.url, image: web(item.episode.picture), teaser: item.episode.quote ?? item.episode.show }
+              : null,
+          media: item.article || item.episode ? [] : appMedia(media),
           liked: uri != null && liked.has(uri),
           boosted: uri != null && boosted.has(uri),
           boostable: item.boostable ?? false,
@@ -204,7 +207,7 @@ export function appActivity(items: ActivityItem[]): Activity[] {
       uri: talk ? web(i.object_uri) : null,
       text: talk && i.content ? withoutLeadingMention(i.content, config.handle) : null,
       warning: talk ? i.warning : null,
-      post: i.post ? { id: i.post.id, kind: i.post.kind, excerpt: (i.post.title ?? i.post.body).trim().slice(0, 200) } : null,
+      post: i.post ? { id: i.post.id, kind: appKind(i.post.kind), excerpt: (i.post.title ?? i.post.body).trim().slice(0, 200) } : null,
     };
     if (reaction) folded.set(key, row);
     out.push(row);

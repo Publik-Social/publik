@@ -11,6 +11,9 @@ import { BoostButton } from "@/components/boost-button";
 import { RepostMark } from "@/components/icons";
 import { TagLine } from "@/components/tag-line";
 import { splitTrailingHashtags } from "@/lib/hashtags";
+import { AudioAttachment } from "@/components/audio-attachment";
+import { EpisodePost } from "@/components/episode-post";
+import { plainTrack, remoteEpisode } from "@/lib/episode-remote";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
@@ -49,6 +52,8 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
   const name = author.name?.replace(/:[\w-]+:/g, "").trim() || author.handle || hostOf(author.uri) || "Someone";
   const who = admin ? profileHref(author.handle, author.uri) : author.uri;
   const image = repost.media.find((m) => m.type === "image");
+  /** what the media viewer can show */
+  const pictures = repost.media.filter((m) => m.type !== "audio");
   // on the card the closing hashtags fold into one quiet line, as in the feed; opened, the post reads as written
   const full = repost.text;
   const { text, tags } = splitTrailingHashtags(full ?? "");
@@ -94,7 +99,9 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
         </div>
       )}
       <div className="cursor-pointer" onClick={(e) => opens(e) && setOpen(true)}>
-      {text ? (
+      {repost.episode ? (
+        <EpisodePost episode={remoteEpisode(repost.object_uri, repost.episode, admin)} />
+      ) : text ? (
         short ? (
           <p className="mt-2.5 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[25px]">
             <RichText text={text} mentions={repost.mentions} internal={admin} />
@@ -116,6 +123,10 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
         )
       )}
       <TagLine tags={tags} />
+      {!repost.episode &&
+        repost.media
+          .filter((m) => m.type === "audio")
+          .map((m) => <AudioAttachment key={m.url} track={{ ...plainTrack(repost.object_uri, m, name), href: original }} />)}
       {image && (
         <FramedImage src={image.url} alt={image.alt ?? ""} className="mt-3 rounded-(--r-media) bg-muted" />
       )}
@@ -127,14 +138,14 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           <BoostButton objectUri={repost.object_uri} initialBoosted boostable />
         </div>
       )}
-      {open && repost.media.length > 0 && (
+      {open && pictures.length > 0 && (
         // a reposted photo or video opens in the media viewer, like everything else with media
         <MediaViewer
           items={(() => {
             const video = repost.media.find((m) => m.type === "video");
             return video
               ? [{ url: video.url, type: "video" as const, alt: video.alt, poster: repost.media.find((m) => m.type === "image")?.url }]
-              : repost.media.map((m) => ({ url: m.url, type: "image" as const, alt: m.alt }));
+              : pictures.map((m) => ({ url: m.url, type: "image" as const, alt: m.alt }));
           })()}
           author={{ name, handle: author.handle, avatar: author.avatar }}
           time={`reposted ${relative(repost.at, now)}`}
@@ -143,7 +154,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           onClose={close}
         />
       )}
-      {open && repost.media.length === 0 && (
+      {open && pictures.length === 0 && (
         <OverlayShell label={`Post by ${name}, reposted`} onClose={close}>
           <div className="flex items-center gap-2.5">
             <ActorAvatar src={author.avatar} name={name} handle={author.handle ?? name} size={36} />

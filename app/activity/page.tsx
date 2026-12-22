@@ -243,7 +243,7 @@ function RequestRow({ req, now, back }: { req: FollowRequest; now: number; back:
 /** "your note", "your essay": what of hers this is about. */
 function yourPost(post: ActivityItem["post"]): string {
   if (!post) return "your post";
-  return post.kind === "article" ? "your essay" : post.kind === "story" ? "your story" : post.kind === "photo" ? "your photo" : post.kind === "video" ? "your video" : "your note";
+  return post.kind === "article" ? "your essay" : post.kind === "story" ? "your story" : post.kind === "photo" ? "your photo" : post.kind === "video" ? "your video" : post.kind === "episode" ? "your episode" : "your note";
 }
 
 function postHref(post: NonNullable<ActivityItem["post"]>): string {

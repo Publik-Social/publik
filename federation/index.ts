@@ -15,6 +15,7 @@ import {
   Article,
   Create,
   Delete,
+  Document,
   Endpoints,
   Follow,
   Image,
@@ -38,6 +39,9 @@ import { db } from "@/db/client";
 import { backfillParent, avatarFromActor, mediaFromJson } from "@/lib/threading";
 import { kindForMedia } from "@/lib/attachments";
 import { essayNoteHtml, essayNoteOfJson, inlineAlts } from "@/lib/note-essay";
+import { episodeNoteHtml, episodeOf } from "@/lib/episode-note";
+import { answeredIn, audioOf, getShow, origin as myOrigin, pictureOf, playPath } from "@/lib/podcast";
+import { leadingTime } from "@/lib/time-code";
 import { config, ENV_ORIGIN } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
@@ -290,7 +294,8 @@ federation.setFeaturedDispatcher("/users/{identifier}/featured", async (context,
  * Canonical store -> ActivityPub mapping (brief §5). One dispatcher,
  * one URL per post: Note (note), Note + Image attachments (photo),
  * Article (canonical url; a followers-only essay goes as a Note, see
- * lib/note-essay), Video + poster (video, no server transcoding).
+ * lib/note-essay), Video + poster (video, no server transcoding),
+ * Note + audio (a podcast episode, see lib/episode-note).
  * Stories never federate.
  * ------------------------------------------------------------------ */
 
@@ -301,6 +306,24 @@ function escapeHtmlText(text: string): string {
 /** The h-card link Mastodon renders as @name, followed by a space. */
 function mentionHtml(actor: URL, handle: string): string {
   return `<span class="h-card" translate="no"><a href="${escapeHtmlText(actor.href)}" class="u-url mention">@<span>${escapeHtmlText(handle.replace(/^@/, "").split("@")[0])}</span></a></span> `;
+}
+
+/**
+ * Her words as HTML. Two things in them become links, because plain text
+ * would lose them: a reply's opening time ("12:40 My grandmother…") goes to
+ * that moment of the episode it answers, and an address of one of her own
+ * episodes to the episode.
+ */
+function bodyHtml(post: Post): string {
+  const moment = post.in_reply_to ? leadingTime(post.body) : null;
+  const answers = post.in_reply_to && moment ? db.prepare("SELECT object_json FROM inbox_items WHERE object_uri = ? AND activity_type = 'Create'").get(post.in_reply_to) as { object_json: string | null } | undefined : undefined;
+  const html = escapeHtmlText(post.body).replaceAll(
+    new RegExp(`${myOrigin().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/podcast/\\d+(\\?t=\\d+)?`, "g"),
+    (url) => `<a href="${url}">${url.replace(/^https?:\/\//, "")}</a>`,
+  );
+  const episode = episodeOf(answers?.object_json);
+  if (!moment || !episode) return html;
+  return html.replace(/^\s*[\d:]+/, (time) => `<a href="${escapeHtmlText(`${episode.url}?t=${moment.at}`).replace(/"/g, "&quot;")}">${time.trim()}</a>`);
 }
 
 function safeInstant(iso: string | null): Temporal.Instant | undefined {
@@ -338,7 +361,7 @@ export async function buildPostObject(
     }),
   };
   const mention = replyAuthor && post.reply_to_handle ? mentionHtml(replyAuthor, post.reply_to_handle) : "";
-  const content = post.body || mention ? `<p>${mention}${escapeHtmlText(post.body)}</p>` : undefined;
+  const content = post.body || mention ? `<p>${mention}${bodyHtml(post)}</p>` : undefined;
   // the text, plus the same text labelled with its language (contentMap),
   // which apps use to filter and translate
   const text = (html: string | undefined) =>
@@ -356,6 +379,37 @@ export async function buildPostObject(
       height: video?.height ?? undefined,
       ...text(content),
       image: poster ? new Image({ url: new URL(poster.path, context.url), mediaType: poster.mime }) : undefined,
+    }) as unknown as APObject;
+  }
+  const sound = post.episode && audioOf(post);
+  if (post.episode && sound) {
+    const at = (path: string) => new URL(path, context.url);
+    const picture = pictureOf(post);
+    const url = at(`/podcast/${post.episode.number}`);
+    const html = episodeNoteHtml(
+      {
+        number: post.episode.number,
+        title: post.title ?? "Untitled",
+        show: getShow()?.title ?? getProfile().name,
+        seconds: post.episode.seconds || null,
+        lead: post.episode.lead,
+        quote: post.episode.quote,
+        quoteAt: post.episode.quote_at,
+        audio: at(playPath(post)).href,
+        picture: picture && at(picture.path).href,
+        url: url.href,
+        answers: answeredIn(post, { publicOnly: true }).map(({ uri, at }) => ({ uri, at })),
+      },
+      post.body,
+    );
+    return new Note({
+      ...base,
+      ...text(html),
+      url,
+      attachments: [
+        // servers fetch their own copy from here, so it isn't counted as a download
+        new Document({ url: at(sound.path), mediaType: sound.mime, name: post.title ?? undefined, icon: picture ? new Image({ url: at(picture.path) }) : undefined }),
+      ],
     }) as unknown as APObject;
   }
   if (post.full_article) {

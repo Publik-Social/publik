@@ -11,6 +11,7 @@
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { isPublicObject } from "@/lib/addressing";
+import { episodeOf } from "@/lib/episode-note";
 import { articleOf, deriveKind, type FollowingItem } from "@/lib/social";
 import { warningOf } from "@/lib/sensitive";
 import { stripHtml } from "@/lib/text";
@@ -155,6 +156,8 @@ function toRow(
   const types = [String(obj.type ?? "")];
   const kind = media.some((m) => m.type === "video")
     ? "video"
+    : media.some((m) => m.type === "audio")
+      ? "episode"
     : deriveKind({ types, hasMedia: media.length > 0, summary: obj.summary != null && obj.summary !== "" });
   const content = text(obj.content, obj.contentMap);
   const summary = text(obj.summary, obj.summaryMap) ?? text(obj.name, obj.nameMap);
@@ -178,6 +181,7 @@ function toRow(
     boostable: isPublicObject(json),
     // an essay shows as a card, here as in the feed
     article: articleOf(json),
+    episode: episodeOf(json),
     // kept with the row; the page leaves these out or folds them, as the feed does
     warning: warningOf(json, summary),
     // a boost on their profile is someone else's post: say whose (name and picture are filled in later)

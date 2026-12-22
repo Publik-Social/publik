@@ -6,6 +6,7 @@ import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { defaultVisibility } from "@/lib/privacy";
+import { podcastForComposer } from "@/lib/podcast";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
@@ -16,8 +17,8 @@ import { unreadActivityCounts } from "@/lib/activity";
  * Phones get the composer full screen; from sm up it's a card under the
  * header. ?kind=story opens the story editor, ?kind=article goes to /write.
  */
-export default async function ComposePage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  const { kind } = await searchParams;
+export default async function ComposePage({ searchParams }: { searchParams: Promise<{ kind?: string; ask?: string }> }) {
+  const { kind, ask } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
   if (kind === "article") redirect("/write");
   const profile = getProfile();
@@ -32,7 +33,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         aria-label="New post"
         className="flex min-h-dvh flex-col bg-background sm:mx-auto sm:mt-10 sm:min-h-0 sm:w-[min(92vw,600px)] sm:overflow-hidden sm:rounded-(--r-panel) sm:bg-card sm:shadow-xl sm:ring-1 sm:ring-border"
       >
-        <PostComposer defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={me} />
+        <PostComposer podcast={podcastForComposer()} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={me} />
       </section>
     </main>
   );

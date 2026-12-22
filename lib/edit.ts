@@ -71,8 +71,8 @@ export async function editPost(
   if (!isEditable(post)) return { ok: false, error: "not-editable" };
 
   const body = input.body.trim();
-  // only articles have an editable title; a blank title keeps the old one
-  const title = post.kind === "article" ? input.title?.trim() || null : null;
+  // only articles and episodes have an editable title; a blank title keeps the old one
+  const title = post.kind === "article" || post.kind === "episode" ? input.title?.trim() || null : null;
   if (body === post.body && (title === null || title === post.title)) return { ok: false, error: "unchanged" };
   // same rule as composing: something has to remain
   if (!body && post.media.length === 0 && !(title ?? post.title) && !post.url) return { ok: false, error: "empty" };

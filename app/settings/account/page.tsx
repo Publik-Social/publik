@@ -42,12 +42,12 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
           warnAt={0.8}
           note={
             limit == null
-              ? "Photos and videos you upload. Your writing doesn’t count."
+              ? "Photos, videos and audio you upload. Your writing doesn’t count."
               : storage.total >= limit
-                ? "You can still write, but new photos and videos won’t upload. Nothing is deleted."
+                ? "You can still write, but new uploads won’t upload. Nothing is deleted."
                 : storage.total >= limit * 0.8
-                  ? "Getting full. When it is, you can still write, but new photos and videos won’t upload. Nothing is deleted."
-                  : "Photos and videos count, your writing doesn’t."
+                  ? "Getting full. When it is, you can still write, but new uploads won’t upload. Nothing is deleted."
+                  : "Photos, videos and audio count, your writing doesn’t."
           }
           action={
             limit != null && storageEnv.moreUrl ? (
@@ -63,6 +63,7 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
               ["Photos", storage.photos] as const,
               ...(storage.originals > 0 ? [["Print-quality originals", storage.originals] as const] : []),
               ["Videos", storage.videos] as const,
+              ...(storage.audio > 0 ? [["Podcast episodes", storage.audio] as const] : []),
             ].map(([label, bytes]) => (
               <div key={label} className="flex justify-between gap-4 py-1">
                 <dt className="text-muted-foreground">{label}</dt>
