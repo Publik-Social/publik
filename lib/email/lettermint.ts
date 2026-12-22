@@ -18,8 +18,8 @@ export type OutgoingEmail = {
 
 export type SendResult =
   | { ok: true }
-  /** `refused`: Lettermint said no to this content or address. `conflict`: this key was used before. `later`: try again. `setup`: key, plan or sender problem */
-  | { ok: false; why: "refused" | "conflict" | "later" | "setup"; detail: string };
+  /** `refused`: Lettermint said no to this content or address. `conflict`: this key was used before. `later`: try again. `setup`: key, plan or sender problem. `limit`: whoever hosts this Publik says the month is used up */
+  | { ok: false; why: "refused" | "conflict" | "later" | "setup" | "limit"; detail: string };
 
 /** Anna Loverus <anna@letters.example>, with nothing in the name that could break the header */
 function sender(): string {
@@ -55,6 +55,7 @@ async function post(path: string, body: unknown, headers: Record<string, string>
   }
   if (res.ok) return { ok: true };
   const detail = `Lettermint ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`;
+  if (res.status === 402) return { ok: false, why: "limit", detail };
   if (res.status === 409) return { ok: false, why: "conflict", detail };
   if (res.status === 400 || res.status === 413 || res.status === 422) return { ok: false, why: "refused", detail };
   if (res.status === 429 || res.status >= 500) return { ok: false, why: "later", detail };

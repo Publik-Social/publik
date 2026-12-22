@@ -22,6 +22,12 @@ const PROBLEMS: Record<string, string> = {
   lettermint: "Stopped: Lettermint refused it. Check the key, the sender address and your plan there, then try again.",
 };
 
+const problem = (key: string | null) => {
+  const host = hostedBy();
+  if (key === "lettermint" && host) return `Stopped: ${host} couldn’t send it. Try again, and write to ${host} if it keeps happening.`;
+  return PROBLEMS[key ?? ""] ?? "Not sent.";
+};
+
 const people = (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "reader" : "readers"}`;
 
 /** Settings > Email: essays by email, who gets them, and how many went out. */
@@ -161,7 +167,7 @@ function MailingRow({ mailing: m, waitingFor }: { mailing: Mailing; waitingFor: 
           ) : m.state === "cancelled" ? (
             "Not emailed: stopped"
           ) : (
-            PROBLEMS[m.problem ?? ""] ?? "Not sent."
+            problem(m.problem)
           )}
         </span>
       </span>
