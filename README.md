@@ -137,7 +137,7 @@ charging them.
 
 | Setting | What it does |
 |---|---|
-| `SUPPORT` | `off` hides support everywhere, for hosting Publik for others. |
+| `SUPPORT` | `off` closes support to anyone new, for hosting Publik for others. Readers who already pay can still cancel. |
 | `MOLLIE_API_BASE` | Another address for Mollie's API, for testing. |
 
 Groups and support are free when you run Publik yourself. Hosting Publik for

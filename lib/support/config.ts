@@ -24,12 +24,12 @@ export const TEXT_MAX = 600;
 export const SELLER_MAX = 400;
 const DEFAULT_AMOUNTS = [3, 5, 10];
 
-/** SUPPORT=off hides all of this, for whoever hosts Publik for others. */
+/** SUPPORT=off closes support to anyone new, for whoever hosts Publik for others. Readers who already pay can still cancel. */
 export const supportOffered = () => process.env.SUPPORT !== "off";
 
 export const mollieApi = () => (process.env.MOLLIE_API_BASE ?? "https://api.mollie.com/v2").replace(/\/$/, "");
 
-export const mollieKey = (): string | null => (supportOffered() && getSetting(MOLLIE_KEY)) || null;
+export const mollieKey = (): string | null => getSetting(MOLLIE_KEY) || null;
 
 export const looksLikeKey = (key: string) => /^(live|test)_[A-Za-z0-9]{20,100}$/.test(key);
 export const modeOf = (key: string): Mode => (key.startsWith("live_") ? "live" : "test");
@@ -78,7 +78,7 @@ export function saveSupportSettings(s: SupportSettings): void {
 /** Turned on, and everything it needs is there. Receipts go by email. People who already pay don't depend on this. */
 export function supportReady(): boolean {
   const s = supportSettings();
-  return hasCommunity() && s.on && s.seller !== "" && mollieKey() != null && emailConnected();
+  return supportOffered() && hasCommunity() && s.on && s.seller !== "" && mollieKey() != null && emailConnected();
 }
 
 /** Open to visitors: real payments only. With a test key only she sees the page. */
