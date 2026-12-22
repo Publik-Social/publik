@@ -463,6 +463,20 @@ export function listGroupPosts(groupId: string, state: GroupPostState, limit = 1
   ).map((r) => plain<GroupPost>(r));
 }
 
+/** How alive a group is, said in words (no counts): "active today", "active this week". */
+export function groupActivity(groupId: string, now = Date.now()): string | null {
+  const row = db
+    .prepare("SELECT MAX(last_activity) AS at FROM group_posts WHERE group_id = ? AND state = 'shared'")
+    .get(groupId) as { at: string | null } | undefined;
+  if (!row?.at) return null;
+  const days = (now - Date.parse(row.at)) / 86_400_000;
+  if (days < 1) return "active today";
+  if (days < 2) return "active yesterday";
+  if (days < 7) return "active this week";
+  if (days < 31) return "active this month";
+  return null;
+}
+
 export function countWaiting(groupId: string): number {
   return Number(
     (db.prepare("SELECT COUNT(*) AS n FROM group_posts WHERE group_id = ? AND state = 'waiting'").get(groupId) as { n: number }).n,

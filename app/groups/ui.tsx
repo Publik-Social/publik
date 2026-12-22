@@ -11,14 +11,28 @@ export const primaryButton =
 export const quietButton =
   "flex h-8 items-center rounded-lg border px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted";
 
-/** A group's picture until groups get uploads: its first letter on a soft tile. */
+/** A stable warm hue per group (ochre to rose), so tiles sit with people's avatars. */
+function warmHue(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return 15 + (h % 75);
+}
+
+/** A group's picture until groups get uploads: its first letter on a warm tile. */
 export function GroupMark({ name, size = 48 }: { name: string; size?: number }) {
   const letter = (name.trim()[0] ?? "?").toUpperCase();
+  const hue = warmHue(name);
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.46) }}
-      className="flex shrink-0 items-center justify-center rounded-(--r-media) bg-tile font-display text-highlight"
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.46),
+        background: `linear-gradient(160deg, oklch(0.93 0.035 ${hue}), oklch(0.86 0.05 ${(hue + 30) % 360}))`,
+        color: `oklch(0.36 0.07 ${hue})`,
+      }}
+      className="flex shrink-0 items-center justify-center rounded-(--r-media) font-display"
     >
       {letter}
     </span>

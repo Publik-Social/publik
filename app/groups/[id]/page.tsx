@@ -10,7 +10,7 @@ import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { requestClock } from "@/lib/relative";
-import { countMembers, countWaiting, getGroup, groupHandle, listMembers, listReplies, listThreads } from "@/lib/groups";
+import { countWaiting, getGroup, groupActivity, groupHandle, listMembers, listReplies, listThreads } from "@/lib/groups";
 import { writeAsGroupAction } from "@/app/groups/actions";
 import { GroupMark, GroupPostView, field, primaryButton, quietButton } from "@/app/groups/ui";
 import { JoinBox } from "@/app/groups/join-box";
@@ -34,7 +34,7 @@ export default async function GroupPage({ params }: Params) {
   const owner = getProfile();
   const now = requestClock();
   const threads = listThreads(group.id);
-  const members = countMembers(group.id);
+  const activity = groupActivity(group.id, now);
   const waiting = authed ? countWaiting(group.id) + listMembers(group.id, "pending").length : 0;
   const handle = groupHandle(group.id);
 
@@ -63,29 +63,39 @@ export default async function GroupPage({ params }: Params) {
               <h1 className="font-display text-[30px] leading-[1.05] tracking-[-0.02em] sm:text-[34px]">{group.name}</h1>
               <p className="mt-1 truncate font-mono text-[12.5px] text-muted-foreground">{handle}</p>
               <p className="mt-1 text-[13.5px] text-muted-foreground">
-                {members} {members === 1 ? "member" : "members"} · Run by{" "}
+                Run by{" "}
                 <Link href="/" className="text-foreground hover:underline">
                   {owner.name || config.displayHandle}
                 </Link>
-                {group.review_first_post ? " · New members' first posts are checked" : ""}
+                {activity ? ` · ${activity}` : ""}
               </p>
             </div>
           </header>
 
           {group.summary && <p className="whitespace-pre-line font-serif text-[18px] leading-[1.5]">{group.summary}</p>}
 
-          {group.rules && (
+          {!authed && <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve"} />}
+
+          {(group.rules || (group.review_first_post && group.join_mode === "open")) && (
             <section aria-label="Rules" className="rounded-(--r-media) bg-muted/60 px-4 py-3.5">
               <h2 className="text-sm font-semibold">Rules</h2>
-              <p className="mt-1 whitespace-pre-line text-[14.5px] leading-[1.55]">{group.rules}</p>
+              {group.rules && <p className="mt-1 whitespace-pre-line text-[14.5px] leading-[1.55]">{group.rules}</p>}
+              {group.review_first_post && group.join_mode === "open" ? (
+                <p className="mt-1.5 text-[13px] text-muted-foreground">
+                  A new member&apos;s first post is read by {owner.name || "the host"} before it&apos;s shared.
+                </p>
+              ) : null}
             </section>
           )}
 
-          {authed ? (
-            <section aria-label="Write as the group" className="rounded-(--r-panel) border bg-card p-5">
-              <h2 className="text-sm font-semibold">Write as {group.name}</h2>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">Goes to every member, from the group. Good for a welcome post or news.</p>
-              <form action={writeAsGroupAction} className="mt-3 flex flex-col gap-3">
+          {authed && (
+            <details className="group/write rounded-(--r-panel) border bg-card">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-sm font-semibold">
+                Write as {group.name}
+                <span className="text-[13px] font-normal text-muted-foreground group-open/write:hidden">Welcome post or news</span>
+              </summary>
+              <form action={writeAsGroupAction} className="flex flex-col gap-3 px-5 pb-5">
+                <p className="text-[13px] text-muted-foreground">Goes to every member, from the group.</p>
                 <input type="hidden" name="group" value={group.id} />
                 <textarea name="body" required rows={3} maxLength={5000} placeholder="Welcome! This month we're reading…" className={`${field} h-auto py-2`} />
                 <div className="flex items-center justify-between gap-3">
@@ -98,9 +108,7 @@ export default async function GroupPage({ params }: Params) {
                   </button>
                 </div>
               </form>
-            </section>
-          ) : (
-            <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve"} />
+            </details>
           )}
 
           <section aria-label="Conversations" className="flex flex-col">
@@ -109,7 +117,7 @@ export default async function GroupPage({ params }: Params) {
             </h2>
             {threads.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                Nothing here yet. Members post by mentioning <span className="font-mono">{handle}</span>.
+                Nothing here yet. Members post by including <span className="font-mono">{handle}</span> in a public post.
               </p>
             ) : (
               threads.map((t) => {

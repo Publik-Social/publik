@@ -58,7 +58,7 @@ export default async function ManageGroupPage({
 
           <Section id="waiting" title="Waiting for you" count={requests.length + waitingPosts.length}>
             {requests.length + waitingPosts.length === 0 ? (
-              <Empty>Nobody is waiting. Join requests and new members&apos; first posts show up here.</Empty>
+              <Empty>All clear. Join requests and first posts will show up here.</Empty>
             ) : (
               <div className="divide-y">
                 {requests.map((m) => (
@@ -71,10 +71,10 @@ export default async function ManageGroupPage({
                   <div key={p.id} className="flex flex-col gap-3 py-4">
                     <GroupPostView post={p} now={now} />
                     <div className="ml-[52px] flex gap-2">
-                      <PostDecision groupId={group.id} post={p} value="remove" label="Don't share" />
-                      <PostDecision groupId={group.id} post={p} value="approve" label="Share" primary />
+                      <PostDecision groupId={group.id} post={p} value="remove" label="Turn away" />
+                      <PostDecision groupId={group.id} post={p} value="approve" label="Let it through" primary />
                     </div>
-                    <p className="ml-[52px] text-xs text-muted-foreground">Sharing it also lets their later posts through without a check.</p>
+                    <p className="ml-[52px] text-xs text-muted-foreground">Letting it through also lets their later posts through.</p>
                   </div>
                 ))}
               </div>
@@ -89,10 +89,15 @@ export default async function ManageGroupPage({
                 {members.map((m) => (
                   <MemberRow key={m.actor_uri} groupId={group.id} member={m} now={now} note={`joined ${relative(m.joined_at, now)} ago`}>
                     <Decision groupId={group.id} actor={m.actor_uri} value="remove" label="Remove" />
-                    <Decision groupId={group.id} actor={m.actor_uri} value="block" label="Block" />
+                    <BlockDecision groupId={group.id} actor={m.actor_uri} />
                   </MemberRow>
                 ))}
               </div>
+            )}
+            {members.length > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Remove: they stop getting posts and can ask to join again. Block: they can&apos;t join or post again. Neither tells them.
+              </p>
             )}
             {blocked.length > 0 && (
               <details className="mt-3">
@@ -246,6 +251,26 @@ function Decision({ groupId, actor, value, label, primary = false }: { groupId: 
         {label}
       </button>
     </form>
+  );
+}
+
+/** Block asks once more, and says what it does, before it happens. */
+function BlockDecision({ groupId, actor }: { groupId: string; actor: string }) {
+  return (
+    <details className="group/block relative">
+      <summary className={`${quietButton} cursor-pointer list-none group-open/block:bg-muted`}>Block</summary>
+      <form
+        action={memberAction}
+        className="absolute right-0 z-10 mt-2 flex w-64 flex-col gap-2.5 rounded-(--r-media) border bg-card p-3.5 shadow-lg"
+      >
+        <input type="hidden" name="group" value={groupId} />
+        <input type="hidden" name="actor" value={actor} />
+        <p className="text-[13px] leading-[1.45]">They can&apos;t join or post again, and their new posts are refused. They won&apos;t be told.</p>
+        <button name="decision" value="block" className={`${quietButton} w-fit border-destructive text-destructive hover:bg-destructive/10`}>
+          Block them
+        </button>
+      </form>
+    </details>
   );
 }
 

@@ -7,7 +7,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
-import { countMembers, countWaiting, groupHandle, listGroups, listMembers, MAX_GROUPS } from "@/lib/groups";
+import { countWaiting, groupActivity, groupHandle, listGroups, listMembers, MAX_GROUPS } from "@/lib/groups";
 import { createGroupAction } from "@/app/groups/actions";
 import { GroupMark, field, primaryButton } from "@/app/groups/ui";
 
@@ -45,7 +45,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
         <div className={`${measure} flex flex-col gap-7 pt-5 sm:pt-7`}>
           <p className="text-[15px] leading-[1.55] text-muted-foreground">
             {authed
-              ? "A group is a shared feed you run. People join from Publik, Mastodon or any app that can follow an account, and every post a member shares reaches everyone in the group."
+              ? "A group is a place for conversation that you host. Anyone can take part from the app they already use: Publik, Mastodon and most others work."
               : "Groups on this Publik. Join from the app you already use."}
           </p>
 
@@ -66,7 +66,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
                       <span className="block truncate text-[16px] font-semibold">{g.name}</span>
                       <span className="block truncate font-mono text-[12.5px] text-muted-foreground">{groupHandle(g.id)}</span>
                       <span className="block text-[13px] text-muted-foreground">
-                        {countMembers(g.id)} {countMembers(g.id) === 1 ? "member" : "members"}
+                        {groupActivity(g.id) ?? "Nothing posted yet"}
                         {waiting > 0 && <span className="text-highlight"> · {waiting} waiting for you</span>}
                       </span>
                     </span>
