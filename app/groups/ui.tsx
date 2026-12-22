@@ -1,0 +1,81 @@
+import Link from "next/link";
+import { ActorAvatar } from "@/components/actor-avatar";
+import { profileHref } from "@/lib/people-href";
+import { relative } from "@/lib/relative";
+import type { GroupPost } from "@/lib/groups";
+
+/** Shared pieces for the group pages. Rounded like the rest of the app. */
+export const field = "h-[38px] rounded-lg border bg-background px-3 text-[14.5px] outline-none focus:border-ring/60";
+export const primaryButton =
+  "flex h-[38px] w-fit items-center rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
+export const quietButton =
+  "flex h-8 items-center rounded-lg border px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted";
+
+/** A group's picture until groups get uploads: its first letter on a soft tile. */
+export function GroupMark({ name, size = 48 }: { name: string; size?: number }) {
+  const letter = (name.trim()[0] ?? "?").toUpperCase();
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.46) }}
+      className="flex shrink-0 items-center justify-center rounded-(--r-media) bg-tile font-display text-highlight"
+    >
+      {letter}
+    </span>
+  );
+}
+
+type Media = { url: string; type: "image" | "video"; alt: string };
+
+function mediaOf(post: GroupPost): Media[] {
+  if (!post.media_json) return [];
+  try {
+    const list = JSON.parse(post.media_json) as Media[];
+    return list.filter((m) => typeof m.url === "string" && /^https?:\/\//.test(m.url)).slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
+/** One post in a group: who wrote it, when, and what they said, with any pictures. */
+export function GroupPostView({ post, now, small = false }: { post: GroupPost; now: number; small?: boolean }) {
+  const who = post.actor_name || post.actor_handle || new URL(post.actor_uri).hostname;
+  const href = post.local_id ? null : profileHref(post.actor_handle, post.actor_uri);
+  const media = mediaOf(post);
+  return (
+    <div className="flex gap-3">
+      <ActorAvatar src={post.actor_avatar} name={post.actor_name} handle={post.actor_handle} size={small ? 28 : 40} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[14px] leading-5">
+          {href ? (
+            <Link href={href} className="font-semibold hover:underline">
+              {who}
+            </Link>
+          ) : (
+            <span className="font-semibold">{who}</span>
+          )}
+          <span className="text-muted-foreground">
+            {" "}
+            · <a href={post.url ?? post.object_uri} className="hover:underline">{relative(post.published_at, now)}</a>
+          </span>
+        </p>
+        {post.title && <p className="mt-1 font-display text-[20px] leading-tight">{post.title}</p>}
+        {post.content && (
+          <p className={`mt-1 whitespace-pre-line break-words ${small ? "text-[14.5px]" : "text-[15.5px]"} leading-[1.5]`}>{post.content}</p>
+        )}
+        {media.length > 0 && (
+          <div className={`mt-2 grid gap-1.5 ${media.length > 1 ? "grid-cols-2" : ""}`}>
+            {media.map((m) =>
+              m.type === "video" ? (
+                <video key={m.url} src={m.url} controls preload="none" className="w-full rounded-(--r-media) bg-muted" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={m.url} src={m.url} alt={m.alt} loading="lazy" className="aspect-[4/3] w-full rounded-(--r-media) bg-muted object-cover" />
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
