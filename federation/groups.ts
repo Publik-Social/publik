@@ -1,0 +1,572 @@
+/**
+ * Groups on the fediverse (lib/groups for the data). Each group is a Group
+ * actor at /users/{id}, beside her own Person. It follows FEP-1b12:
+ *
+ * - joining is a Follow of the group; the owner may approve each one
+ * - posting is a public post that mentions the group (or answers a post
+ *   the group shared); the group checks the author is a member
+ * - a first post is passed on as a boost (Announce) to every member's
+ *   server, so it shows up in their feeds as "boosted by Book club".
+ *   Replies stay in the thread and on the group page, not in every feed:
+ *   boosting each reply would flood Mastodon home timelines.
+ * - an author's delete, or the owner removing a post, undoes the boost
+ *
+ * Handlers return true when an activity was about a group, so the inbox
+ * in federation/index.ts can leave her own reading model alone.
+ */
+import type { Context } from "@fedify/fedify";
+import {
+  Accept,
+  Announce,
+  Article,
+  Create,
+  Delete,
+  Endpoints,
+  Follow,
+  Group as APGroup,
+  Mention,
+  Note,
+  Object as APObject,
+  Page,
+  PUBLIC_COLLECTION,
+  Reject,
+  Tombstone,
+  Undo,
+  Update,
+  isActor,
+  type Actor,
+} from "@fedify/vocab";
+import { revalidatePath } from "next/cache";
+import { federation } from "@/federation";
+import { config } from "@/lib/config";
+import { stripHtml } from "@/lib/text";
+import { avatarFromActor, mediaFromJson } from "@/lib/threading";
+import {
+  closedGroupAt,
+  countMembers,
+  deleteGroup,
+  getGroup,
+  getGroupPost,
+  getMember,
+  groupPostsForObject,
+  insertGroupPost,
+  listGroups,
+  listMembers,
+  listThreads,
+  newGroupLocalId,
+  postDecision,
+  removeMember,
+  setAnnounceId,
+  setGroupPostState,
+  setMemberState,
+  trustMember,
+  updateGroupPostCopy,
+  upsertMember,
+  type Group,
+  type GroupMember,
+  type GroupPost,
+} from "@/lib/groups";
+
+type Ctx = Context<unknown>;
+
+/** A context for sending outside a request (server actions, approvals). */
+export function groupContext(): Ctx {
+  return federation.createContext(new Request(config.origin + "/"), undefined);
+}
+
+/** Fetch remote things signed with her key: authorized-fetch servers refuse unsigned requests. */
+async function loaders(ctx: Ctx) {
+  return { documentLoader: await ctx.getDocumentLoader({ identifier: config.handle }), contextLoader: ctx.contextLoader };
+}
+
+/** An ISO time as Temporal.Instant, or nothing where the runtime has no Temporal yet. */
+function instant(iso: string | null | undefined): Temporal.Instant | undefined {
+  try {
+    return iso ? Temporal.Instant.from(iso) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `published`, left out entirely when there's no Temporal (vocab constructors test the key). */
+function when(iso: string | null | undefined): { published?: Temporal.Instant } {
+  const published = instant(iso);
+  return published ? { published } : {};
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** Plain text to paragraphs, links left as text. */
+function paragraphs(text: string): string {
+  return text
+    .trim()
+    .split(/\n{2,}/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`)
+    .join("");
+}
+
+/** The actor document: name, description with the rules, and the usual inbox/outbox/followers. */
+export async function buildGroupActor(ctx: Ctx, group: Group): Promise<APGroup> {
+  const keyPairs = await ctx.getActorKeyPairs(group.id);
+  const rules = group.rules.trim() ? `<p><strong>Rules</strong></p>${paragraphs(group.rules)}` : "";
+  return new APGroup({
+    id: ctx.getActorUri(group.id),
+    preferredUsername: group.id,
+    name: group.name,
+    summary: `${paragraphs(group.summary)}${rules}` || undefined,
+    url: new URL(`/groups/${group.id}`, ctx.canonicalOrigin),
+    // "I approve each person": servers show a lock and send the Follow as a request
+    manuallyApprovesFollowers: group.join_mode === "approve",
+    inbox: ctx.getInboxUri(group.id),
+    outbox: ctx.getOutboxUri(group.id),
+    followers: ctx.getFollowersUri(group.id),
+    following: ctx.getFollowingUri(group.id),
+    endpoints: new Endpoints({ sharedInbox: ctx.getInboxUri() }),
+    publicKey: keyPairs[0]?.cryptographicKey,
+    ...when(group.created_at),
+  });
+}
+
+/** Members as delivery recipients (the followers collection). */
+export function groupFollowerRecipients(groupId: string) {
+  return listMembers(groupId, "member").map((m) => ({
+    id: new URL(m.actor_uri),
+    inboxId: new URL(m.inbox_uri),
+    endpoints: m.shared_inbox ? { sharedInbox: new URL(m.shared_inbox) } : null,
+  }));
+}
+
+export function groupFollowerCount(groupId: string): number {
+  return countMembers(groupId);
+}
+
+/** A post the owner writes as the group (welcome post, rules, announcements). */
+export function buildGroupNote(ctx: Ctx, post: GroupPost): Note {
+  return new Note({
+    id: new URL(post.object_uri),
+    attribution: ctx.getActorUri(post.group_id),
+    audience: ctx.getActorUri(post.group_id),
+    to: PUBLIC_COLLECTION,
+    cc: ctx.getFollowersUri(post.group_id),
+    content: post.content ? paragraphs(post.content) : undefined,
+    ...when(post.published_at),
+    url: new URL(`/groups/${post.group_id}#${post.id}`, ctx.canonicalOrigin),
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Sending
+ * ------------------------------------------------------------------ */
+
+function recipientOf(m: GroupMember) {
+  return { id: new URL(m.actor_uri), inboxId: new URL(m.inbox_uri), endpoints: m.shared_inbox ? { sharedInbox: new URL(m.shared_inbox) } : null };
+}
+
+function announceIdFor(ctx: Ctx, post: GroupPost): URL {
+  return new URL(`#announce/${post.id}`, ctx.getActorUri(post.group_id));
+}
+
+/** Pass a post on to every member: a boost of the original, which stays on its author's server. */
+export async function shareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
+  const group = ctx.getActorUri(post.group_id);
+  const id = announceIdFor(ctx, post);
+  setAnnounceId(post.id, id.href);
+  await ctx.sendActivity(
+    { identifier: post.group_id },
+    "followers",
+    new Announce({
+      id,
+      actor: group,
+      object: new URL(post.object_uri),
+      to: PUBLIC_COLLECTION,
+      ccs: [ctx.getFollowersUri(post.group_id), new URL(post.actor_uri)],
+      ...when(new Date().toISOString()),
+    }),
+    { preferSharedInbox: true },
+  );
+  // Lemmy, PieFed and NodeBB want the author's activity itself. Mastodon
+  // ignores this second boost (it already has the first one).
+  const create = await authorCreate(ctx, post);
+  if (create) await announceActivity(ctx, post, create, "create");
+}
+
+async function authorCreate(ctx: Ctx, post: GroupPost): Promise<Create | null> {
+  if (!post.create_json) return null;
+  try {
+    return await Create.fromJsonLd(JSON.parse(post.create_json), await loaders(ctx));
+  } catch {
+    return null;
+  }
+}
+
+/** Pass on an author's activity (their Create or Update) whole, as forum apps expect. */
+async function announceActivity(ctx: Ctx, post: GroupPost, activity: Create | Update, kind: string): Promise<void> {
+  const group = ctx.getActorUri(post.group_id);
+  await ctx
+    .sendActivity(
+      { identifier: post.group_id },
+      "followers",
+      new Announce({
+        id: new URL(`#announce-${kind}/${post.id}${kind === "create" ? "" : `/${Date.now()}`}`, group),
+        actor: group,
+        object: activity,
+        to: PUBLIC_COLLECTION,
+        cc: ctx.getFollowersUri(post.group_id),
+      }),
+      { preferSharedInbox: true },
+    )
+    .catch((e) => console.error(`[groups] couldn't pass on the ${kind}:`, e));
+}
+
+/** Take a post back out of members' feeds: undo the boost. Its author keeps it. */
+export async function unshareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
+  if (!post.announce_id) return;
+  const group = ctx.getActorUri(post.group_id);
+  await ctx.sendActivity(
+    { identifier: post.group_id },
+    "followers",
+    new Undo({
+      id: new URL(`#undo/${post.id}/${Date.now()}`, group),
+      actor: group,
+      object: new Announce({ id: new URL(post.announce_id), actor: group, object: new URL(post.object_uri) }),
+      to: PUBLIC_COLLECTION,
+      cc: ctx.getFollowersUri(post.group_id),
+    }),
+    { preferSharedInbox: true },
+  );
+}
+
+/**
+ * Close a group: tell every member's server the account is gone (Delete of
+ * the actor), then drop its data. Recipients are listed before the members
+ * go; the keys stay so the queued Delete can still be signed.
+ */
+export async function closeGroup(ctx: Ctx, groupId: string): Promise<void> {
+  const group = ctx.getActorUri(groupId);
+  const recipients = groupFollowerRecipients(groupId);
+  if (recipients.length > 0) {
+    await ctx
+      .sendActivity(
+        { identifier: groupId },
+        recipients,
+        new Delete({
+          id: new URL(`#delete/${Date.now()}`, group),
+          actor: group,
+          object: group,
+          to: PUBLIC_COLLECTION,
+        }),
+        { preferSharedInbox: true },
+      )
+      .catch((e) => console.error("[groups] couldn't tell servers the group closed:", e));
+  }
+  deleteGroup(groupId);
+}
+
+/** What a closed group's address answers with: gone, not "never existed". */
+export function closedGroupTombstone(ctx: Ctx, groupId: string): Tombstone | null {
+  const at = closedGroupAt(groupId);
+  if (!at) return null;
+  const deleted = instant(at);
+  return new Tombstone({ id: ctx.getActorUri(groupId), ...(deleted ? { deleted } : {}) });
+}
+
+/**
+ * The group's recent posts, for its outbox: what Mastodon and Lemmy show on
+ * a first visit. Members' posts as the boosts that passed them on, the
+ * group's own posts as Creates.
+ */
+export function groupOutboxItems(ctx: Ctx, groupId: string): (Announce | Create)[] {
+  const group = ctx.getActorUri(groupId);
+  return listThreads(groupId, 20).map((post) =>
+    post.local_id
+      ? new Create({
+          id: new URL("#create", post.object_uri),
+          actor: group,
+          to: PUBLIC_COLLECTION,
+          cc: ctx.getFollowersUri(groupId),
+          object: buildGroupNote(ctx, post),
+          ...when(post.published_at),
+        })
+      : new Announce({
+          id: post.announce_id ? new URL(post.announce_id) : announceIdFor(ctx, post),
+          actor: group,
+          object: new URL(post.object_uri),
+          to: PUBLIC_COLLECTION,
+          cc: ctx.getFollowersUri(groupId),
+          ...when(post.last_activity),
+        }),
+  );
+}
+
+/** Publish a post as the group and send it to every member. */
+export async function publishGroupNote(ctx: Ctx, groupId: string, body: string): Promise<GroupPost> {
+  const localId = newGroupLocalId();
+  const objectUri = ctx.getObjectUri(APObject, { id: localId }).href;
+  const { post } = insertGroupPost({
+    groupId,
+    objectUri,
+    localId,
+    actorUri: ctx.getActorUri(groupId).href,
+    actorHandle: `@${groupId}@${new URL(config.origin).host}`,
+    actorName: getGroup(groupId)?.name ?? groupId,
+    content: body,
+    state: "shared",
+  });
+  const note = buildGroupNote(ctx, post);
+  await ctx.sendActivity(
+    { identifier: groupId },
+    "followers",
+    new Create({
+      id: new URL("#create", objectUri),
+      actor: ctx.getActorUri(groupId),
+      to: PUBLIC_COLLECTION,
+      cc: ctx.getFollowersUri(groupId),
+      object: note,
+    }),
+    { preferSharedInbox: true },
+  );
+  return post;
+}
+
+/** Answer a join request: Accept lets them in, Reject turns them away (or removes them). */
+export async function answerJoin(ctx: Ctx, member: GroupMember, accept: boolean): Promise<void> {
+  const group = ctx.getActorUri(member.group_id);
+  const follow = new Follow({
+    id: member.follow_activity ? new URL(member.follow_activity) : null,
+    actor: new URL(member.actor_uri),
+    object: group,
+  });
+  const Kind = accept ? Accept : Reject;
+  await ctx.sendActivity(
+    { identifier: member.group_id },
+    recipientOf(member),
+    new Kind({
+      id: new URL(`#${accept ? "accept" : "reject"}/${encodeURIComponent(member.actor_uri)}/${Date.now()}`, group),
+      actor: group,
+      object: follow,
+    }),
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Inbox
+ * ------------------------------------------------------------------ */
+
+/** Which group an actor URI names, if any. */
+function groupOfUri(ctx: Ctx, uri: string | null | undefined): Group | null {
+  if (!uri) return null;
+  const parsed = ctx.parseUri(new URL(uri));
+  return parsed?.type === "actor" ? getGroup(parsed.identifier) : null;
+}
+
+function handleOf(actor: Actor | null, actorUri: string): string {
+  return `@${actor?.preferredUsername?.toString() ?? "unknown"}@${new URL(actorUri).host}`;
+}
+
+/** A Follow of one of the groups: join, ask to join, or be turned away. */
+export async function onGroupFollow(ctx: Ctx, follow: Follow): Promise<boolean> {
+  const group = groupOfUri(ctx, follow.objectId?.href);
+  if (!group) return false;
+  if (follow.id == null || follow.actorId == null) return true;
+  const actor = await follow.getActor(await loaders(ctx));
+  if (actor == null) throw new Error("joiner not found");
+  const actorUri = follow.actorId.href;
+  const existing = getMember(group.id, actorUri);
+  const state = existing?.state === "blocked" ? "blocked" : existing?.state === "member" || group.join_mode === "open" ? "member" : "pending";
+  const member: Omit<GroupMember, "joined_at" | "trusted"> = {
+    group_id: group.id,
+    actor_uri: actorUri,
+    inbox_uri: actor.inboxId?.href ?? actorUri,
+    shared_inbox: actor.endpoints?.sharedInbox?.href ?? null,
+    follow_activity: follow.id.href,
+    handle: handleOf(actor, actorUri),
+    name: actor.name?.toString() ?? null,
+    avatar: await avatarFromActor(ctx, actor).catch(() => null),
+    state,
+  };
+  upsertMember(member);
+  const saved = getMember(group.id, actorUri)!;
+  if (saved.state === "member") await answerJoin(ctx, saved, true);
+  else if (saved.state === "blocked") await answerJoin(ctx, saved, false);
+  revalidatePath(`/groups/${group.id}`);
+  return true;
+}
+
+/** Undo of a Follow of a group: they left (or withdrew their request). */
+export function onGroupUnfollow(ctx: Ctx, actorUri: string, followedUri: string | null | undefined): boolean {
+  const group = groupOfUri(ctx, followedUri);
+  if (!group) return false;
+  removeMember(group.id, actorUri);
+  revalidatePath(`/groups/${group.id}`);
+  return true;
+}
+
+/** Every URI a post is addressed to or mentions. */
+async function addresseesOf(ctx: Ctx, create: Create, object: APObject): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const u of [...create.toIds, ...create.ccIds, ...object.toIds, ...object.ccIds, ...object.audienceIds]) out.add(u.href);
+  try {
+    for await (const tag of object.getTags(await loaders(ctx))) {
+      if (tag instanceof Mention && tag.href) out.add(tag.href.href);
+    }
+  } catch {
+    // tags that can't be read just don't count
+  }
+  return out;
+}
+
+function isPublic(addressees: Set<string>): boolean {
+  return addressees.has(PUBLIC_COLLECTION.href) || addressees.has("as:Public") || addressees.has("Public");
+}
+
+/**
+ * A post that may be for a group: it mentions the group, or answers a post
+ * the group shared. Members' posts are recorded; first posts are boosted.
+ * Returns true when any group took it in.
+ */
+export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, actor: Actor | null): Promise<boolean> {
+  if (create.actorId == null || object.id == null) return false;
+  const groups = listGroups();
+  if (groups.length === 0) return false;
+  const actorUri = create.actorId.href;
+  // a post can only be posted by its own author, and must name one
+  if (object.attributionId == null || object.attributionId.href !== actorUri) return false;
+  const addressees = await addresseesOf(ctx, create, object);
+  const parent = object.replyTargetId?.href ?? null;
+  let took = false;
+  for (const group of groups) {
+    const groupUri = ctx.getActorUri(group.id).href;
+    const parentPost = parent ? getGroupPost(group.id, parent) : null;
+    const inThread = parentPost != null && parentPost.state === "shared";
+    if (!addressees.has(groupUri) && !inThread && !namesGroupInText(object, group.id, groupUri)) continue;
+    // phase 1 groups are public: a private post stays private, never shared
+    if (!isPublic(addressees)) continue;
+    if (getGroupPost(group.id, object.id.href)) continue;
+    // only an answer inside one of the group's own threads is a reply; an answer
+    // to an outside post starts a new conversation and follows the group's rules
+    const isReply = inThread;
+    const decision = postDecision(group, actorUri, isReply);
+    if (decision === "refuse") continue;
+    const objectJson = JSON.stringify(await object.toJsonLd());
+    const media = mediaFromJson(objectJson);
+    const { post, created } = insertGroupPost({
+      groupId: group.id,
+      objectUri: object.id.href,
+      actorUri,
+      actorHandle: handleOf(actor, actorUri),
+      actorName: actor?.name?.toString() ?? null,
+      actorAvatar: actor ? await avatarFromActor(ctx, actor).catch(() => null) : null,
+      title: object instanceof Article || object instanceof Page ? (object.name?.toString() ?? null) : null,
+      content: object.content ? stripGroupMention(stripHtml(object.content.toString()), group.id) : null,
+      mediaJson: media.length > 0 ? JSON.stringify(media) : null,
+      url: object.url instanceof URL ? object.url.href : object.id.href,
+      // a reply to something the group never had still belongs to the group's front page
+      inReplyTo: inThread ? parent : null,
+      state: decision === "wait" ? "waiting" : "shared",
+      publishedAt: object.published?.toString() ?? null,
+      createJson: JSON.stringify(await create.toJsonLd()),
+    });
+    took = true;
+    if (created && decision === "share" && !post.in_reply_to) await shareGroupPost(ctx, post);
+    revalidatePath(`/groups/${group.id}`);
+  }
+  return took;
+}
+
+/**
+ * Apps that don't turn "@bookclub@host" into a real mention (Publik itself,
+ * for now) still name the group in the text, or link to it. That counts.
+ */
+function namesGroupInText(object: APObject, groupId: string, groupUri: string): boolean {
+  const html = object.content?.toString() ?? "";
+  if (!html) return false;
+  const host = new URL(groupUri).host;
+  const text = stripHtml(html).toLowerCase();
+  return text.includes(`@${groupId}@${host}`.toLowerCase()) || html.includes(`href="${groupUri}"`) || html.includes(`href="${new URL(`/groups/${groupId}`, groupUri).href}"`);
+}
+
+/** Mastodon starts a group post with "@bookclub"; the group page doesn't need to repeat it. */
+function stripGroupMention(text: string, groupId: string): string {
+  return text.replace(new RegExp(`(^|\\s)@${groupId}(@[^\\s]+)?(?=\\s|$)`, "gi"), "$1").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/** An author's edit: refresh the group page's copy. */
+export async function onGroupUpdate(ctx: Ctx, update: Update, object: APObject, actorUri: string): Promise<boolean> {
+  if (object.id == null) return false;
+  const rows = groupPostsForObject(object.id.href).filter((p) => p.actor_uri === actorUri);
+  if (rows.length === 0) return false;
+  const objectJson = JSON.stringify(await object.toJsonLd());
+  const media = mediaFromJson(objectJson);
+  for (const row of rows) {
+    updateGroupPostCopy(object.id.href, actorUri, {
+      title: object instanceof Article || object instanceof Page ? (object.name?.toString() ?? null) : row.title,
+      content: object.content ? stripGroupMention(stripHtml(object.content.toString()), row.group_id) : row.content,
+      mediaJson: media.length > 0 ? JSON.stringify(media) : null,
+    });
+    // forum apps only see the edit when the group passes it on
+    if (row.state === "shared" && !row.in_reply_to) await announceActivity(ctx, row, update, "update");
+    revalidatePath(`/groups/${row.group_id}`);
+  }
+  return true;
+}
+
+/** Its author deleted it: drop it from the group, and undo the boost. */
+export async function onGroupDelete(ctx: Ctx, objectUri: string, actorUri: string): Promise<boolean> {
+  const rows = groupPostsForObject(objectUri).filter((p) => p.actor_uri === actorUri);
+  for (const row of rows) {
+    if (row.state === "shared") await unshareGroupPost(ctx, row).catch((e) => console.error("group unshare failed:", e));
+    setGroupPostState(row.id, "deleted");
+    revalidatePath(`/groups/${row.group_id}`);
+  }
+  return rows.length > 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * The owner's moderation, used by app/groups/actions.ts
+ * ------------------------------------------------------------------ */
+
+export async function approveMember(ctx: Ctx, groupId: string, actorUri: string): Promise<void> {
+  const member = getMember(groupId, actorUri);
+  if (!member || member.state === "member") return;
+  setMemberState(groupId, actorUri, "member");
+  // the host already looked at them: their posts don't need a second check
+  trustMember(groupId, actorUri);
+  await answerJoin(ctx, { ...member, state: "member" }, true);
+}
+
+/** Decline a request, or remove a member: they stop getting the group's posts and can ask again. */
+export async function dropMember(ctx: Ctx, groupId: string, actorUri: string): Promise<void> {
+  const member = getMember(groupId, actorUri);
+  if (!member) return;
+  removeMember(groupId, actorUri);
+  await answerJoin(ctx, member, false);
+}
+
+/** Block: removed, can't rejoin, and their posts are no longer taken in. */
+export async function blockMember(ctx: Ctx, groupId: string, actorUri: string): Promise<void> {
+  const member = getMember(groupId, actorUri);
+  if (!member) return;
+  setMemberState(groupId, actorUri, "blocked");
+  await answerJoin(ctx, member, false).catch((e) => console.error("group block notice failed:", e));
+}
+
+export async function approvePost(ctx: Ctx, post: GroupPost): Promise<void> {
+  if (post.state !== "waiting") return;
+  setGroupPostState(post.id, "shared");
+  trustMember(post.group_id, post.actor_uri);
+  if (!post.in_reply_to) await shareGroupPost(ctx, { ...post, state: "shared" });
+}
+
+export async function removePost(ctx: Ctx, post: GroupPost): Promise<void> {
+  const wasShared = post.state === "shared";
+  setGroupPostState(post.id, "removed");
+  if (wasShared) await unshareGroupPost(ctx, post);
+}
+
+/** Look up an actor for a member row (used when an actor isn't embedded). */
+export async function lookupActor(ctx: Ctx, uri: string): Promise<Actor | null> {
+  const found = await ctx.lookupObject(uri, await loaders(ctx)).catch(() => null);
+  return isActor(found) ? found : null;
+}

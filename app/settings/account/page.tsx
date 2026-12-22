@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { changePasswordAction, logoutAction } from "@/app/actions";
 import { MutedList } from "@/components/muted-list";
@@ -22,7 +23,7 @@ const PASSWORD_NOTES: Record<string, string> = {
 
 const passwordField = `${fieldClass} h-[38px] px-3`;
 
-/** Settings > Account: storage, password, muted people, her data, this device, the version. */
+/** Settings > Account: storage, password, muted people, her data, groups, this device, the version. */
 export default async function AccountSettingsPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const { password } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
@@ -128,6 +129,19 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
           >
             Download
           </a>
+        </div>
+      </section>
+      <section className="border-y py-3" aria-label="Groups">
+        <div className="flex items-center justify-between gap-4">
+          <span>
+            <span className="block text-sm font-medium">Groups</span>
+            <span className="block text-xs text-muted-foreground">
+              Host a group people can join from the app they already use: Publik, Mastodon and most others.
+            </span>
+          </span>
+          <Link href="/groups" className={buttonVariants({ variant: "secondary" })}>
+            Groups
+          </Link>
         </div>
       </section>
       <section className="divide-y border-y" aria-label="This device">
