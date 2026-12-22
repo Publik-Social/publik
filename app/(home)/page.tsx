@@ -40,6 +40,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { listPinned } from "@/lib/pins";
 import { listReposts } from "@/lib/reposts";
+import { listGroups } from "@/lib/groups";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
@@ -96,7 +97,7 @@ export default async function Home({
             </section>
           ) : (
             <>
-              <FilterTabs items={formatTabs(active, "/", visitorCounts)} />
+              <FilterTabs items={formatTabs(active, "/", visitorCounts, { groups: listGroups().length > 0 })} />
               <section aria-label="Published posts" className="flex flex-col gap-3">
                 <Archive
                   reposts={listReposts()}
@@ -298,7 +299,7 @@ export default async function Home({
             </section>
 
 
-            <FilterTabs items={formatTabs(active, "/", ownCounts)} />
+            <FilterTabs items={formatTabs(active, "/", ownCounts, { groups: true, owner: true })} />
 
             <section aria-label="Your archive" className="flex flex-col gap-3">
               <Archive
