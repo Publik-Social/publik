@@ -290,6 +290,36 @@ CREATE TABLE IF NOT EXISTS email_usage (
   sent         INTEGER NOT NULL DEFAULT 0
 );
 
+-- readers who pay her each month or year through her own Mollie account
+-- (lib/support/supporters.ts). The mode keeps Mollie's test payments apart from
+-- real ones; the token is the reader's private link to see and cancel it.
+CREATE TABLE IF NOT EXISTS supporters (
+  id               TEXT PRIMARY KEY,
+  mode             TEXT NOT NULL CHECK (mode IN ('live', 'test')),
+  email            TEXT NOT NULL,
+  amount_cents     INTEGER NOT NULL,
+  period           TEXT NOT NULL CHECK (period IN ('month', 'year')),
+  state            TEXT NOT NULL CHECK (state IN ('pending', 'active', 'cancelled', 'ended')),
+  token            TEXT NOT NULL UNIQUE,
+  customer_id      TEXT NOT NULL UNIQUE,
+  first_payment_id TEXT NOT NULL,
+  subscription_id  TEXT,
+  started_at       TEXT,
+  paid_until       TEXT,
+  cancelled_at     TEXT,
+  warned_at        TEXT,
+  refund_owed      INTEGER NOT NULL DEFAULT 0,
+  created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE IF NOT EXISTS support_payments (
+  id               TEXT PRIMARY KEY,
+  supporter_id     TEXT NOT NULL,
+  status           TEXT NOT NULL,
+  amount_cents     INTEGER NOT NULL,
+  returned_cents   INTEGER NOT NULL DEFAULT 0,
+  paid_at          TEXT
+);
+
 -- essays waiting for their day and time (lib/schedule.ts); the essay itself is still a draft
 CREATE TABLE IF NOT EXISTS article_schedule (
   post_id      TEXT PRIMARY KEY,

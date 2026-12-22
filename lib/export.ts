@@ -6,7 +6,8 @@
  *   readable/   the same posts as plain files, usable without Publik
  *
  * The database is copied with VACUUM INTO (a plain file copy can miss recent
- * writes in WAL mode), and the copy leaves out sign-in sessions.
+ * writes in WAL mode), and the copy leaves out sign-in sessions
+ * and her Mollie key.
  */
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -17,6 +18,8 @@ import { db, UPLOAD_DIR } from "@/db/client";
 import { config } from "@/lib/config";
 import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
+import { listSupporters } from "@/lib/support/supporters";
+import { MOLLIE_KEY } from "@/lib/support/config";
 import { tarStream, type TarSource } from "@/lib/tar";
 
 const DATA_DIR = path.dirname(UPLOAD_DIR);
@@ -61,7 +64,11 @@ readable/    The same posts as plain files you can open without Publik:
              posts.json (all posts, with which uploads belong to each),
              articles/ (each essay as a web page), profile.json,
              followers.json, following.json and, if people get your
-             essays by email, email-readers.csv.
+             essays by email, email-readers.csv, and supporters.csv for
+             people who support you with money.
+
+Your Mollie key isn't in here. After a move, paste it again in
+Settings > Support, and payments carry on from the new address.
 
 Keep this file private. publik.db holds your account's keys, which let
 anyone with the file post as you, and your password in scrambled form.
@@ -142,6 +149,16 @@ function readableFiles(root: string): TarSource[] {
       data: Buffer.from("email,subscribed\n" + emailReaders.map((r) => `${csv(r.email)},${r.confirmed_at ?? ""}\n`).join("")),
     });
   }
+  const supporters = listSupporters("live");
+  if (supporters.length) {
+    out.push({
+      name: `${root}/readable/supporters.csv`,
+      data: Buffer.from(
+        "email,euros,every,state,since,paid until\n" +
+          supporters.map((p) => `${csv(p.email)},${(p.amount_cents / 100).toFixed(2)},${p.period},${p.state},${p.started_at ?? ""},${p.paid_until ?? ""}\n`).join(""),
+      ),
+    });
+  }
   out.push({
     name: `${root}/readable/following.json`,
     data: json(db.prepare("SELECT actor_uri AS account, handle, name, state, followed_at AS since FROM following ORDER BY followed_at").all()),
@@ -165,6 +182,7 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
     scrub.exec(`
       DELETE FROM sessions;
       DELETE FROM article_schedule;
+      DELETE FROM settings WHERE key = '${MOLLIE_KEY}';
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
       VACUUM;
     `);

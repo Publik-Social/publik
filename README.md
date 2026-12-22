@@ -112,6 +112,30 @@ tracks who opens what. Emails go out through [Lettermint](https://lettermint.co)
 | `EMAIL_MONTHLY_LIMIT` | Stop at this many emails a month. Default: no limit. |
 | `EMAIL_MORE_URL` | Where *Add more* in Settings goes, if you host Publik for others and sell more emails. |
 
+### Support from readers
+
+Readers can pay you a few euros every month or year, straight to your own
+[Mollie](https://www.mollie.com) account (Netherlands). Publik takes no share.
+Mollie only accepts registered businesses in the EEA, Switzerland and the UK;
+a one-person business is enough, and *Settings → Support* links to where you
+register one.
+
+1. Set up *Essays by email* first: receipts go out the same way.
+2. In Mollie, turn on cards or SEPA Direct Debit, then copy an API key. The
+   test key lets you try everything: only you see the support page then.
+3. Paste the key in *Settings → Support*, fill in your business details and
+   turn it on.
+
+You're the seller, so VAT and bookkeeping are yours. Mollie needs to reach
+`https://your-domain/api/support/webhook`; nothing to set up there. Before you
+delete a Publik with supporters, use *Stop all payments*, or Mollie goes on
+charging them.
+
+| Setting | What it does |
+|---|---|
+| `SUPPORT` | `off` hides support everywhere, for hosting Publik for others. |
+| `MOLLIE_API_BASE` | Another address for Mollie's API, for testing. |
+
 ### Forgot your password?
 
 Open your host's console for the Publik service (or run

@@ -9,6 +9,7 @@ import sanitizeHtml from "sanitize-html";
 import { absoluteArticleHtml, readingMinutes, textFromHtml, type ArticleRow } from "@/lib/articles";
 import { replyTo, siteHost, siteOrigin } from "@/lib/email/config";
 import { getProfile } from "@/lib/profile";
+import { supportOpen } from "@/lib/support/config";
 
 export type Letter = { subject: string; html: string; text: string };
 
@@ -128,6 +129,7 @@ export function essayLetter(article: ArticleRow): Letter {
   const body = absoluteArticleHtml(article.content_html, origin);
   const plain = textFromHtml(body);
   const replies = replyTo() ? "Reply to this email to answer." : "Replies to this address aren’t read.";
+  const support = supportOpen() ? { label: `Support ${name}`, url: `${origin}/support` } : null;
   const why = `You get this because you signed up for ${name}’s essays at ${siteHost()}.`;
 
   const html = shell({
@@ -139,30 +141,49 @@ ${article.subtitle ? `<p style="margin:14px 0 0;font-family:${SERIF};font-size:2
 <div style="margin:22px 0 26px;border-top:1px solid ${C.ink};font-size:0;line-height:0;">&nbsp;</div>
 ${article.cover_media_id ? `<img src="${esc(`${origin}/api/media/${article.cover_media_id}`)}" width="${WIDTH}" alt="" style="${STYLES.img}margin:0 0 28px;">` : ""}
 ${styledBody(body)}`,
-    footer: `${esc(why)} ${replies}<br><a href="${LEAVE}" style="color:${C.muted};text-decoration:underline;">Unsubscribe</a>`,
+    footer: `${esc(why)} ${replies}<br>${support ? `<a href="${esc(support.url)}" style="color:${C.muted};text-decoration:underline;">${esc(support.label)}</a> · ` : ""}<a href="${LEAVE}" style="color:${C.muted};text-decoration:underline;">Unsubscribe</a>`,
   });
-  const text = [article.title, article.subtitle, `Read on the web: ${url}`, plain, `—\n${why} ${replies}\nUnsubscribe: ${LEAVE}`]
+  const text = [article.title, article.subtitle, `Read on the web: ${url}`, plain, `—\n${why} ${replies}${support ? `\n${support.label}: ${support.url}` : ""}\nUnsubscribe: ${LEAVE}`]
     .filter(Boolean)
     .join("\n\n");
   return { subject: article.title, html, text };
 }
 
+export type Note = {
+  subject: string;
+  kicker: string;
+  title: string;
+  /** plain text, one string per paragraph */
+  paragraphs: string[];
+  button?: { label: string; url: string };
+  small?: string;
+};
+
+/** A short email that isn't an essay: a heading, a few lines, one button. */
+export function noteLetter(note: Note): Letter {
+  const html = shell({
+    title: note.subject,
+    preview: note.paragraphs[0] ?? "",
+    body: `${kicker(esc(note.kicker))}
+${title(note.title)}
+${note.paragraphs.map((p, i) => `<p style="margin:${i === 0 ? 18 : 0}px 0 ${i === note.paragraphs.length - 1 ? 22 : 14}px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink2};">${esc(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
+${note.button ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td bgcolor="${C.ink}" style="background:${C.ink};border-radius:12px;"><a href="${esc(note.button.url)}" style="display:inline-block;padding:0 24px;font-family:${SANS};font-size:16px;font-weight:500;line-height:46px;color:${C.paper};text-decoration:none;">${esc(note.button.label)}</a></td></tr></table>` : ""}
+${note.small ? `<p style="margin:0 0 16px;font-family:${SANS};font-size:14px;line-height:1.55;color:${C.muted};">${esc(note.small).replace(/\n/g, "<br>")}</p>` : ""}`,
+    footer: `Sent from <a href="${esc(siteOrigin())}/" style="color:${C.muted};text-decoration:underline;">${esc(siteHost())}</a>.`,
+  });
+  const text = [note.title, ...note.paragraphs, note.button && `${note.button.label}:\n${note.button.url}`, note.small].filter(Boolean).join("\n\n") + "\n";
+  return { subject: note.subject, html, text };
+}
+
 /** "Yes, send me new essays": the one email an unconfirmed address ever gets. */
 export function confirmLetter(confirmToken: string): Letter {
   const name = getProfile().name;
-  const url = `${siteOrigin()}/email/confirm/${confirmToken}`;
-  const subject = `Confirm: ${name}’s essays by email`;
-  const ask = `Someone, hopefully you, asked for ${name}’s new essays at this address. Confirm and they’ll come here as they’re published.`;
-  const ignore = "If it wasn’t you, ignore this email. You won’t get another.";
-  const html = shell({
-    title: subject,
-    preview: ask,
-    body: `${kicker("One more step")}
-${title("Is this your address?")}
-<p style="margin:18px 0 22px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink2};">${esc(ask)}</p>
-<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td bgcolor="${C.ink}" style="background:${C.ink};border-radius:12px;"><a href="${esc(url)}" style="display:inline-block;padding:0 24px;font-family:${SANS};font-size:16px;font-weight:500;line-height:46px;color:${C.paper};text-decoration:none;">Yes, send me new essays</a></td></tr></table>
-<p style="margin:0 0 16px;font-family:${SANS};font-size:14px;line-height:1.55;color:${C.muted};">${esc(ignore)}</p>`,
-    footer: `Sent from <a href="${esc(siteOrigin())}/" style="color:${C.muted};text-decoration:underline;">${esc(siteHost())}</a>.`,
+  return noteLetter({
+    subject: `Confirm: ${name}’s essays by email`,
+    kicker: "One more step",
+    title: "Is this your address?",
+    paragraphs: [`Someone, hopefully you, asked for ${name}’s new essays at this address. Confirm and they’ll come here as they’re published.`],
+    button: { label: "Yes, send me new essays", url: `${siteOrigin()}/email/confirm/${confirmToken}` },
+    small: "If it wasn’t you, ignore this email. You won’t get another.",
   });
-  return { subject, html, text: `Is this your address?\n\n${ask}\n\nYes, send me new essays:\n${url}\n\n${ignore}\n` };
 }

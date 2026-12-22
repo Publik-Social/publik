@@ -6,11 +6,13 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
+import { supportOffered } from "@/lib/support/config";
 
 const PAGES = [
   { key: "profile", href: "/settings", label: "Profile" },
   { key: "podcast", href: "/settings/podcast", label: "Podcast" },
   { key: "email", href: "/settings/email", label: "Email" },
+  { key: "support", href: "/settings/support", label: "Support" },
   { key: "account", href: "/settings/account", label: "Account" },
 ] as const;
 
@@ -22,7 +24,7 @@ export function SettingsShell({ current, children }: { current: (typeof PAGES)[n
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead title="Settings" />
         <div className={measure}>
-          <FilterTabs label="Settings pages" items={PAGES.map((p) => ({ href: p.href, label: p.label, active: p.key === current }))} />
+          <FilterTabs label="Settings pages" items={PAGES.filter((p) => p.key !== "support" || supportOffered()).map((p) => ({ href: p.href, label: p.label, active: p.key === current }))} />
           <div className="flex flex-col gap-6 pt-7">{children}</div>
         </div>
       </div>

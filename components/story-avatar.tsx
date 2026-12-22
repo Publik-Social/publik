@@ -35,6 +35,7 @@ export function StoryAvatar({
   action,
   extra,
   aside,
+  support = false,
   banner,
   remote = false,
 }: {
@@ -65,6 +66,8 @@ export function StoryAvatar({
   extra?: React.ReactNode;
   /** at the right end of the counts line ("Visit mira.se") */
   aside?: React.ReactNode;
+  /** visitors can pay to support her: a Support button beside Follow */
+  support?: boolean;
   /** the wide header image (Settings), a rounded band above the masthead */
   banner?: string | null;
   /** remote images: don't leak her page URL to their server */
@@ -168,12 +171,16 @@ export function StoryAvatar({
         {action ? (
           <div className="absolute top-0 right-0 max-sm:static max-sm:col-span-2 max-sm:w-fit">{action}</div>
         ) : visitor ? (
-          <a
-            href="#follow"
-            className={buttonVariants({ className: "absolute top-0 right-0 max-sm:static max-sm:col-span-2 max-sm:w-fit" })}
-          >
-            Follow
-          </a>
+          <div className="absolute top-0 right-0 flex gap-2 max-sm:static max-sm:col-span-2 max-sm:w-fit">
+            {support && (
+              <Link href="/support" className={buttonVariants({ variant: "secondary" })}>
+                Support
+              </Link>
+            )}
+            <a href="#follow" className={buttonVariants()}>
+              Follow
+            </a>
+          </div>
         ) : null}
       </div>
       {/* nothing to count (no public posts, no stories): no empty pair of rules */}
