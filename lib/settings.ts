@@ -11,7 +11,16 @@ export const PODCAST_COVER_KEY = "podcast_cover_media_id";
 
 /** Media rows the profile and the podcast use: never swept, never deleted from under it. */
 export function profileMediaIds(): string[] {
-  return [getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY)].filter((v): v is string => Boolean(v));
+  return [getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY), ...groupCoverIds()].filter((v): v is string => Boolean(v));
+}
+
+/** Group cover photos (lib/groups): same rule. The table may not exist yet. */
+function groupCoverIds(): string[] {
+  try {
+    return (db.prepare("SELECT cover_media_id FROM groups WHERE cover_media_id IS NOT NULL").all() as { cover_media_id: string }[]).map((r) => r.cover_media_id);
+  } catch {
+    return [];
+  }
 }
 
 export function getSetting(key: string): string | undefined {

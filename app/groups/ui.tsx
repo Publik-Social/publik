@@ -94,7 +94,21 @@ export function GroupPostView({ post, now, small = false, lead = false }: { post
 }
 
 /** A group's cover: its name set large and cropped, like a magazine's. The name is said again below it. */
-export function GroupCover({ name, note }: { name: string; note?: string }) {
+export function GroupCover({ name, note, cover }: { name: string; note?: string; cover?: string | null }) {
+  if (cover) {
+    // her own photo: shown as it is, the date on a quiet label over it
+    return (
+      <div className="relative h-[150px] overflow-hidden rounded-(--r-media) bg-warm sm:h-[200px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cover} alt="" className="size-full object-cover" />
+        {note && (
+          <span aria-hidden className="absolute top-3 right-3 rounded-lg bg-background/85 px-2 py-1 font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground uppercase backdrop-blur-sm">
+            {note}
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <div aria-hidden className="relative h-[118px] overflow-hidden rounded-(--r-media) bg-warm sm:h-[150px]">
       {note && <span className="absolute top-3 right-3.5 font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground uppercase">{note}</span>}

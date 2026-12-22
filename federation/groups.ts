@@ -23,6 +23,7 @@ import {
   Delete,
   Endpoints,
   Follow,
+  Image,
   Group as APGroup,
   Mention,
   Note,
@@ -39,6 +40,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { federation } from "@/federation";
 import { config } from "@/lib/config";
+import { deleteMedia } from "@/lib/media";
 import { stripHtml } from "@/lib/text";
 import { avatarFromActor, mediaFromJson } from "@/lib/threading";
 import {
@@ -48,6 +50,7 @@ import {
   getGroup,
   getGroupPost,
   getMember,
+  groupCover,
   groupPostsForObject,
   insertGroupPost,
   listGroups,
@@ -126,8 +129,17 @@ export async function buildGroupActor(ctx: Ctx, group: Group): Promise<APGroup> 
     following: ctx.getFollowingUri(group.id),
     endpoints: new Endpoints({ sharedInbox: ctx.getInboxUri() }),
     publicKey: keyPairs[0]?.cryptographicKey,
+    // the cover photo: apps show it as the group's header and its picture
+    ...coverImages(ctx, group),
     ...when(group.created_at),
   });
+}
+
+function coverImages(ctx: Ctx, group: Group) {
+  const cover = groupCover(group);
+  if (!cover) return {};
+  const image = () => new Image({ url: new URL(cover.url, ctx.canonicalOrigin), mediaType: cover.mime });
+  return { icon: image(), image: image() };
 }
 
 /** Members as delivery recipients (the followers collection). */
@@ -262,7 +274,8 @@ export async function closeGroup(ctx: Ctx, groupId: string): Promise<void> {
       )
       .catch((e) => console.error("[groups] couldn't tell servers the group closed:", e));
   }
-  deleteGroup(groupId);
+  const cover = deleteGroup(groupId);
+  if (cover) deleteMedia(cover);
 }
 
 /** What a closed group's address answers with: gone, not "never existed". */

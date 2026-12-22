@@ -7,7 +7,9 @@
  */
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { db } from "@/db/client";
 import { isAuthed } from "@/lib/auth";
+import { deleteMedia } from "@/lib/media";
 import { hasCommunity } from "@/lib/community";
 import {
   createGroup,
@@ -20,6 +22,7 @@ import {
   setGroupsOn,
   setPinned,
   updateGroup,
+  setGroupCover,
 } from "@/lib/groups";
 import {
   approveMember,
@@ -87,6 +90,27 @@ export async function saveGroupAction(form: FormData) {
   await sendProfileUpdate(group.id);
   revalidatePath(`/groups/${group.id}`);
   redirect(`/manage/groups/${group.id}?saved=1`);
+}
+
+/**
+ * The cover photo: an image she just uploaded (an unattached media row), or
+ * null to go back to the lettered cover. Members' apps get the new picture.
+ */
+export async function setGroupCoverAction(groupId: string, mediaId: string | null): Promise<{ ok: boolean }> {
+  await gate();
+  const group = getGroup(String(groupId));
+  if (!group) return { ok: false };
+  if (mediaId !== null) {
+    const row = db.prepare("SELECT mime, post_id FROM media WHERE id = ?").get(String(mediaId)) as { mime: string; post_id: string | null } | undefined;
+    if (!row || !row.mime.startsWith("image/") || row.post_id != null) return { ok: false };
+  }
+  const replaced = setGroupCover(group.id, mediaId === null ? null : String(mediaId));
+  if (replaced) deleteMedia(replaced);
+  await sendProfileUpdate(group.id);
+  revalidatePath(`/groups/${group.id}`);
+  revalidatePath(`/manage/groups/${group.id}`);
+  revalidatePath("/");
+  return { ok: true };
 }
 
 /** Who can join, who can post, and first posts: each saved as soon as it changes. */

@@ -20,6 +20,7 @@ import {
   listMembers,
   listReplies,
   listThreads,
+  groupCover,
 } from "@/lib/groups";
 import { writeAsGroupAction } from "@/app/groups/actions";
 import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
@@ -31,7 +32,14 @@ type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?:
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const group = getGroup((await params).id);
-  return group ? { title: group.name, description: group.summary || undefined } : {};
+  if (!group) return {};
+  // the cover is the picture link previews show when someone shares the group
+  const cover = groupCover(group);
+  return {
+    title: group.name,
+    description: group.summary || undefined,
+    ...(cover && { openGraph: { title: group.name, description: group.summary || undefined, images: [new URL(cover.url, config.origin).href] } }),
+  };
 }
 
 /**
@@ -77,7 +85,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
       <div className={`${frame} pt-6 sm:pt-9`}>
         <div className={`${measure} flex flex-col gap-6`}>
           <header className="flex flex-col">
-            <GroupCover name={group.name} note={`Since ${since}`} />
+            <GroupCover name={group.name} note={`Since ${since}`} cover={groupCover(group)?.url} />
             <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-highlight uppercase">
               Group · Run by{" "}
               <Link href="/" className="hover:underline">
