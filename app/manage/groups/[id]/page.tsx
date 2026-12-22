@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CoverPicker } from "./cover-picker";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -15,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthed } from "@/lib/auth";
-import { getGroup, groupHandle, groupsOn, listGroupPosts, listGroups, listMembers, type GroupMember, type GroupPost } from "@/lib/groups";
+import { getGroup, groupCover, groupHandle, groupsOn, listGroupPosts, listGroups, listMembers, type GroupMember, type GroupPost } from "@/lib/groups";
 import { profileHref } from "@/lib/people-href";
 import { relative, requestClock } from "@/lib/relative";
 
@@ -184,6 +185,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
       </Section>
 
       <Section title="Details" id="details">
+        <CoverPicker groupId={group.id} name={group.name} cover={groupCover(group)?.url ?? null} />
         <SaveForm key={JSON.stringify([group.name, group.summary, group.rules])} action={saveGroupAction} className="pt-4">
           <input type="hidden" name="group" value={group.id} />
           <div className="grid gap-1.5">

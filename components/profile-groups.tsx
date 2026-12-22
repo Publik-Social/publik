@@ -3,7 +3,7 @@ import { GroupCover, repliedBy } from "@/app/groups/ui";
 import { OwnerLine } from "@/components/owner-line";
 import { buttonVariants } from "@/components/ui/button";
 import { config } from "@/lib/config";
-import { listGroups, listReplies, listThreads, type Group } from "@/lib/groups";
+import { groupCover, listGroups, listReplies, listThreads, type Group } from "@/lib/groups";
 import { getProfile } from "@/lib/profile";
 import { relative } from "@/lib/relative";
 
@@ -28,7 +28,7 @@ function GroupSection({ group, host, owner, now }: { group: Group; host: string;
   return (
     <section aria-label={group.name}>
       {owner && <OwnerLine href={`/manage/groups/${group.id}`} />}
-      <GroupCover name={group.name} />
+      <GroupCover name={group.name} cover={groupCover(group)?.url} />
       <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-highlight uppercase">Group · Run by {host}</p>
       <h2 className="mt-2 font-serif text-[34px] leading-none tracking-[-0.02em]">{group.name}</h2>
       {group.summary && <p className="mt-3 max-w-[56ch] font-serif text-[18px] leading-[1.45] whitespace-pre-line text-ink-2">{group.summary}</p>}
