@@ -103,11 +103,13 @@ export async function saveSupportAction(formData: FormData) {
   const amounts = parseAmounts(String(formData.get("amounts") ?? ""));
   const on = formData.get("on") === "1";
   const seller = field("seller", SELLER_MAX);
-  // what she typed is kept either way; it just doesn't open until it's complete
+  const before = supportSettings();
+  // what she typed is kept either way; it just doesn't open until it's complete.
+  // Amounts we can't read leave the old ones, so they don't close support that is open.
   saveSupportSettings({
-    on: on && seller !== "" && amounts != null,
+    on: on && seller !== "" && (amounts != null || before.on),
     text: field("text", TEXT_MAX),
-    amounts: amounts ?? supportSettings().amounts,
+    amounts: amounts ?? before.amounts,
     yearly: formData.get("yearly") === "1",
     seller,
   });
