@@ -1,0 +1,169 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { essayEmailAction, removeEmailReaderAction } from "@/app/actions";
+import { LocalTime } from "@/components/local-time";
+import { SettingsShell } from "@/components/settings-shell";
+import { UsageMeter } from "@/components/usage-meter";
+import { buttonVariants } from "@/components/ui/button";
+import { isAuthed } from "@/lib/auth";
+import { emailConnected, emailEnv, emailOn, replyTo } from "@/lib/email/config";
+import { listMailings, type Mailing } from "@/lib/email/mailings";
+import { countReaders, listReaders } from "@/lib/email/readers";
+import { earlierMonths, sentThisMonth } from "@/lib/email/usage";
+import { REPO_URL } from "@/lib/version";
+import { EmailForm } from "./email-form";
+
+export const metadata = { title: "Email settings" };
+
+const PROBLEMS: Record<string, string> = {
+  limit: "Not sent: it would go over this month’s emails.",
+  off: "Not sent: essays by email was turned off.",
+  "not-public": "Not sent: the essay isn’t open to everyone.",
+  lettermint: "Stopped: Lettermint refused it. Check the key, the sender address and your plan there, then try again.",
+};
+
+const people = (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "reader" : "readers"}`;
+
+/** Settings > Email: essays by email, who gets them, and how many went out. */
+export default async function EmailSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+  const { saved, error } = await searchParams;
+  if (!(await isAuthed())) redirect("/login");
+
+  if (!emailConnected()) {
+    return (
+      <SettingsShell current="email">
+        <section aria-label="Essays by email" className="rounded-2xl border bg-card px-5 py-5">
+          <h2 className="text-sm font-medium">Essays by email</h2>
+          <p className="mt-1.5 text-sm text-ink-2">
+            Let people get your new essays in their inbox. This Publik isn&rsquo;t connected to an email service yet, which
+            is set up on the server.
+          </p>
+          <a href={`${REPO_URL}#essays-by-email`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
+            How to connect it
+          </a>
+        </section>
+      </SettingsShell>
+    );
+  }
+
+  const counts = countReaders();
+  const readers = listReaders();
+  const mailings = listMailings();
+  const earlier = earlierMonths();
+  const limit = emailEnv.monthlyLimit;
+  const month = (key: string) => new Date(`${key}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+  return (
+    <SettingsShell current="email">
+      <section aria-label="Emails sent" className="flex flex-col gap-3">
+        <UsageMeter
+          label="Sent this month"
+          used={sentThisMonth()}
+          limit={limit}
+          unit="emails"
+          note={`One essay to ten readers is ten emails. Sign-up confirmations count too.${limit == null ? "" : " Starts over on the 1st."}`}
+          action={
+            limit != null && emailEnv.moreUrl ? (
+              <a href={emailEnv.moreUrl} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                Add more
+              </a>
+            ) : undefined
+          }
+        />
+        {earlier.length > 0 && (
+          <dl className="px-1 text-[13px]">
+            {earlier.map((m) => (
+              <div key={m.month} className="flex justify-between gap-4 py-1">
+                <dt className="text-muted-foreground">{month(m.month)}</dt>
+                <dd className="tabular-nums">{m.sent.toLocaleString("en-GB")}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+
+      <EmailForm on={emailOn()} replyTo={replyTo() ?? ""} saved={saved === "1"} replyError={error === "reply"} />
+
+      <section aria-label="Essays sent" className="border-t pt-5">
+        <h2 className="text-sm font-medium">Essays sent</h2>
+        {mailings.length === 0 ? (
+          <p className="mt-0.5 text-xs text-muted-foreground">None yet. You choose whether to email an essay when you publish it.</p>
+        ) : (
+          <ul className="mt-1 divide-y">
+            {mailings.map((m) => (
+              <MailingRow key={m.id} mailing={m} waitingFor={counts.confirmed} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-label="Email readers" className="border-t pt-5">
+        <h2 className="text-sm font-medium">{people(counts.confirmed)} by email</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {[
+            counts.pending && `${counts.pending} still to confirm`,
+            counts.unsubscribed && `${counts.unsubscribed} unsubscribed`,
+            counts.bounced && `${counts.bounced} bounced`,
+            counts.complained && `${counts.complained} marked it as spam`,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "People sign up in the follow box on your page"}
+          {readers.length > 0 ? ". The list is yours: it’s in Download everything." : "."}
+        </p>
+        {readers.length > 0 && (
+          <details className="mt-3">
+            <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Show addresses</summary>
+            <ul className="mt-2 max-h-[360px] divide-y overflow-y-auto rounded-2xl border px-4">
+              {readers.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 truncate text-sm">{r.email}</span>
+                  <form action={removeEmailReaderAction}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button type="submit" aria-label={`Remove ${r.email}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                      Remove
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    </SettingsShell>
+  );
+}
+
+function MailingRow({ mailing: m, waitingFor }: { mailing: Mailing; waitingFor: number }) {
+  const again = m.state === "held" || m.state === "failed" || m.state === "cancelled";
+  return (
+    <li className="flex items-center justify-between gap-4 py-3">
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{m.slug ? <Link href={`/a/${m.slug}`} className="hover:underline">{m.title}</Link> : m.title}</span>
+        <span className={`block text-xs ${m.state === "failed" || m.state === "held" ? "text-destructive" : "text-muted-foreground"}`}>
+          {m.state === "waiting" ? (
+            <>Goes to {people(waitingFor)} at <LocalTime iso={m.send_at} /></>
+          ) : m.state === "sending" ? (
+            `Sending: ${m.sent} of ${m.total}`
+          ) : m.state === "sent" ? (
+            <>
+              {people(m.sent)} · <LocalTime iso={m.finished_at ?? m.send_at} />
+              {m.failed > 0 && ` · ${m.failed} couldn’t be sent`}
+            </>
+          ) : m.state === "cancelled" ? (
+            "Not emailed: stopped"
+          ) : (
+            PROBLEMS[m.problem ?? ""] ?? "Not sent."
+          )}
+        </span>
+      </span>
+      {(m.state === "waiting" || (again && m.slug)) && (
+        <form action={essayEmailAction} className="shrink-0">
+          <input type="hidden" name="post" value={m.post_id} />
+          <button type="submit" name="do" value={again ? "send" : "stop"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            {again ? "Email it now" : "Don’t send"}
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}

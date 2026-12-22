@@ -18,6 +18,7 @@ import { seedIfEmpty } from "@/db/seed";
 import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS, listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
+import { emailOn } from "@/lib/email/config";
 import { needsSetup } from "@/lib/setup";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -112,7 +113,7 @@ export default async function Home({
               </section>
             </>
           )}
-          <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domainOf(config.displayHandle)} approves={isLocked()} />
+          <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domainOf(config.displayHandle)} approves={isLocked()} byEmail={emailOn()} />
         </div>
       </main>
     );

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { EditorContent, Extension, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import {
   Bold,
+  CalendarClock,
   Code2,
   Heading2,
   Heading3,
@@ -28,7 +29,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { AudienceToggle } from "@/components/audience-toggle";
 import type { Visibility } from "@/lib/privacy";
-import { publishArticleAction, saveArticleDraftAction, updateArticleAction, type ArticleSave } from "@/app/actions";
+import {
+  publishArticleAction,
+  saveArticleDraftAction,
+  scheduleArticleAction,
+  unscheduleArticleAction,
+  updateArticleAction,
+  type ArticleSave,
+} from "@/app/actions";
+import { localTime } from "@/components/local-time";
+import { PublishDialog, type PublishChoice } from "@/components/publish-dialog";
+import type { EmailChoice } from "@/lib/email/choice";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
 import { frame } from "@/components/page-frame";
@@ -61,6 +72,7 @@ const ERRORS: Record<string, string> = {
   "not-found": "This article no longer exists.",
   "not-article": "This isn't an article.",
   published: "This article is already published. Reload to edit it.",
+  "bad-time": "Pick a time from now up to a year ahead.",
   unreachable: "Couldn't reach Publik. Your text is still here; it will try again as you write.",
 };
 
@@ -87,6 +99,8 @@ export function ArticleEditor({
   defaultAudience = "private",
   handle,
   me,
+  email = null,
+  schedule: initialSchedule = null,
   children,
 }: {
   initial: ArticleEditorInitial;
@@ -95,6 +109,10 @@ export function ArticleEditor({
   me: Me;
   /** who the essay goes to unless she changes it; for a published one, who sees it now */
   defaultAudience?: Visibility;
+  /** essays by email: who would get it and what's left; null when it's off */
+  email?: EmailChoice | null;
+  /** the day and time this draft is set to publish */
+  schedule?: { at: string; email: boolean; problem: string | null } | null;
   /** shown under the top bar (the drafts list on /write) */
   children?: ReactNode;
 }) {
@@ -112,6 +130,8 @@ export function ArticleEditor({
   const audienceChanged = initial.published && audience !== savedAudience;
   const [confirming, setConfirming] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [schedule, setSchedule] = useState(initialSchedule);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const subtitleRef = useRef<HTMLTextAreaElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
 
@@ -170,9 +190,13 @@ export function ArticleEditor({
     if (images.length === 0) return false;
     void (async () => {
       for (const file of images) {
-        const mediaId = await uploadImage(await compressImage(file, 1600), file.name);
+        let problem = `Couldn't upload ${file.name}.`;
+        const mediaId = await uploadImage(await compressImage(file, 1600), file.name).catch((e: Error) => {
+          problem = e.message;
+          return null;
+        });
         if (!mediaId) {
-          setStatus({ kind: "error", message: `Couldn't upload ${file.name}.` });
+          setStatus({ kind: "error", message: problem });
           continue;
         }
         editorRef.current?.chain().focus().setImage({ src: `/api/media/${mediaId}`, alt: "" }).run();
@@ -229,15 +253,46 @@ export function ArticleEditor({
 
   const input = (): ArticleSave => ({ id, title, subtitle, html, coverId });
 
-  async function publish() {
+  /** The publish dialog's answer: now, or at a day and time. */
+  async function publish(choice: PublishChoice) {
     setPublishing(true);
+    setPublishError(null);
     if (inFlight.current) await inFlight.current.catch(() => {});
-    const r = await settle(publishArticleAction({ ...input(), id: latest.current.id }, audience));
+    const sent = latest.current;
+    const draft = { ...input(), id: sent.id };
+    if (choice.at) {
+      const r = await settle(scheduleArticleAction(draft, choice.at, audience, choice.email));
+      setPublishing(false);
+      if (!r.ok) return setPublishError(ERRORS[r.error] ?? "Couldn't schedule it.");
+      setSavedSnap(snapshot(sent));
+      setSchedule({ at: r.at, email: choice.email, problem: null });
+      setConfirming(false);
+      if (!sent.id) {
+        setId(r.id);
+        window.history.replaceState(null, "", `/write/${r.id}`);
+      }
+      setStatus({ kind: "saved", at: new Date() });
+      return;
+    }
+    const r = await settle(publishArticleAction(draft, audience, choice.email));
     setPublishing(false);
+    if (!r.ok) return setPublishError(ERRORS[r.error] ?? "Couldn't publish.");
     setConfirming(false);
-    if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't publish." });
     setSavedSnap(snapshot(latest.current));
     router.push(`/a/${r.slug}`);
+  }
+
+  async function unschedule() {
+    if (!latest.current.id) return;
+    setPublishing(true);
+    const failed = await unscheduleArticleAction(latest.current.id).then(
+      () => false,
+      () => true,
+    );
+    setPublishing(false);
+    if (failed) return setPublishError(ERRORS.unreachable);
+    setSchedule(null);
+    setConfirming(false);
   }
 
   async function update() {
@@ -266,9 +321,13 @@ export function ArticleEditor({
     if (!file) return;
     if (!file.type.startsWith("image/")) return setStatus({ kind: "error", message: "Covers are images." });
     setCoverBusy(true);
-    const mediaId = await uploadImage(await compressImage(file, 1600), file.name);
+    let problem = "Couldn't upload the cover.";
+    const mediaId = await uploadImage(await compressImage(file, 1600), file.name).catch((e: Error) => {
+      problem = e.message;
+      return null;
+    });
     setCoverBusy(false);
-    if (!mediaId) return setStatus({ kind: "error", message: "Couldn't upload the cover." });
+    if (!mediaId) return setStatus({ kind: "error", message: problem });
     setCoverId(mediaId);
   }
 
@@ -286,6 +345,10 @@ export function ArticleEditor({
               : status.kind === "saved"
                 ? `Updated ${time(status.at)}`
                 : "Published"
+            : schedule?.problem
+              ? "Not published: it needs a title and text"
+            : schedule && !dirty
+              ? "Scheduled"
             : status.kind === "saved" && !dirty
               ? `Draft saved ${time(status.at)}`
               : id
@@ -338,29 +401,37 @@ export function ArticleEditor({
                   Update
                 </Button>
               </>
-            ) : confirming ? (
-              <span className="flex items-center gap-2">
-                <AudienceToggle value={audience} onChange={setAudience} />
-                <Button variant="ghost" onClick={() => setConfirming(false)} disabled={publishing}>
-                  Cancel
-                </Button>
-                <Button onClick={publish} disabled={publishing}>
-                  {publishing ? "Publishing…" : "Publish now"}
-                </Button>
-              </span>
             ) : (
               <Button
+                variant={schedule ? "secondary" : "default"}
                 disabled={!title.trim() || !html || coverBusy}
-                onClick={() => setConfirming(true)}
+                onClick={() => {
+                  setPublishError(null);
+                  setConfirming(true);
+                }}
               >
-                Publish
+                {schedule ? <ScheduledLabel at={schedule.at} /> : "Publish"}
               </Button>
             )}
           </span>
         }
       />
 
-      {confirming && audienceChanged && (
+      {confirming && !initial.published && (
+        <PublishDialog
+          audience={audience}
+          onAudience={setAudience}
+          email={email}
+          schedule={schedule}
+          busy={publishing}
+          error={publishError}
+          onClose={() => setConfirming(false)}
+          onPublish={(choice) => void publish(choice)}
+          onUnschedule={() => void unschedule()}
+        />
+      )}
+
+      {confirming && audienceChanged && initial.published && (
         <div className={`${frame} pt-4`}>
           <div role="group" aria-label="Change who sees this essay" className="flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <p className="max-w-[620px] text-sm text-ink-2">
@@ -487,6 +558,20 @@ export function ArticleEditor({
         </div>
       </main>
     </div>
+  );
+}
+
+/** the header button of a scheduled essay; only rendered in the browser's own time after load */
+function ScheduledLabel({ at }: { at: string }) {
+  const text = useSyncExternalStore(
+    () => () => {},
+    () => localTime(at),
+    () => "Scheduled",
+  );
+  return (
+    <>
+      <CalendarClock /> {text}
+    </>
   );
 }
 

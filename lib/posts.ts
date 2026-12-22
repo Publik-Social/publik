@@ -20,6 +20,8 @@ export type MediaRow = {
   /** pixel size, when known (videos since 2026-12-20): portrait clips show as portrait */
   width: number | null;
   height: number | null;
+  /** its full-size file was kept for prints; only she can download it */
+  original: boolean;
 };
 
 export type Post = {
@@ -91,7 +93,7 @@ export function getPost(id: string): Post | null {
 
 function withMedia(row: Record<string, unknown>): Post {
   const media = db
-    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height FROM media WHERE post_id = ? ORDER BY position")
+    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height, original FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
   const plain: MediaRow[] = media.map((m) => ({
     id: String(m.id),
@@ -102,6 +104,7 @@ function withMedia(row: Record<string, unknown>): Post {
     alt_text: (m.alt_text as string | null) ?? null,
     width: m.width == null ? null : Number(m.width),
     height: m.height == null ? null : Number(m.height),
+    original: m.original != null,
   }));
   // node:sqlite rows have null prototypes — rebuild as plain literals so they
   // can cross the Server -> Client Component boundary.
@@ -228,6 +231,50 @@ export function listPostsPaged(
   return { posts: rows.map(withMedia), hasMore: total > limit };
 }
 
+/**
+ * One page of her archive for the native app's feed, strictly older than
+ * `cursor` (a COALESCE(published_at, created_at) value handed out by the
+ * previous page; undefined = the first page). Same WHERE rules as the
+ * signed-in listPostsPaged: drafts and stories stay out. Fetches limit+1 rows
+ * so hasMore is exact.
+ */
+export function listPostsOlder(
+  kind?: string,
+  cursor?: string,
+  limit = FEED_LIMIT,
+): { posts: Post[]; hasMore: boolean; nextCursor: string | null } {
+  let where: string;
+  const params: string[] = [];
+  if (kind && kind !== "all") {
+    if (kind === "story") {
+      where = STORY_VISIBLE;
+    } else {
+      where = "kind = ?";
+      params.push(kind);
+    }
+  } else {
+    where = "kind != 'story'";
+  }
+  // article drafts live in /write, not on her profile
+  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  const key = "COALESCE(p.published_at, p.created_at)";
+  if (cursor) {
+    where += ` AND ${key} < ?`;
+    params.push(cursor);
+  }
+  const rows = db
+    .prepare(`SELECT p.* FROM posts p WHERE ${where} ORDER BY ${key} DESC LIMIT ?`)
+    .all(...params, limit + 1) as Record<string, unknown>[];
+  const hasMore = rows.length > limit;
+  const page = (hasMore ? rows.slice(0, limit) : rows).map(withMedia);
+  const last = page[page.length - 1];
+  return {
+    posts: page,
+    hasMore,
+    nextCursor: last ? String(last.published_at ?? last.created_at) : null,
+  };
+}
+
 /** Remove a post and its media rows + files (issue #7: undo). */
 /**
  * Replace a post's text (body, and title for articles). Media, kind, URL
@@ -249,6 +296,9 @@ export function deletePostRows(id: string): void {
       // a missing file should not block the delete
     }
   }
+  // nothing may publish or email it later (lib/schedule.ts, lib/email/mailings.ts)
+  db.prepare("DELETE FROM article_schedule WHERE post_id = ?").run(id);
+  db.prepare("UPDATE email_mailings SET state = 'cancelled', problem = NULL WHERE post_id = ? AND state IN ('waiting', 'held')").run(id);
   db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM posts WHERE id = ?").run(id);
 }
@@ -259,7 +309,7 @@ function unlinkMediaFile(pathValue: string): void {
   const base = path.basename(pathValue);
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {
-    if (name.startsWith(base + ".")) unlinkSync(path.join(dir, name));
+    if (name.startsWith(base + ".") || name.startsWith(`${base}-original.`)) unlinkSync(path.join(dir, name));
   }
 }
 

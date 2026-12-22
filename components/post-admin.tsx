@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Download, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { deletePostAction, pinPostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
@@ -18,6 +18,13 @@ const PIN_NOTICE = {
   "unknown-post": "That post is gone.",
   failed: "Something went wrong. Try again.",
 };
+
+function download(href: string) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = "";
+  link.click();
+}
 
 /**
  * Owner-only bar under her post: what came back (likes · boosts ·
@@ -50,12 +57,19 @@ export function PostAdmin({
   const editable = post.kind !== "story" && post.published_at != null;
   // a full article opens in the editor; everything else in the quick dialog
   const edit = () => (post.full_article ? router.push(`/write/${post.id}`) : setEditing(true));
+  const originals = post.media.filter((m) => m.original);
   const menu: MenuItem[] = [
     ...(editable ? [{ label: "Edit", icon: Pencil, onSelect: edit }] : []),
     // replies can't be pinned; unpinning always works
     ...(editable && (post.pinned_at || !post.in_reply_to)
       ? [{ label: post.pinned_at ? "Unpin from profile" : "Pin to profile", icon: post.pinned_at ? PinOff : Pin, onSelect: pin }]
       : []),
+    // photos posted with "Keep print quality"
+    ...originals.map((m) => ({
+      label: post.media.length > 1 ? `Download original ${m.position}` : "Download original",
+      icon: Download,
+      onSelect: () => download(`/api/media/${m.id}/original`),
+    })),
     { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
   ];
   const stats = [

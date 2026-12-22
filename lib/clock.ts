@@ -1,0 +1,28 @@
+/**
+ * What Publik does on its own every minute: publish scheduled essays, send
+ * essay emails that are due, forget unconfirmed addresses.
+ *
+ * The timer starts in instrumentation.ts and calls POST /api/clock on this
+ * same server, so the work runs like any request, with the federation and
+ * page cache the rest of the app uses. The key is made at start-up and
+ * never leaves the process, so nobody else can call it.
+ */
+import { dropUnconfirmed } from "@/lib/email/readers";
+import { sendDueMailings } from "@/lib/email/mailings";
+import { publishDue } from "@/lib/schedule";
+
+const state = ((globalThis as { __publikClockRun?: { running: boolean } }).__publikClockRun ??= { running: false });
+
+/** One round. Skipped while the last one is still going (a long mailing). */
+export async function tick(): Promise<{ published: number }> {
+  if (state.running) return { published: 0 };
+  state.running = true;
+  try {
+    const published = await publishDue();
+    await sendDueMailings();
+    dropUnconfirmed();
+    return { published };
+  } finally {
+    state.running = false;
+  }
+}
