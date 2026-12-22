@@ -19,7 +19,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
   const [title, setTitle] = useState(post.title ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const hasTitle = post.kind === "article";
+  const hasTitle = post.kind === "article" || post.kind === "episode";
 
   useEffect(() => {
     const d = ref.current;
@@ -93,7 +93,7 @@ export function EditPostDialog({ post, open, onClose }: { post: Post; open: bool
             className={`${fieldClass} pane-scroll resize-y px-3.5 py-[11px]`}
           />
           <p className="text-[13px] text-muted-foreground">
-            Followers&rsquo; servers get the new text and mark the post as edited. Photos and video stay as posted.
+            Followers&rsquo; servers get the new text and mark the post as edited. {post.episode ? "Podcast apps pick it up the next time they look. The audio and picture stay as posted." : "Photos and video stay as posted."}
           </p>
           {error && <p className="text-[13.5px] font-medium text-destructive">{error}</p>}
         </div>

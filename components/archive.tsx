@@ -19,18 +19,21 @@ const ARCHIVE_TABS: { kind: string; label: string }[] = [
 
 /** Archive filter tabs with counts; `base` is the page they link to ("/" or "/profile"). */
 export function formatTabs(active: string, base = "/", counts?: Record<string, number>) {
-  return ARCHIVE_TABS.map(({ kind: k, label }) => ({
+  const tabs = ARCHIVE_TABS.map(({ kind: k, label }) => ({
     href: k === "all" ? base : `${base}?kind=${k}`,
     label,
     active: active === k,
     count: counts ? (counts[k] ?? 0) : undefined,
   }));
+  // a podcast has a page of its own, and no tab until there is an episode
+  return counts?.episode ? [...tabs, { href: "/podcast", label: "Podcast", active: false, count: counts.episode }] : tabs;
 }
 
 /** Roughly how tall a post stands in a column, for the first paint (ArchiveColumns measures the real thing). */
 function guessHeight({ post, repost }: Entry): number {
   const text = post ? (post.full_article ? (post.subtitle ?? "") : post.body) : (repost.text ?? "");
   const pictures = post ? post.media.length > 0 && (!post.full_article || post.cover != null) : repost.media.length > 0;
+  if (post?.episode) return 260 + (post.episode.lead === "picture" ? 420 : 0);
   return 110 + Math.min(12, Math.ceil(text.length / 55)) * 25 + (pictures ? 420 : 0);
 }
 
@@ -153,6 +156,7 @@ export function writingTally(counts: Record<string, number>, since: string | nul
       ["note", "note", "notes"],
       ["photo", "photo", "photos"],
       ["video", "video", "videos"],
+      ["episode", "episode", "episodes"],
     ] as const
   )
     .filter(([k]) => (counts[k] ?? 0) > 0)

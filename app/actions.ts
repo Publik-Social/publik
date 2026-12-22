@@ -27,6 +27,8 @@ import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
 import { deliver } from "@/lib/deliver";
+import { createEpisode, getShow, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
+import { formatTime } from "@/lib/time-code";
 import { getPost, deletePostRows, type NewMediaRef, type Post } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
@@ -255,11 +257,63 @@ export async function createPostAction(formData: FormData) {
 
   const language = String(formData.get("language") ?? "") || null;
   const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language });
+  // a question to her listeners: the replies can be kept for a later episode
+  if (kind === "note" && formData.get("asking") === "1") markQuestion(id);
   if (kind !== "story") {
     await deliver(id);
   }
   revalidatePath("/");
   redirect("/");
+}
+
+/* ---- the podcast (lib/podcast) ---- */
+
+export async function saveShowAction(input: ShowInput): Promise<{ error: ShowError | null }> {
+  await gate();
+  const error = saveShow(input);
+  if (!error) revalidatePath("/podcast", "layout");
+  return { error };
+}
+
+/** The address Spotify and Apple check, shown in the feed until she clears it. */
+export async function showEmailAction(formData: FormData) {
+  await gate();
+  const ok = setShowEmail(formData.get("do") === "clear" ? "" : String(formData.get("email") ?? ""));
+  redirect(`/settings/podcast${ok ? "" : "?error=email"}#listing`);
+}
+
+/**
+ * Publish an episode. `answered`: kept replies she answers in it, and from
+ * when. Each of those people gets a reply saying where to listen.
+ */
+export async function createEpisodeAction(
+  input: EpisodeInput & { answered: { uri: string; at: number | null }[] },
+): Promise<{ href: string } | { error: string }> {
+  await gate();
+  if (!getShow()) return { error: "Name your podcast first." };
+  const made = createEpisode({ ...input, visibility: parseVisibility(input.visibility) ?? "private" });
+  if ("error" in made) return made;
+  const answered = input.answered.filter((a) => markAnswered(a.uri, made.id, a.at));
+  await deliver(made.id);
+  after(async () => {
+    for (const { uri, at } of answered) {
+      const link = `${config.origin.replace(/\/$/, "")}/podcast/${made.number}`;
+      const text = at == null ? `I answer you in episode ${made.number}: ${link}` : `I answer you in episode ${made.number}, from ${formatTime(at)}: ${link}?t=${at}`;
+      const reply = await prepareReply(uri, text, undefined, parseVisibility(input.visibility));
+      if (reply.ok) await deliver(reply.postId);
+      else console.error("[podcast] couldn't tell someone they were answered:", reply.error);
+    }
+  });
+  revalidatePath("/");
+  revalidatePath("/podcast", "layout");
+  return { href: `/podcast/${made.number}` };
+}
+
+/** Keep a listener's reply for a later episode, or let it go again. */
+export async function keepReplyAction(uri: string, keep: boolean): Promise<void> {
+  await gate();
+  keepReply(uri, keep);
+  revalidatePath("/podcast", "layout");
 }
 
 /** Send the same Create again (issue #7: retry after a failed delivery). */

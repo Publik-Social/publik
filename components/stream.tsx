@@ -14,6 +14,9 @@ import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
 import { muteAction, toggleFollowAction, unmuteAction } from "@/app/actions";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
+import { AudioAttachment } from "@/components/audio-attachment";
+import { episodeKicker, EpisodePost } from "@/components/episode-post";
+import { plainTrack, remoteEpisode } from "@/lib/episode-remote";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
@@ -160,7 +163,7 @@ const AsPage = createContext(false);
 
 /** The archive's line over a post (components/archive-item): the kind and the time, then whose post it is when reposted. */
 function PageMeta({ item, reposted, now }: { item: DirectRow; reposted: boolean; now: number }) {
-  const kind = item.article ? "Essay" : item.kind === "photo" ? "Photo" : item.kind === "video" ? "Video" : "Note";
+  const kind = item.article ? "Essay" : item.kind === "photo" ? "Photo" : item.kind === "video" ? "Video" : item.episode ? episodeKicker(item.episode.number, item.episode.seconds) : item.kind === "episode" ? "Audio" : "Note";
   const href = profileHref(item.actor_handle, item.actor_uri);
   return (
     <>
@@ -360,7 +363,9 @@ function Row({
       <div className="min-w-0 flex-1">
         {asPage ? <PageMeta item={item} reposted={reposter != null} now={now} /> : <Meta item={item} now={now} fresh={fresh} />}
         {(() => {
-          const content = item.article ? (
+          const content = item.episode && objectUri ? (
+          <EpisodePost episode={remoteEpisode(objectUri, item.episode)} kicker={!asPage} />
+        ) : item.article ? (
           <RemoteArticleCard
             article={item.article}
             asPage={asPage}
@@ -394,6 +399,11 @@ function Row({
           </div>
           {tags.length > 0 && <TagLine tags={tags} />}
           {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
+          {media
+            .filter((m) => m.type === "audio")
+            .map((m) => (
+              <AudioAttachment key={m.url} track={plainTrack(objectUri ?? item.id, m, displayName(item))} />
+            ))}
           {item.kind === "video" ? (
             <div
               className="group relative mt-3 aspect-video w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted"

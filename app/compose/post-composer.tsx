@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImageIcon, Video as VideoIcon, X } from "lucide-react";
+import { AudioLines, ImageIcon, Video as VideoIcon, X } from "lucide-react";
 import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
 import { LanguagePicker } from "@/components/language-picker";
@@ -14,12 +14,15 @@ import type { Visibility } from "@/lib/privacy";
 import { createPostAction } from "@/app/actions";
 import { compressImage, uploadImage, uploadOriginal } from "@/lib/upload-image";
 import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
+import type { ComposerPodcast } from "@/lib/podcast";
+import { EpisodeComposer } from "./episode-composer";
 import { fieldClass } from "@/components/ui/input";
 
 /**
  * The one composer for notes, photos and video (new-post workshop,
  * 2026-12-20). There is no format picker: what she attaches decides it.
- * Text only is a note, 1–4 photos a photo post, a clip a video post, and
+ * Text only is a note, 1–4 photos a photo post, a clip a video post, an
+ * audio file a podcast episode (episode-composer takes over), and
  * the mono kicker at the top says which. Text is set in the reading serif,
  * the way it will be read. Photos and clips come from the bar, a paste or
  * a drop; each photo carries an ALT badge instead of a form field. The
@@ -48,6 +51,8 @@ export function PostComposer({
   myLanguages = [],
   me,
   overlay = false,
+  podcast,
+  asking = false,
 }: {
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
@@ -58,12 +63,18 @@ export function PostComposer({
   me: { name: string; avatarUrl: string | null };
   /** opened over the home page: Cancel goes back instead of home */
   overlay?: boolean;
+  /** her show, for when she picks an audio file */
+  podcast: ComposerPodcast;
+  /** a question for her listeners: an ordinary note whose replies she can keep for an episode */
+  asking?: boolean;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
+  const audioInput = useRef<HTMLInputElement>(null);
+  const [audio, setAudio] = useState<File | null>(null);
   const confirmed = useRef(false);
   const [audience, setAudience] = useState<Visibility>(defaultAudience);
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
@@ -85,7 +96,7 @@ export function PostComposer({
   const [dragKey, setDragKey] = useState<string | null>(null);
 
   const kind = video ? "video" : images.length > 0 ? "photo" : "note";
-  const kicker = video ? "Video" : images.length > 0 ? `Photos · ${images.length}` : "Note";
+  const kicker = video ? "Video" : images.length > 0 ? `Photos · ${images.length}` : asking ? "Question" : "Note";
   const ready = uploading === 0 && (body.trim().length > 0 || images.length > 0 || Boolean(video?.videoId)) && body.length <= LIMIT;
 
   // the local draft: text only (uploads are already on the server)
@@ -216,7 +227,10 @@ export function PostComposer({
   const addFiles = (files: File[]) => {
     const pics = files.filter((f) => f.type.startsWith("image/"));
     const clip = files.find((f) => f.type.startsWith("video/"));
-    if (pics.length > 0) addPhotos(pics);
+    const sound = files.find((f) => f.type.startsWith("audio/"));
+    if (sound && images.length === 0 && !video) setAudio(sound);
+    else if (sound) setError("An episode is a post of its own. Remove the photos or video first.");
+    else if (pics.length > 0) addPhotos(pics);
     else if (clip) void addVideo(clip);
   };
 
@@ -267,6 +281,22 @@ export function PostComposer({
         ].filter((m) => m.id)
       : images.filter((i) => i.id).map((i) => ({ id: i.id, alt_text: i.alt.trim() }));
 
+  if (audio) {
+    return (
+      <EpisodeComposer
+        key={`${audio.name}-${audio.size}`}
+        file={audio}
+        onFile={setAudio}
+        onCancel={() => setAudio(null)}
+        notes={body}
+        onPublished={() => localStorage.removeItem(DRAFT_KEY)}
+        podcast={podcast}
+        defaultLanguage={defaultLanguage}
+        myLanguages={myLanguages}
+      />
+    );
+  }
+
   const altImage = images.find((i) => i.key === altFor) ?? null;
 
   return (
@@ -302,6 +332,7 @@ export function PostComposer({
       <input type="hidden" name="media" value={JSON.stringify(media)} />
       <input type="hidden" name="visibility" value={audience} />
       <input type="hidden" name="language" value={language ?? ""} />
+      {asking && <input type="hidden" name="asking" value="1" />}
 
       {/* Cancel · what it is · Post */}
       <div className="flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-(--gutter) sm:h-14 sm:px-6">
@@ -337,7 +368,7 @@ export function PostComposer({
             }
           }}
           rows={3}
-          placeholder={kind === "note" ? "Write a post" : "Say something about it (optional)"}
+          placeholder={asking && kind === "note" ? "What do you want to ask your listeners?" : kind === "note" ? "Write a post" : "Say something about it (optional)"}
           aria-label="Text"
           className="field-sizing-content mt-3 min-h-[96px] w-full resize-none bg-transparent font-serif text-[21px] leading-[1.38] text-foreground outline-none placeholder:text-muted-foreground placeholder:italic sm:text-[23px]"
         />
@@ -453,7 +484,7 @@ export function PostComposer({
 
         {images.length === 0 && !video && (
           <p className="mt-4 rounded-(--r-media) border-[1.5px] border-dashed border-input px-4 py-4 text-center text-[13.5px] text-muted-foreground max-sm:hidden">
-            Drop photos or a video here, or paste them
+            Drop photos, a video or a podcast episode here
           </p>
         )}
         {error && <p className="mt-3 text-[13.5px] font-medium text-destructive">{error}</p>}
@@ -483,11 +514,25 @@ export function PostComposer({
             e.target.value = "";
           }}
         />
+        <input
+          ref={audioInput}
+          type="file"
+          accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) setAudio(f);
+            e.target.value = "";
+          }}
+        />
         <Tool label="Photos" onClick={() => photoInput.current?.click()} disabled={Boolean(video) || images.length >= MAX_PHOTOS}>
           <ImageIcon className="size-[17px]" strokeWidth={1.6} />
         </Tool>
         <Tool label="Video" onClick={() => videoInput.current?.click()} disabled={images.length > 0 || uploading > 0}>
           <VideoIcon className="size-[18px]" strokeWidth={1.6} />
+        </Tool>
+        <Tool label="Podcast episode" onClick={() => audioInput.current?.click()} disabled={images.length > 0 || Boolean(video) || uploading > 0}>
+          <AudioLines className="size-[18px]" strokeWidth={1.6} />
         </Tool>
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
         <Link href="/compose?kind=story" className={toolLink} title="A story: full screen, gone in 24 hours">
@@ -620,7 +665,7 @@ function CountRing({ used }: { used: number }) {
 }
 
 /** A small sheet over the composer: bottom sheet on phones, centred card above. */
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {

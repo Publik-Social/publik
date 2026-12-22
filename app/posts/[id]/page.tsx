@@ -16,7 +16,7 @@ import { repliesTo } from "@/lib/article-page";
 import { isAuthed } from "@/lib/auth";
 import { emailOn } from "@/lib/email/config";
 import { config } from "@/lib/config";
-import { getPost, type Post } from "@/lib/posts";
+import { episodePath, getPost, type Post } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { reactionsFor } from "@/lib/reactions";
 import { relative, requestClock } from "@/lib/relative";
@@ -37,7 +37,7 @@ import { findVideoLink } from "@/lib/video-links";
  * essay's byline rule, then the essay's reaction bar, replies and
  * follow box in the reading measure. No card, no handle.
  */
-export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const { id } = await params;
   const post = getPost(id);
   if (!post) notFound();
@@ -47,6 +47,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   if (post.visibility === "private" && !(await isAuthed())) redirect("/");
   // a published article is read on its own page (same gate there)
   if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
+  // so is an episode, from the moment a link names
+  const episode = episodePath(post);
+  if (episode) {
+    const { t } = await searchParams;
+    redirect(t && /^\d+$/.test(t) ? `${episode}?t=${t}` : episode);
+  }
   const now = requestClock();
   const authed = await isAuthed();
   const profile = getProfile();

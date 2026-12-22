@@ -162,7 +162,7 @@ function load(track: Track, at: number) {
 export function play(track: Track, at?: number) {
   const a = element();
   const loaded = state.track?.key === track.key && a.getAttribute("src");
-  if (!loaded || state.failed) load(track, at ?? state.places[track.key] ?? 0);
+  if (!loaded || state.failed) load(track, at ?? (state.track?.key === track.key && !state.ended ? state.time : (state.places[track.key] ?? 0)));
   else if (state.ended && at == null) seek(0);
   else if (at != null) seek(at);
   announce(track);

@@ -2,11 +2,13 @@ import { videoFrame } from "@/lib/media-shape";
 import Link from "next/link";
 import { Clock, CornerDownRight, ExternalLink, Lock, Play } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
+import { EpisodePost } from "@/components/episode-post";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
 import { VideoThumb } from "@/components/video-thumb";
 import { relative } from "@/lib/relative";
-import { type Post } from "@/lib/posts";
+import { episodePath, type Post } from "@/lib/posts";
+import { ownEpisode } from "@/lib/episode-view";
 import { config } from "@/lib/config";
 import { reactionsFor } from "@/lib/reactions";
 import { isShortNote, SHORT_NOTE_CLASS, NOTE_CLASS } from "@/lib/short-note";
@@ -28,6 +30,7 @@ export function PostCard({
   handle?: string;
 }) {
   const name = avatarName ?? config.actorName ?? config.handle;
+  const episode = ownEpisode(post);
 
   return (
     <article className="flex gap-3.5 py-5">
@@ -77,7 +80,9 @@ export function PostCard({
           post.url === null &&
           post.title && <h2 className="mt-1.5 font-serif text-[25px] leading-[1.1] tracking-[-0.02em]">{post.title}</h2>
         )}
+        {episode && <EpisodePost episode={episode} />}
         {post.body &&
+          !episode &&
           !post.full_article &&
           (post.kind === "note" && !post.in_reply_to && isShortNote(post.body) ? (
             <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{post.body}</p>
@@ -146,10 +151,10 @@ export function PostCard({
   );
 }
 
-/** Where a post is read: an article at /a/{slug}, everything else at /posts/{id}. */
-export function postUrl(post: Pick<Post, "id" | "full_article" | "slug">): string {
+/** Where a post is read: an article at /a/{slug}, an episode at /podcast/{number}, everything else at /posts/{id}. */
+export function postUrl(post: Pick<Post, "id" | "full_article" | "slug" | "episode">): string {
   const origin = config.origin.replace(/\/$/, "");
-  return post.full_article && post.slug ? `${origin}/a/${post.slug}` : `${origin}/posts/${post.id}`;
+  return post.full_article && post.slug ? `${origin}/a/${post.slug}` : `${origin}${episodePath(post) ?? `/posts/${post.id}`}`;
 }
 
 /**

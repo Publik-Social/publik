@@ -61,18 +61,16 @@ export function getShow(): Show | null {
   };
 }
 
-export type ShowInput = Omit<Show, "author" | "language"> & { author?: string; language?: string | null };
-export type ShowError = "name" | "about" | "category" | "cover" | "email";
+export type ShowInput = Pick<Show, "title" | "about" | "category" | "coverId" | "coverMade"> & { author?: string; language?: string | null; explicit?: boolean };
+export type ShowError = "name" | "about" | "category" | "cover";
 
 export function saveShow(input: ShowInput): ShowError | null {
   const title = input.title.replace(/\s+/g, " ").trim().slice(0, SHOW_NAME_MAX);
   const about = input.about.trim().slice(0, SHOW_ABOUT_MAX);
-  const email = input.email?.trim() ?? "";
   if (!title) return "name";
   // both are required by Apple and Spotify, so better asked here than refused there
   if (!about) return "about";
   if (!isCategory(input.category)) return "category";
-  if (email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return "email";
   const before = getSetting(PODCAST_COVER_KEY);
   if (input.coverId !== before) {
     const row = db.prepare("SELECT mime, post_id FROM media WHERE id = ?").get(input.coverId) as { mime: string; post_id: string | null } | undefined;
@@ -87,9 +85,16 @@ export function saveShow(input: ShowInput): ShowError | null {
   setSetting("podcast_category", input.category);
   if (input.author !== undefined) setSetting("podcast_author", input.author.trim().slice(0, SHOW_NAME_MAX));
   if (input.language) setSetting("podcast_language", input.language);
-  setSetting("podcast_explicit", input.explicit ? "1" : "0");
-  setSetting("podcast_email", email);
+  if (input.explicit !== undefined) setSetting("podcast_explicit", input.explicit ? "1" : "0");
   return null;
+}
+
+/** The address Spotify sends its code to. Anyone can read it in the feed, so she clears it once the show is listed. */
+export function setShowEmail(raw: string): boolean {
+  const email = raw.trim();
+  if (email && !/^[^\s@<>&"]+@[^\s@<>&"]+\.[^\s@<>&"]+$/.test(email)) return false;
+  setSetting("podcast_email", email);
+  return true;
 }
 
 /**
