@@ -9,6 +9,7 @@ import { unreadCount } from "@/lib/social";
 
 const PAGES = [
   { key: "profile", href: "/settings", label: "Profile" },
+  { key: "podcast", href: "/settings/podcast", label: "Podcast" },
   { key: "email", href: "/settings/email", label: "Email" },
   { key: "account", href: "/settings/account", label: "Account" },
 ] as const;

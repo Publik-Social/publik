@@ -101,7 +101,7 @@ export default async function PersonPage({
   );
   // a mostly-photo account opens on its photo grid; a Publik person's page looks like their own site
   const opensOnPhotos = !p.publik && mostlyPhotos(ordered);
-  const filter = stream && ["all", "note", "photo", "article", "video"].includes(stream) ? stream : opensOnPhotos ? "photo" : "all";
+  const filter = stream && ["all", "note", "photo", "article", "video", "episode"].includes(stream) ? stream : opensOnPhotos ? "photo" : "all";
   const { rows: streamRows, missing } = withAvatars(
     ordered.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );

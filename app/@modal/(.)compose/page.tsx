@@ -6,6 +6,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { defaultVisibility } from "@/lib/privacy";
+import { podcastForComposer } from "@/lib/podcast";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 
 /**
@@ -14,8 +15,8 @@ import { defaultPostLanguage, readLanguages } from "@/lib/languages";
  * becomes /compose. Hard loads render the full page route. ?kind=story
  * opens the full-screen story editor over the page; essays go to /write.
  */
-export default async function InterceptedCompose({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  const { kind } = await searchParams;
+export default async function InterceptedCompose({ searchParams }: { searchParams: Promise<{ kind?: string; ask?: string }> }) {
+  const { kind, ask } = await searchParams;
   if (!(await isAuthed())) return null;
   if (kind === "article") redirect("/write");
   const profile = getProfile();
@@ -24,7 +25,7 @@ export default async function InterceptedCompose({ searchParams }: { searchParam
   if (kind === "story") return <StoryEditor author={name} />;
   return (
     <ComposeOverlay>
-      <PostComposer overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={{ name, avatarUrl: profile.avatarUrl }} />
+      <PostComposer podcast={podcastForComposer()} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={{ name, avatarUrl: profile.avatarUrl }} />
     </ComposeOverlay>
   );
 }

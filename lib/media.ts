@@ -65,7 +65,7 @@ const SWEEP_EVERY_MS = 6 * 60 * 60 * 1000;
  * runs after an upload, at most every 6 hours, and never fails the upload.
  * Only rows unattached for 24 h+ go — see lib/media-sweep.
  */
-function maybeSweepOrphans(): void {
+export function maybeSweepOrphans(): void {
   try {
     const last = Date.parse(getSetting("media_swept_at") ?? "");
     if (Number.isFinite(last) && Date.now() - last < SWEEP_EVERY_MS) return;

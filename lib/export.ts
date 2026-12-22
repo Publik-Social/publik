@@ -55,7 +55,7 @@ const README = (address: string, date: string) => `Everything from ${address}, d
 publik.db    The whole database. To move to a new Publik, choose
              "Start from a download" on its setup screen and pick this file
              (the .tar file you downloaded, not this folder).
-uploads/     Every photo and video on your Publik. A name ending in -original
+uploads/     Every photo, video and podcast episode on your Publik. A name ending in -original
              is the full-size photo, where you kept print quality.
 readable/    The same posts as plain files you can open without Publik:
              posts.json (all posts, with which uploads belong to each),
@@ -81,6 +81,11 @@ function readableFiles(root: string): TarSource[] {
   const media = db.prepare("SELECT id, post_id, position, media_type, mime, path, alt_text FROM media ORDER BY post_id, position").all() as MediaRow[];
   const byPost = new Map<string, MediaRow[]>();
   for (const m of media) if (m.post_id) byPost.set(m.post_id, [...(byPost.get(m.post_id) ?? []), m]);
+  const episodes = new Map(
+    (db.prepare("SELECT post_id, number, seconds, quote, quote_at FROM episodes").all() as { post_id: string; number: number; seconds: number; quote: string | null; quote_at: number | null }[]).map(
+      ({ post_id, ...e }) => [post_id, { number: e.number, seconds: e.seconds, quote: e.quote, quoteAt: e.quote_at }],
+    ),
+  );
   const mediaFile = (m: MediaRow) => (files.get(m.id) ? `uploads/${files.get(m.id)}` : null);
 
   const out: TarSource[] = [];
@@ -98,6 +103,7 @@ function readableFiles(root: string): TarSource[] {
         published: p.published_at,
         edited: p.edited_at,
         replyTo: p.in_reply_to,
+        ...(episodes.has(p.id) && { episode: episodes.get(p.id) }),
         address: `${config.origin}/posts/${p.id}`,
         media: (byPost.get(p.id) ?? []).map((m) => ({ type: m.media_type, file: mediaFile(m), ...(files.has(`${m.id}-original`) && { original: `uploads/${files.get(`${m.id}-original`)}` }), description: m.alt_text })),
       })),

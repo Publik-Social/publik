@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import { ChevronDown, FileText, Inbox, Layers, Settings, X } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
+import { NowPlaying, usePillTrack } from "@/components/now-playing";
 import { NewPostButton } from "@/components/new-post-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -16,7 +17,8 @@ type Me = { name: string; avatarUrl: string | null };
  * Three slots, always in the same place: you (opens Contents: Following,
  * your page, Messages, Activity, Settings, the theme), this page's own
  * control (the Following / your page switch on home, Follow on a profile),
- * and write. A dot on your face means something new in Messages or
+ * and write. While an episode plays or waits unfinished it widens, and
+ * the middle slot is that episode. A dot on your face means something new in Messages or
  * Activity. Hidden from lg up, where the header has the icons.
  *
  * On the split home the switch and the Contents rows for the two panes are
@@ -42,7 +44,11 @@ export function PillNav({
 }) {
   const first = (me?.name ?? "").split(/\s+/)[0] || "You";
 
-  const middle = panes ? (
+  const listening = usePillTrack() != null;
+
+  const middle = listening ? (
+    <NowPlaying />
+  ) : panes ? (
     <span className="flex items-center rounded-[13px] bg-muted p-[3px] text-[14px] font-medium">
       <label htmlFor="pane-following" className="pill-seg cursor-pointer rounded-[10px] px-3.5 py-[7px] text-muted-foreground transition-colors">
         Following
@@ -58,9 +64,9 @@ export function PillNav({
   return (
     <>
       <nav aria-label="Main" className="pill-nav fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden">
-        <div className="pill flex h-[54px] items-center gap-1.5 rounded-[21px] px-[7px]">
+        <div className={`pill flex h-[54px] items-center gap-1.5 rounded-[21px] px-[7px] ${listening ? "w-full max-w-[420px]" : ""}`}>
           <ContentsMenu me={me} unread={unread} activity={activity} panes={panes} />
-          {middle && <span className="flex min-w-0 items-center">{middle}</span>}
+          {middle && <span className={`flex min-w-0 items-center ${listening ? "order-first flex-1" : ""}`}>{middle}</span>}
           {write && <NewPostButton pill />}
         </div>
       </nav>

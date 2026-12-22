@@ -340,7 +340,7 @@ button, a, [role="button"], input, textarea, select {
 }
 
 /* the phone pill (header workshop 2026-12-21): floats above the home indicator */
-.pill-nav { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.pill-nav, .player-pill { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .pill {
   background: color-mix(in oklab, var(--card) 88%, transparent);
   backdrop-filter: saturate(180%) blur(16px);
@@ -358,6 +358,13 @@ button, a, [role="button"], input, textarea, select {
     padding-bottom: calc(74px + env(safe-area-inset-bottom));
   }
 }
+
+/* what's playing has one pill: the navigation's own on phones, this one elsewhere */
+@media (width < 64rem) {
+  body:has(.pill-nav) .player-pill { display: none; }
+}
+/* the split home scrolls inside its panes, not the page */
+body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
 /* stories all watched: the ring stays as a quiet hint */
 .story-ring-seen {
@@ -545,3 +552,20 @@ button, a, [role="button"], input, textarea, select {
 .article-body figure[data-size="full"] { width: 100vw; margin-left: calc(50% - 50vw); }
 .article-body figure[data-size="full"] img { border-radius: 0; max-height: 90vh; object-fit: cover; }
 .article-body figure[data-size="full"] figcaption { padding: 0 1rem; }
+
+/* the line in an episode you can drag (components/episode-player) */
+.scrub {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  background: linear-gradient(var(--highlight), var(--highlight)) 0 50% / calc(var(--at) * (100% - 16px) + 8px) 4px no-repeat,
+    linear-gradient(var(--input), var(--input)) 0 50% / 100% 4px no-repeat;
+  border-radius: 4px;
+  outline: none;
+}
+.scrub::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--highlight); }
+.scrub::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--highlight); }
+.scrub:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 30%, transparent); }
+.scrub:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 30%, transparent); }
+.scrub:disabled { opacity: 0.5; cursor: default; }
