@@ -33,7 +33,7 @@ import { formatTime } from "@/lib/time-code";
 import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
-import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
+import { signIn, signOut, isAuthed, knownDevice, startSession, changePassword, safeNext } from "@/lib/auth";
 import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
@@ -63,14 +63,14 @@ async function gate() {
 export async function loginAction(formData: FormData) {
   const ip = clientIp(await headers());
   // blocked addresses are not even checked, so a right guess during the wait proves nothing
-  if (loginBlocked(ip)) redirect("/login?error=wait");
+  const device = await knownDevice();
+  if (loginBlocked(ip, device)) redirect("/login?error=wait");
+  // counted before it is checked, so tries sent all at once can't slip past the limit
+  recordFailedLogin(ip, device);
   const ok = await signIn(String(formData.get("password") ?? ""));
   const next = safeNext(String(formData.get("next") ?? ""));
-  if (!ok) {
-    recordFailedLogin(ip);
-    redirect(`/login?error=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
-  }
-  clearFailedLogins(ip);
+  if (!ok) redirect(`/login?error=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+  clearFailedLogins(ip, device);
   redirect(next ?? "/");
 }
 
@@ -105,10 +105,11 @@ export async function setupAction(formData: FormData) {
 export async function changePasswordAction(formData: FormData) {
   await gate();
   const ip = clientIp(await headers());
-  if (loginBlocked(ip)) redirect("/settings/account?password=wait#password");
+  const device = await knownDevice();
+  if (loginBlocked(ip, device)) redirect("/settings/account?password=wait#password");
   const field = (key: string) => String(formData.get(key) ?? "");
   const result = await changePassword(field("current"), field("next"), field("confirm"), PASSWORD_MIN);
-  if (result === "wrong") recordFailedLogin(ip);
+  if (result === "wrong") recordFailedLogin(ip, device);
   redirect(`/settings/account?password=${result ?? "changed"}#password`);
 }
 

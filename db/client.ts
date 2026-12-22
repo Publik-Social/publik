@@ -247,6 +247,12 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+-- browsers she has signed in with (lib/auth.ts knownDevice): only a hash of each mark
+CREATE TABLE IF NOT EXISTS known_devices (
+  token_hash  TEXT PRIMARY KEY,
+  expires_at  TEXT NOT NULL
+);
+
 -- people who get her essays by email (lib/email/readers.ts). Unsubscribing
 -- clears the address and keeps the row, so an old unsubscribe link still works.
 CREATE TABLE IF NOT EXISTS email_readers (

@@ -20,6 +20,10 @@ import { db } from "@/db/client";
 
 const COOKIE = "publik_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+/** marks a browser she has signed in with; it opens nothing, it only keeps
+ * strangers' wrong tries from counting against her (lib/login-limit.ts) */
+const DEVICE_COOKIE = "publik_device";
+const DEVICE_MAX_AGE = 60 * 60 * 24 * 365;
 
 /** settings key for the password chosen at setup: "scrypt$<salt hex>$<hash hex>" */
 const HASH_KEY = "auth_password_hash";
@@ -129,6 +133,31 @@ export async function signIn(candidate: string): Promise<boolean> {
   return startSession();
 }
 
+/** This browser's stored mark, when she has signed in with it before; else null. */
+export async function knownDevice(): Promise<string | null> {
+  const token = (await cookies()).get(DEVICE_COOKIE)?.value;
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const hash = digest(token);
+  return db.prepare("SELECT 1 FROM known_devices WHERE token_hash = ? AND expires_at > ?").get(hash, now()) ? hash : null;
+}
+
+async function rememberDevice(): Promise<void> {
+  if (await knownDevice()) return;
+  const token = randomBytes(32).toString("hex");
+  db.prepare("DELETE FROM known_devices WHERE expires_at <= ?").run(now());
+  db.prepare("INSERT INTO known_devices (token_hash, expires_at) VALUES (?, ?)").run(
+    digest(token),
+    new Date(Date.now() + DEVICE_MAX_AGE * 1000).toISOString(),
+  );
+  (await cookies()).set(DEVICE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DEVICE_MAX_AGE,
+  });
+}
+
 /** Issue a fresh session cookie (after sign-in, or right after setup). */
 export async function startSession(): Promise<boolean> {
   const token = issueSessionToken();
@@ -141,6 +170,7 @@ export async function startSession(): Promise<boolean> {
     path: "/",
     maxAge: MAX_AGE,
   });
+  await rememberDevice();
   return true;
 }
 
@@ -163,6 +193,7 @@ export async function changePassword(current: string, next: string, confirm: str
   if (next !== confirm) return "mismatch";
   db.prepare("UPDATE settings SET value = ? WHERE key = ?").run(hashPassword(next), HASH_KEY);
   db.prepare("DELETE FROM sessions").run();
+  db.prepare("DELETE FROM known_devices").run();
   await startSession();
   return null;
 }

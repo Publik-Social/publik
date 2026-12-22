@@ -22,7 +22,7 @@ import { listTar } from "@/lib/tar";
 const DATA_DIR = path.dirname(UPLOAD_DIR);
 /** uploads are named {media id}.{ext}; anything else in the archive is ignored */
 const UPLOAD_NAME = /^[A-Za-z0-9_-]+\.[A-Za-z0-9]{1,5}$/;
-const SKIP_TABLES = new Set(["sessions"]);
+const SKIP_TABLES = new Set(["sessions", "known_devices"]);
 
 export type ImportResult = { ok: true; posts: number; uploads: number } | { ok: false; error: "not-a-download" | "no-database" };
 

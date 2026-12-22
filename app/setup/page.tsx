@@ -23,7 +23,7 @@ const ERRORS: Record<string, string> = {
   short: `Choose a password with at least ${PASSWORD_MIN} characters.`,
   mismatch: "The two passwords don't match.",
   code: "That setup code isn't right.",
-  wait: "Too many wrong tries. Wait 15 minutes, then try again.",
+  wait: "Too many wrong tries. Wait 15 minutes to an hour, then try again.",
 };
 
 const field = `${fieldClass} h-11 px-3.5`;

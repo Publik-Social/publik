@@ -42,7 +42,7 @@ export default async function LoginPage({
         )}
         {error && (
           <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
-            {error === "wait" ? "Too many wrong tries. Wait 15 minutes, then try again." : "Wrong password. Try again."}
+            {error === "wait" ? "Too many wrong tries. Wait 15 minutes to an hour, then try again." : "Wrong password. Try again."}
           </p>
         )}
         <form action={loginAction} className="flex flex-col gap-3">
