@@ -3,13 +3,14 @@ import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
 import { checkCommunity, communityOffer, hasCommunity, hostedBy } from "@/lib/community";
+import { emailConnected } from "@/lib/email/config";
 
 export const metadata = { title: "Community" };
 export const dynamic = "force-dynamic";
 
-const PARTS = [
+const parts = () => [
   ["Groups", "Start a group at its own address. People join for free from Publik, Mastodon or any fediverse app."],
-  ["Support from readers", "Let readers pay you every month, straight to your own Mollie account. We take no share."],
+  ["Support from readers", `Let readers pay you every month, straight to your own Mollie account. We take no share.${emailConnected() ? "" : " It needs email, which your Publik can’t send yet."}`],
 ];
 
 /** Settings > Community, on hosted copies: what the add-on is, and the way to add or remove it. */
@@ -28,7 +29,7 @@ export default async function CommunityPage() {
           {on ? "It’s part of your plan. This is what it gives you:" : `Community is an add-on to your plan${offer ? `, for €${offer.price} a month` : ""}.`}
         </p>
         <dl className="mt-4 border-t">
-          {PARTS.map(([name, text]) => (
+          {parts().map(([name, text]) => (
             <div key={name} className="border-b py-3">
               <dt className="text-sm font-medium">{name}</dt>
               <dd className="mt-0.5 text-sm text-ink-2">{text}</dd>
