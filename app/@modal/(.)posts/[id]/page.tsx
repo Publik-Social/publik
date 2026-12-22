@@ -1,4 +1,4 @@
-import { getPost } from "@/lib/posts";
+import { episodePath, getPost } from "@/lib/posts";
 import { PostOverlay } from "@/components/post-overlay";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
@@ -19,6 +19,8 @@ export default async function InterceptedPost({ params }: { params: Promise<{ id
   if ((post.kind === "story" || post.visibility === "private") && !(await isAuthed())) return null;
   // articles are long reads: never in an overlay, always on their own page
   if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
+  const episode = episodePath(post);
+  if (episode) redirect(episode);
   const profile = getProfile();
   return (
     <PostOverlay

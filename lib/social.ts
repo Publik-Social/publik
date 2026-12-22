@@ -5,6 +5,7 @@ import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { localPostIdOf } from "@/lib/activity";
 import { essayNoteOf } from "@/lib/note-essay";
+import { episodeOf, type EpisodeCard } from "@/lib/episode-note";
 import { mediaFromJson } from "@/lib/attachments";
 import { hiddenActors } from "@/lib/muted";
 import { showSensitive, warningOf } from "@/lib/sensitive";
@@ -71,6 +72,8 @@ export type FollowingItem = {
   mine?: boolean;
   /** an Article (long read): shown as a card that opens it on its own site */
   article?: RemoteArticle | null;
+  /** a podcast episode from another Publik (lib/episode-note) */
+  episode?: EpisodeCard | null;
   /** marked sensitive by its author: the warning it folds behind (lib/sensitive) */
   warning?: string | null;
   /** counts as their server reported them when the post arrived (snapshot) */
@@ -235,8 +238,9 @@ export type StreamRow = {
 
 export function deriveKind(
   input: { types?: string[]; hasMedia?: boolean; summary?: boolean },
-): "note" | "photo" | "article" | "video" | "story" {
+): "note" | "photo" | "article" | "video" | "story" | "episode" {
   if (input.types?.includes("Video")) return "video";
+  if (input.types?.includes("Audio")) return "episode";
   if (input.types?.includes("Article") || (input.hasMedia !== true && input.summary === true)) return "article";
   if (input.types?.includes("Image")) return "photo";
   if (input.hasMedia) return "photo";
@@ -257,7 +261,7 @@ export function boostedShape(objectJson: string | null): { media: ReturnType<typ
     type = typeof o.type === "string" ? o.type : "";
     summary = typeof o.summary === "string" && o.summary !== "";
   } catch {}
-  const kind = media.some((m) => m.type === "video") ? "video" : deriveKind({ types: [type], hasMedia: media.length > 0, summary });
+  const kind = media.some((m) => m.type === "video") ? "video" : media.some((m) => m.type === "audio") ? "episode" : deriveKind({ types: [type], hasMedia: media.length > 0, summary });
   return { media, kind };
 }
 
@@ -446,6 +450,7 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
     replies: Number(r.replies ?? 0),
     boostable: isPublicObject(object_json),
     article: articleOf(object_json),
+    episode: episodeOf(object_json),
     ...countsOf(object_json),
     origin: r.activity_type === "Announce" ? originOf(object_json) : null,
     mentions: mentionsOf(object_json),
@@ -609,6 +614,7 @@ export function collapseReposts(rows: FollowingItem[], followed?: Set<string>): 
             kind: original.kind ?? shown.kind,
             warning: original.warning ?? shown.warning,
             article: original.article ?? shown.article,
+            episode: original.episode ?? shown.episode,
             mentions: original.mentions ?? shown.mentions,
           }
         : {}),

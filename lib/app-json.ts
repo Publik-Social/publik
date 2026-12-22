@@ -42,17 +42,23 @@ export function appProfile() {
   };
 }
 
+/**
+ * The app doesn't know episodes yet, so one reaches it as a link-out
+ * article: the title and picture, opening the episode's page to listen.
+ */
+export const appKind = (kind: string) => (kind === "episode" ? "article" : kind);
+
 /** One feed post: everything the app renders, in camelCase. */
 export function serializePost(post: Post, reactions?: Reactions) {
   const acts = reactions ?? reactionsFor(post.id);
   return {
     id: post.id,
-    kind: post.kind, // note | photo | article | video | story
+    kind: appKind(post.kind), // note | photo | article | video | story
     title: post.title,
     subtitle: post.subtitle,
     body: post.body,
     /** external link for link-out articles, when set */
-    link: post.url,
+    link: post.episode ? `${config.origin.replace(/\/$/, "")}/podcast/${post.episode.number}` : post.url,
     /** a published full article's local address: /a/{slug} */
     slug: post.full_article ? post.slug : null,
     publishedAt: post.published_at ?? post.created_at,
@@ -65,7 +71,7 @@ export function serializePost(post: Post, reactions?: Reactions) {
       boosts: acts?.boosts ?? 0,
       likes: acts?.likes ?? 0,
     },
-    media: post.media.map(serializeMedia),
+    media: post.media.filter((m) => m.media_type !== "audio").map(serializeMedia),
     /** a full essay's cover; its other pictures belong inside the text */
     cover: post.cover ? serializeMedia(post.cover) : null,
   };

@@ -6,9 +6,12 @@ export const PROFILE_AVATAR_KEY = "profile_avatar_media_id";
 /** The current profile header image, as a media row id. */
 export const PROFILE_HEADER_KEY = "profile_header_media_id";
 
-/** Media rows the profile uses: never swept, never deleted from under it. */
+/** The podcast's cover (lib/podcast), as a media row id. */
+export const PODCAST_COVER_KEY = "podcast_cover_media_id";
+
+/** Media rows the profile and the podcast use: never swept, never deleted from under it. */
 export function profileMediaIds(): string[] {
-  return [getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY)].filter((v): v is string => Boolean(v));
+  return [getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY)].filter((v): v is string => Boolean(v));
 }
 
 export function getSetting(key: string): string | undefined {

@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
       { source: "/users/:name", missing: [federationAccept], destination: "/", permanent: false },
     ];
   },
+  /** an episode's sound, under a name that ends in .mp3 or .m4a (pages/api/episode-audio) */
+  async rewrites() {
+    return [{ source: "/podcast/audio/:file", destination: "/api/episode-audio/:file" }];
+  },
   webpack: (config) => {
     config.resolve.fallback = {
       ...config.resolve.fallback,

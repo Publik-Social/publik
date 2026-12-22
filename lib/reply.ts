@@ -11,6 +11,7 @@ import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { authorOf } from "@/lib/interactions";
 import { createPost } from "@/lib/posts";
+import type { Visibility } from "@/lib/privacy";
 
 export const REPLY_MAX = 5000;
 
@@ -49,7 +50,7 @@ export type PrepareReplyResult =
   | { ok: false; error: "empty" | "too-long" | "unknown-post" | "no-author" };
 
 /** Validate and store the reply (not yet delivered). */
-export async function prepareReply(objectUri: string, text: string, deps?: ReplyDeps): Promise<PrepareReplyResult> {
+export async function prepareReply(objectUri: string, text: string, deps?: ReplyDeps, visibility?: Visibility): Promise<PrepareReplyResult> {
   const body = text.trim();
   if (!body) return { ok: false, error: "empty" };
   if (body.length > REPLY_MAX) return { ok: false, error: "too-long" };
@@ -66,6 +67,6 @@ export async function prepareReply(objectUri: string, text: string, deps?: Reply
   }
   if (!handle) return { ok: false, error: "no-author" };
 
-  const postId = createPost({ kind: "note", body, replyTo: { objectUri, actorUri, handle } });
+  const postId = createPost({ kind: "note", body, visibility, replyTo: { objectUri, actorUri, handle } });
   return { ok: true, postId, handle };
 }
