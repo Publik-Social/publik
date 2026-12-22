@@ -34,7 +34,7 @@ import {
   type StartResult,
 } from "@/lib/support/supporters";
 
-const PAGE = "/settings/support";
+const PAGE = "/manage/support";
 
 /** The actions below the line are hers; each one checks that she is signed in. */
 async function gate() {
@@ -101,9 +101,10 @@ export async function saveSupportAction(formData: FormData) {
   await gate();
   const field = (name: string, max: number) => String(formData.get(name) ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
   const amounts = parseAmounts(String(formData.get("amounts") ?? ""));
-  const on = formData.get("on") === "1";
   const seller = field("seller", SELLER_MAX);
   const before = supportSettings();
+  // the switch is in Settings > Features; "Save and turn on" is the last step of setting it up
+  const on = before.on || formData.get("open") === "1";
   // what she typed is kept either way; it just doesn't open until it's complete.
   // Amounts we can't read leave the old ones, so they don't close support that is open.
   saveSupportSettings({

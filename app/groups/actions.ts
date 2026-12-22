@@ -17,10 +17,9 @@ import {
   groupIdProblem,
   listGroups,
   MAX_GROUPS,
+  setGroupsOn,
   setPinned,
   updateGroup,
-  type JoinMode,
-  type PostMode,
 } from "@/lib/groups";
 import {
   approveMember,
@@ -51,42 +50,60 @@ const field = (form: FormData, key: string, max: number) =>
 
 function ownGroup(id: string) {
   const group = getGroup(id);
-  if (!group) redirect("/groups");
+  if (!group) redirect("/manage");
   return group;
 }
 
 export async function createGroupAction(form: FormData) {
   await gate();
   // starting a group takes the Community add-on on hosted Publik
-  if (!hasCommunity()) redirect("/groups?error=plan");
-  if (listGroups().length >= MAX_GROUPS) redirect("/groups?error=limit");
+  if (!hasCommunity()) redirect("/settings/features#community");
+  if (listGroups().length >= MAX_GROUPS) redirect("/settings/features/group?error=limit");
   const id = field(form, "id", 40).toLowerCase().replace(/^@/, "");
   const name = field(form, "name", NAME_MAX);
-  if (!name) redirect("/groups?error=name");
+  if (!name) redirect("/settings/features/group?error=name");
   const problem = groupIdProblem(id);
-  if (problem) redirect(`/groups?error=${problem}`);
+  if (problem) redirect(`/settings/features/group?error=${problem}`);
   createGroup({ id, name, summary: field(form, "summary", SUMMARY_MAX), rules: field(form, "rules", RULES_MAX) });
-  revalidatePath("/groups");
-  redirect(`/groups/${id}/manage?created=1`);
+  revalidatePath("/");
+  setGroupsOn(true);
+  redirect("/?kind=groups&started=1");
 }
 
 export async function saveGroupAction(form: FormData) {
   await gate();
   const group = ownGroup(field(form, "group", 40));
   const name = field(form, "name", NAME_MAX);
-  if (!name) redirect(`/groups/${group.id}/manage?error=name`);
+  if (!name) redirect(`/manage/groups/${group.id}?error=name`);
   updateGroup(group.id, {
     name,
     summary: field(form, "summary", SUMMARY_MAX),
     rules: field(form, "rules", RULES_MAX),
-    join_mode: (form.get("join_mode") === "approve" ? "approve" : "open") as JoinMode,
-    post_mode: (form.get("post_mode") === "owner" ? "owner" : "members") as PostMode,
-    review_first_post: form.get("review_first_post") === "1",
+    join_mode: group.join_mode,
+    post_mode: group.post_mode,
+    review_first_post: group.review_first_post === 1,
   });
   // members' servers refresh the group's name and description from this
   await sendProfileUpdate(group.id);
   revalidatePath(`/groups/${group.id}`);
-  redirect(`/groups/${group.id}/manage?saved=1`);
+  redirect(`/manage/groups/${group.id}?saved=1`);
+}
+
+/** Who can join, who can post, and first posts: each saved as soon as it changes. */
+export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post", value: string | boolean): Promise<{ ok: boolean }> {
+  await gate();
+  const group = getGroup(String(groupId));
+  if (!group) return { ok: false };
+  const next = { ...group, review_first_post: group.review_first_post === 1 };
+  if (rule === "join_mode") next.join_mode = value === "approve" ? "approve" : "open";
+  else if (rule === "post_mode") next.post_mode = value === "owner" ? "owner" : "members";
+  else if (rule === "review_first_post") next.review_first_post = value === true;
+  else return { ok: false };
+  updateGroup(group.id, next);
+  // joining shows in the group's profile: other servers put a lock on it
+  if (rule === "join_mode") await sendProfileUpdate(group.id);
+  revalidatePath(`/groups/${group.id}`);
+  return { ok: true };
 }
 
 /** Tell members' servers the group's profile changed. Best effort. */
@@ -116,10 +133,10 @@ async function sendProfileUpdate(groupId: string) {
 export async function closeGroupAction(form: FormData) {
   await gate();
   const group = ownGroup(field(form, "group", 40));
-  if (field(form, "confirm", 40) !== group.id) redirect(`/groups/${group.id}/manage?error=confirm`);
+  if (field(form, "confirm", 40) !== group.id) redirect(`/manage/groups/${group.id}?error=confirm`);
   await closeGroup(groupContext(), group.id);
-  revalidatePath("/groups");
-  redirect("/groups?closed=1");
+  revalidatePath("/");
+  redirect("/settings/features?closed=1");
 }
 
 export async function memberAction(form: FormData) {
@@ -136,17 +153,17 @@ export async function memberAction(form: FormData) {
     else if (decision === "block") await blockMember(ctx, group.id, actor);
   } catch (error) {
     console.error("[groups] member action failed:", error);
-    redirect(inActivity ? "/activity?error=group" : `/groups/${group.id}/manage?error=reach#members`);
+    redirect(inActivity ? "/activity?error=group" : `/manage/groups/${group.id}?error=reach#members`);
   }
   revalidatePath(`/groups/${group.id}`);
-  redirect(inActivity ? "/activity" : `/groups/${group.id}/manage#members`);
+  redirect(inActivity ? "/activity" : `/manage/groups/${group.id}#members`);
 }
 
 export async function postAction(form: FormData) {
   await gate();
   const group = ownGroup(field(form, "group", 40));
   const post = getGroupPostById(field(form, "post", 40));
-  if (!post || post.group_id !== group.id) redirect(`/groups/${group.id}/manage`);
+  if (!post || post.group_id !== group.id) redirect(`/manage/groups/${group.id}`);
   const decision = field(form, "decision", 20);
   const ctx = groupContext();
   try {
@@ -156,10 +173,10 @@ export async function postAction(form: FormData) {
     else if (decision === "unpin") setPinned(post.id, false);
   } catch (error) {
     console.error("[groups] post action failed:", error);
-    redirect(`/groups/${group.id}/manage?error=reach#posts`);
+    redirect(`/manage/groups/${group.id}?error=reach#posts`);
   }
   revalidatePath(`/groups/${group.id}`);
-  redirect(`/groups/${group.id}/manage#${decision === "approve" ? "waiting" : "posts"}`);
+  redirect(`/manage/groups/${group.id}#${decision === "approve" ? "waiting" : "posts"}`);
 }
 
 export async function writeAsGroupAction(form: FormData) {

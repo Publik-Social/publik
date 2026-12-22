@@ -297,7 +297,7 @@ function WaitingRow({ person, what, group, at, now, children }: {
             <span className="font-semibold">{who}</span>
           )}{" "}
           <span className="text-muted-foreground">{what}</span>{" "}
-          <Link href={`/groups/${group.id}/manage#waiting`} className="font-semibold hover:underline">
+          <Link href={`/manage/groups/${group.id}#waiting`} className="font-semibold hover:underline">
             {group.name}
           </Link>
         </p>
@@ -344,7 +344,7 @@ function WaitingPostRow({ group, post, now }: { group: Group; post: GroupPost; n
       at={post.published_at}
       now={now}
     >
-      <Link href={`/groups/${group.id}/manage#waiting`} className={buttonVariants({ size: "sm" })}>
+      <Link href={`/manage/groups/${group.id}#waiting`} className={buttonVariants({ size: "sm" })}>
         Read and answer
       </Link>
     </WaitingRow>

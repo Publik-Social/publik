@@ -5,7 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
 /** Copy an address, to share it: a pack's public link, the podcast feed. */
-export function CopyLink({ link, label = "Copy link to share" }: { link: string; label?: string }) {
+export function CopyLink({ link, label = "Copy link to share", variant = "default" }: { link: string; label?: string; variant?: "default" | "secondary" }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -16,7 +16,7 @@ export function CopyLink({ link, label = "Copy link to share" }: { link: string;
           setTimeout(() => setCopied(false), 1800);
         });
       }}
-      className={buttonVariants({ size: "sm" })}
+      className={buttonVariants({ size: "sm", variant })}
     >
       {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       {copied ? (label === "Copy" ? "Copied" : "Link copied") : label}

@@ -51,6 +51,7 @@ import {
   groupPostsForObject,
   insertGroupPost,
   listGroups,
+  groupsOn,
   listMembers,
   listThreads,
   newGroupLocalId,
@@ -374,6 +375,8 @@ export async function onGroupFollow(ctx: Ctx, follow: Follow): Promise<boolean> 
   if (actor == null) throw new Error("joiner not found");
   const actorUri = follow.actorId.href;
   const existing = getMember(group.id, actorUri);
+  // groups are turned off: members stay, nobody new gets in
+  const closed = !groupsOn() && existing?.state !== "member";
   const state = existing?.state === "blocked" ? "blocked" : existing?.state === "member" || group.join_mode === "open" ? "member" : "pending";
   const member: Omit<GroupMember, "joined_at" | "trusted"> = {
     group_id: group.id,
@@ -386,6 +389,10 @@ export async function onGroupFollow(ctx: Ctx, follow: Follow): Promise<boolean> 
     avatar: await avatarFromActor(ctx, actor).catch(() => null),
     state,
   };
+  if (closed) {
+    await answerJoin(ctx, { ...member, trusted: 0, joined_at: new Date().toISOString() }, false);
+    return true;
+  }
   upsertMember(member);
   const saved = getMember(group.id, actorUri)!;
   if (saved.state === "member") await answerJoin(ctx, saved, true);

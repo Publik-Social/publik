@@ -175,7 +175,7 @@ function Published({ isPublic, firstOne }: { isPublic: boolean; firstOne: boolea
       {isPublic && firstOne && (
         <p className="mt-1 text-ink-2">
           Next, put the show in Spotify and Apple Podcasts. You do it once, and new episodes arrive there by themselves.{" "}
-          <Link href="/settings/podcast#listing" className="font-medium text-highlight hover:underline">
+          <Link href="/manage/podcast#listing" className="font-medium text-highlight hover:underline">
             Get listed
           </Link>
         </p>

@@ -61,6 +61,10 @@ export function getShow(): Show | null {
   };
 }
 
+/** Shown on her page. Off hides it there; the feed and the episodes' own pages go on. */
+export const podcastOn = (): boolean => getShow() != null && getSetting("podcast_on") !== "0";
+export const setPodcastOn = (on: boolean): void => setSetting("podcast_on", on ? "1" : "0");
+
 export type ShowInput = Pick<Show, "title" | "about" | "category" | "coverId" | "coverMade"> & { author?: string; language?: string | null; explicit?: boolean };
 export type ShowError = "name" | "about" | "category" | "cover";
 
@@ -169,6 +173,8 @@ export function createEpisode(input: EpisodeInput): { id: string; number: number
     );
     db.exec("COMMIT");
     setSetting("podcast_lead", input.lead);
+    // a new episode is a yes to having a podcast
+    setPodcastOn(true);
     return { id, number };
   } catch (error) {
     db.exec("ROLLBACK");

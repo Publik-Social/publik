@@ -12,6 +12,7 @@
  */
 import { db, newId } from "@/db/client";
 import { config } from "@/lib/config";
+import { getSetting, setSetting } from "@/lib/settings";
 
 db.exec(`
 -- one row per group this Publik runs; id is its handle (@id@host)
@@ -154,6 +155,13 @@ const plain = <T>(row: unknown): T => ({ ...(row as object) }) as T;
 /* ------------------------------------------------------------------ *
  * Groups
  * ------------------------------------------------------------------ */
+
+/**
+ * Groups are on her page and take new members. Off, they leave her page and
+ * nobody new gets in; members stay and can keep talking.
+ */
+export const groupsOn = (): boolean => getSetting("groups_on") !== "0";
+export const setGroupsOn = (on: boolean): void => setSetting("groups_on", on ? "1" : "0");
 
 /** Phase 1: one group per Publik. */
 export const MAX_GROUPS = 1;

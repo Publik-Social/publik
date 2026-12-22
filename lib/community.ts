@@ -2,14 +2,15 @@
  * Community, the add-on for groups and support from readers. Free for
  * everyone who runs Publik themselves. On a copy that publik.social hosts
  * (PUBLIK_HOSTED_BY is set) the owner adds it to their plan there, and this
- * copy asks once an hour, and whenever the owner opens the Community page.
+ * copy asks once an hour, and whenever the owner opens Settings > Features.
  *
  * Without it nothing new can start; what's already running goes on.
  */
 import { hostedBy } from "@/lib/email/config";
 import { getSetting, setSetting } from "@/lib/settings";
 
-export const COMMUNITY_PAGE = "/settings/community";
+/** /settings/community leads here too: publik.social sends people there after they add it */
+export const COMMUNITY_PAGE = "/settings/features#community";
 /** the owner's private account page at the host: "Download everything" leaves it out */
 export const COMMUNITY_URL = "community_url";
 

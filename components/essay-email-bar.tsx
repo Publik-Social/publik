@@ -31,7 +31,7 @@ export function EssayEmailBar({ mailing, readers }: { mailing: Mailing; readers:
             </button>
           </form>
         ) : (
-          <Link href="/settings/email" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          <Link href="/manage/email" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             See why
           </Link>
         )}
