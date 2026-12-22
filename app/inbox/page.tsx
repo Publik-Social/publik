@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, CheckCheck, ExternalLink, Lock, Mail } from "lucide-react";
+import { ArrowLeft, CheckCheck, ExternalLink, Lock, Mail, PenLine } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame } from "@/components/page-frame";
 import { markInboxReadAction, retryDirectAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { ChatComposer } from "@/components/direct-reply";
+import { NewMessage, type MessagePerson } from "@/components/new-message";
+import { buttonVariants } from "@/components/ui/button";
 import { MarkConversationRead } from "@/components/mark-conversation-read";
 import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
@@ -13,6 +15,12 @@ import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { listConversations, type Conversation, type ConversationMessage } from "@/lib/direct";
 import { unreadActivityCounts } from "@/lib/activity";
+import { NO_DIRECT_TEXT, noDirectReason } from "@/lib/direct-reach";
+import { listFollowers } from "@/lib/followers";
+import { hiddenActors } from "@/lib/muted";
+import { profileHref } from "@/lib/people-href";
+import { getRemoteProfile, type RemoteProfile } from "@/lib/remote-profile";
+import { listFollowing } from "@/lib/social";
 import { withoutLeadingMention } from "@/lib/text";
 
 const hrefOf = (c: Conversation) => `/inbox?with=${encodeURIComponent(c.actorUri)}`;
@@ -25,16 +33,24 @@ const nameOf = (c: Conversation) => c.name ?? c.handle ?? "Someone";
  * the open conversation on the right as speech bubbles (theirs left, hers
  * right) with the composer always under it. On a phone the list and the
  * conversation are two screens (?with=<their address>).
+ *
+ * Starting one (2026-12-22): ?new=1 asks who it's to, ?to=<address> looks
+ * them up and shows who they are above an empty conversation.
  */
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ with?: string }> }) {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ with?: string; to?: string; new?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
-  const { with: withParam } = await searchParams;
+  const { with: withParam, to, new: isNew } = await searchParams;
   const now = requestClock();
   const conversations = listConversations();
   const unread = conversations.reduce((n, c) => n + c.unread, 0);
   // on a wide screen the newest conversation is open when none is chosen
   const chosen = conversations.find((c) => c.actorUri === withParam) ?? null;
-  const open = chosen ?? conversations[0] ?? null;
+  const start = !chosen && (to || isNew) ? await startOf(typeof to === "string" ? to.trim() : "") : null;
+  if (start?.step === "write" && conversations.some((c) => c.actorUri === start.person.actorUri)) {
+    redirect(`/inbox?with=${encodeURIComponent(start.person.actorUri)}`);
+  }
+  const open = start ? null : (chosen ?? conversations[0] ?? null);
+  const pane = Boolean(chosen || start);
 
   return (
     <main className="min-h-screen pb-10">
@@ -43,36 +59,47 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <PageHead
           title="Messages"
           aside={
-            unread > 0 ? (
-              <span className="flex items-center gap-3">
-                {unread} new
-                <form action={markInboxReadAction}>
-                  <button
-                    type="submit"
-                    className="-my-2 flex h-8 items-center gap-1.5 rounded-lg px-2 font-sans text-[13px] font-medium tracking-normal text-highlight normal-case transition-colors hover:bg-tile"
-                  >
-                    <CheckCheck className="size-4" />
-                    Mark all read
-                  </button>
-                </form>
-              </span>
-            ) : undefined
+            <span className="flex items-center gap-3">
+              {unread > 0 && (
+                <>
+                  {unread} new
+                  <form action={markInboxReadAction}>
+                    <button
+                      type="submit"
+                      className="-my-2 flex h-8 items-center gap-1.5 rounded-lg px-2 font-sans text-[13px] font-medium tracking-normal text-highlight normal-case transition-colors hover:bg-tile"
+                    >
+                      <CheckCheck className="size-4" />
+                      <span className="max-sm:sr-only">Mark all read</span>
+                    </button>
+                  </form>
+                </>
+              )}
+              {!start && (
+                <Link href="/inbox?new=1" className={buttonVariants({ size: "sm", className: "-my-2 font-sans tracking-normal normal-case" })}>
+                  <PenLine /> New message
+                </Link>
+              )}
+            </span>
           }
         />
 
-        {conversations.length === 0 ? (
+        {conversations.length === 0 && start ? (
+          <div className="mx-auto mt-5 max-w-(--measure) sm:mt-7">
+            <StartPane start={start} />
+          </div>
+        ) : conversations.length === 0 ? (
           <div className="mx-auto mt-8 flex max-w-(--measure) flex-col items-center rounded-(--r-panel) bg-card px-6 py-16 text-center ring-1 ring-border">
             <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Mail className="size-5" />
             </span>
             <p className="text-sm font-medium">No messages yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              When someone writes to you privately, the conversation shows up here.
+              Private conversations show up here. Start one with New message.
             </p>
           </div>
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-5 sm:mt-7 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)]">
-            <nav aria-label="Conversations" className={`flex min-w-0 flex-col gap-1 ${chosen ? "max-md:hidden" : ""}`}>
+            <nav aria-label="Conversations" className={`flex min-w-0 flex-col gap-1 ${pane ? "max-md:hidden" : ""}`}>
               {conversations.map((c) => (
                 <ConversationLink key={c.actorUri} c={c} now={now} active={open?.actorUri === c.actorUri} />
               ))}
@@ -80,6 +107,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                 <Lock className="size-3" /> Only you and the other person see these.
               </p>
             </nav>
+            {start && (
+              <div className="min-w-0">
+                <StartPane start={start} />
+              </div>
+            )}
             {open && (
               <div className={`min-w-0 ${chosen ? "" : "max-md:hidden"}`}>
                 <ConversationView key={open.actorUri} c={open} now={now} />
@@ -89,6 +121,95 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         )}
       </div>
     </main>
+  );
+}
+
+type Start =
+  | { step: "choose"; people: MessagePerson[]; typed: string; problem: string | null }
+  | { step: "write"; person: RemoteProfile };
+
+/** Where a new message stands: choosing who it's to, or writing to the person found. */
+async function startOf(to: string): Promise<Start> {
+  const choose = (problem: string | null): Start => ({ step: "choose", people: messagePeople(), typed: /^https?:/.test(to) ? "" : to, problem });
+  if (!to) return choose(null);
+  // said before looking them up: Threads and the bridge would only answer with a puzzle
+  const typedHost = /^@?[^@\s]+@([^@\s/]+)$/.exec(to)?.[1];
+  const unreachable = noDirectReason(typedHost ? `https://${typedHost}` : to);
+  if (unreachable) return choose(NO_DIRECT_TEXT[unreachable]);
+  const result = await getRemoteProfile(to);
+  if (!result.ok) {
+    return choose(
+      result.error === "invalid"
+        ? "Pick someone from the list, or type their whole address, like @name@mastodon.social."
+        : result.error === "unreachable"
+          ? "Their server didn’t answer. Try again in a moment."
+          : `Couldn’t find anyone at ${to}.`,
+    );
+  }
+  const p = result.profile;
+  const cannot = noDirectReason(p.actorUri);
+  if (cannot) return choose(NO_DIRECT_TEXT[cannot]);
+  if (p.actorUri === `${config.origin}/users/${config.handle}`) return choose("That’s you.");
+  if (hiddenActors().has(p.actorUri)) return choose(`You’ve muted or blocked ${p.name}. Undo that in Settings to write to them.`);
+  return { step: "write", person: p };
+}
+
+/** People she follows, then her readers: whoever a message can reach. */
+function messagePeople(): MessagePerson[] {
+  const hidden = hiddenActors();
+  const people = new Map<string, MessagePerson>();
+  for (const p of [...listFollowing(), ...listFollowers()]) {
+    if (people.has(p.actor_uri) || hidden.has(p.actor_uri) || noDirectReason(p.actor_uri)) continue;
+    people.set(p.actor_uri, { uri: p.actor_uri, name: p.name, handle: p.handle, avatar: p.avatar ?? null });
+  }
+  return [...people.values()].slice(0, 1000);
+}
+
+function StartPane({ start }: { start: Start }) {
+  const back = (href: string, label: string, className = "") => (
+    <Link href={href} aria-label={label} className={`-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted ${className}`}>
+      <ArrowLeft className="size-4" />
+    </Link>
+  );
+  if (start.step === "choose") {
+    return (
+      <section aria-label="New message" className="rounded-(--r-panel) bg-card ring-1 ring-border">
+        <header className="flex items-center gap-3 border-b px-4 py-3">
+          {back("/inbox", "All conversations")}
+          <h2 className="text-[15px] font-semibold">New message</h2>
+        </header>
+        <div className="flex flex-col gap-3 p-4">
+          {start.problem && <p role="alert" className="text-[14px] font-medium text-destructive">{start.problem}</p>}
+          <NewMessage key={start.typed} people={start.people} defaultValue={start.typed} />
+        </div>
+      </section>
+    );
+  }
+  const p = start.person;
+  const firstName = p.name.split(/\s+/)[0] || p.name;
+  return (
+    <section aria-label={`New message to ${p.name}`} className="flex flex-col overflow-hidden rounded-(--r-panel) bg-card ring-1 ring-border">
+      <header className="flex items-center gap-3 border-b px-4 py-3">
+        {back("/inbox?new=1", "Choose someone else")}
+        <h2 className="text-[15px] font-semibold">New message</h2>
+      </header>
+      <div className="flex flex-col items-center px-6 py-10 text-center">
+        <ActorAvatar src={p.avatar} name={p.name} handle={p.handle} size={72} />
+        <p className="mt-4 font-display text-[28px] leading-none tracking-[-0.022em] break-words">{p.name}</p>
+        <p className="mt-2 text-[14px] break-all text-muted-foreground select-all">{p.handle}</p>
+        {p.bio && <p className="mt-3 line-clamp-3 max-w-[44ch] font-serif text-[16px] leading-[1.45] text-ink-2">{p.bio}</p>}
+        <Link href={profileHref(p.handle, p.actorUri) ?? "/inbox"} className="mt-3 text-[13.5px] font-medium text-highlight underline-offset-2 hover:underline">
+          See their profile
+        </Link>
+      </div>
+      <div className="border-t bg-background/60 px-3 pb-3">
+        <ChatComposer actorUri={p.actorUri} handle={p.handle} firstName={firstName} start />
+        <p className="mt-2.5 flex items-start gap-1.5 px-1 text-[13px] leading-[1.4] text-muted-foreground">
+          <Lock className="mt-[3px] size-3 shrink-0" />
+          Only you and {firstName} see this. It isn’t encrypted, so use Signal for anything truly secret.
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -167,11 +288,12 @@ function ConversationView({ c, now }: { c: Conversation; now: number }) {
         </ol>
       </div>
 
-      {last && (
-        <div className="border-t bg-background/60 px-3 pb-3">
-          <ChatComposer itemId={last.id} objectUri={last.objectUri ?? c.actorUri} handle={c.handle} firstName={firstName} />
-        </div>
-      )}
+      <div className="border-t bg-background/60 px-3 pb-3">
+        {last?.from === "them" && last.others.length > 0 && (
+          <p className="px-1 pt-2.5 text-[13px] text-muted-foreground">Only {firstName} gets your answer, not the others.</p>
+        )}
+        <ChatComposer actorUri={c.actorUri} handle={c.handle} firstName={firstName} />
+      </div>
     </section>
   );
 }
@@ -185,6 +307,7 @@ function Run({ run, now }: { run: ConversationMessage[]; now: number }) {
         <Bubble key={m.id} m={m} first={i === 0} last={i === run.length - 1} />
       ))}
       <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-muted-foreground">
+        {end.from === "them" && end.others.length > 0 && <span className="break-all">Also to {end.others.join(", ")} ·</span>}
         {relative(end.at, now)}
         {end.from === "them" && end.objectUri && /^https?:\/\//.test(end.objectUri) && (
           <a href={end.objectUri} target="_blank" rel="noopener noreferrer" aria-label="Open original" className="rounded p-0.5 hover:text-foreground">

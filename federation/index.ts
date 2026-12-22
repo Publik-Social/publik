@@ -431,30 +431,53 @@ federation
     return owner?.id?.href === message.to_actor;
   });
 
-/** Send a stored direct message to its one recipient; the row records how it went. */
+const DIRECT_TIMEOUT_MS = 15_000;
+
+async function sendDirect(message: DirectSent): Promise<void> {
+  const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+  const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
+  const recipient = await ctx.lookupObject(message.to_actor, { documentLoader });
+  if (!isActor(recipient) || recipient.id == null) throw new Error(`recipient not found: ${message.to_actor}`);
+  const note = buildDirectNote(ctx, message);
+  await ctx.sendActivity(
+    { identifier: config.handle },
+    recipient,
+    new Create({
+      id: new URL("#create", note.id ?? new URL("/", config.origin)),
+      actor: ctx.getActorUri(config.handle),
+      to: new URL(message.to_actor),
+      object: note,
+    }),
+    { immediate: true },
+  );
+}
+
+/**
+ * Send a stored direct message to its one recipient; the row records how it
+ * went. Sent right away, not through the queue: queued counts as sent, so a
+ * server that's down would never show as "Not delivered". Sending the same
+ * message again is harmless, it keeps its id.
+ */
 export async function deliverDirect(id: string): Promise<"ok" | "failed" | "skipped"> {
   const message = getDirectSent(id);
   if (!message) return "skipped";
   let state: "ok" | "failed" = "failed";
+  const sending = sendDirect(message);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
-    const recipient = await ctx.lookupObject(message.to_actor, { documentLoader });
-    if (!isActor(recipient) || recipient.id == null) throw new Error(`recipient not found: ${message.to_actor}`);
-    const note = buildDirectNote(ctx, message);
-    await ctx.sendActivity(
-      { identifier: config.handle },
-      recipient,
-      new Create({
-        id: new URL("#create", note.id ?? new URL("/", config.origin)),
-        actor: ctx.getActorUri(config.handle),
-        to: new URL(message.to_actor),
-        object: note,
+    await Promise.race([
+      sending,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), DIRECT_TIMEOUT_MS);
       }),
-    );
+    ]);
     state = "ok";
   } catch (error) {
     console.error("direct message delivery failed:", error);
+    // a slow server may still take it after she has stopped waiting
+    void sending.then(() => markDirectDelivery(id, "ok")).catch(() => {});
+  } finally {
+    clearTimeout(timer);
   }
   markDirectDelivery(id, state);
   return state;

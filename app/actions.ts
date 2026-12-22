@@ -35,7 +35,7 @@ import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
-import { getDirectSent, markConversationRead, prepareDirectReply } from "@/lib/direct";
+import { getDirectSent, markConversationRead, prepareDirectTo } from "@/lib/direct";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { setShowSensitive } from "@/lib/sensitive";
@@ -405,7 +405,7 @@ export async function followPackAction(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const link = String(formData.get("link") ?? "");
   const pack =
-    source === "pick" ? getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
+    source === "pick" ? await getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
   const back =
     source === "pick" ? `/packs/picks/${slug}` : source === "mine" ? `/packs/${slug}` : `/packs/open?link=${encodeURIComponent(link)}`;
   if (!pack) redirect("/packs?error=pack");
@@ -484,20 +484,20 @@ export async function markInboxReadAction() {
 }
 
 /**
- * Answer a direct message in her inbox. The answer goes to that person
- * only (lib/direct, federation deliverDirect) and is never one of her posts.
- * Answering also reads that conversation.
+ * Write to someone privately: an answer, or the start of a conversation. It
+ * goes to that person only (lib/direct, federation deliverDirect) and is
+ * never one of her posts. Writing also reads that conversation.
  */
-export async function replyDirectAction(
-  itemId: string,
+export async function sendDirectAction(
+  actorUri: string,
   body: string,
 ): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
   await gate();
-  const prepared = prepareDirectReply(itemId, body);
+  if (!actorUriOk(actorUri) || typeof body !== "string") return { ok: false, error: "unknown-person" };
+  const prepared = prepareDirectTo(actorUri, body);
   if (!prepared.ok) return prepared;
   const state = await deliverDirect(prepared.id);
-  const sent = getDirectSent(prepared.id);
-  if (sent) markConversationRead(sent.to_actor);
+  markConversationRead(actorUri);
   revalidatePath("/inbox");
   return { ok: true, delivered: state === "ok" };
 }

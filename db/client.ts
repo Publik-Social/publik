@@ -180,12 +180,14 @@ CREATE TABLE IF NOT EXISTS remote_stories (
 );
 CREATE INDEX IF NOT EXISTS remote_stories_actor ON remote_stories(actor_uri);
 
--- her replies to direct messages. Kept apart from posts on purpose: they
+-- direct messages she sends. Kept apart from posts on purpose: they
 -- must never reach her page, feed, RSS, outbox or followers.
 CREATE TABLE IF NOT EXISTS direct_sent (
   id             TEXT PRIMARY KEY,
   to_actor       TEXT NOT NULL,
   to_handle      TEXT,
+  to_name        TEXT,
+  to_avatar      TEXT,
   in_reply_to    TEXT,
   body           TEXT NOT NULL,
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
@@ -357,6 +359,14 @@ if (mediaCols.find((c) => c.name === "post_id")?.notnull) {
 // (2026-12-20) a story's look (lib/story-style.ts), as JSON
 if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "story_style")) {
   db.exec("ALTER TABLE posts ADD COLUMN story_style TEXT");
+}
+
+// (2026-12-22) who a message she started is to: until they answer, nothing else knows
+{
+  const cols = (db.prepare("PRAGMA table_info(direct_sent)").all() as { name: string }[]).map((c) => c.name);
+  for (const col of ["to_name", "to_avatar"]) {
+    if (!cols.includes(col)) db.exec(`ALTER TABLE direct_sent ADD COLUMN ${col} TEXT`);
+  }
 }
 
 // (2026-12-20) the look of a story from another Publik
