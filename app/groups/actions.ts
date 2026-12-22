@@ -10,7 +10,6 @@ import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/auth";
 import {
   createGroup,
-  deleteGroup,
   getGroup,
   getGroupPostById,
   groupHandle,
@@ -26,6 +25,7 @@ import {
   approveMember,
   approvePost,
   blockMember,
+  closeGroup,
   dropMember,
   groupContext,
   publishGroupNote,
@@ -114,7 +114,7 @@ export async function closeGroupAction(form: FormData) {
   await gate();
   const group = ownGroup(field(form, "group", 40));
   if (field(form, "confirm", 40) !== group.id) redirect(`/groups/${group.id}/manage?error=confirm`);
-  deleteGroup(group.id);
+  await closeGroup(groupContext(), group.id);
   revalidatePath("/groups");
   redirect("/groups?closed=1");
 }

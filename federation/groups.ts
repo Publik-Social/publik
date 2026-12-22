@@ -20,6 +20,7 @@ import {
   Announce,
   Article,
   Create,
+  Delete,
   Endpoints,
   Follow,
   Group as APGroup,
@@ -28,6 +29,7 @@ import {
   Object as APObject,
   PUBLIC_COLLECTION,
   Reject,
+  Tombstone,
   Undo,
   isActor,
   type Actor,
@@ -38,7 +40,9 @@ import { config } from "@/lib/config";
 import { stripHtml } from "@/lib/text";
 import { avatarFromActor, mediaFromJson } from "@/lib/threading";
 import {
+  closedGroupAt,
   countMembers,
+  deleteGroup,
   getGroup,
   getGroupPost,
   getMember,
@@ -196,6 +200,40 @@ export async function unshareGroupPost(ctx: Ctx, post: GroupPost): Promise<void>
     }),
     { preferSharedInbox: true },
   );
+}
+
+/**
+ * Close a group: tell every member's server the account is gone (Delete of
+ * the actor), then drop its data. Recipients are listed before the members
+ * go; the keys stay so the queued Delete can still be signed.
+ */
+export async function closeGroup(ctx: Ctx, groupId: string): Promise<void> {
+  const group = ctx.getActorUri(groupId);
+  const recipients = groupFollowerRecipients(groupId);
+  if (recipients.length > 0) {
+    await ctx
+      .sendActivity(
+        { identifier: groupId },
+        recipients,
+        new Delete({
+          id: new URL(`#delete/${Date.now()}`, group),
+          actor: group,
+          object: group,
+          to: PUBLIC_COLLECTION,
+        }),
+        { preferSharedInbox: true },
+      )
+      .catch((e) => console.error("[groups] couldn't tell servers the group closed:", e));
+  }
+  deleteGroup(groupId);
+}
+
+/** What a closed group's address answers with: gone, not "never existed". */
+export function closedGroupTombstone(ctx: Ctx, groupId: string): Tombstone | null {
+  const at = closedGroupAt(groupId);
+  if (!at) return null;
+  const deleted = instant(at);
+  return new Tombstone({ id: ctx.getActorUri(groupId), ...(deleted ? { deleted } : {}) });
 }
 
 /** Publish a post as the group and send it to every member. */

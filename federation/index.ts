@@ -73,10 +73,11 @@ import {
   recordNewFollower,
   type FollowReplyDeps,
 } from "@/lib/follow-requests";
-import { getGroup, getGroupPostByLocalId, isGroupId } from "@/lib/groups";
+import { getGroup, getGroupPostByLocalId, isClosedGroupId, isGroupId } from "@/lib/groups";
 import {
   buildGroupActor,
   buildGroupNote,
+  closedGroupTombstone,
   groupFollowerCount,
   groupFollowerRecipients,
   onGroupCreate,
@@ -110,6 +111,8 @@ federation
     // a group she runs (federation/groups) lives beside her at /users/{id}
     const group = identifier !== config.handle ? getGroup(identifier) : null;
     if (group) return buildGroupActor(context, group);
+    // a closed group answers 410 Gone, so servers drop it
+    if (identifier !== config.handle && isClosedGroupId(identifier)) return closedGroupTombstone(context, identifier);
     if (identifier !== config.handle) return null; // 404 for anyone else
     const profile = getProfile();
     const keyPairs = await context.getActorKeyPairs(identifier);
@@ -157,8 +160,8 @@ federation
    * signatures for every follower (brief §6: keys kept cleanly separable).
    */
   .setKeyPairsDispatcher(async (_context, identifier) => {
-    // her own keys, and one set per group she runs
-    if (identifier !== config.handle && !isGroupId(identifier)) return [];
+    // her own keys, and one set per group she runs (or closed: its goodbye is signed too)
+    if (identifier !== config.handle && !isGroupId(identifier) && !isClosedGroupId(identifier)) return [];
     const rows = db
       .prepare("SELECT idx, private_jwk, public_jwk FROM actor_keys WHERE identifier = ? ORDER BY idx")
       .all(identifier) as { idx: number; private_jwk: string; public_jwk: string }[];

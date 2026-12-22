@@ -78,6 +78,16 @@ CREATE TABLE IF NOT EXISTS group_posts (
 CREATE INDEX IF NOT EXISTS group_posts_reply ON group_posts(group_id, in_reply_to);
 `);
 
+// addresses of groups that were closed: kept so nobody can reuse them (other
+// servers won't accept a new account at an address they were told is gone)
+db.exec(`
+CREATE TABLE IF NOT EXISTS closed_groups (
+  id         TEXT PRIMARY KEY,
+  closed_at  TEXT NOT NULL
+);
+`);
+
+
 export type JoinMode = "open" | "approve";
 export type PostMode = "members" | "owner";
 
@@ -149,7 +159,7 @@ export const GROUP_ID = /^[a-z0-9][a-z0-9_-]{1,29}$/;
 
 export function groupIdProblem(id: string): "format" | "taken" | null {
   if (!GROUP_ID.test(id)) return "format";
-  if (id === config.handle.toLowerCase() || RESERVED.has(id) || getGroup(id)) return "taken";
+  if (id === config.handle.toLowerCase() || RESERVED.has(id) || getGroup(id) || isClosedGroupId(id)) return "taken";
   return null;
 }
 
@@ -187,9 +197,26 @@ export function updateGroup(
 }
 
 /** Closing a group drops its members and its list of shared posts; the posts themselves stay with their authors. */
+/**
+ * Close a group: its members, posts and settings go, and the address is kept
+ * aside. Its keys stay, so the Delete telling servers it's gone can still be
+ * signed while it waits in the delivery queue.
+ */
 export function deleteGroup(id: string): void {
+  db.prepare("DELETE FROM group_posts WHERE group_id = ?").run(id);
+  db.prepare("DELETE FROM group_members WHERE group_id = ?").run(id);
   db.prepare("DELETE FROM groups WHERE id = ?").run(id);
-  db.prepare("DELETE FROM actor_keys WHERE identifier = ?").run(id);
+  db.prepare("INSERT OR IGNORE INTO closed_groups (id, closed_at) VALUES (?, ?)").run(id, new Date().toISOString());
+}
+
+export function isClosedGroupId(id: string | null | undefined): boolean {
+  if (!id) return false;
+  return db.prepare("SELECT 1 FROM closed_groups WHERE id = ?").get(id) != null;
+}
+
+export function closedGroupAt(id: string): string | null {
+  const row = db.prepare("SELECT closed_at FROM closed_groups WHERE id = ?").get(id) as { closed_at: string } | undefined;
+  return row?.closed_at ?? null;
 }
 
 /* ------------------------------------------------------------------ *

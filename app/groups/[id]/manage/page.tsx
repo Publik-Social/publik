@@ -171,11 +171,11 @@ export default async function ManageGroupPage({
             </form>
           </Section>
 
-          <Section id="close" title="Close the group">
+          <Section id="close" title={`Close ${group.name}`}>
             <form action={closeGroupAction} className="flex flex-col gap-3">
               <input type="hidden" name="group" value={group.id} />
               <p className="text-[13.5px] text-muted-foreground">
-                Members stop getting its posts and the address stops working. Their posts stay on their own profiles. This can&apos;t be undone.
+                Members stop getting new posts and the address stops working for good. Their own posts stay on their profiles. You can&apos;t undo this. Type <span className="font-mono">{group.id}</span> to confirm.
               </p>
               <div className="flex gap-2">
                 <input name="confirm" required placeholder={group.id} aria-label="Type the group's address to confirm" className={`${field} min-w-0 flex-1 font-mono`} />
