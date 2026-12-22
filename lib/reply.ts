@@ -10,6 +10,7 @@
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { authorOf } from "@/lib/interactions";
+import { groupOfPost } from "@/lib/joined-groups";
 import { createPost } from "@/lib/posts";
 import type { Visibility } from "@/lib/privacy";
 
@@ -67,6 +68,9 @@ export async function prepareReply(objectUri: string, text: string, deps?: Reply
   }
   if (!handle) return { ok: false, error: "no-author" };
 
-  const postId = createPost({ kind: "note", body, visibility, replyTo: { objectUri, actorUri, handle } });
+  // a thread in a group she joined: the reply goes back through the group,
+  // so its members see it (and it is public, as group posts are)
+  const toGroup = visibility === "private" ? null : groupOfPost(objectUri);
+  const postId = createPost({ kind: "note", body, visibility, replyTo: { objectUri, actorUri, handle }, toGroup });
   return { ok: true, postId, handle };
 }

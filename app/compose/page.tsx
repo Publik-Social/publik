@@ -1,3 +1,4 @@
+import { joinedGroups } from "@/lib/joined-groups";
 import { AppHeader } from "@/components/app-header";
 import { StoryEditor } from "./story-editor";
 import { PostComposer } from "./post-composer";
@@ -33,7 +34,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         aria-label="New post"
         className="flex min-h-dvh flex-col bg-background sm:mx-auto sm:mt-10 sm:min-h-0 sm:w-[min(92vw,600px)] sm:overflow-hidden sm:rounded-(--r-panel) sm:bg-card sm:shadow-xl sm:ring-1 sm:ring-border"
       >
-        <PostComposer podcast={podcastForComposer()} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={me} />
+        <PostComposer podcast={podcastForComposer()} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} me={me} />
       </section>
     </main>
   );

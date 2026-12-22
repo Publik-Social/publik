@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AudienceToggle } from "@/components/audience-toggle";
+import { PostToPicker, type PostToGroup } from "@/components/post-to-picker";
 import { LanguagePicker } from "@/components/language-picker";
 import type { Visibility } from "@/lib/privacy";
 import { EssayIcon, MediaIcon } from "@/components/icons";
@@ -23,7 +24,10 @@ export function QuickNote({
   myLanguages = [],
   drafts = 0,
   me,
+  groups = [],
 }: {
+  /** groups she joined: "Post to" lists them */
+  groups?: PostToGroup[];
   /** the language a new post starts in (her last one) */
   defaultLanguage?: string | null;
   /** her reading languages: top of the language list */
@@ -41,6 +45,7 @@ export function QuickNote({
   const [audience, setAudience] = useState<Visibility>(defaultAudience);
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
   const [focused, setFocused] = useState(false);
+  const [toGroup, setToGroup] = useState("");
   const open = focused || length > 0;
   // Safari (and iOS) don't focus a link or button when it's clicked, so
   // the textarea blurs with nowhere to go and the box closed mid-click,
@@ -96,7 +101,7 @@ export function QuickNote({
     >
       <input type="hidden" name="kind" value="note" />
       <input type="hidden" name="media" defaultValue="[]" />
-      <input type="hidden" name="visibility" value={audience} />
+      <input type="hidden" name="visibility" value={toGroup ? "public" : audience} />
       <input type="hidden" name="language" value={language ?? ""} />
       <div className={`flex gap-3 ${open ? "items-start" : "items-center"}`}>
         {me && (
@@ -159,7 +164,8 @@ export function QuickNote({
           </span>
           <div className="flex items-center gap-1 sm:gap-3">
             <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
-            <AudienceToggle value={audience} onChange={setAudience} />
+            <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
+            {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
             <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
             <Button type="submit" disabled={length === 0}>
               Post

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, ImageIcon, Video as VideoIcon, X } from "lucide-react";
 import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
+import { PostToPicker, type PostToGroup } from "@/components/post-to-picker";
 import { LanguagePicker } from "@/components/language-picker";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { EssayIcon, StoryMark } from "@/components/icons";
@@ -53,7 +54,10 @@ export function PostComposer({
   overlay = false,
   podcast,
   asking = false,
+  groups = [],
 }: {
+  /** groups she joined: "Post to" lists them */
+  groups?: PostToGroup[];
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
   /** the language a new post starts in (her last one) */
@@ -77,6 +81,7 @@ export function PostComposer({
   const [audio, setAudio] = useState<File | null>(null);
   const confirmed = useRef(false);
   const [audience, setAudience] = useState<Visibility>(defaultAudience);
+  const [toGroup, setToGroup] = useState("");
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
@@ -330,7 +335,7 @@ export function PostComposer({
     >
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="media" value={JSON.stringify(media)} />
-      <input type="hidden" name="visibility" value={audience} />
+      <input type="hidden" name="visibility" value={toGroup ? "public" : audience} />
       <input type="hidden" name="language" value={language ?? ""} />
       {asking && <input type="hidden" name="asking" value="1" />}
 
@@ -353,7 +358,8 @@ export function PostComposer({
           <span className="text-[14.5px] font-semibold">{me.name}</span>
           <span className="ml-auto flex items-center">
             <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
-            <AudienceToggle value={audience} onChange={setAudience} />
+            <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
+            {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
           </span>
         </div>
         <textarea

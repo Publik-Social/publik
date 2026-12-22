@@ -1,3 +1,4 @@
+import { joinedGroups } from "@/lib/joined-groups";
 import { redirect } from "next/navigation";
 import { PostComposer } from "@/app/compose/post-composer";
 import { StoryEditor } from "@/app/compose/story-editor";
@@ -25,7 +26,7 @@ export default async function InterceptedCompose({ searchParams }: { searchParam
   if (kind === "story") return <StoryEditor author={name} />;
   return (
     <ComposeOverlay>
-      <PostComposer podcast={podcastForComposer()} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} me={{ name, avatarUrl: profile.avatarUrl }} />
+      <PostComposer podcast={podcastForComposer()} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} me={{ name, avatarUrl: profile.avatarUrl }} />
     </ComposeOverlay>
   );
 }
