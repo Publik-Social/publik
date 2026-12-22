@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame, measure } from "@/components/page-frame";
@@ -118,6 +119,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               >
                 Download
               </a>
+            </div>
+          </section>
+          <section className="border-y py-3" aria-label="Groups">
+            <div className="flex items-center justify-between gap-4">
+              <span>
+                <span className="block text-sm font-medium">Groups</span>
+                <span className="block text-xs text-muted-foreground">
+                  Run a group that people can join from Publik, Mastodon or any app that can follow an account.
+                </span>
+              </span>
+              <Link
+                href="/groups"
+                className="flex h-[38px] shrink-0 items-center rounded-lg border border-foreground px-4 text-[14.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted"
+              >
+                Groups
+              </Link>
             </div>
           </section>
           <section className="divide-y border-y" aria-label="This device">
