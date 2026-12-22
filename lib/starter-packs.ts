@@ -20,10 +20,13 @@
  *       ] } ] }
  *
  * Only slug, title and people[].handle are required. Anything malformed is
- * skipped rather than breaking the page.
+ * skipped rather than breaking the page. A pick can instead carry
+ * "link": "https://their.site/packs/<slug>" to show another Publik's pack
+ * live (see livePicks below).
  */
 import raw from "@/lib/starter-packs.json";
 import { db } from "@/db/client";
+import { config } from "@/lib/config";
 
 export type PackPerson = { handle: string; name: string | null; about: string | null };
 export type StarterPack = { slug: string; title: string; description: string | null; people: PackPerson[] };
@@ -65,16 +68,54 @@ function parse(data: unknown): StarterPack[] {
 
 const packs = parse(raw);
 
+/**
+ * Live picks: entries in starter-packs.json with a "link" to another
+ * Publik's pack instead of a people list, such as publik.social's
+ * "People on Publik", which grows as people join. Fetched when shown and
+ * kept for ten minutes; if their site doesn't answer, the last good copy
+ * is used, or the pick is left out.
+ */
+type LivePick = { slug: string; title: string; description: string | null; link: string };
+const livePicks: LivePick[] = (Array.isArray((raw as { packs?: unknown }).packs) ? (raw as { packs: unknown[] }).packs : [])
+  .map((p) => p as Record<string, unknown>)
+  .filter((p) => typeof p.link === "string" && str(p.slug) && str(p.title))
+  .map((p) => ({ slug: str(p.slug)!.toLowerCase(), title: str(p.title)!, description: str(p.description), link: p.link as string }))
+  .filter((p) => /^[a-z0-9-]+$/.test(p.slug) && remotePackSource(p.link));
+
+const liveCache = new Map<string, { at: number; pack: StarterPack | null }>();
+const LIVE_TTL = 10 * 60 * 1000;
+
+async function resolveLive(pick: LivePick): Promise<StarterPack | null> {
+  const hit = liveCache.get(pick.slug);
+  if (hit && Date.now() - hit.at < LIVE_TTL) return hit.pack;
+  const remote = await fetchRemotePack(pick.link);
+  // keep the last good copy when their site is down
+  const pack = remote ? { slug: pick.slug, title: pick.title, description: pick.description ?? remote.description, people: remote.people } : (hit?.pack ?? null);
+  liveCache.set(pick.slug, { at: Date.now(), pack });
+  return pack;
+}
+
+/** Nobody needs to be told to follow themselves. */
+function withoutMe(pack: StarterPack | null): StarterPack | null {
+  if (!pack) return null;
+  const me = config.displayHandle.toLowerCase();
+  const people = pack.people.filter((p) => p.handle.toLowerCase() !== me);
+  return people.length ? { ...pack, people } : null;
+}
+
 export function parsePacks(data: unknown): StarterPack[] {
   return parse(data);
 }
 
-export function listStarterPacks(): StarterPack[] {
-  return packs;
+/** The picks: live ones first (they're about Publik itself), then the fixed lists. */
+export async function listStarterPacks(): Promise<StarterPack[]> {
+  const live = await Promise.all(livePicks.map(resolveLive));
+  return [...live, ...packs].map(withoutMe).filter((p): p is StarterPack => p !== null);
 }
 
-export function getStarterPack(slug: string): StarterPack | null {
-  return packs.find((p) => p.slug === slug) ?? null;
+export async function getStarterPack(slug: string): Promise<StarterPack | null> {
+  const live = livePicks.find((p) => p.slug === slug);
+  return withoutMe(live ? await resolveLive(live) : (packs.find((p) => p.slug === slug) ?? null));
 }
 
 /**

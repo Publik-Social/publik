@@ -1,7 +1,7 @@
 "use server";
 
 import { parseStoryStyle } from "@/lib/story-style";
-import { Add, Create, Delete, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
+import { Add, Delete, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -26,7 +26,8 @@ import {
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
-import { getPost, deletePostRows, updateDeliveryState, type NewMediaRef, type Post } from "@/lib/posts";
+import { deliver } from "@/lib/deliver";
+import { getPost, deletePostRows, type NewMediaRef, type Post } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
@@ -40,7 +41,12 @@ import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/pr
 import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
-import { createArticleDraft, getArticle, publishArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
+import { createArticleDraft, getArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
+import { clearSchedule, parsePublishAt, publishWithEmail, setSchedule } from "@/lib/schedule";
+import { cancelMailing, moveMailing, retryMailing, UNDO_MS } from "@/lib/email/mailings";
+import { cleanEmail } from "@/lib/email/address";
+import { emailConnected, setEmailOn, setReplyTo } from "@/lib/email/config";
+import { confirmReader, leave, removeReader, requestSignup, type SignupResult } from "@/lib/email/readers";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -92,11 +98,11 @@ export async function setupAction(formData: FormData) {
 export async function changePasswordAction(formData: FormData) {
   await gate();
   const ip = clientIp(await headers());
-  if (loginBlocked(ip)) redirect("/settings?password=wait#password");
+  if (loginBlocked(ip)) redirect("/settings/account?password=wait#password");
   const field = (key: string) => String(formData.get(key) ?? "");
   const result = await changePassword(field("current"), field("next"), field("confirm"), PASSWORD_MIN);
   if (result === "wrong") recordFailedLogin(ip);
-  redirect(`/settings?password=${result ?? "changed"}#password`);
+  redirect(`/settings/account?password=${result ?? "changed"}#password`);
 }
 
 export async function logoutAction() {
@@ -256,51 +262,6 @@ export async function createPostAction(formData: FormData) {
   redirect("/");
 }
 
-/**
- * Outbox delivery for a just-published post: signed Create to followers via
- * the SQLite queue. The object is built exactly as the dispatcher serves it.
- * The post carries the resulting state — a failed delivery is visible (issue #7).
- */
-async function deliver(postId: string): Promise<"ok" | "failed" | "skipped"> {
-  const post = getPost(postId);
-  if (!post || post.kind === "story" || post.published_at == null) return "skipped";
-  let state: "ok" | "failed" = "failed";
-  try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const object = await buildPostObject(ctx, post);
-    await sendToAudience(
-      ctx,
-      post,
-      new Create({
-        id: new URL("#create", object.id ?? new URL("/", config.origin)),
-        actor: ctx.getActorUri(config.handle),
-        // same audience as the object (public, or followers only)
-        tos: object.toIds,
-        ccs: object.ccIds,
-        object,
-      }),
-    );
-    // an edited post: servers that already hold it ignore the repeat Create
-    // and take the text from the Update; new ones get both and end current
-    if (post.edited_at) {
-      await sendToAudience(
-        ctx,
-        post,
-        updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle), object.ccIds),
-      );
-    }
-    state = "ok";
-  } catch (error) {
-    console.error("outbox delivery failed:", error);
-  }
-  markDelivery(postId, state);
-  return state;
-}
-
-function markDelivery(postId: string, state: "ok" | "failed") {
-  updateDeliveryState(postId, state);
-}
-
 /** Send the same Create again (issue #7: retry after a failed delivery). */
 export async function retryDeliveryAction(formData: FormData) {
   await gate();
@@ -444,7 +405,7 @@ export async function followPackAction(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const link = String(formData.get("link") ?? "");
   const pack =
-    source === "pick" ? getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
+    source === "pick" ? await getStarterPack(slug) : source === "mine" ? getMyPack(slug) : source === "link" ? await fetchRemotePack(link) : null;
   const back =
     source === "pick" ? `/packs/picks/${slug}` : source === "mine" ? `/packs/${slug}` : `/packs/open?link=${encodeURIComponent(link)}`;
   if (!pack) redirect("/packs?error=pack");
@@ -649,19 +610,92 @@ export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: 
   return r.ok ? { ok: true, id: input.id } : r;
 }
 
-/** Save, give it an address, and deliver it. */
+/** Save, give it an address, and deliver it. The email, if any, waits ten minutes so it can be stopped. */
 export async function publishArticleAction(
   input: ArticleSave,
   visibility?: Visibility,
+  email = false,
 ): Promise<{ ok: true; id: string; slug: string; delivered: boolean } | ArticleFail> {
   const saved = await saveArticleDraftAction(input);
   if (!saved.ok) return saved;
-  const p = publishArticle(saved.id, new Date(), parseVisibility(visibility));
+  const p = publishWithEmail(saved.id, parseVisibility(visibility), email === true ? new Date(Date.now() + UNDO_MS) : null);
   if (!p.ok) return p;
   const state = await deliver(saved.id);
   revalidatePath("/");
   revalidatePath("/write");
   return { ok: true, id: saved.id, slug: p.slug, delivered: state === "ok" };
+}
+
+/** Save the draft and give it a day and time (lib/schedule.ts publishes it). */
+export async function scheduleArticleAction(
+  input: ArticleSave,
+  at: string,
+  visibility: Visibility,
+  email: boolean,
+): Promise<{ ok: true; id: string; at: string } | { ok: false; error: ArticleFail["error"] | "bad-time" }> {
+  const saved = await saveArticleDraftAction(input);
+  if (!saved.ok) return saved;
+  const draft = getArticle(saved.id);
+  if (!draft?.content_html) return { ok: false, error: "no-body" };
+  const when = parsePublishAt(String(at));
+  if (!when) return { ok: false, error: "bad-time" };
+  const audience = parseVisibility(visibility) ?? "private";
+  setSchedule(saved.id, when, audience, email === true && audience === "public");
+  revalidatePath("/write");
+  return { ok: true, id: saved.id, at: when.toISOString() };
+}
+
+/** Take the day and time off: it's an ordinary draft again. */
+export async function unscheduleArticleAction(id: string): Promise<void> {
+  await gate();
+  clearSchedule(String(id));
+  revalidatePath("/write");
+}
+
+/** Stop an essay's email before it goes out, or send one that was stopped. */
+export async function essayEmailAction(formData: FormData) {
+  await gate();
+  const id = String(formData.get("post") ?? "");
+  if (formData.get("do") === "send") retryMailing(id);
+  else cancelMailing(id);
+  revalidatePath("/settings/email");
+  const slug = getArticle(id)?.slug;
+  if (slug) revalidatePath(`/a/${slug}`);
+}
+
+/** Settings > Email: on or off, and where replies go. */
+export async function saveEmailSettingsAction(formData: FormData) {
+  await gate();
+  if (!emailConnected()) redirect("/settings/email");
+  const raw = String(formData.get("reply_to") ?? "").trim();
+  const address = raw ? cleanEmail(raw) : null;
+  if (raw && !address) redirect("/settings/email?error=reply");
+  setReplyTo(address);
+  setEmailOn(formData.get("email_essays") === "1");
+  revalidatePath("/");
+  redirect("/settings/email?saved=1");
+}
+
+export async function removeEmailReaderAction(formData: FormData) {
+  await gate();
+  removeReader(String(formData.get("id") ?? ""));
+  revalidatePath("/settings/email");
+}
+
+/* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */
+
+export async function requestEssaysAction(email: string, trap: string): Promise<SignupResult> {
+  // a field people never see; only bots fill it in
+  if (trap) return "sent";
+  return requestSignup(String(email).slice(0, 300), clientIp(await headers()));
+}
+
+export async function confirmEssaysAction(token: string): Promise<boolean> {
+  return confirmReader(String(token));
+}
+
+export async function leaveEssaysAction(token: string): Promise<boolean> {
+  return leave(String(token));
 }
 
 /**
@@ -681,7 +715,10 @@ export async function updateArticleAction(
   const r = updateArticle(input.id, input, new Date(), audience);
   if (!r.ok) return r;
   if (before && existing.visibility === "public" && audience === "private") {
+    // no longer for everyone: an email that hasn't left stays home
+    cancelMailing(input.id);
     const id = renewArticleId(input.id);
+    moveMailing(input.id, id);
     await sendDelete(before);
     // no revalidatePath: it would redraw the editor she is on, whose id is gone
     return { ok: true, id, slug: existing.slug, delivered: (await deliver(id)) === "ok" };
@@ -766,6 +803,6 @@ export async function unmuteAction(actorUri: string): Promise<{ ok: boolean }> {
   await unmuteActor(actorUri);
   revalidatePath("/");
   revalidatePath("/activity");
-  revalidatePath("/settings");
+  revalidatePath("/settings/account");
   return { ok: true };
 }
