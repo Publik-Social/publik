@@ -100,7 +100,7 @@ export default async function GroupPage({ params }: Params) {
               </form>
             </section>
           ) : (
-            <JoinBox groupId={group.id} handle={handle} approve={group.join_mode === "approve"} />
+            <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve"} />
           )}
 
           <section aria-label="Conversations" className="flex flex-col">

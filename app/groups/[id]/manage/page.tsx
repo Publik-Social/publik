@@ -161,8 +161,10 @@ export default async function ManageGroupPage({
               <label className="flex items-start gap-2.5">
                 <input type="checkbox" name="review_first_post" value="1" defaultChecked={group.review_first_post === 1} className="mt-0.5 size-4 accent-primary" />
                 <span>
-                  <span className="block text-sm font-medium">Check new members&apos; first post</span>
-                  <span className="block text-xs text-muted-foreground">It waits here until you share it. After that, their posts go straight through.</span>
+                  <span className="block text-sm font-medium">Check each new member&apos;s first post</span>
+                  <span className="block text-xs text-muted-foreground">
+                    You&apos;ll see it here first. Once you let one through, their next posts go straight to the group. People you let in yourself skip this.
+                  </span>
                 </span>
               </label>
               <button type="submit" className={primaryButton}>

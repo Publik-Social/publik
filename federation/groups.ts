@@ -531,6 +531,8 @@ export async function approveMember(ctx: Ctx, groupId: string, actorUri: string)
   const member = getMember(groupId, actorUri);
   if (!member || member.state === "member") return;
   setMemberState(groupId, actorUri, "member");
+  // the host already looked at them: their posts don't need a second check
+  trustMember(groupId, actorUri);
   await answerJoin(ctx, { ...member, state: "member" }, true);
 }
 

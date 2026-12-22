@@ -9,7 +9,7 @@ import { joinFromAppAction } from "@/app/groups/actions";
  * address, their server's follow page opens with the group filled in.
  * Copying the group's address is the other door.
  */
-export function JoinBox({ groupId, handle, approve }: { groupId: string; handle: string; approve: boolean }) {
+export function JoinBox({ groupId, name, handle, approve }: { groupId: string; name: string; handle: string; approve: boolean }) {
   const [address, setAddress] = useState("");
   const [error, setError] = useState<"address" | "unreachable" | null>(null);
   const [copied, setCopied] = useState(false);
@@ -26,16 +26,20 @@ export function JoinBox({ groupId, handle, approve }: { groupId: string; handle:
 
   return (
     <section aria-label="Join" className="rounded-(--r-panel) border bg-card p-5 sm:p-6">
-      <h2 className="font-display text-[22px] leading-tight">Join from the app you already use</h2>
+      <h2 className="font-display text-[22px] leading-tight">Join {name}</h2>
       <p className="mt-1 text-[14px] text-muted-foreground">
-        Publik, Mastodon and other apps that can follow an account all work.
-        {approve ? " The person who runs the group lets each new member in." : ""}
+        Use the app you already have: Publik, Mastodon and most others work.
+        {approve ? " The host lets each new member in." : ""}
       </p>
       <form
         className="mt-4 flex gap-2 max-sm:flex-col"
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
+          if (!address.trim()) {
+            setError("address");
+            return;
+          }
           start(async () => {
             const res = await joinFromAppAction(groupId, address);
             if ("url" in res) window.location.assign(res.url);
@@ -58,7 +62,7 @@ export function JoinBox({ groupId, handle, approve }: { groupId: string; handle:
         />
         <button
           type="submit"
-          disabled={pending || !address.trim()}
+          disabled={pending}
           className="h-[42px] rounded-lg bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {pending ? "Opening…" : "Join"}
@@ -69,13 +73,13 @@ export function JoinBox({ groupId, handle, approve }: { groupId: string; handle:
           {error === "address" ? "That doesn't look like an address. It looks like you@yourserver.social." : "Couldn't reach your server. Try copying the group's address instead."}
         </p>
       )}
-      <p className="mt-4 flex flex-wrap items-center gap-2 text-[13.5px] text-muted-foreground">
-        Or search for
-        <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 font-mono text-[13px] text-foreground">
+      <p className="mt-4 text-[13.5px] leading-[1.7] text-muted-foreground">
+        Or copy{" "}
+        <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-0.5 align-middle font-mono text-[13px] text-foreground">
           {handle}
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>
-        in your app and follow it. To post, mention the group in your post.
+        , search for it in your app and follow it. To post, include the address in a public post. To leave, unfollow it there.
       </p>
     </section>
   );
