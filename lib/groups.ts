@@ -463,6 +463,18 @@ export function listGroupPosts(groupId: string, state: GroupPostState, limit = 1
   ).map((r) => plain<GroupPost>(r));
 }
 
+/** New conversations (not replies) in the last 30 days: the group's writing tally. */
+export function conversationsThisMonth(groupId: string, now = Date.now()): number {
+  const since = new Date(now - 30 * 86_400_000).toISOString();
+  return Number(
+    (
+      db
+        .prepare("SELECT COUNT(*) AS n FROM group_posts WHERE group_id = ? AND state = 'shared' AND in_reply_to IS NULL AND created_at >= ?")
+        .get(groupId, since) as { n: number }
+    ).n,
+  );
+}
+
 /** How alive a group is, said in words (no counts): "active today", "active this week". */
 export function groupActivity(groupId: string, now = Date.now()): string | null {
   const row = db

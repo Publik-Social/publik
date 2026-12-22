@@ -61,6 +61,7 @@
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-tile: var(--tile);
+  --color-warm: var(--warm);
   --color-ink-2: var(--ink-2);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -121,6 +122,8 @@
   --highlight: #2B55A3;
   --highlight-foreground: #FFFFFF;
   --tile: #E9EEF7;
+  /* a warm paper for welcomes (the group join panel) */
+  --warm: #F7E7DC;
   --accent: #E9EEF7;
   --accent-foreground: #2B55A3;
   --destructive: #B3261E;
@@ -182,6 +185,7 @@
   --highlight: #9DB7EC;
   --highlight-foreground: #0F131B;
   --tile: #1E2840;
+  --warm: #2C2521;
   --accent: #1E2840;
   --accent-foreground: #9DB7EC;
   --destructive: #F2877F;

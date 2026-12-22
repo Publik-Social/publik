@@ -25,10 +25,10 @@ export function JoinBox({ groupId, name, handle, approve }: { groupId: string; n
     );
 
   return (
-    <section aria-label="Join" className="rounded-(--r-panel) border bg-card p-5 sm:p-6">
-      <h2 className="font-display text-[22px] leading-tight">Join {name}</h2>
-      <p className="mt-1 text-[14px] text-muted-foreground">
-        Use the app you already have: Publik, Mastodon and most others work.
+    <section aria-label={`Join ${name}`} className="rounded-(--r-panel) bg-warm p-5 sm:p-6">
+      <h2 className="font-display text-[26px] leading-tight italic">Pull up a chair.</h2>
+      <p className="mt-1 text-[14.5px] leading-[1.5] text-ink-2">
+        Join {name} free, from the app you already use: Publik, Mastodon and most others work. You can read along without joining.
         {approve ? " The host lets each new member in." : ""}
       </p>
       <form
@@ -58,7 +58,7 @@ export function JoinBox({ groupId, name, handle, approve }: { groupId: string; n
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="h-[42px] min-w-0 shrink-0 rounded-lg sm:flex-1 border bg-background px-3 text-[15px] outline-none focus:border-ring/60"
+          className="h-[42px] min-w-0 shrink-0 rounded-lg sm:flex-1 border bg-card px-3 text-[15px] outline-none focus:border-ring/60"
         />
         <button
           type="submit"
@@ -73,9 +73,9 @@ export function JoinBox({ groupId, name, handle, approve }: { groupId: string; n
           {error === "address" ? "That doesn't look like an address. It looks like you@yourserver.social." : "Couldn't reach your server. Try copying the group's address instead."}
         </p>
       )}
-      <p className="mt-4 text-[13.5px] leading-[1.7] text-muted-foreground">
+      <p className="mt-4 text-[13.5px] leading-[1.7] text-ink-2">
         Or copy{" "}
-        <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-0.5 align-middle font-mono text-[13px] text-foreground">
+        <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2 py-0.5 align-middle font-mono text-[13px] text-foreground">
           {handle}
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>

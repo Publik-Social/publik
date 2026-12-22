@@ -52,7 +52,7 @@ function mediaOf(post: GroupPost): Media[] {
 }
 
 /** One post in a group: who wrote it, when, and what they said, with any pictures. */
-export function GroupPostView({ post, now, small = false }: { post: GroupPost; now: number; small?: boolean }) {
+export function GroupPostView({ post, now, small = false, lead = false }: { post: GroupPost; now: number; small?: boolean; lead?: boolean }) {
   const who = post.actor_name || post.actor_handle || new URL(post.actor_uri).hostname;
   const href = post.local_id ? null : profileHref(post.actor_handle, post.actor_uri);
   const media = mediaOf(post);
@@ -73,9 +73,15 @@ export function GroupPostView({ post, now, small = false }: { post: GroupPost; n
             · <a href={post.url ?? post.object_uri} className="hover:underline">{relative(post.published_at, now)}</a>
           </span>
         </p>
-        {post.title && <p className="mt-1 font-display text-[20px] leading-tight">{post.title}</p>}
+        {post.title && <p className="mt-1 font-display text-[23px] leading-[1.15] tracking-[-0.01em]">{post.title}</p>}
         {post.content && (
-          <p className={`mt-1 whitespace-pre-line break-words ${small ? "text-[14.5px]" : "text-[15.5px]"} leading-[1.5]`}>{post.content}</p>
+          <p
+            className={`mt-1 whitespace-pre-line break-words ${
+              lead ? "font-display text-[19px] leading-[1.45]" : small ? "text-[14.5px] leading-[1.5]" : "text-[15.5px] leading-[1.5]"
+            }`}
+          >
+            {post.content}
+          </p>
         )}
         {media.length > 0 && (
           <div className={`mt-2 grid gap-1.5 ${media.length > 1 ? "grid-cols-2" : ""}`}>
