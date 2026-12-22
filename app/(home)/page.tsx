@@ -2,7 +2,9 @@ import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
-import { Archive, formatTabs, writingTally } from "@/components/archive";
+import { Archive, formatTabs, sectionFor, writingTally } from "@/components/archive";
+import { ProfileGroups } from "@/components/profile-groups";
+import { ProfilePodcast } from "@/components/profile-podcast";
 import { myProfileHeader } from "@/lib/my-profile";
 import { defaultVisibility } from "@/lib/privacy";
 import { Lock } from "lucide-react";
@@ -40,7 +42,6 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { listPinned } from "@/lib/pins";
 import { listReposts } from "@/lib/reposts";
-import { listGroups } from "@/lib/groups";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
@@ -57,13 +58,14 @@ export default async function Home({
   const loved = new Set(likedUris());
   const authed = await isAuthed();
   if (authed) maybeRefreshRemoteStories();
-  const active = kind && kind !== "all" ? kind : "all";
   const profile = getProfile();
 
   // --- the public archive: the brief's all-formatsPublished feed, no tool around it ---
   if (!authed) {
-    const { posts, hasMore } = listPostsPaged(kind, undefined, { visitor: true });
     const visitorCounts = countsByKind({ visitor: true });
+    const active = sectionFor(kind, visitorCounts);
+    const { posts, hasMore } = listPostsPaged(active, undefined, { visitor: true });
+    const tabs = formatTabs(active, "/", visitorCounts);
     // nothing public, but she does post: say they are for followers rather than "nothing yet"
     const hidden = visitorCounts.all === 0 && countsByKind().all > 0;
     const firstPublic = firstPostAt({ visitor: true });
@@ -85,7 +87,12 @@ export default async function Home({
             tally={writingTally(visitorCounts, firstPublic)}
             support={supportOpen()}
           />
-          {hidden ? (
+          {tabs.length > 0 && <FilterTabs items={tabs} />}
+          {active === "groups" ? (
+            <ProfileGroups now={now} />
+          ) : active === "episode" ? (
+            <ProfilePodcast />
+          ) : hidden ? (
             <section className="surface flex flex-col items-center px-6 py-12 text-center" aria-label="Posts for followers">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Lock className="size-5" />
@@ -96,25 +103,22 @@ export default async function Home({
               </p>
             </section>
           ) : (
-            <>
-              <FilterTabs items={formatTabs(active, "/", visitorCounts, { groups: listGroups().length > 0 })} />
-              <section aria-label="Published posts" className="flex flex-col gap-3">
-                <Archive
-                  reposts={listReposts()}
-                  pinned={listPinned()}
-                  since={firstPublic}
-                  domain={domainOf(config.displayHandle)}
-                  total={visitorCounts[active] ?? posts.length}
-                  posts={posts}
-                  active={active}
-                  now={now}
-                  hasMore={hasMore}
-                  avatarName={profile.name}
-                  avatarSrc={profile.avatarUrl}
-                  empty="Nothing published yet."
-                />
-              </section>
-            </>
+            <section aria-label="Published posts" className="flex flex-col gap-3">
+              <Archive
+                reposts={listReposts()}
+                pinned={listPinned()}
+                since={firstPublic}
+                domain={domainOf(config.displayHandle)}
+                total={visitorCounts[active] ?? posts.length}
+                posts={posts}
+                active={active}
+                now={now}
+                hasMore={hasMore}
+                avatarName={profile.name}
+                avatarSrc={profile.avatarUrl}
+                empty="Nothing published yet."
+              />
+            </section>
           )}
           <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domainOf(config.displayHandle)} approves={isLocked()} byEmail={emailOn()} />
         </div>
@@ -137,9 +141,11 @@ export default async function Home({
   if (readers.some((r) => !r.handle)) after(() => fillFollowerProfiles());
   const participants = listThreadParticipants(config.displayHandle, config.handle).map((p) => ({ ...p }));
   const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
-  const { posts, hasMore } = listPostsPaged(kind);
-  const stories = listPosts("story");
   const ownCounts = countsByKind();
+  const active = sectionFor(kind, ownCounts, true);
+  const { posts, hasMore } = listPostsPaged(active);
+  const ownTabs = formatTabs(active, "/", ownCounts, true);
+  const stories = listPosts("story");
   // "9 new" in the Following head: top-level posts from people she follows since her last visit
   const sinceMs = since ? Date.parse(since) : NaN;
   const followedSet = new Set(followed);
@@ -298,26 +304,31 @@ export default async function Home({
               <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={listArticleDrafts().length} me={profile} />
             </section>
 
+            {ownTabs.length > 0 && <FilterTabs items={ownTabs} />}
 
-            <FilterTabs items={formatTabs(active, "/", ownCounts, { groups: true, owner: true })} />
-
-            <section aria-label="Your archive" className="flex flex-col gap-3">
-              <Archive
-                reposts={listReposts()}
-                pinned={listPinned()}
-                since={firstPostAt()}
-                domain={domainOf(config.displayHandle)}
-                total={ownCounts[active] ?? posts.length}
-                posts={posts}
-                active={active}
-                now={now}
-                hasMore={hasMore}
-                admin={true}
-                avatarName={profile.name}
-                avatarSrc={profile.avatarUrl}
-                empty="Nothing here yet. What you post will show up here."
-              />
-            </section>
+            {active === "groups" ? (
+              <ProfileGroups owner now={now} />
+            ) : active === "episode" ? (
+              <ProfilePodcast owner />
+            ) : (
+              <section aria-label="Your archive" className="flex flex-col gap-3">
+                <Archive
+                  reposts={listReposts()}
+                  pinned={listPinned()}
+                  since={firstPostAt()}
+                  domain={domainOf(config.displayHandle)}
+                  total={ownCounts[active] ?? posts.length}
+                  posts={posts}
+                  active={active}
+                  now={now}
+                  hasMore={hasMore}
+                  admin={true}
+                  avatarName={profile.name}
+                  avatarSrc={profile.avatarUrl}
+                  empty="Nothing here yet. What you post will show up here."
+                />
+              </section>
+            )}
           </>
         }
       />

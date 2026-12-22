@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { AppHeader, domainOf } from "@/components/app-header";
-import { Archive, formatTabs, writingTally } from "@/components/archive";
+import { Archive, formatTabs, sectionFor, writingTally } from "@/components/archive";
 import { FilterTabs } from "@/components/filter-tabs";
 import { PageHead, frame } from "@/components/page-frame";
+import { ProfileGroups } from "@/components/profile-groups";
+import { ProfilePodcast } from "@/components/profile-podcast";
 import { StoryAvatar } from "@/components/story-avatar";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -24,11 +26,12 @@ import { unreadActivityCounts } from "@/lib/activity";
 export default async function MyProfilePage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   if (!(await isAuthed())) redirect("/");
   const { kind } = await searchParams;
-  const active = kind && kind !== "all" ? kind : "all";
   const now = requestClock();
   const profile = getProfile();
-  const { posts, hasMore } = listPostsPaged(kind);
   const counts = countsByKind();
+  const active = sectionFor(kind, counts, true);
+  const { posts, hasMore } = listPostsPaged(active);
+  const tabs = formatTabs(active, "/profile", counts, true);
   const since = firstPostAt();
   const stories = listPosts("story")
     .map((st) => ({
@@ -58,23 +61,29 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
             now={now}
             tally={writingTally(counts, since)}
           />
-          <FilterTabs items={formatTabs(active, "/profile", counts, { groups: true, owner: true })} />
-          <section aria-label="Published posts" className="flex flex-col gap-3">
-            <Archive
-              reposts={listReposts()}
-              pinned={listPinned()}
-              since={since}
-              domain={domainOf(config.displayHandle)}
-              total={counts[active] ?? posts.length}
-              posts={posts}
-              active={active}
-              now={now}
-              hasMore={hasMore}
-              avatarName={profile.name}
-              avatarSrc={profile.avatarUrl}
-              empty="Nothing published yet."
-            />
-          </section>
+          {tabs.length > 0 && <FilterTabs items={tabs} />}
+          {active === "groups" ? (
+            <ProfileGroups owner now={now} />
+          ) : active === "episode" ? (
+            <ProfilePodcast owner />
+          ) : (
+            <section aria-label="Published posts" className="flex flex-col gap-3">
+              <Archive
+                reposts={listReposts()}
+                pinned={listPinned()}
+                since={since}
+                domain={domainOf(config.displayHandle)}
+                total={counts[active] ?? posts.length}
+                posts={posts}
+                active={active}
+                now={now}
+                hasMore={hasMore}
+                avatarName={profile.name}
+                avatarSrc={profile.avatarUrl}
+                empty="Nothing published yet."
+              />
+            </section>
+          )}
       </div>
     </main>
   );

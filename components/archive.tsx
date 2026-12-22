@@ -2,38 +2,53 @@ import { ArchiveColumns } from "@/components/archive-columns";
 import { ArchiveItem } from "@/components/archive-item";
 import { PhotoGrid } from "@/components/photo-grid";
 import { VideoGrid } from "@/components/video-grid";
+import { groupsOn, listGroups } from "@/lib/groups";
+import { podcastOn } from "@/lib/podcast";
 import { type Post } from "@/lib/posts";
 import { RepostItem } from "@/components/repost-item";
 import type { Repost } from "@/lib/reposts";
 
 type Entry = { post: Post; repost?: undefined; at: string } | { repost: Repost; post?: undefined; at: string };
 
-/** The archive's own tab names (the stream's filters keep "All" and "Videos"). */
-const ARCHIVE_TABS: { kind: string; label: string }[] = [
-  { kind: "all", label: "Everything" },
-  { kind: "note", label: "Notes" },
-  { kind: "photo", label: "Photos" },
+/** The sections of her page, in this order. Podcast and Groups are features she turns on (lib/features). */
+const SECTIONS: { kind: string; label: string }[] = [
   { kind: "article", label: "Essays" },
+  { kind: "episode", label: "Podcast" },
+  { kind: "groups", label: "Groups" },
+  { kind: "photo", label: "Photos" },
   { kind: "video", label: "Video" },
+  { kind: "note", label: "Notes" },
 ];
 
-/** Archive filter tabs with counts; `base` is the page they link to ("/" or "/profile"). */
-export function formatTabs(active: string, base = "/", counts?: Record<string, number>, opts: { groups?: boolean; owner?: boolean } = {}) {
-  const tabs = ARCHIVE_TABS.map(({ kind: k, label }) => ({
-    href: k === "all" ? base : `${base}?kind=${k}`,
-    label,
-    active: active === k,
-    count: counts ? (counts[k] ?? 0) : undefined,
-  }));
-  // a podcast has a page of its own. Visitors see the tab once there is an
-  // episode; she always does, leading to the podcast settings until then
-  const withPodcast = counts?.episode
-    ? [...tabs, { href: "/podcast", label: "Podcast", active: false, count: counts.episode }]
-    : opts.owner
-      ? [...tabs, { href: "/settings/podcast", label: "Podcast", active: false, count: undefined }]
-      : tabs;
-  // her groups have a page of their own too
-  return opts.groups ? [...withPodcast, { href: "/groups", label: "Groups", active: false, count: undefined }] : withPodcast;
+/**
+ * The section tabs: only what there is something under, and every tab opens
+ * on the page itself (`base` is "/" or "/profile"). The podcast shows to
+ * visitors from its first public episode; she sees it from when it's set up.
+ */
+export function formatTabs(active: string, base: string, counts: Record<string, number>, owner = false) {
+  const there = SECTIONS.filter((s) => featureShows(s.kind, counts, owner) ?? (counts[s.kind] ?? 0) > 0);
+  // when she only posts one kind of thing, its tab would repeat Everything
+  const posts = there.filter((s) => s.kind !== "groups" && s.kind !== "episode");
+  const same = posts.length === 1 && !(counts.episode > 0) ? posts[0].kind : null;
+  const shown = SECTIONS.filter((s) => s.kind === active || (there.includes(s) && s.kind !== same));
+  if (shown.length === 0) return [];
+  return [
+    { href: base, label: "Everything", active: active === "all" },
+    ...shown.map((s) => ({ href: `${base}?kind=${s.kind}`, label: s.label, active: s.kind === active })),
+  ];
+}
+
+/** Whether Podcast or Groups can open here; otherwise the address falls back to Everything. */
+export function sectionFor(kind: string | undefined, counts: Record<string, number>, owner = false): string {
+  if (!kind || !SECTIONS.some((s) => s.kind === kind)) return "all";
+  return featureShows(kind, counts, owner) === false ? "all" : kind;
+}
+
+/** For the sections she turns on: whether they show. Null for the ones that only depend on posts. */
+function featureShows(kind: string, counts: Record<string, number>, owner: boolean): boolean | null {
+  if (kind === "episode") return podcastOn() && (owner || (counts.episode ?? 0) > 0);
+  if (kind === "groups") return groupsOn() && listGroups().length > 0;
+  return null;
 }
 
 /** Roughly how tall a post stands in a column, for the first paint (ArchiveColumns measures the real thing). */

@@ -16,16 +16,18 @@ import {
   getGroup,
   groupActivity,
   groupHandle,
+  groupsOn,
   listMembers,
   listReplies,
   listThreads,
-  type GroupPost,
 } from "@/lib/groups";
 import { writeAsGroupAction } from "@/app/groups/actions";
-import { GroupPostView, field, primaryButton, quietButton } from "@/app/groups/ui";
+import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
 import { JoinBox } from "@/app/groups/join-box";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
-type Params = { params: Promise<{ id: string }> };
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const group = getGroup((await params).id);
@@ -37,9 +39,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
  * conversations, newest activity first with pinned posts on top. Works
  * like a small forum: likes only, no votes.
  */
-export default async function GroupPage({ params }: Params) {
+export default async function GroupPage({ params, searchParams }: Params) {
   const group = getGroup((await params).id);
   if (!group) notFound();
+  const { write } = await searchParams;
   const authed = await isAuthed();
   const owner = getProfile();
   const now = requestClock();
@@ -62,10 +65,10 @@ export default async function GroupPage({ params }: Params) {
         authed={authed}
         unread={authed ? unreadCount() : 0}
         activity={authed ? unreadActivityCounts().total : 0}
-        back="/groups"
+        back="/?kind=groups"
         action={
           authed ? (
-            <Link href={`/groups/${group.id}/manage`} className={quietButton}>
+            <Link href={`/manage/groups/${group.id}`} className={buttonVariants({ variant: "secondary" })}>
               Manage{waiting > 0 ? ` · ${waiting}` : ""}
             </Link>
           ) : undefined
@@ -74,15 +77,7 @@ export default async function GroupPage({ params }: Params) {
       <div className={`${frame} pt-6 sm:pt-9`}>
         <div className={`${measure} flex flex-col gap-6`}>
           <header className="flex flex-col">
-            {/* the cover: the group's name set large, cropped, like a magazine's */}
-            <div aria-hidden className="relative h-[118px] overflow-hidden rounded-(--r-media) bg-muted sm:h-[150px]">
-              <span className="absolute right-3.5 top-3 font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground uppercase">
-                Since {since}
-              </span>
-              <span className="absolute -bottom-[0.27em] -left-[0.05em] font-display text-[132px] leading-none tracking-[-0.04em] whitespace-nowrap text-foreground/12 italic sm:text-[170px]">
-                {group.name}
-              </span>
-            </div>
+            <GroupCover name={group.name} note={`Since ${since}`} />
             <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-highlight uppercase">
               Group · Run by{" "}
               <Link href="/" className="hover:underline">
@@ -98,7 +93,15 @@ export default async function GroupPage({ params }: Params) {
             </p>
           </header>
 
-          {!authed && <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve"} />}
+          {!authed && (
+            <div id="join" className="scroll-mt-20">
+              {groupsOn() ? (
+                <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve"} />
+              ) : (
+                <p className="rounded-(--r-media) bg-muted/60 px-4 py-3.5 text-[14.5px]">This group isn&rsquo;t taking new members right now. You can still read along.</p>
+              )}
+            </div>
+          )}
 
           {(group.rules || (group.review_first_post && group.join_mode === "open")) && (
             <section aria-label="Rules" className="rounded-(--r-media) bg-muted/60 px-4 py-3.5">
@@ -113,7 +116,7 @@ export default async function GroupPage({ params }: Params) {
           )}
 
           {authed && (
-            <details className="group/write rounded-(--r-panel) border bg-card">
+            <details open={write === "1"} className="group/write rounded-(--r-panel) border bg-card">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-sm font-semibold">
                 Write as {group.name}
                 <span className="text-[13px] font-normal text-muted-foreground group-open/write:hidden">Welcome post or news</span>
@@ -121,15 +124,13 @@ export default async function GroupPage({ params }: Params) {
               <form action={writeAsGroupAction} className="flex flex-col gap-3 px-5 pb-5">
                 <p className="text-[13px] text-muted-foreground">Goes to every member, from the group.</p>
                 <input type="hidden" name="group" value={group.id} />
-                <textarea name="body" required rows={3} maxLength={5000} placeholder="Welcome! This month we're reading…" className={`${field} h-auto py-2`} />
+                <Textarea name="body" aria-label={`Write as ${group.name}`} autoFocus={write === "1"} required rows={3} maxLength={5000} placeholder="Welcome! This month we're reading…" />
                 <div className="flex items-center justify-between gap-3">
                   <label className="flex items-center gap-2 text-[13.5px]">
                     <input type="checkbox" name="pin" value="1" className="size-4 accent-primary" />
                     Pin to the top
                   </label>
-                  <button type="submit" className={primaryButton}>
-                    Post
-                  </button>
+                  <Button type="submit">Post</Button>
                 </div>
               </form>
             </details>
@@ -179,17 +180,4 @@ export default async function GroupPage({ params }: Params) {
       </div>
     </main>
   );
-}
-
-/** "Ines and Johan replied", "Ines, Johan and 3 others replied": who, not how many. */
-function repliedBy(replies: GroupPost[]): string {
-  const names: string[] = [];
-  for (const r of replies) {
-    const n = (r.actor_name || r.actor_handle || "Someone").split(" ")[0];
-    if (!names.includes(n)) names.push(n);
-  }
-  if (names.length === 1) return `${names[0]} replied`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} replied`;
-  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]} replied`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} others replied`;
 }
