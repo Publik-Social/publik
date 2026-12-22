@@ -125,6 +125,8 @@ export async function closeGroupAction(form: FormData) {
 export async function memberAction(form: FormData) {
   await gate();
   const group = ownGroup(field(form, "group", 40));
+  // Activity answers join requests too, and stays where it is
+  const inActivity = field(form, "from", 20) === "activity";
   const actor = field(form, "actor", 2000);
   const decision = field(form, "decision", 20);
   const ctx = groupContext();
@@ -134,10 +136,10 @@ export async function memberAction(form: FormData) {
     else if (decision === "block") await blockMember(ctx, group.id, actor);
   } catch (error) {
     console.error("[groups] member action failed:", error);
-    redirect(`/groups/${group.id}/manage?error=reach#members`);
+    redirect(inActivity ? "/activity?error=group" : `/groups/${group.id}/manage?error=reach#members`);
   }
   revalidatePath(`/groups/${group.id}`);
-  redirect(`/groups/${group.id}/manage#members`);
+  redirect(inActivity ? "/activity" : `/groups/${group.id}/manage#members`);
 }
 
 export async function postAction(form: FormData) {

@@ -1,10 +1,14 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import { redirect } from "next/navigation";
-import { Bell, UserPlus } from "lucide-react";
+import { Bell, UserPlus, Users } from "lucide-react";
 import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons";
 import { answerFollowRequestAction } from "@/app/actions";
+import { memberAction } from "@/app/groups/actions";
 import { listFollowRequests, type FollowRequest } from "@/lib/follow-requests";
+import { listGroupsWaiting } from "@/lib/waiting";
+import type { Group, GroupMember, GroupPost } from "@/lib/groups";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame, measure } from "@/components/page-frame";
 import { ActorAvatar } from "@/components/actor-avatar";
@@ -82,6 +86,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const now = requestClock();
   const all = listActivity();
   const requests = listFollowRequests();
+  const groupsWaiting = listGroupsWaiting();
+  const groupsCount = groupsWaiting.reduce((n, w) => n + w.joins.length + w.posts.length, 0);
   const unreadItems = all.filter((i) => i.read_at == null).length;
   const items = all.filter((i) =>
     show === "all" ? true : show === "talk" ? TALK.includes(i.reason) : show === "reactions" ? REACTIONS.includes(i.reason) : i.reason === "follow",
@@ -133,7 +139,34 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          {all.length === 0 && requests.length === 0 ? (
+          {error === "group" && (
+            <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+              Your answer is saved, but their server couldn&apos;t be reached to tell them.
+            </p>
+          )}
+          {groupsCount > 0 && (
+            <section className="rounded-(--r-panel) bg-card p-2 ring-1 ring-border" aria-label="Waiting in your groups">
+              <h2 className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">
+                <Users className="size-4 text-highlight" strokeWidth={1.5} />
+                Waiting in your groups
+                <span className="rounded-full bg-tile px-2 py-0.5 text-xs text-highlight">{groupsCount}</span>
+              </h2>
+              <div className="flex flex-col">
+                {groupsWaiting.map(({ group, joins, posts }) => (
+                  <Fragment key={group.id}>
+                    {joins.map((m) => (
+                      <JoinRow key={m.actor_uri} group={group} member={m} now={now} />
+                    ))}
+                    {posts.map((p) => (
+                      <WaitingPostRow key={p.id} group={group} post={p} now={now} />
+                    ))}
+                  </Fragment>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {all.length === 0 && requests.length === 0 && groupsCount === 0 ? (
             <div className="flex flex-col items-center rounded-(--r-panel) bg-card px-6 py-16 text-center ring-1 ring-border">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Bell className="size-5" />
@@ -237,6 +270,84 @@ function RequestRow({ req, now, back }: { req: FollowRequest; now: number; back:
         )}
       </form>
     </article>
+  );
+}
+
+/** Someone waiting in one of her groups: who, what they want, and the answer. */
+function WaitingRow({ person, what, group, at, now, children }: {
+  person: { uri: string; name: string | null; handle: string | null; avatar: string | null };
+  what: string;
+  group: Group;
+  at: string;
+  now: number;
+  children: React.ReactNode;
+}) {
+  const who = person.name || person.handle || new URL(person.uri).hostname;
+  const href = profileHref(person.handle, person.uri);
+  return (
+    <article className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-3">
+      <ActorAvatar src={person.avatar} name={person.name} handle={person.handle} size={42} />
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="text-[14.5px] leading-5">
+          {href ? (
+            <Link href={href} className="font-semibold hover:underline">
+              {who}
+            </Link>
+          ) : (
+            <span className="font-semibold">{who}</span>
+          )}{" "}
+          <span className="text-muted-foreground">{what}</span>{" "}
+          <Link href={`/groups/${group.id}/manage#waiting`} className="font-semibold hover:underline">
+            {group.name}
+          </Link>
+        </p>
+        <p className="truncate text-[13.5px] text-muted-foreground">
+          {[person.handle, relative(at, now)].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap justify-end gap-2 max-sm:w-full max-sm:pl-[54px]">{children}</div>
+    </article>
+  );
+}
+
+function JoinRow({ group, member, now }: { group: Group; member: GroupMember; now: number }) {
+  return (
+    <WaitingRow
+      person={{ uri: member.actor_uri, name: member.name, handle: member.handle, avatar: member.avatar }}
+      what="wants to join"
+      group={group}
+      at={member.joined_at}
+      now={now}
+    >
+      <form action={memberAction} className="flex gap-2">
+        <input type="hidden" name="from" value="activity" />
+        <input type="hidden" name="group" value={group.id} />
+        <input type="hidden" name="actor" value={member.actor_uri} />
+        <button name="decision" value="remove" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          Decline
+        </button>
+        <button name="decision" value="approve" className={buttonVariants({ size: "sm" })}>
+          Let in
+        </button>
+      </form>
+    </WaitingRow>
+  );
+}
+
+/** A waiting post is answered where it can be read whole: the group's manage page. */
+function WaitingPostRow({ group, post, now }: { group: Group; post: GroupPost; now: number }) {
+  return (
+    <WaitingRow
+      person={{ uri: post.actor_uri, name: post.actor_name, handle: post.actor_handle, avatar: post.actor_avatar }}
+      what="posted in"
+      group={group}
+      at={post.published_at}
+      now={now}
+    >
+      <Link href={`/groups/${group.id}/manage#waiting`} className={buttonVariants({ size: "sm" })}>
+        Read and answer
+      </Link>
+    </WaitingRow>
   );
 }
 
