@@ -7,6 +7,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { db, newId, UPLOAD_DIR } from "@/db/client";
+import { dropOriginal } from "@/lib/photo-original";
 import { getSetting, setSetting, profileMediaIds } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
 import { hasRoomFor } from "@/lib/storage";
@@ -106,6 +107,7 @@ export function deleteMedia(id: string): boolean {
   // only detachable if not yet attached to a published post
   const attached = db.prepare("SELECT post_id FROM media WHERE id = ?").get(id) as { post_id: string | null };
   if (attached.post_id != null) return false;
+  dropOriginal(id);
   void unlink(found.file).catch(() => {});
   db.prepare("DELETE FROM media WHERE id = ?").run(id);
   return true;

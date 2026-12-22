@@ -55,7 +55,8 @@ const README = (address: string, date: string) => `Everything from ${address}, d
 publik.db    The whole database. To move to a new Publik, choose
              "Start from a download" on its setup screen and pick this file
              (the .tar file you downloaded, not this folder).
-uploads/     Every photo and video you uploaded, as you uploaded it.
+uploads/     Every photo and video on your Publik. A name ending in -original
+             is the full-size photo, where you kept print quality.
 readable/    The same posts as plain files you can open without Publik:
              posts.json (all posts, with which uploads belong to each),
              articles/ (each essay as a web page), profile.json,
@@ -98,7 +99,7 @@ function readableFiles(root: string): TarSource[] {
         edited: p.edited_at,
         replyTo: p.in_reply_to,
         address: `${config.origin}/posts/${p.id}`,
-        media: (byPost.get(p.id) ?? []).map((m) => ({ type: m.media_type, file: mediaFile(m), description: m.alt_text })),
+        media: (byPost.get(p.id) ?? []).map((m) => ({ type: m.media_type, file: mediaFile(m), ...(files.has(`${m.id}-original`) && { original: `uploads/${files.get(`${m.id}-original`)}` }), description: m.alt_text })),
       })),
     ),
   });

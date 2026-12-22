@@ -60,6 +60,7 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
           <dl className="px-1 text-[13px]">
             {[
               ["Photos", storage.photos] as const,
+              ...(storage.originals > 0 ? [["Print-quality originals", storage.originals] as const] : []),
               ["Videos", storage.videos] as const,
             ].map(([label, bytes]) => (
               <div key={label} className="flex justify-between gap-4 py-1">

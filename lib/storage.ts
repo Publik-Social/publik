@@ -8,6 +8,7 @@ import { UPLOAD_DIR } from "@/db/client";
 
 const GB = 1024 ** 3;
 const VIDEO = /\.(mp4|webm|mov)$/;
+const ORIGINAL = /-original\.[a-z]+$/; // lib/photo-original.ts
 
 export const storageEnv = {
   /** in bytes; null = Publik sets no limit */
@@ -22,11 +23,11 @@ export const storageEnv = {
   },
 };
 
-export type StorageUse = { photos: number; videos: number; total: number };
+export type StorageUse = { photos: number; originals: number; videos: number; total: number };
 
 /** Bytes on disk, read from the files themselves so it is never out of step. */
 export function storageUsed(): StorageUse {
-  const use: StorageUse = { photos: 0, videos: 0, total: 0 };
+  const use: StorageUse = { photos: 0, originals: 0, videos: 0, total: 0 };
   let names: string[];
   try {
     names = readdirSync(UPLOAD_DIR);
@@ -40,7 +41,7 @@ export function storageUsed(): StorageUse {
     } catch {
       continue; // deleted meanwhile
     }
-    use[VIDEO.test(name) ? "videos" : "photos"] += size;
+    use[VIDEO.test(name) ? "videos" : ORIGINAL.test(name) ? "originals" : "photos"] += size;
     use.total += size;
   }
   return use;
