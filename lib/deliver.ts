@@ -1,8 +1,8 @@
-import { Create } from "@fedify/vocab";
+import { Create, Delete, Object as APObject, PUBLIC_COLLECTION } from "@fedify/vocab";
 import { buildPostObject, federation, sendToAudience } from "@/federation";
 import { config } from "@/lib/config";
 import { updateActivityFor } from "@/lib/edit";
-import { getPost, updateDeliveryState } from "@/lib/posts";
+import { getPost, updateDeliveryState, type Post } from "@/lib/posts";
 
 /**
  * Outbox delivery for a just-published post: signed Create to followers via
@@ -43,4 +43,32 @@ export async function deliver(postId: string): Promise<"ok" | "failed" | "skippe
   }
   updateDeliveryState(postId, state);
   return state;
+}
+
+/**
+ * Tell every server that has a copy that a post or story is gone. Posts
+ * and stories are both served at /posts/{id} (the APObject dispatcher),
+ * so that is the id the Delete names. A story only ever went to her
+ * followers, so its Delete does too, as does a followers-only post's.
+ * Drafts never left, so there is nothing to send.
+ */
+export async function sendDelete(post: Post) {
+  if (post.published_at == null) return;
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const objectUri = ctx.getObjectUri(APObject, { id: post.id });
+    const toFollowers = post.kind === "story" || post.visibility === "private";
+    await sendToAudience(
+      ctx,
+      post,
+      new Delete({
+        id: new URL("#delete", objectUri),
+        actor: ctx.getActorUri(config.handle),
+        tos: [toFollowers ? ctx.getFollowersUri(config.handle) : PUBLIC_COLLECTION],
+        object: objectUri,
+      }),
+    );
+  } catch (error) {
+    console.error("delete delivery failed (continuing with local delete):", error);
+  }
 }

@@ -43,7 +43,8 @@ function hashPassword(plain: string): string {
   return `scrypt$${salt.toString("hex")}$${scryptSync(plain, salt, 64).toString("hex")}`;
 }
 
-function matchesPassword(candidate: string): boolean {
+/** The password check on its own, no session (the app's login exchanges it for a token). */
+export function matchesPassword(candidate: string): boolean {
   if (!candidate) return false;
   const env = envPassword();
   if (env) return same(candidate, env);
@@ -89,11 +90,38 @@ export async function isAuthed(): Promise<boolean> {
   return validToken((await cookies()).get(COOKIE)?.value);
 }
 
-/** Check an incoming Request (route handlers, API surface). */
+/** Issue a session for a native client (app/api/app/**): the same sessions
+ * table, hashes and 30-day expiry as the cookie path — but the raw token is
+ * returned to the caller instead of set as a cookie. The client sends it as
+ * `Authorization: Bearer <token>`; only the hash lives here. */
+export function issueSessionToken(): string {
+  const token = randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + MAX_AGE * 1000).toISOString();
+  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now());
+  db.prepare("INSERT INTO sessions (token_hash, expires_at) VALUES (?, ?)").run(digest(token), expires);
+  return token;
+}
+
+/** The bearer token of an API request, when present and well-formed. */
+function bearerOf(request: Request): string | undefined {
+  const header = request.headers.get("authorization") ?? "";
+  return /^Bearer ([0-9a-f]{64})$/i.exec(header.trim())?.[1];
+}
+
+/** Check an incoming Request (route handlers, API surface). Accepts the
+ * browser session cookie or a native-app bearer token. */
 export async function authedRequest(request: Request): Promise<boolean> {
   const header = request.headers.get("cookie") ?? "";
   const match = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(header);
-  return validToken(match?.[1]);
+  if (validToken(match?.[1])) return true;
+  return validToken(bearerOf(request));
+}
+
+/** Ends the session behind this request's bearer token (native-app sign-out,
+ * server side — a copied token stops working). */
+export function signOutRequest(request: Request): void {
+  const token = bearerOf(request);
+  if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(digest(token));
 }
 
 export async function signIn(candidate: string): Promise<boolean> {
@@ -103,10 +131,7 @@ export async function signIn(candidate: string): Promise<boolean> {
 
 /** Issue a fresh session cookie (after sign-in, or right after setup). */
 export async function startSession(): Promise<boolean> {
-  const token = randomBytes(32).toString("hex");
-  const expires = new Date(Date.now() + MAX_AGE * 1000).toISOString();
-  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now());
-  db.prepare("INSERT INTO sessions (token_hash, expires_at) VALUES (?, ?)").run(digest(token), expires);
+  const token = issueSessionToken();
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,

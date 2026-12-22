@@ -260,6 +260,50 @@ export function listPostsPaged(
   return { posts: rows.map(withMedia), hasMore: total > limit };
 }
 
+/**
+ * One page of her archive for the native app's feed, strictly older than
+ * `cursor` (a COALESCE(published_at, created_at) value handed out by the
+ * previous page; undefined = the first page). Same WHERE rules as the
+ * signed-in listPostsPaged: drafts and stories stay out. Fetches limit+1 rows
+ * so hasMore is exact.
+ */
+export function listPostsOlder(
+  kind?: string,
+  cursor?: string,
+  limit = FEED_LIMIT,
+): { posts: Post[]; hasMore: boolean; nextCursor: string | null } {
+  let where: string;
+  const params: string[] = [];
+  if (kind && kind !== "all") {
+    if (kind === "story") {
+      where = STORY_VISIBLE;
+    } else {
+      where = "kind = ?";
+      params.push(kind);
+    }
+  } else {
+    where = "kind != 'story'";
+  }
+  // article drafts live in /write, not on her profile
+  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  const key = "COALESCE(p.published_at, p.created_at)";
+  if (cursor) {
+    where += ` AND ${key} < ?`;
+    params.push(cursor);
+  }
+  const rows = db
+    .prepare(`SELECT p.* FROM posts p WHERE ${where} ORDER BY ${key} DESC LIMIT ?`)
+    .all(...params, limit + 1) as Record<string, unknown>[];
+  const hasMore = rows.length > limit;
+  const page = (hasMore ? rows.slice(0, limit) : rows).map(withMedia);
+  const last = page[page.length - 1];
+  return {
+    posts: page,
+    hasMore,
+    nextCursor: last ? String(last.published_at ?? last.created_at) : null,
+  };
+}
+
 /** Remove a post and its media rows + files (issue #7: undo). */
 /**
  * Replace a post's text (body, and title for articles). Media, kind, URL
