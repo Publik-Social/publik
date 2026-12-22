@@ -136,6 +136,11 @@ charging them.
 | `SUPPORT` | `off` hides support everywhere, for hosting Publik for others. |
 | `MOLLIE_API_BASE` | Another address for Mollie's API, for testing. |
 
+Groups and support are free when you run Publik yourself. Hosting Publik for
+others can make them an add-on: with `PUBLIK_HOSTED_BY` set to your domain, a
+copy asks `https://<domain>/api/plan` with its own `PLAN_KEY` whether its owner
+has it.
+
 ### Forgot your password?
 
 Open your host's console for the Publik service (or run

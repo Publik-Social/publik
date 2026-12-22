@@ -19,6 +19,7 @@ import { config } from "@/lib/config";
 import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { listSupporters } from "@/lib/support/supporters";
+import { COMMUNITY_URL } from "@/lib/community";
 import { MOLLIE_KEY } from "@/lib/support/config";
 import { tarStream, type TarSource } from "@/lib/tar";
 
@@ -182,7 +183,7 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
     scrub.exec(`
       DELETE FROM sessions;
       DELETE FROM article_schedule;
-      DELETE FROM settings WHERE key = '${MOLLIE_KEY}';
+      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}');
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
       VACUUM;
     `);

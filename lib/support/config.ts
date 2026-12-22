@@ -7,6 +7,7 @@
  * server's environment can connect too. "Download everything" removes it
  * (lib/export.ts), and it's never sent back to the browser.
  */
+import { hasCommunity } from "@/lib/community";
 import { emailConnected, siteOrigin } from "@/lib/email/config";
 import { getSetting, setSetting } from "@/lib/settings";
 
@@ -74,10 +75,10 @@ export function saveSupportSettings(s: SupportSettings): void {
   setSetting("support_seller", s.seller);
 }
 
-/** Turned on, and everything it needs is there. Receipts go by email. */
+/** Turned on, and everything it needs is there. Receipts go by email. People who already pay don't depend on this. */
 export function supportReady(): boolean {
   const s = supportSettings();
-  return s.on && s.seller !== "" && mollieKey() != null && emailConnected();
+  return hasCommunity() && s.on && s.seller !== "" && mollieKey() != null && emailConnected();
 }
 
 /** Open to visitors: real payments only. With a test key only she sees the page. */

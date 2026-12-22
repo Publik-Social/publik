@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isAuthed } from "@/lib/auth";
+import { COMMUNITY_PAGE, hasCommunity } from "@/lib/community";
 import { emailConnected } from "@/lib/email/config";
 import { getSetting } from "@/lib/settings";
 import { SELLER_MAX, TEXT_MAX, euros, supportMode, supportOffered, supportReady, supportSettings } from "@/lib/support/config";
@@ -31,6 +32,24 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
   if (!(await isAuthed())) redirect("/login");
   if (!supportOffered()) notFound();
 
+  const community = hasCommunity();
+  const current = supportMode();
+  if (!community && !(current && listSupporters(current).length)) {
+    return (
+      <SettingsShell current="support">
+        <section aria-label="Support" className="rounded-2xl border bg-card px-5 py-5">
+          <h2 className="text-sm font-medium">Let readers support you</h2>
+          <p className="mt-1.5 text-sm text-ink-2">
+            Readers can pay you every month, straight to your own account. It&rsquo;s part of Community, an add-on to your plan.
+          </p>
+          <Link href={COMMUNITY_PAGE} className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
+            See Community
+          </Link>
+        </section>
+      </SettingsShell>
+    );
+  }
+
   if (!emailConnected()) {
     return (
       <SettingsShell current="support">
@@ -53,6 +72,12 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
 
   return (
     <SettingsShell current="support">
+      {!community && (
+        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-ink-2">
+          You no longer have Community, so nobody new can support you. The people below still pay until they cancel or you stop
+          their payments. <Link href={COMMUNITY_PAGE} className="font-medium text-foreground underline underline-offset-4">Add Community again</Link>
+        </p>
+      )}
       <section id="mollie" aria-label="Mollie" className="flex scroll-mt-24 flex-col gap-4">
         {mode ? (
           <div className="flex items-center justify-between gap-4 rounded-2xl border bg-card px-4 py-3">
