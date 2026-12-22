@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { config } from "@/lib/config";
+import { feedUrl, getShow } from "@/lib/podcast";
 import { getProfile } from "@/lib/profile";
 import { PlayerPill } from "@/components/now-playing";
 import { ReloadOnUpdate } from "@/components/reload-on-update";
@@ -8,6 +9,7 @@ import { ReloadOnUpdate } from "@/components/reload-on-update";
 /** The site is the person (design round 3): her name is the title, her bio the description. */
 export function generateMetadata(): Metadata {
   const profile = getProfile();
+  const show = getShow();
   return {
     title: { default: profile.name, template: `%s · ${profile.name}` },
     description: profile.bio || config.displayHandle,
@@ -15,7 +17,10 @@ export function generateMetadata(): Metadata {
     // account from a pasted link to the site ("loverus.se")
     alternates: {
       types: {
-        "application/rss+xml": `${config.origin.replace(/\/$/, "")}/feed.xml`,
+        "application/rss+xml": [
+          { url: `${config.origin.replace(/\/$/, "")}/feed.xml`, title: profile.name },
+          ...(show ? [{ url: feedUrl(), title: show.title }] : []),
+        ],
         "application/activity+json": `${config.origin.replace(/\/$/, "")}/users/${config.handle}`,
       },
     },

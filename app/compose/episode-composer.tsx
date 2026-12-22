@@ -169,10 +169,10 @@ export function EpisodeComposer({
 
   const done = audioId != null;
   const share = done ? 1 : sent / file.size;
-  const button = sending || (queued && done) ? "Publishing…" : done ? "Publish" : queued ? "Publishes when it’s uploaded" : "Publish when it’s uploaded";
+  const button = sending || (queued && done) ? "Publishing…" : done ? "Publish" : "Publish when it’s uploaded";
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div data-uploading="" className="relative flex min-h-0 flex-1 flex-col">
       <div className="flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-(--gutter) sm:h-14 sm:px-6">
         <button type="button" onClick={cancel} className="-ml-2 h-9 rounded-lg px-2 text-[14.5px] text-ink-2 hover:bg-muted hover:text-foreground">
           Cancel

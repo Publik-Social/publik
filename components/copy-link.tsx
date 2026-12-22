@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
-/** Copy the pack's public link, to share it. */
-export function CopyLink({ link }: { link: string }) {
+/** Copy an address, to share it: a pack's public link, the podcast feed. */
+export function CopyLink({ link, label = "Copy link to share" }: { link: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -19,7 +19,7 @@ export function CopyLink({ link }: { link: string }) {
       className={buttonVariants({ size: "sm" })}
     >
       {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      {copied ? "Link copied" : "Copy link to share"}
+      {copied ? (label === "Copy" ? "Copied" : "Link copied") : label}
     </button>
   );
 }
