@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImageIcon, Video as VideoIcon, X } from "lucide-react";
+import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
 import { LanguagePicker } from "@/components/language-picker";
 import { ActorAvatar } from "@/components/actor-avatar";
@@ -11,7 +12,7 @@ import { EssayIcon, StoryMark } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { Visibility } from "@/lib/privacy";
 import { createPostAction } from "@/app/actions";
-import { compressImage, uploadImage } from "@/lib/upload-image";
+import { compressImage, uploadImage, uploadOriginal } from "@/lib/upload-image";
 import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
 import { fieldClass } from "@/components/ui/input";
 
@@ -26,7 +27,7 @@ import { fieldClass } from "@/components/ui/input";
  * have their own editors (the links in the bar).
  */
 
-type StagedImage = { key: string; id: string | null; preview: string; alt: string };
+type StagedImage = { key: string; file: File; id: string | null; preview: string; alt: string };
 type StagedVideo = {
   videoId: string | null;
   posterId: string | null;
@@ -39,6 +40,7 @@ type StagedVideo = {
 const LIMIT = 500;
 const MAX_PHOTOS = 4;
 const DRAFT_KEY = "publik:compose-draft";
+const newKey = () => Math.random().toString(36).slice(2);
 
 export function PostComposer({
   defaultAudience = "private",
@@ -69,6 +71,13 @@ export function PostComposer({
   const [images, setImages] = useState<StagedImage[]>([]);
   const [video, setVideo] = useState<StagedVideo | null>(null);
   const [uploading, setUploading] = useState(0);
+  const [printQuality, setPrintQuality] = useState(false);
+  // what the queued uploads below need to know now, not when they were queued
+  const wantOriginals = useRef(false);
+  const removed = useRef(new Set<string>());
+  /** media ids whose original is on the server */
+  const originals = useRef(new Set<string>());
+  const originalQueue = useRef<Promise<void>>(Promise.resolve());
   const [error, setError] = useState<string | null>(null);
   const [altFor, setAltFor] = useState<string | null>(null);
   const [askAlt, setAskAlt] = useState(false);
@@ -106,6 +115,39 @@ export function PostComposer({
     return () => window.removeEventListener("keydown", onKey);
   }, [overlay, close, altFor, askAlt]);
 
+  /** One at a time: full-size photos are big, and a small server holds each in memory. */
+  const keepOriginal = (key: string, id: string, file: File) => {
+    setUploading((n) => n + 1);
+    originalQueue.current = originalQueue.current
+      .then(async () => {
+        if (!wantOriginals.current || removed.current.has(key)) return;
+        await uploadOriginal(id, file);
+        originals.current.add(id);
+      })
+      .catch((e) => {
+        if (removed.current.has(key)) return;
+        // all or none, so the switch always tells the truth
+        dropOriginals();
+        setError(`${e instanceof Error ? e.message : e} The photos stay in standard quality.`);
+      })
+      .finally(() => setUploading((n) => n - 1));
+  };
+
+  const dropOriginals = () => {
+    wantOriginals.current = false;
+    setPrintQuality(false);
+    for (const id of originals.current) void fetch(`/api/media/${id}/original`, { method: "DELETE" }).catch(() => {});
+    originals.current.clear();
+  };
+
+  const togglePrintQuality = (on: boolean) => {
+    setError(null);
+    if (!on) return dropOriginals();
+    wantOriginals.current = true;
+    setPrintQuality(true);
+    for (const img of images) if (img.id) keepOriginal(img.key, img.id, img.file);
+  };
+
   const addPhotos = (files: File[]) => {
     setError(null);
     if (video) {
@@ -115,18 +157,24 @@ export function PostComposer({
     const room = Math.max(0, MAX_PHOTOS - images.length);
     if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos in one post.`);
     for (const file of files.slice(0, room)) {
-      const key = Math.random().toString(36).slice(2);
+      const key = newKey();
       const preview = URL.createObjectURL(file);
-      setImages((prev) => [...prev, { key, id: null, preview, alt: "" }]);
+      setImages((prev) => [...prev, { key, file, id: null, preview, alt: "" }]);
       setUploading((n) => n + 1);
       compressImage(file, 1600)
         .then((blob) => uploadImage(blob, "image.jpg"))
         .then((id) => {
-          if (id) setImages((prev) => prev.map((img) => (img.key === key ? { ...img, id } : img)));
-          else {
+          if (id) {
+            setImages((prev) => prev.map((img) => (img.key === key ? { ...img, id } : img)));
+            if (wantOriginals.current) keepOriginal(key, id, file);
+          } else {
             setImages((prev) => prev.filter((img) => img.key !== key));
             setError("A photo didn't upload. Try it again.");
           }
+        })
+        .catch((e) => {
+          setImages((prev) => prev.filter((img) => img.key !== key));
+          setError(String(e instanceof Error ? e.message : e));
         })
         .finally(() => setUploading((n) => n - 1));
     }
@@ -148,7 +196,7 @@ export function PostComposer({
     setUploading((n) => n + 1);
     try {
       const [videoId, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
-      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg") : null;
+      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg").catch(() => null) : null;
       setVideo({
         videoId,
         posterId,
@@ -174,6 +222,8 @@ export function PostComposer({
 
   const removeImage = (key: string) => {
     const img = images.find((i) => i.key === key);
+    removed.current.add(key);
+    if (img?.id) originals.current.delete(img.id);
     setImages((prev) => prev.filter((i) => i.key !== key));
     if (img?.id) void fetch(`/api/media/${img.id}`, { method: "DELETE" }).catch(() => {});
   };
@@ -197,6 +247,7 @@ export function PostComposer({
     });
   };
 
+  const originalMB = Math.max(1, Math.round(images.reduce((sum, i) => sum + i.file.size, 0) / 1024 / 1024));
   const missingAlt = images.filter((i) => !i.alt.trim()).length;
 
   const submit = () => {
@@ -354,6 +405,23 @@ export function PostComposer({
         )}
         {images.length > 1 && <p className="mt-2 text-[13px] text-muted-foreground max-sm:hidden">Drag to reorder. Tap ALT to describe a photo.</p>}
         {images.length === 1 && <p className="mt-2 text-[13px] text-muted-foreground">Tap ALT to describe the photo for people who can&rsquo;t see it.</p>}
+
+        {images.length > 0 && (
+          <div className="mt-3">
+            <SwitchRow
+              name="print_quality"
+              checked={printQuality}
+              disabled={uploading > 0}
+              onChange={togglePrintQuality}
+              title="Keep print quality"
+              description={
+                printQuality
+                  ? `Your full-size ${images.length === 1 ? "photo is" : "photos are"} saved too, only for you, without the location. Uses about ${originalMB} MB of your storage.`
+                  : `For prints larger than a postcard. Also saves the full-size ${images.length === 1 ? "photo" : "photos"}, about ${originalMB} MB. You can’t add it after posting.`
+              }
+            />
+          </div>
+        )}
 
         {video && (
           <div className="relative mt-3 w-fit max-w-full overflow-hidden rounded-(--r-media) bg-muted">

@@ -190,9 +190,13 @@ export function ArticleEditor({
     if (images.length === 0) return false;
     void (async () => {
       for (const file of images) {
-        const mediaId = await uploadImage(await compressImage(file, 1600), file.name);
+        let problem = `Couldn't upload ${file.name}.`;
+        const mediaId = await uploadImage(await compressImage(file, 1600), file.name).catch((e: Error) => {
+          problem = e.message;
+          return null;
+        });
         if (!mediaId) {
-          setStatus({ kind: "error", message: `Couldn't upload ${file.name}.` });
+          setStatus({ kind: "error", message: problem });
           continue;
         }
         editorRef.current?.chain().focus().setImage({ src: `/api/media/${mediaId}`, alt: "" }).run();
@@ -317,9 +321,13 @@ export function ArticleEditor({
     if (!file) return;
     if (!file.type.startsWith("image/")) return setStatus({ kind: "error", message: "Covers are images." });
     setCoverBusy(true);
-    const mediaId = await uploadImage(await compressImage(file, 1600), file.name);
+    let problem = "Couldn't upload the cover.";
+    const mediaId = await uploadImage(await compressImage(file, 1600), file.name).catch((e: Error) => {
+      problem = e.message;
+      return null;
+    });
     setCoverBusy(false);
-    if (!mediaId) return setStatus({ kind: "error", message: "Couldn't upload the cover." });
+    if (!mediaId) return setStatus({ kind: "error", message: problem });
     setCoverId(mediaId);
   }
 

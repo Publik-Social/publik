@@ -393,6 +393,8 @@ if (!(db.prepare("PRAGMA table_info(remote_stories)").all() as { name: string }[
   for (const col of ["width", "height"]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE media ADD COLUMN ${col} INTEGER`);
   }
+  // (2026-12-22) the file name of a photo's print-quality original (lib/photo-original.ts)
+  if (!cols.includes("original")) db.exec("ALTER TABLE media ADD COLUMN original TEXT");
 }
 
 // (2026-12-21) feed media re-read with their real types. Posts that

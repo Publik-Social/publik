@@ -20,6 +20,8 @@ export type MediaRow = {
   /** pixel size, when known (videos since 2026-12-20): portrait clips show as portrait */
   width: number | null;
   height: number | null;
+  /** its full-size file was kept for prints; only she can download it */
+  original: boolean;
 };
 
 export type Post = {
@@ -91,7 +93,7 @@ export function getPost(id: string): Post | null {
 
 function withMedia(row: Record<string, unknown>): Post {
   const media = db
-    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height FROM media WHERE post_id = ? ORDER BY position")
+    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height, original FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
   const plain: MediaRow[] = media.map((m) => ({
     id: String(m.id),
@@ -102,6 +104,7 @@ function withMedia(row: Record<string, unknown>): Post {
     alt_text: (m.alt_text as string | null) ?? null,
     width: m.width == null ? null : Number(m.width),
     height: m.height == null ? null : Number(m.height),
+    original: m.original != null,
   }));
   // node:sqlite rows have null prototypes — rebuild as plain literals so they
   // can cross the Server -> Client Component boundary.
@@ -306,7 +309,7 @@ function unlinkMediaFile(pathValue: string): void {
   const base = path.basename(pathValue);
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {
-    if (name.startsWith(base + ".")) unlinkSync(path.join(dir, name));
+    if (name.startsWith(base + ".") || name.startsWith(`${base}-original.`)) unlinkSync(path.join(dir, name));
   }
 }
 
