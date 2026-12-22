@@ -82,6 +82,34 @@ All optional. Set them as environment variables on your host.
 | `AUTH_PASSWORD` | Fixes the password instead of setting it at setup. |
 | `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release. |
 
+### Essays by email
+
+Readers can get your new essays in their inbox. They sign up in the follow
+box on your page and confirm once. The list stays in your Publik, and nothing
+tracks who opens what. Emails go out through [Lettermint](https://lettermint.co)
+(Netherlands), with your own account:
+
+1. In Lettermint, add the domain you want to send from and the DNS records it
+   shows. A subdomain such as `letters.example.com` keeps newsletters apart
+   from your normal mail.
+2. Create a project for both transactional and broadcast email, and copy its
+   API token.
+3. Set `LETTERMINT_TOKEN` and `EMAIL_FROM` on your host and restart.
+4. Turn it on in *Settings → Email*.
+5. So Publik stops writing to addresses that don't work, add a webhook in
+   Lettermint for `https://your-domain/api/email/webhook` with the events hard
+   bounced, spam complaint and unsubscribed, and set its signing secret as
+   `LETTERMINT_WEBHOOK_SECRET`.
+
+| Setting | What it does |
+|---|---|
+| `LETTERMINT_TOKEN` | The project's API token. |
+| `EMAIL_FROM` | The address essays come from, like `you@letters.example.com`. |
+| `LETTERMINT_WEBHOOK_SECRET` | The webhook's signing secret. |
+| `EMAIL_ROUTE` | The Lettermint route essays use. Default: `broadcast`. |
+| `EMAIL_MONTHLY_LIMIT` | Stop at this many emails a month. Default: no limit. |
+| `EMAIL_MORE_URL` | Where *Add more* in Settings goes, if you host Publik for others and sell more emails. |
+
 ### Forgot your password?
 
 Open your host's console for the Publik service (or run

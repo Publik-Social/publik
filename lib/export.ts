@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { db, UPLOAD_DIR } from "@/db/client";
 import { config } from "@/lib/config";
+import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { tarStream, type TarSource } from "@/lib/tar";
 
@@ -58,11 +59,15 @@ uploads/     Every photo and video you uploaded, as you uploaded it.
 readable/    The same posts as plain files you can open without Publik:
              posts.json (all posts, with which uploads belong to each),
              articles/ (each essay as a web page), profile.json,
-             followers.json and following.json.
+             followers.json, following.json and, if people get your
+             essays by email, email-readers.csv.
 
 Keep this file private. publik.db holds your account's keys, which let
 anyone with the file post as you, and your password in scrambled form.
 `;
+
+/** a cell a spreadsheet reads as text: quoted, and never as a formula */
+const csv = (value: string) => `"${(/^[=+\-@]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
 
 function readableFiles(root: string): TarSource[] {
   const files = uploadFiles();
@@ -123,6 +128,13 @@ function readableFiles(root: string): TarSource[] {
     data: json({ address: config.displayHandle, name: profile.name, tagline: profile.tagline, bio: profile.bio, links: profile.fields }),
   });
   out.push({ name: `${root}/readable/followers.json`, data: json(db.prepare("SELECT follower_uri AS account, created_at AS since FROM followers ORDER BY created_at").all()) });
+  const emailReaders = listReaders();
+  if (emailReaders.length) {
+    out.push({
+      name: `${root}/readable/email-readers.csv`,
+      data: Buffer.from("email,subscribed\n" + emailReaders.map((r) => `${csv(r.email)},${r.confirmed_at ?? ""}\n`).join("")),
+    });
+  }
   out.push({
     name: `${root}/readable/following.json`,
     data: json(db.prepare("SELECT actor_uri AS account, handle, name, state, followed_at AS since FROM following ORDER BY followed_at").all()),
@@ -141,7 +153,14 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
   try {
     db.prepare("VACUUM INTO ?").run(copy);
     const scrub = new DatabaseSync(copy);
-    scrub.exec("DELETE FROM sessions; VACUUM;");
+    // whatever is still waiting stays with this Publik: loaded somewhere else, it
+    // would publish the essay or email the same readers a second time
+    scrub.exec(`
+      DELETE FROM sessions;
+      DELETE FROM article_schedule;
+      UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
+      VACUUM;
+    `);
     scrub.close();
 
     async function* sources(): AsyncGenerator<TarSource> {
