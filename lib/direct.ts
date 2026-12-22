@@ -1,11 +1,14 @@
 /**
- * Direct messages she sends: replies to a DM in her inbox. They live in
- * their own table (direct_sent), never in posts, so nothing that lists her
+ * Direct messages she sends: answers, and conversations she starts
+ * (2026-12-22). They live in their own table (direct_sent), never in posts, so nothing that lists her
  * posts (her page, the feed, RSS, the outbox, counts) can ever show one.
  * Federation builds them as a Note addressed to the other person only
  * (federation/index.ts: buildDirectNote, deliverDirect).
  */
 import { db, newId } from "@/db/client";
+import { audienceOf } from "@/lib/addressing";
+import { config } from "@/lib/config";
+import { noDirectReason } from "@/lib/direct-reach";
 
 export const DIRECT_MAX = 5000;
 
@@ -13,6 +16,8 @@ export type DirectSent = {
   id: string;
   to_actor: string;
   to_handle: string | null;
+  to_name: string | null;
+  to_avatar: string | null;
   in_reply_to: string | null;
   body: string;
   created_at: string;
@@ -25,6 +30,8 @@ function rowOf(r: Record<string, unknown>): DirectSent {
     id: String(r.id),
     to_actor: String(r.to_actor),
     to_handle: r.to_handle == null ? null : String(r.to_handle),
+    to_name: r.to_name == null ? null : String(r.to_name),
+    to_avatar: r.to_avatar == null ? null : String(r.to_avatar),
     in_reply_to: r.in_reply_to == null ? null : String(r.in_reply_to),
     body: String(r.body),
     created_at: String(r.created_at),
@@ -34,27 +41,58 @@ function rowOf(r: Record<string, unknown>): DirectSent {
 
 export type PrepareDirectResult =
   | { ok: true; id: string }
-  | { ok: false; error: "empty" | "too-long" | "unknown-message" };
+  | { ok: false; error: "empty" | "too-long" | "unknown-message" | "unknown-person" | "hidden" | "unreachable" };
 
-/** Store her answer to the direct message inbox_items.id = itemId (not yet delivered). */
-export function prepareDirectReply(itemId: string, text: string): PrepareDirectResult {
+type Recipient = { actorUri: string; handle: string | null; name: string | null; avatar: string | null };
+
+function store(to: Recipient, inReplyTo: string | null, text: string): PrepareDirectResult {
   const body = text.trim();
   if (!body) return { ok: false, error: "empty" };
   if (body.length > DIRECT_MAX) return { ok: false, error: "too-long" };
+  const id = newId();
+  db.prepare(
+    "INSERT INTO direct_sent (id, to_actor, to_handle, to_name, to_avatar, in_reply_to, body) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(id, to.actorUri, to.handle && /^@[^@]+@[^@]+$/.test(to.handle) ? to.handle : null, to.name, to.avatar, inReplyTo, body);
+  return { ok: true, id };
+}
+
+/** Store her answer to the direct message inbox_items.id = itemId (not yet delivered). */
+export function prepareDirectReply(itemId: string, text: string): PrepareDirectResult {
   // only an actual direct message can be answered privately
   const item = db
-    .prepare("SELECT actor_uri, actor_handle, object_uri FROM inbox_items WHERE id = ? AND direct = 1")
-    .get(itemId) as { actor_uri: string; actor_handle: string | null; object_uri: string | null } | undefined;
+    .prepare("SELECT actor_uri, actor_handle, actor_name, actor_avatar, object_uri FROM inbox_items WHERE id = ? AND direct = 1")
+    .get(itemId) as
+    | { actor_uri: string; actor_handle: string | null; actor_name: string | null; actor_avatar: string | null; object_uri: string | null }
+    | undefined;
   if (!item || !/^https?:\/\//.test(item.actor_uri)) return { ok: false, error: "unknown-message" };
-  const id = newId();
-  db.prepare("INSERT INTO direct_sent (id, to_actor, to_handle, in_reply_to, body) VALUES (?, ?, ?, ?, ?)").run(
-    id,
-    item.actor_uri,
-    item.actor_handle && /^@[^@]+@[^@]+$/.test(item.actor_handle) ? item.actor_handle : null,
+  return store(
+    { actorUri: item.actor_uri, handle: item.actor_handle, name: item.actor_name, avatar: item.actor_avatar },
     item.object_uri,
-    body,
+    text,
   );
-  return { ok: true, id };
+}
+
+/**
+ * Store a message to someone (not yet delivered): an answer to their newest
+ * one, or the start of a conversation. Someone new must have a profile she
+ * has opened (it is fetched when she picks them), so an address from the
+ * browser is never trusted.
+ */
+export function prepareDirectTo(actorUri: string, text: string): PrepareDirectResult {
+  if (noDirectReason(actorUri)) return { ok: false, error: "unreachable" };
+  if (db.prepare("SELECT 1 FROM muted_people WHERE actor_uri = ?").get(actorUri)) return { ok: false, error: "hidden" };
+  const theirs = db
+    .prepare("SELECT id FROM inbox_items WHERE direct = 1 AND actor_uri = ? ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1")
+    .get(actorUri) as { id: string } | undefined;
+  if (theirs) return prepareDirectReply(theirs.id, text);
+  const mine = db
+    .prepare("SELECT to_handle, to_name, to_avatar FROM direct_sent WHERE to_actor = ? ORDER BY created_at DESC LIMIT 1")
+    .get(actorUri) as { to_handle: string | null; to_name: string | null; to_avatar: string | null } | undefined;
+  if (mine) return store({ actorUri, handle: mine.to_handle, name: mine.to_name, avatar: mine.to_avatar }, null, text);
+  const row = db.prepare("SELECT profile_json FROM remote_actors WHERE actor_uri = ?").get(actorUri) as { profile_json: string } | undefined;
+  if (!row) return { ok: false, error: "unknown-person" };
+  const p = JSON.parse(row.profile_json) as { handle: string; name: string; avatar: string | null };
+  return store({ actorUri, handle: p.handle, name: p.name, avatar: p.avatar }, null, text);
 }
 
 export function getDirectSent(id: string): DirectSent | null {
@@ -87,6 +125,8 @@ export type ConversationMessage =
       summary: string | null;
       objectUri: string | null;
       unread: boolean;
+      /** the others it was also sent to; an answer goes to the sender only */
+      others: string[];
     }
   | { from: "me"; id: string; at: string; body: string; state: DirectSent["delivery_state"] };
 
@@ -98,16 +138,33 @@ export type Conversation = {
   /** oldest first */
   messages: ConversationMessage[];
   unread: number;
-  /** the inbox item an answer replies to: their newest message */
-  replyToItemId: string;
+  /** the inbox item an answer replies to: their newest message, or null while they haven't written */
+  replyToItemId: string | null;
   lastAt: string;
 };
+
+/** Who else a received message went to: "@bob@example.org", or their address when it carries no name. */
+function othersIn(objectJson: string | null, sender: string): string[] {
+  if (!objectJson) return [];
+  try {
+    const object = JSON.parse(objectJson) as Record<string, unknown>;
+    const names = new Map<string, string>();
+    for (const t of Array.isArray(object.tag) ? object.tag : object.tag ? [object.tag] : []) {
+      const tag = t as { type?: unknown; href?: unknown; name?: unknown };
+      if (tag?.type === "Mention" && typeof tag.href === "string" && typeof tag.name === "string") names.set(tag.href, tag.name);
+    }
+    const me = `${config.origin}/users/${config.handle}`;
+    return [...new Set(audienceOf(object))].filter((uri) => uri !== sender && uri !== me).map((uri) => names.get(uri) ?? uri);
+  } catch {
+    return [];
+  }
+}
 
 /** Her direct messages grouped by person, newest conversation first. */
 export function listConversations(): Conversation[] {
   const received = db
     .prepare(
-      `SELECT id, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, summary, content, read_at,
+      `SELECT id, actor_uri, actor_name, actor_handle, actor_avatar, object_uri, summary, content, read_at, object_json,
               COALESCE(occurred_at, created_at) AS at
          FROM inbox_items WHERE direct = 1 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) ORDER BY at ASC`,
     )
@@ -121,6 +178,7 @@ export function listConversations(): Conversation[] {
     summary: string | null;
     content: string | null;
     read_at: string | null;
+    object_json: string | null;
     at: string;
   }[];
   const byActor = new Map<string, Conversation>();
@@ -143,12 +201,22 @@ export function listConversations(): Conversation[] {
       summary: r.summary,
       objectUri: r.object_uri,
       unread: r.read_at == null,
+      others: othersIn(r.object_json, r.actor_uri),
     });
     if (r.read_at == null) c.unread++;
   }
+  const hidden = new Set((db.prepare("SELECT actor_uri FROM muted_people").all() as { actor_uri: string }[]).map((r) => r.actor_uri));
   for (const m of listDirectSent()) {
-    const c = byActor.get(m.to_actor);
-    if (!c) continue; // she only ever answers someone who wrote first
+    if (hidden.has(m.to_actor)) continue;
+    let c = byActor.get(m.to_actor);
+    if (!c) {
+      // she started it, and they haven't answered yet
+      c = { actorUri: m.to_actor, name: null, handle: null, avatar: null, messages: [], unread: 0, replyToItemId: null, lastAt: m.created_at };
+      byActor.set(m.to_actor, c);
+    }
+    c.name ??= m.to_name;
+    c.handle ??= m.to_handle;
+    c.avatar ??= m.to_avatar;
     c.messages.push({ from: "me", id: m.id, at: m.created_at, body: m.body, state: m.delivery_state });
   }
   for (const c of byActor.values()) {
