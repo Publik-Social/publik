@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { FilterTabs } from "@/components/filter-tabs";
 import { PageHead, frame, measure } from "@/components/page-frame";
 import { unreadActivityCounts } from "@/lib/activity";
-import { hostedBy } from "@/lib/community";
+import { hostedBy } from "@/lib/email/config";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";

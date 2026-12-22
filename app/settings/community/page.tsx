@@ -2,8 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { checkCommunity, communityOffer, hasCommunity, hostedBy } from "@/lib/community";
-import { emailConnected } from "@/lib/email/config";
+import { checkCommunity, communityOffer, hasCommunity } from "@/lib/community";
+import { emailConnected, hostedBy } from "@/lib/email/config";
 
 export const metadata = { title: "Community" };
 export const dynamic = "force-dynamic";

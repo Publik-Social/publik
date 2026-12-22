@@ -6,6 +6,7 @@
  *
  * Without it nothing new can start; what's already running goes on.
  */
+import { hostedBy } from "@/lib/email/config";
 import { getSetting, setSetting } from "@/lib/settings";
 
 export const COMMUNITY_PAGE = "/settings/community";
@@ -14,9 +15,6 @@ export const COMMUNITY_URL = "community_url";
 
 const HOUR = 60 * 60_000;
 const state = ((globalThis as { __publikCommunity?: { next: number } }).__publikCommunity ??= { next: 0 });
-
-/** The domain that hosts this copy, or null when its owner runs it. */
-export const hostedBy = () => process.env.PUBLIK_HOSTED_BY?.trim() || null;
 
 /** The last answer from the host counts until there's a new one. */
 export const hasCommunity = (): boolean => !hostedBy() || getSetting("community") === "1";

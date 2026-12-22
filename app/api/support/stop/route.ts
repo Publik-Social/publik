@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { hostedBy } from "@/lib/community";
+import { hostedBy } from "@/lib/email/config";
 import { saveSupportSettings, supportSettings } from "@/lib/support/config";
 import { stopEveryone } from "@/lib/support/supporters";
 
