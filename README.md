@@ -82,9 +82,13 @@ All optional. Set them as environment variables on your host.
 | `AUTH_PASSWORD` | Fixes the password instead of setting it at setup. |
 | `STORAGE_LIMIT_GB` | How much space uploads may take, like `10`. When it's full, new photos and videos are refused; nothing is deleted. Default: no limit. *Settings → Account* shows what's used either way. |
 | `STORAGE_MORE_URL` | Where *Add more* beside that counter goes, if you host Publik for others and sell more space. |
+| `PUBLIK_HOSTED_BY` | Your name or site, if you host Publik for others. Settings then doesn't ask them to change things on the server. |
 | `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release. |
 
 ### Essays by email
+
+*These steps are for a Publik you run yourself. If publik.social hosts yours,
+there is nothing to set up.*
 
 Readers can get your new essays in their inbox. They sign up in the follow
 box on your page and confirm once. The list stays in your Publik, and nothing

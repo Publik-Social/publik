@@ -40,6 +40,11 @@ export const emailEnv = {
   },
 };
 
+/** Who runs this Publik for her ("publik.social"), or null when she runs it herself. */
+export function hostedBy(): string | null {
+  return env("PUBLIK_HOSTED_BY");
+}
+
 /** The server has a key and a sender address. */
 export function emailConnected(): boolean {
   return Boolean(emailEnv.token && emailEnv.from);
