@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { saveSupportAction } from "@/app/support/actions";
-import { SwitchRow } from "@/components/switch-row";
+import { SaveForm } from "@/components/setting-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,36 +10,36 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
   settings: { on: boolean; text: string; amounts: number[]; yearly: boolean; seller: string };
+  /** it has been set up, so its switch is in Settings > Features; until then this form ends with "Save and turn on" */
+  done: boolean;
+  /** it can be opened now: Community and email are there */
+  canOpen: boolean;
   limits: { text: number; seller: number };
-  saved: boolean;
   error?: string;
 };
 
-/** What readers see on the support page, and the switch that opens it. */
-export function SupportSettingsForm({ settings, limits, saved, error }: Props) {
-  const [on, setOn] = useState(settings.on);
-  const [yearly, setYearly] = useState(settings.yearly);
+/** What readers see on the support page. */
+export function SupportSettingsForm({ settings, done, canOpen, limits, error }: Props) {
   const note = (bad: boolean) => `text-xs ${bad ? "font-medium text-destructive" : "text-muted-foreground"}`;
-  return (
-    <form id="page" action={saveSupportAction} className="flex scroll-mt-24 flex-col gap-5 border-t pt-5">
-      <SwitchRow
-        name="on"
-        checked={on}
-        onChange={setOn}
-        title="Take support"
-        description="A Support button on your page, under your essays and in essay emails. Turning it off stops new support; people who already pay go on until they cancel."
-      />
-      <div className="grid gap-2">
+  const fields: ReactNode = (
+    <>
+      <div className="grid gap-1.5">
         <Label htmlFor="text">Why support you</Label>
         <Textarea id="text" name="text" defaultValue={settings.text} maxLength={limits.text} placeholder="What their money helps you do" />
       </div>
-      <div className="grid gap-2">
+      <div className="grid gap-1.5">
         <Label htmlFor="amounts">Euros a month</Label>
         <Input id="amounts" name="amounts" defaultValue={settings.amounts.join(", ")} aria-invalid={error === "amounts" || undefined} className="max-w-[220px]" />
         <p className={note(error === "amounts")}>Up to four whole amounts, from 3 to 500. Mollie&rsquo;s fee takes a big part of small ones.</p>
       </div>
-      <SwitchRow name="yearly" checked={yearly} onChange={setYearly} title="Offer yearly too" description="A year costs ten months, so €5 a month is €50 a year." />
-      <div className="grid gap-2">
+      <label className="flex cursor-pointer items-start gap-2.5">
+        <input type="checkbox" name="yearly" value="1" defaultChecked={settings.yearly} className="mt-0.5 size-[18px] accent-action" />
+        <span>
+          <span className="block text-sm font-medium">Offer yearly too</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">A year costs ten months, so €5 a month is €50 a year.</span>
+        </span>
+      </label>
+      <div className="grid gap-1.5">
         <Label htmlFor="seller">Your business</Label>
         <Textarea id="seller" name="seller" defaultValue={settings.seller} maxLength={limits.seller} aria-invalid={error === "seller" || undefined} placeholder={"Business name\nAddress\nEmail\nRegistration or VAT number"} className="min-h-[110px]" />
         <p className={note(error === "seller")}>
@@ -47,9 +47,27 @@ export function SupportSettingsForm({ settings, limits, saved, error }: Props) {
           right to know who they pay. You&rsquo;re the seller, so tax and VAT are yours to handle.
         </p>
       </div>
-      <div className="flex items-center gap-3">
-        <Button type="submit">Save changes</Button>
-        {saved && <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Saved.</span>}
+    </>
+  );
+  if (done) {
+    return (
+      <SaveForm action={saveSupportAction} className="pt-4">
+        {fields}
+      </SaveForm>
+    );
+  }
+  return (
+    <form action={saveSupportAction} className="flex flex-col gap-5 pt-4">
+      {fields}
+      <div className="flex flex-wrap gap-2">
+        {canOpen && (
+          <Button type="submit" name="open" value="1">
+            Save and turn on
+          </Button>
+        )}
+        <Button type="submit" variant="secondary">
+          Save for later
+        </Button>
       </div>
     </form>
   );

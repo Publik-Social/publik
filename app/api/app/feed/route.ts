@@ -6,7 +6,7 @@ import { appRepost } from "@/lib/app-feed";
 import { listPinned } from "@/lib/pins";
 import { defaultVisibility } from "@/lib/privacy";
 import { listReposts } from "@/lib/reposts";
-import { unreadActivityCounts } from "@/lib/activity";
+import { appActivityCount } from "@/lib/activity";
 import { unreadCount } from "@/lib/social";
 
 export const runtime = "nodejs";
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     nextCursor,
     /** who a new post goes to unless she picks otherwise (Settings) */
     defaultVisibility: defaultVisibility(),
-    badges: { messages: unreadCount(), activity: unreadActivityCounts().total },
+    badges: { messages: unreadCount(), activity: appActivityCount() },
     /** the first post ever, for the masthead's "since 2026" (story-avatar.tsx) */
     since: firstPostAt(),
   });

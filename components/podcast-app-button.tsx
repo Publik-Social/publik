@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 /** Listen in the app a person already uses: Apple Podcasts opens the feed, the others take its address. */
-export function PodcastAppButton({ feed, show }: { feed: string; show: string }) {
+export function PodcastAppButton({ feed, show, size = "lg" }: { feed: string; show: string; size?: "default" | "lg" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState(false);
   const copy = () =>
@@ -18,7 +18,7 @@ export function PodcastAppButton({ feed, show }: { feed: string; show: string })
     );
   return (
     <>
-      <Button type="button" size="lg" variant="secondary" onClick={() => dialog.current?.showModal()}>
+      <Button type="button" size={size} variant="secondary" onClick={() => dialog.current?.showModal()}>
         Use your podcast app
       </Button>
       <dialog

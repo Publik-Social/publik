@@ -363,6 +363,12 @@ button, a, [role="button"], input, textarea, select {
   }
 }
 
+/* "Unsaved changes" takes the pill's place while it's up (components/setting-controls) */
+@media (width < 64rem) {
+  body:has([data-save-bar]) .pill-nav { display: none; }
+  body:has([data-save-bar]) { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+
 /* what's playing has one pill: the navigation's own on phones, this one elsewhere */
 @media (width < 64rem) {
   body:has(.pill-nav) .player-pill { display: none; }

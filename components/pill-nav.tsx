@@ -3,7 +3,7 @@
 import { useLiveCounts } from "@/components/live-counts";
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { ChevronDown, FileText, Inbox, Layers, Settings, X } from "lucide-react";
+import { ChevronDown, Inbox, Layers, LayoutGrid, Settings, X } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
 import { NowPlaying, usePillTrack } from "@/components/now-playing";
 import { NewPostButton } from "@/components/new-post-button";
@@ -15,7 +15,7 @@ type Me = { name: string; avatarUrl: string | null };
  * The phone's navigation (header workshop 2026-12-21, "quiet"): one rounded
  * pill floating above the home indicator instead of a five-item tab bar.
  * Three slots, always in the same place: you (opens Contents: Following,
- * your page, Messages, Activity, Settings, the theme), this page's own
+ * your page, Messages, Activity, Manage, Settings, the theme), this page's own
  * control (the Following / your page switch on home, Follow on a profile),
  * and write. While an episode plays or waits unfinished it widens, and
  * the middle slot is that episode. A dot on your face means something new in Messages or
@@ -189,8 +189,8 @@ export function ContentsMenu({
               </Link>
             </li>
             <li>
-              <Link href="/write" className={row}>
-                <span className={icon}><FileText className="size-[18px]" strokeWidth={1.5} /></span> Essays and drafts
+              <Link href="/manage" className={row}>
+                <span className={icon}><LayoutGrid className="size-[18px]" strokeWidth={1.5} /></span> Manage
               </Link>
             </li>
             <li>

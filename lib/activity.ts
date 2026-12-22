@@ -6,6 +6,7 @@
  */
 import { db } from "@/db/client";
 import { countFollowRequests } from "@/lib/follow-requests";
+import { countGroupsWaiting } from "@/lib/waiting";
 import { tagsActor } from "@/lib/addressing";
 import { warningOf } from "@/lib/sensitive";
 import { config } from "@/lib/config";
@@ -140,13 +141,17 @@ export function listActivity(): ActivityItem[] {
   return out;
 }
 
-/** `requests` = follow requests waiting for her; they count until answered, not until seen. */
-export type ActivityCounts = Record<ActivityReason, number> & { requests: number; total: number };
+/**
+ * `requests` = follow requests waiting for her, `groups` = join requests and
+ * first posts waiting in her groups; both count until answered, not until seen.
+ */
+export type ActivityCounts = Record<ActivityReason, number> & { requests: number; groups: number; total: number };
 
 /** Unread Activity, by reason — drives the header badge and the feed strip. */
 export function unreadActivityCounts(): ActivityCounts {
   const requests = countFollowRequests();
-  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, requests, total: requests };
+  const groups = countGroupsWaiting();
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, requests, groups, total: requests + groups };
   for (const item of listActivity()) {
     if (item.read_at != null) continue;
     counts[item.reason]++;
@@ -163,4 +168,13 @@ export function markActivityRead(): number {
   const mark = db.prepare("UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND read_at IS NULL");
   for (const id of ids) mark.run(id);
   return ids.length;
+}
+
+/**
+ * The badge in the iPhone app: without what waits in groups, because the app
+ * has no place to answer it yet and its badge would never clear.
+ */
+export function appActivityCount(): number {
+  const counts = unreadActivityCounts();
+  return counts.total - counts.groups;
 }

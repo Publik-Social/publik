@@ -1,8 +1,10 @@
 "use client";
 
+import { Mic } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveShowAction } from "@/app/actions";
 import { LanguagePicker } from "@/components/language-picker";
+import { SaveBar } from "@/components/setting-controls";
 import { SwitchRow } from "@/components/switch-row";
 import { Button } from "@/components/ui/button";
 import { fieldClass, Input } from "@/components/ui/input";
@@ -21,13 +23,13 @@ const PROBLEM = {
 /**
  * What podcast apps show about her podcast. Asked for just before the first
  * episode goes out (`brief`: only what can't be filled in for her), and all
- * of it in Settings.
+ * of it in Manage, where a bar with Save comes up once something changes.
  */
 export function ShowForm({
   show,
   author,
   brief = false,
-  submitLabel,
+  submitLabel = "Save",
   onSaved,
   myLanguages = [],
 }: {
@@ -35,7 +37,8 @@ export function ShowForm({
   /** her name, on a cover made from the show's name */
   author: string;
   brief?: boolean;
-  submitLabel: string;
+  /** on the button of the brief form */
+  submitLabel?: string;
   onSaved?: () => void;
   myLanguages?: string[];
 }) {
@@ -70,6 +73,20 @@ export function ShowForm({
       clearTimeout(t);
     };
   }, [stale, name, by, source]);
+
+  const dirty =
+    show != null &&
+    (cover?.made === false || made !== show.coverMade || name !== show.title || about !== show.about || category !== show.category || by !== show.author || language !== show.language || explicit !== show.explicit);
+  const discard = () => {
+    setTitle(show?.title ?? "");
+    setAbout(show?.about ?? "");
+    setCategory(show?.category ?? "");
+    setBy(show?.author ?? author);
+    setLanguage(show?.language ?? null);
+    setExplicit(show?.explicit ?? false);
+    setCover(null);
+    setError(null);
+  };
 
   const pick = async (file: File) => {
     setError(null);
@@ -126,7 +143,9 @@ export function ShowForm({
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={preview} alt="The podcast’s cover" className="size-[112px] shrink-0 rounded-(--r-media) object-cover ring-1 ring-border" />
         ) : (
-          <span className="size-[112px] shrink-0 rounded-(--r-media) border-[1.5px] border-dashed border-input" aria-hidden />
+          <span className="flex size-[112px] shrink-0 items-center justify-center rounded-(--r-media) bg-muted text-muted-foreground" aria-hidden>
+            <Mic className="size-7" strokeWidth={1.4} />
+          </span>
         )}
         <div>
           <Button type="button" variant="secondary" onClick={() => input.current?.click()}>
@@ -204,6 +223,7 @@ export function ShowForm({
           </div>
           <SwitchRow
             name="explicit"
+            plain
             checked={explicit}
             onChange={setExplicit}
             title="Not for children"
@@ -212,12 +232,14 @@ export function ShowForm({
         </>
       )}
       {error && <p role="alert" className="text-[13.5px] font-medium text-destructive">{error}</p>}
-      <div className="flex items-center gap-3">
-        <Button type="button" onClick={save} disabled={pending} size={brief ? "lg" : "default"} className={brief ? "w-full" : ""}>
+      {brief ? (
+        <Button type="button" onClick={save} disabled={pending} size="lg" className="w-full">
           {pending ? "Saving…" : submitLabel}
         </Button>
-        {saved && !brief && <span role="status" className="text-[13.5px] text-muted-foreground">Saved. Podcast apps pick it up the next time they look.</span>}
-      </div>
+      ) : (
+        dirty && <SaveBar onDiscard={discard} onSave={save} saving={pending} />
+      )}
+      {saved && !brief && !dirty && <p role="status" className="text-[13.5px] text-muted-foreground">Saved. Podcast apps pick it up the next time they look.</p>}
     </div>
   );
 }

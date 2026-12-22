@@ -131,7 +131,7 @@ export function PublishDialog({
           />
         )}
         {email && !enough && canEmail && (
-          <Link href="/settings/email" className="-mt-3 w-fit text-xs font-medium underline underline-offset-4">
+          <Link href="/manage/email" className="-mt-3 w-fit text-xs font-medium underline underline-offset-4">
             See this month&rsquo;s emails
           </Link>
         )}

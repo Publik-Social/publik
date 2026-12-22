@@ -27,7 +27,7 @@ import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
 import { deliver, sendDelete } from "@/lib/deliver";
-import { createEpisode, getShow, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
+import { createEpisode, getShow, setPodcastOn, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
 import { formatTime } from "@/lib/time-code";
 import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
@@ -46,6 +46,10 @@ import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
 import { createArticleDraft, getArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
 import { clearSchedule, parsePublishAt, publishWithEmail, setSchedule } from "@/lib/schedule";
 import { cancelMailing, moveMailing, retryMailing, UNDO_MS } from "@/lib/email/mailings";
+import { featureStates, type Feature } from "@/lib/features";
+import { setGroupsOn } from "@/lib/groups";
+import { hasCommunity } from "@/lib/community";
+import { saveSupportSettings, supportOffered, supportSettings } from "@/lib/support/config";
 import { cleanEmail } from "@/lib/email/address";
 import { emailConnected, setEmailOn, setReplyTo } from "@/lib/email/config";
 import { confirmReader, leave, removeReader, requestSignup, type SignupResult } from "@/lib/email/readers";
@@ -93,7 +97,7 @@ export async function setupAction(formData: FormData) {
   await startSession();
   // hosted copies start out following a few accounts (FOLLOW_ON_SETUP); after the redirect, so setup stays quick
   after(followOnSetup);
-  redirect("/settings");
+  redirect("/settings/page");
 }
 
 /** Settings > Password: a wrong current password counts like a failed sign-in. */
@@ -110,6 +114,31 @@ export async function changePasswordAction(formData: FormData) {
 export async function logoutAction() {
   await signOut();
   redirect("/login");
+}
+
+/** Tell followers' servers that her name, picture, links or approval setting changed. Best effort. */
+async function sendProfileUpdate(): Promise<void> {
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const person = await ctx.getActor(config.handle);
+    if (person) {
+      const me = ctx.getActorUri(config.handle);
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        "followers",
+        new Update({
+          id: new URL(`#update-profile-${Date.now()}`, me),
+          actor: me,
+          to: PUBLIC_COLLECTION,
+          ccs: [ctx.getFollowersUri(config.handle)],
+          object: person,
+        }),
+        { preferSharedInbox: true },
+      );
+    }
+  } catch (error) {
+    console.error("[profile] update delivery failed (continuing):", error);
+  }
 }
 
 /**
@@ -137,7 +166,7 @@ export async function updateProfileAction(formData: FormData) {
       .prepare("SELECT mime, post_id FROM media WHERE id = ?")
       .get(avatarRaw) as { mime: string; post_id: string | null } | undefined;
     if (!row || !row.mime.startsWith("image/") || row.post_id != null) {
-      redirect("/settings?error=avatar");
+      redirect("/settings/page?error=avatar");
     }
     mediaId = avatarRaw;
   }
@@ -151,7 +180,7 @@ export async function updateProfileAction(formData: FormData) {
       .prepare("SELECT mime, post_id FROM media WHERE id = ?")
       .get(headerRaw) as { mime: string; post_id: string | null } | undefined;
     if (!row || !row.mime.startsWith("image/") || row.post_id != null) {
-      redirect("/settings?error=header");
+      redirect("/settings/page?error=header");
     }
     headerId = headerRaw;
   }
@@ -161,45 +190,55 @@ export async function updateProfileAction(formData: FormData) {
     value: String(formData.get(`field_value_${i}`) ?? ""),
   }));
   saveProfile({ name, tagline, bio, mediaId, headerId, links });
-  // Privacy. When approval is turned off, everyone who was waiting is accepted.
-  const wasLocked = isLocked();
-  setLocked(String(formData.get("locked") ?? "") === "1");
-  setDefaultVisibility(formData.get("audience") === "public" ? "public" : "private");
-  setShowSensitive(String(formData.get("show_sensitive") ?? "") === "1");
-  setReadLanguages(String(formData.get("read_languages") ?? "").split(","));
-  if (wasLocked && !isLocked()) {
-    try {
-      await acceptAllFollowRequests(followReplyDeps());
-    } catch (error) {
-      console.error("[profile] accepting waiting follow requests failed:", error);
-    }
-    revalidatePath("/activity");
-  }
   revalidatePath("/");
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
 
-  try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const person = await ctx.getActor(config.handle);
-    if (person) {
-      const me = ctx.getActorUri(config.handle);
-      await ctx.sendActivity(
-        { identifier: config.handle },
-        "followers",
-        new Update({
-          id: new URL(`#update-profile-${Date.now()}`, me),
-          actor: me,
-          to: PUBLIC_COLLECTION,
-          ccs: [ctx.getFollowersUri(config.handle)],
-          object: person,
-        }),
-        { preferSharedInbox: true },
-      );
+  await sendProfileUpdate();
+  redirect("/settings/page?saved=1");
+}
+
+/**
+ * One switch or choice on Settings > Privacy and reading, saved as soon as
+ * it changes. Only the setting named is touched.
+ */
+export async function savePreferenceAction(key: "audience" | "locked" | "show_sensitive" | "read_languages", value: string | boolean | string[]): Promise<{ ok: boolean }> {
+  await gate();
+  if (key === "audience") setDefaultVisibility(value === "public" ? "public" : "private");
+  else if (key === "show_sensitive") setShowSensitive(value === true);
+  else if (key === "read_languages") setReadLanguages(Array.isArray(value) ? value.map(String) : []);
+  else if (key === "locked") {
+    const wasLocked = isLocked();
+    setLocked(value === true);
+    // whoever was waiting is accepted when approval is turned off
+    if (wasLocked && !isLocked()) {
+      try {
+        await acceptAllFollowRequests(followReplyDeps());
+      } catch (error) {
+        console.error("[privacy] accepting waiting follow requests failed:", error);
+      }
+      revalidatePath("/activity");
     }
-  } catch (error) {
-    console.error("[profile] update delivery failed (continuing):", error);
+    await sendProfileUpdate();
+  } else return { ok: false };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/** Settings > Features: on her page or not. Starting one the first time is a form of its own. */
+export async function setFeatureAction(feature: Feature, on: boolean): Promise<{ ok: boolean }> {
+  await gate();
+  const state = featureStates()[feature];
+  // not set up yet: there is nothing to turn on
+  if (state === undefined || state === "none") return { ok: false };
+  if (feature === "podcast") setPodcastOn(on === true);
+  else if (feature === "groups") setGroupsOn(on === true);
+  else if (feature === "email") setEmailOn(on === true);
+  else {
+    if (on === true && (!supportOffered() || !hasCommunity() || !emailConnected())) return { ok: false };
+    saveSupportSettings({ ...supportSettings(), on: on === true });
   }
-  redirect("/settings?saved=1");
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Accept or decline a waiting follow request (Activity → Follow requests). */
@@ -279,7 +318,7 @@ export async function saveShowAction(input: ShowInput): Promise<{ error: ShowErr
 export async function showEmailAction(formData: FormData) {
   await gate();
   const ok = setShowEmail(formData.get("do") === "clear" ? "" : String(formData.get("email") ?? ""));
-  redirect(`/settings/podcast${ok ? "" : "?error=email"}#listing`);
+  redirect(`/manage/podcast${ok ? "" : "?error=email"}#listing`);
 }
 
 /**
@@ -684,28 +723,27 @@ export async function essayEmailAction(formData: FormData) {
   const id = String(formData.get("post") ?? "");
   if (formData.get("do") === "send") retryMailing(id);
   else cancelMailing(id);
-  revalidatePath("/settings/email");
+  revalidatePath("/manage/email");
   const slug = getArticle(id)?.slug;
   if (slug) revalidatePath(`/a/${slug}`);
 }
 
-/** Settings > Email: on or off, and where replies go. */
+/** Manage > Essays by email: where replies go. */
 export async function saveEmailSettingsAction(formData: FormData) {
   await gate();
-  if (!emailConnected()) redirect("/settings/email");
+  if (!emailConnected()) redirect("/manage/email");
   const raw = String(formData.get("reply_to") ?? "").trim();
   const address = raw ? cleanEmail(raw) : null;
-  if (raw && !address) redirect("/settings/email?error=reply");
+  if (raw && !address) redirect("/manage/email?error=reply");
   setReplyTo(address);
-  setEmailOn(formData.get("email_essays") === "1");
   revalidatePath("/");
-  redirect("/settings/email?saved=1");
+  redirect("/manage/email?saved=1");
 }
 
 export async function removeEmailReaderAction(formData: FormData) {
   await gate();
   removeReader(String(formData.get("id") ?? ""));
-  revalidatePath("/settings/email");
+  revalidatePath("/manage/email");
 }
 
 /* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */

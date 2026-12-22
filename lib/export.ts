@@ -69,7 +69,7 @@ readable/    The same posts as plain files you can open without Publik:
              people who support you with money.
 
 Your Mollie key isn't in here. After a move, paste it again in
-Settings > Support, and payments carry on from the new address.
+Manage > Support, and payments carry on from the new address.
 
 Keep this file private. publik.db holds your account's keys, which let
 anyone with the file post as you, and your password in scrambled form.

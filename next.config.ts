@@ -34,6 +34,15 @@ const nextConfig: NextConfig = {
     return [
       { source: "/@:name", destination: "/", permanent: false },
       { source: "/users/:name", missing: [federationAccept], destination: "/", permanent: false },
+      // where Settings and the owner's tools were until 2026-12-22. Parameters
+      // come along; publik.social links to /settings/community, emails to the others
+      { source: "/settings/podcast", destination: "/manage/podcast", permanent: false },
+      { source: "/settings/email", destination: "/manage/email", permanent: false },
+      { source: "/settings/support", destination: "/manage/support", permanent: false },
+      { source: "/settings/community", destination: "/settings/features#community", permanent: false },
+      { source: "/podcast/replies", destination: "/manage/podcast/replies", permanent: false },
+      { source: "/groups", destination: "/?kind=groups", permanent: false },
+      { source: "/groups/:id/manage", destination: "/manage/groups/:id", permanent: false },
     ];
   },
   /** an episode's sound, under a name that ends in .mp3 or .m4a (pages/api/episode-audio) */

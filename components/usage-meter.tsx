@@ -29,7 +29,7 @@ export function UsageMeter({
   const share = limit ? Math.min(1, used / limit) : 0;
   const left = limit == null ? null : Math.max(0, limit - used);
   return (
-    <div className="rounded-2xl border bg-card px-4 py-4 sm:px-5">
+    <div className="rounded-(--r-media) border bg-card px-4 py-4 sm:px-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm font-medium">{label}</p>

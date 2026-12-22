@@ -4,13 +4,6 @@ import { profileHref } from "@/lib/people-href";
 import { relative } from "@/lib/relative";
 import type { GroupPost } from "@/lib/groups";
 
-/** Shared pieces for the group pages. Rounded like the rest of the app. */
-export const field = "h-[38px] rounded-lg border bg-background px-3 text-[14.5px] outline-none focus:border-ring/60";
-export const primaryButton =
-  "flex h-[38px] w-fit items-center rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
-export const quietButton =
-  "flex h-8 items-center rounded-lg border px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:bg-muted";
-
 /** A stable warm hue per group (ochre to rose), so tiles sit with people's avatars. */
 function warmHue(text: string): number {
   let h = 0;
@@ -98,4 +91,29 @@ export function GroupPostView({ post, now, small = false, lead = false }: { post
       </div>
     </div>
   );
+}
+
+/** A group's cover: its name set large and cropped, like a magazine's. The name is said again below it. */
+export function GroupCover({ name, note }: { name: string; note?: string }) {
+  return (
+    <div aria-hidden className="relative h-[118px] overflow-hidden rounded-(--r-media) bg-warm sm:h-[150px]">
+      {note && <span className="absolute top-3 right-3.5 font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground uppercase">{note}</span>}
+      <span className="absolute -bottom-[0.27em] -left-[0.05em] font-display text-[132px] leading-none tracking-[-0.04em] whitespace-nowrap text-foreground/12 italic sm:text-[170px]">
+        {name}
+      </span>
+    </div>
+  );
+}
+
+/** "Ines and Johan replied", "Ines, Johan and 3 others replied": who, not how many. */
+export function repliedBy(replies: GroupPost[]): string {
+  const names: string[] = [];
+  for (const r of replies) {
+    const n = (r.actor_name || r.actor_handle || "Someone").split(" ")[0];
+    if (!names.includes(n)) names.push(n);
+  }
+  if (names.length === 1) return `${names[0]} replied`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} replied`;
+  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]} replied`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} others replied`;
 }

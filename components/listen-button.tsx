@@ -6,7 +6,20 @@ import { play, toggle, usePlayer, type Track } from "@/lib/player";
 import { formatLength, formatTime } from "@/lib/time-code";
 
 /** Listen, Pause, or "Continue, 11 min left" once she has started it. */
-export function ListenButton({ track, size = "default" }: { track: Track; size?: "default" | "lg" }) {
+export function ListenButton({
+  track,
+  size = "default",
+  variant = "default",
+  label = "Listen",
+  compact = false,
+}: {
+  track: Track;
+  size?: "default" | "lg";
+  variant?: "default" | "secondary";
+  label?: string;
+  /** in a narrow row: "Continue" without the time left */
+  compact?: boolean;
+}) {
   const playing = usePlayer((s) => s.playing && s.track?.key === track.key);
   // whole minutes, so it doesn't redraw with every tick
   const left = usePlayer((s) => {
@@ -14,9 +27,9 @@ export function ListenButton({ track, size = "default" }: { track: Track; size?:
     return place >= 5 && track.seconds ? Math.max(1, Math.round((track.seconds - place) / 60)) : 0;
   });
   return (
-    <Button type="button" size={size} onClick={() => toggle(track)}>
+    <Button type="button" size={size} variant={variant} className="shrink-0" onClick={() => toggle(track)}>
       {playing ? <Pause className="size-3.5 fill-current" strokeWidth={0} /> : <Play className="size-3.5 fill-current" strokeWidth={0} />}
-      {playing ? "Pause" : left ? `Continue, ${formatLength(left * 60)} left` : "Listen"}
+      {playing ? "Pause" : left ? (compact ? "Continue" : `Continue, ${formatLength(left * 60)} left`) : label}
     </Button>
   );
 }

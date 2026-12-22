@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { appGate, NO_STORE } from "@/lib/app-request";
 import { appThreads } from "@/lib/app-feed";
-import { unreadActivityCounts } from "@/lib/activity";
+import { appActivityCount } from "@/lib/activity";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listStreamThreaded, unreadCount } from "@/lib/social";
 import { feedVisit } from "@/lib/visit";
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     {
       threads: appThreads(rows, since),
       followingCount: followed.length,
-      badges: { messages: unreadCount(), activity: unreadActivityCounts().total },
+      badges: { messages: unreadCount(), activity: appActivityCount() },
     },
     NO_STORE,
   );

@@ -1,0 +1,180 @@
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { CalendarDays, HeartHandshake, Mail, Mic, Users } from "lucide-react";
+import { FeatureRow } from "@/components/feature-row";
+import { Card, Message, Row, Rows, Section } from "@/components/setting-parts";
+import { SettingsShell } from "@/components/settings-shell";
+import { buttonVariants } from "@/components/ui/button";
+import { isAuthed } from "@/lib/auth";
+import { checkCommunity, communityOffer, hasCommunity } from "@/lib/community";
+import { emailConnected, hostedBy } from "@/lib/email/config";
+import { countReaders } from "@/lib/email/readers";
+import { featureStates } from "@/lib/features";
+import { listGroups } from "@/lib/groups";
+import { getShow, listEpisodes } from "@/lib/podcast";
+import { supportMode, supportOffered } from "@/lib/support/config";
+import { countActive, listSupporters } from "@/lib/support/supporters";
+import { REPO_URL } from "@/lib/version";
+
+export const metadata = { title: "Features" };
+export const dynamic = "force-dynamic";
+
+const icon = { strokeWidth: 1.5 };
+const tag = "pt-1 font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase";
+const count = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+
+/** Settings > Features: what's on her page, and turning it on or off. Running it is in Manage. */
+export default async function FeaturesPage({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
+  if (!(await isAuthed())) redirect("/login");
+  const { closed } = await searchParams;
+  const host = hostedBy();
+  // ask now when it's missing, because they may come straight back from adding it
+  if (host && !hasCommunity()) await checkCommunity();
+  else if (host) after(() => checkCommunity().then(() => undefined));
+
+  const community = hasCommunity();
+  const offer = communityOffer();
+  const states = featureStates();
+  const show = getShow();
+  const episodes = show ? listEpisodes({ publicOnly: false }).length : 0;
+  const groups = listGroups();
+  const names = groups.map((g) => g.name).join(", ");
+  const readers = countReaders().confirmed;
+  const connected = emailConnected();
+  const mode = supportMode();
+  const payers = mode ? countActive(mode) : 0;
+  const supporters = mode ? listSupporters(mode).length : 0;
+  const canSupport = supportOffered() && community && connected;
+  const goOn = payers > 0 ? ` ${payers === 1 ? "One person still pays" : `${payers} people still pay`} until they cancel.` : "";
+
+  return (
+    <SettingsShell current="features">
+      <Section title="On your page">
+        <Rows>
+          <FeatureRow
+            key={`podcast-${states.podcast}`}
+            feature="podcast"
+            icon={<Mic {...icon} />}
+            title="Podcast"
+            about="Publish episodes here and in podcast apps."
+            state={states.podcast}
+            status={show ? `${show.title}, ${episodes ? count(episodes, "episode", "episodes") : "no episodes yet"}.` : ""}
+            setUp="/settings/features/podcast"
+            manage={show ? "/manage/podcast" : undefined}
+            ask={
+              episodes > 0
+                ? {
+                    title: "Turn off the podcast?",
+                    text: `The Podcast section leaves your page. ${episodes === 1 ? "The episode still plays" : `The ${episodes} episodes still play`}, here and in podcast apps. Publishing a new one turns it on again.`,
+                  }
+                : undefined
+            }
+          />
+          <FeatureRow
+            key={`email-${states.email}`}
+            feature="email"
+            icon={<Mail {...icon} />}
+            title="Essays by email"
+            about={
+              connected || host
+                ? "Readers can get your new essays in their inbox."
+                : "Readers can get your new essays in their inbox. This needs an email service, which you connect on your server."
+            }
+            state={states.email}
+            status={`${count(readers, "reader", "readers")}. You choose for each essay.`}
+            offStatus={readers > 0 ? `Off. New essays aren’t emailed. Your ${count(readers, "reader stays", "readers stay")} on the list.` : "Readers can get your new essays in their inbox."}
+            manage={connected && (states.email === "on" || readers > 0) ? "/manage/email" : undefined}
+            ask={readers > 0 ? { title: "Stop sending essays by email?", text: `New essays won’t be emailed, including any waiting to go out. Your ${count(readers, "reader stays", "readers stay")} on the list.` } : undefined}
+            aside={
+              host ? (
+                <span className={tag}>Soon</span>
+              ) : (
+                <a href={`${REPO_URL}#essays-by-email`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  How to
+                </a>
+              )
+            }
+          />
+        </Rows>
+      </Section>
+
+      <Section title="Community" id="community">
+        {closed && (
+          <div className="pt-4">
+            <Message>The group is closed. Members&rsquo; posts stay on their own profiles.</Message>
+          </div>
+        )}
+        {!community && (
+          <Card className="mt-4">
+            <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">Bring people together</h3>
+            <p className="mt-1 text-sm text-ink-2">
+              Host a group and let readers support you.{offer ? ` €${offer.price} a month on top of your plan.` : ""} Group members always join free.
+            </p>
+            {offer ? (
+              <>
+                <a href={offer.url} rel="noreferrer" className={buttonVariants({ className: "mt-4" })}>
+                  Add Community
+                </a>
+                <p className="mt-2.5 text-xs text-muted-foreground">Opens your account page on {host}, where you see what you&rsquo;ll pay before you add it.</p>
+              </>
+            ) : (
+              <p className="mt-3 text-xs text-muted-foreground">We couldn&rsquo;t reach {host} just now. Try again in a few minutes.</p>
+            )}
+          </Card>
+        )}
+        <Rows>
+          <FeatureRow
+            key={`groups-${states.groups}`}
+            feature="groups"
+            icon={<Users {...icon} />}
+            title="Groups"
+            about="A place for conversation that you host. People join from the app they already use."
+            state={states.groups}
+            status={`${names}.`}
+            offStatus="Off. It isn’t on your page and nobody new can join. Nothing is deleted."
+            setUp={community ? "/settings/features/group" : undefined}
+            manage={groups.length > 0 ? "/manage/groups" : undefined}
+            ask={{ title: "Turn off groups?", text: `${names} leaves your page and nobody new can join. The members stay and can keep talking.` }}
+          />
+          {(supportOffered() || supporters > 0) && (
+            <FeatureRow
+              key={`support-${states.support}`}
+              feature="support"
+              icon={<HeartHandshake {...icon} />}
+              title="Support from readers"
+              about={
+                community && !connected
+                  ? "Readers can pay you every month. Receipts go out by email, so your Publik needs email first."
+                  : "Readers can pay you every month. You need a registered business."
+              }
+              state={states.support}
+              status={
+                !canSupport && mode
+                  ? `Closed to new supporters, because ${!community ? "you no longer have Community" : !connected ? "email isn’t connected" : "support is off on this server"}.${goOn}`
+                  : mode === "test"
+                    ? "On, with a test key. Only you see the support page."
+                    : payers
+                      ? `${count(payers, "supporter", "supporters")}.`
+                      : "On. No supporters yet."
+              }
+              offStatus={`Off. Nobody new can support you.${goOn}`}
+              setUp={canSupport ? "/manage/support" : undefined}
+              manage={mode ? "/manage/support" : undefined}
+              closed={!canSupport && mode != null}
+              ask={payers > 0 ? { title: "Stop taking new support?", text: `The Support button leaves your page.${goOn} To end their payments, use “Stop all payments” under Manage.` } : undefined}
+            />
+          )}
+        </Rows>
+      </Section>
+
+      <Section title="Later">
+        <Row title="Events" help="Invite people to something with a date and a place.">
+          <span className={tag}>
+            <CalendarDays aria-hidden className="mr-1.5 inline size-3.5 align-[-2px]" strokeWidth={1.5} />
+            Soon
+          </span>
+        </Row>
+      </Section>
+    </SettingsShell>
+  );
+}
