@@ -266,6 +266,32 @@ export function removeMember(groupId: string, actorUri: string): void {
   db.prepare("DELETE FROM group_members WHERE group_id = ? AND actor_uri = ? AND state != 'blocked'").run(groupId, actorUri);
 }
 
+/** A leave that only names the Follow by its id: find who it was. Returns the group, if any. */
+export function removeMemberByFollow(actorUri: string, followId: string): string | null {
+  const row = db
+    .prepare("SELECT group_id FROM group_members WHERE actor_uri = ? AND follow_activity = ? AND state != 'blocked'")
+    .get(actorUri, followId) as { group_id: string } | undefined;
+  if (!row) return null;
+  removeMember(row.group_id, actorUri);
+  return row.group_id;
+}
+
+/**
+ * An account that is gone (deleted, or its server answers "gone"): out of
+ * every group, so nothing more is sent to it. Blocks stay, in case it returns.
+ * With inboxUri, only when that inbox is the account's own, not its server's
+ * shared one. Returns the groups it left.
+ */
+export function removeGoneMember(actorUri: string, inboxUri?: string): string[] {
+  const rows = (
+    inboxUri
+      ? db.prepare("SELECT group_id FROM group_members WHERE actor_uri = ? AND inbox_uri = ? AND state != 'blocked'").all(actorUri, inboxUri)
+      : db.prepare("SELECT group_id FROM group_members WHERE actor_uri = ? AND state != 'blocked'").all(actorUri)
+  ) as { group_id: string }[];
+  for (const r of rows) removeMember(r.group_id, actorUri);
+  return rows.map((r) => r.group_id);
+}
+
 /** Can this person's post go into the group, and does it wait for the owner first? */
 export function postDecision(group: Group, actorUri: string, isReply = false): "share" | "wait" | "refuse" {
   // an announcement channel takes no new posts from members, but they can still reply

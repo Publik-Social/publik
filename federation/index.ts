@@ -73,7 +73,14 @@ import {
   recordNewFollower,
   type FollowReplyDeps,
 } from "@/lib/follow-requests";
-import { getGroup, getGroupPostByLocalId, isClosedGroupId, isGroupId } from "@/lib/groups";
+import {
+  getGroup,
+  getGroupPostByLocalId,
+  isClosedGroupId,
+  isGroupId,
+  removeGoneMember,
+  removeMemberByFollow,
+} from "@/lib/groups";
 import {
   buildGroupActor,
   buildGroupNote,
@@ -834,6 +841,12 @@ federation
         objectUri: undone.objectId?.href ?? null,
       });
     } else if (activityId != null) {
+      // leaving a group, named only by the Follow's id
+      const left = removeMemberByFollow(actorUri, activityId);
+      if (left) {
+        revalidatePath(`/groups/${left}`);
+        return;
+      }
       // undone activity couldn't be resolved: try both kinds by id, scoped to this actor
       removeUndone({ activityType: "Like", actorUri, activityId });
       removeUndone({ activityType: "Announce", actorUri, activityId });
@@ -844,6 +857,8 @@ federation
   .on(Delete, async (context, del) => {
     const uri = del.objectId ?? (await del.getObject())?.id;
     if (uri == null || del.actorId == null) return;
+    // an account deleting itself leaves every group it was in
+    if (uri.href === del.actorId.href) for (const g of removeGoneMember(uri.href)) revalidatePath(`/groups/${g}`);
     await onGroupDelete(context, uri.href, del.actorId.href);
     deleteInboxItem(uri.href, del.actorId.href);
     // and the cached copy their profile page shows
@@ -854,6 +869,17 @@ federation
     revalidatePath("/following");
     revalidatePath("/inbox");
   });
+
+// a member's inbox that answers "gone": stop sending them a group's posts.
+// 410 means gone for everyone at that inbox; a 404 only counts when it is
+// the person's own inbox, not their server's shared one.
+federation.setOutboxPermanentFailureHandler((_context, { reason, statusCode, inbox, actorIds }) => {
+  if (reason !== "http") return;
+  for (const id of actorIds) {
+    const left = statusCode === 410 ? removeGoneMember(id.href) : removeGoneMember(id.href, inbox.href);
+    for (const g of left) console.log(`[groups] ${id.href} is gone (${statusCode}); removed from ${g}`);
+  }
+});
 
 export default federation;
 
