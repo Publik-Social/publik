@@ -88,7 +88,7 @@ export function StoryEditor({ author }: { author: string }) {
       return;
     }
     if (isVideo && file.size > VIDEO_LIMIT_MB * 1024 * 1024) {
-      setError(`That clip is ${Math.round(file.size / 1024 / 1024)} MB. The limit is ${VIDEO_LIMIT_MB} MB.`);
+      setError(`That clip is ${Math.round(file.size / 1024 / 1024)} MB, and stories take up to ${VIDEO_LIMIT_MB} MB. Try a shorter one.`);
       return;
     }
     dropMedia(media);

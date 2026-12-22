@@ -140,7 +140,7 @@ export function PostComposer({
     }
     const sizeMB = file.size / 1024 / 1024;
     if (sizeMB > VIDEO_LIMIT_MB) {
-      setError(`That clip is ${Math.round(sizeMB)} MB. The limit is ${VIDEO_LIMIT_MB} MB.`);
+      setError(`That video is ${Math.round(sizeMB)} MB. Publik takes short clips for now, up to ${VIDEO_LIMIT_MB} MB. For a longer one, paste its YouTube or PeerTube link in the text and it plays in your post.`);
       return;
     }
     if (video) removeVideo();
