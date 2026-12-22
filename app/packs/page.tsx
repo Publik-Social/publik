@@ -24,7 +24,7 @@ export default async function PacksPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   const authed = await isAuthed();
   const mine = listMyPacks();
-  const picks = listStarterPacks();
+  const picks = await listStarterPacks();
 
   if (!authed) {
     return (
