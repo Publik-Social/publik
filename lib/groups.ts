@@ -78,6 +78,12 @@ CREATE TABLE IF NOT EXISTS group_posts (
 CREATE INDEX IF NOT EXISTS group_posts_reply ON group_posts(group_id, in_reply_to);
 `);
 
+// the author's own Create, kept so it can be passed on whole: Lemmy and other
+// forum apps only take a boost of an activity, not of a bare post
+if (!(db.prepare("PRAGMA table_info(group_posts)").all() as { name: string }[]).some((c) => c.name === "create_json")) {
+  db.exec("ALTER TABLE group_posts ADD COLUMN create_json TEXT");
+}
+
 // addresses of groups that were closed: kept so nobody can reuse them (other
 // servers won't accept a new account at an address they were told is gone)
 db.exec(`
@@ -136,6 +142,7 @@ export type GroupPost = {
   in_reply_to: string | null;
   state: GroupPostState;
   announce_id: string | null;
+  create_json: string | null;
   pinned: number;
   published_at: string;
   last_activity: string;
@@ -342,13 +349,14 @@ export function insertGroupPost(p: {
   inReplyTo?: string | null;
   state: GroupPostState;
   publishedAt?: string | null;
+  createJson?: string | null;
 }): { post: GroupPost; created: boolean } {
   const now = new Date().toISOString();
   const id = newId();
   const result = db.prepare(
     `INSERT INTO group_posts (id, group_id, object_uri, local_id, actor_uri, actor_handle, actor_name, actor_avatar,
-       title, content, media_json, url, in_reply_to, state, published_at, last_activity)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       title, content, media_json, url, in_reply_to, state, published_at, last_activity, create_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(group_id, object_uri) DO NOTHING`,
   ).run(
     id,
@@ -367,6 +375,7 @@ export function insertGroupPost(p: {
     p.state,
     p.publishedAt ?? now,
     now,
+    p.createJson ?? null,
   );
   // two deliveries of the same post can arrive at once: only the first one counts
   const created = Number(result.changes) > 0;

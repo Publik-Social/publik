@@ -87,6 +87,7 @@ import {
   closedGroupTombstone,
   groupFollowerCount,
   groupFollowerRecipients,
+  groupOutboxItems,
   onGroupCreate,
   onGroupDelete,
   onGroupFollow,
@@ -255,7 +256,7 @@ federation
  * ------------------------------------------------------------------ */
 
 federation.setOutboxDispatcher("/users/{identifier}/outbox", async (context, identifier) => {
-  if (identifier !== config.handle) return isGroupId(identifier) ? { items: [] } : null;
+  if (identifier !== config.handle) return isGroupId(identifier) ? { items: groupOutboxItems(context, identifier) } : null;
   // her newest public posts, as the Creates her followers received, so
   // other servers (and other Publik profiles) can show her page. Never
   // followers-only posts, stories or replies: those reach followers only.
@@ -739,6 +740,9 @@ federation
     if (announce.actorId == null || isBlocked(announce.actorId.href)) return;
     const actor = await announce.getActor(await signed(context));
     const boosted = await announce.getObject(await signed(context));
+    // a group passing on someone's whole activity (for forum apps): the plain
+    // boost of the same post arrives too, so this one adds nothing
+    if (boosted instanceof Create || boosted instanceof Update || boosted instanceof Delete) return;
     upsertInboxItem({
       activityType: "Announce",
       activityId: announce.id?.href,
@@ -765,7 +769,7 @@ federation
     const object = await update.getObject(await signed(context));
     if (object == null || update.actorId == null || isBlocked(update.actorId.href)) return;
     // an edit of a post shared in one of her groups refreshes the group page
-    await onGroupUpdate(object, update.actorId.href);
+    await onGroupUpdate(context, update, object, update.actorId.href);
     // notes and articles; anything else we never stored
     if (!(object instanceof Note || object instanceof Article)) return;
     const content = object.content?.toString();

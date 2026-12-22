@@ -27,10 +27,12 @@ import {
   Mention,
   Note,
   Object as APObject,
+  Page,
   PUBLIC_COLLECTION,
   Reject,
   Tombstone,
   Undo,
+  Update,
   isActor,
   type Actor,
 } from "@fedify/vocab";
@@ -50,6 +52,7 @@ import {
   insertGroupPost,
   listGroups,
   listMembers,
+  listThreads,
   newGroupLocalId,
   postDecision,
   removeMember,
@@ -144,6 +147,7 @@ export function buildGroupNote(ctx: Ctx, post: GroupPost): Note {
   return new Note({
     id: new URL(post.object_uri),
     attribution: ctx.getActorUri(post.group_id),
+    audience: ctx.getActorUri(post.group_id),
     to: PUBLIC_COLLECTION,
     cc: ctx.getFollowersUri(post.group_id),
     content: post.content ? paragraphs(post.content) : undefined,
@@ -182,6 +186,38 @@ export async function shareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
     }),
     { preferSharedInbox: true },
   );
+  // Lemmy, PieFed and NodeBB want the author's activity itself. Mastodon
+  // ignores this second boost (it already has the first one).
+  const create = await authorCreate(ctx, post);
+  if (create) await announceActivity(ctx, post, create, "create");
+}
+
+async function authorCreate(ctx: Ctx, post: GroupPost): Promise<Create | null> {
+  if (!post.create_json) return null;
+  try {
+    return await Create.fromJsonLd(JSON.parse(post.create_json), await loaders(ctx));
+  } catch {
+    return null;
+  }
+}
+
+/** Pass on an author's activity (their Create or Update) whole, as forum apps expect. */
+async function announceActivity(ctx: Ctx, post: GroupPost, activity: Create | Update, kind: string): Promise<void> {
+  const group = ctx.getActorUri(post.group_id);
+  await ctx
+    .sendActivity(
+      { identifier: post.group_id },
+      "followers",
+      new Announce({
+        id: new URL(`#announce-${kind}/${post.id}${kind === "create" ? "" : `/${Date.now()}`}`, group),
+        actor: group,
+        object: activity,
+        to: PUBLIC_COLLECTION,
+        cc: ctx.getFollowersUri(post.group_id),
+      }),
+      { preferSharedInbox: true },
+    )
+    .catch((e) => console.error(`[groups] couldn't pass on the ${kind}:`, e));
 }
 
 /** Take a post back out of members' feeds: undo the boost. Its author keeps it. */
@@ -234,6 +270,34 @@ export function closedGroupTombstone(ctx: Ctx, groupId: string): Tombstone | nul
   if (!at) return null;
   const deleted = instant(at);
   return new Tombstone({ id: ctx.getActorUri(groupId), ...(deleted ? { deleted } : {}) });
+}
+
+/**
+ * The group's recent posts, for its outbox: what Mastodon and Lemmy show on
+ * a first visit. Members' posts as the boosts that passed them on, the
+ * group's own posts as Creates.
+ */
+export function groupOutboxItems(ctx: Ctx, groupId: string): (Announce | Create)[] {
+  const group = ctx.getActorUri(groupId);
+  return listThreads(groupId, 20).map((post) =>
+    post.local_id
+      ? new Create({
+          id: new URL("#create", post.object_uri),
+          actor: group,
+          to: PUBLIC_COLLECTION,
+          cc: ctx.getFollowersUri(groupId),
+          object: buildGroupNote(ctx, post),
+          ...when(post.published_at),
+        })
+      : new Announce({
+          id: post.announce_id ? new URL(post.announce_id) : announceIdFor(ctx, post),
+          actor: group,
+          object: new URL(post.object_uri),
+          to: PUBLIC_COLLECTION,
+          cc: ctx.getFollowersUri(groupId),
+          ...when(post.last_activity),
+        }),
+  );
 }
 
 /** Publish a post as the group and send it to every member. */
@@ -394,7 +458,7 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
       actorHandle: handleOf(actor, actorUri),
       actorName: actor?.name?.toString() ?? null,
       actorAvatar: actor ? await avatarFromActor(ctx, actor).catch(() => null) : null,
-      title: object instanceof Article ? (object.name?.toString() ?? null) : null,
+      title: object instanceof Article || object instanceof Page ? (object.name?.toString() ?? null) : null,
       content: object.content ? stripGroupMention(stripHtml(object.content.toString()), group.id) : null,
       mediaJson: media.length > 0 ? JSON.stringify(media) : null,
       url: object.url instanceof URL ? object.url.href : object.id.href,
@@ -402,6 +466,7 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
       inReplyTo: inThread ? parent : null,
       state: decision === "wait" ? "waiting" : "shared",
       publishedAt: object.published?.toString() ?? null,
+      createJson: JSON.stringify(await create.toJsonLd()),
     });
     took = true;
     if (created && decision === "share" && !post.in_reply_to) await shareGroupPost(ctx, post);
@@ -428,7 +493,7 @@ function stripGroupMention(text: string, groupId: string): string {
 }
 
 /** An author's edit: refresh the group page's copy. */
-export async function onGroupUpdate(object: APObject, actorUri: string): Promise<boolean> {
+export async function onGroupUpdate(ctx: Ctx, update: Update, object: APObject, actorUri: string): Promise<boolean> {
   if (object.id == null) return false;
   const rows = groupPostsForObject(object.id.href).filter((p) => p.actor_uri === actorUri);
   if (rows.length === 0) return false;
@@ -436,10 +501,12 @@ export async function onGroupUpdate(object: APObject, actorUri: string): Promise
   const media = mediaFromJson(objectJson);
   for (const row of rows) {
     updateGroupPostCopy(object.id.href, actorUri, {
-      title: object instanceof Article ? (object.name?.toString() ?? null) : row.title,
+      title: object instanceof Article || object instanceof Page ? (object.name?.toString() ?? null) : row.title,
       content: object.content ? stripGroupMention(stripHtml(object.content.toString()), row.group_id) : row.content,
       mediaJson: media.length > 0 ? JSON.stringify(media) : null,
     });
+    // forum apps only see the edit when the group passes it on
+    if (row.state === "shared" && !row.in_reply_to) await announceActivity(ctx, row, update, "update");
     revalidatePath(`/groups/${row.group_id}`);
   }
   return true;
