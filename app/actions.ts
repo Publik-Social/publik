@@ -1,7 +1,7 @@
 "use server";
 
 import { parseStoryStyle } from "@/lib/story-style";
-import { Add, Delete, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
+import { Add, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -26,8 +26,8 @@ import {
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
-import { deliver } from "@/lib/deliver";
-import { getPost, deletePostRows, type NewMediaRef, type Post } from "@/lib/posts";
+import { deliver, sendDelete } from "@/lib/deliver";
+import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
 import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, startSession, changePassword, safeNext } from "@/lib/auth";
@@ -268,34 +268,6 @@ export async function retryDeliveryAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   await deliver(id);
   revalidatePath("/");
-}
-
-/**
- * Tell every server that has a copy that a post or story is gone. Posts
- * and stories are both served at /posts/{id} (the APObject dispatcher),
- * so that is the id the Delete names. A story only ever went to her
- * followers, so its Delete does too, as does a followers-only post's.
- * Drafts never left, so there is nothing to send.
- */
-async function sendDelete(post: Post) {
-  if (post.published_at == null) return;
-  try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const objectUri = ctx.getObjectUri(APObject, { id: post.id });
-    const toFollowers = post.kind === "story" || post.visibility === "private";
-    await sendToAudience(
-      ctx,
-      post,
-      new Delete({
-        id: new URL("#delete", objectUri),
-        actor: ctx.getActorUri(config.handle),
-        tos: [toFollowers ? ctx.getFollowersUri(config.handle) : PUBLIC_COLLECTION],
-        object: objectUri,
-      }),
-    );
-  } catch (error) {
-    console.error("delete delivery failed (continuing with local delete):", error);
-  }
 }
 
 /** Delete a post everywhere it lives: rows, attached media files, and the fediverse (Delete activity). */
