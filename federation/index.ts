@@ -73,6 +73,18 @@ import {
   recordNewFollower,
   type FollowReplyDeps,
 } from "@/lib/follow-requests";
+import { getGroup, getGroupPostByLocalId, isGroupId } from "@/lib/groups";
+import {
+  buildGroupActor,
+  buildGroupNote,
+  groupFollowerCount,
+  groupFollowerRecipients,
+  onGroupCreate,
+  onGroupDelete,
+  onGroupFollow,
+  onGroupUnfollow,
+  onGroupUpdate,
+} from "@/federation/groups";
 
 
 
@@ -95,6 +107,9 @@ export const federation = createFederation({
 
 federation
   .setActorDispatcher("/users/{identifier}", async (context, identifier) => {
+    // a group she runs (federation/groups) lives beside her at /users/{id}
+    const group = identifier !== config.handle ? getGroup(identifier) : null;
+    if (group) return buildGroupActor(context, group);
     if (identifier !== config.handle) return null; // 404 for anyone else
     const profile = getProfile();
     const keyPairs = await context.getActorKeyPairs(identifier);
@@ -142,7 +157,8 @@ federation
    * signatures for every follower (brief §6: keys kept cleanly separable).
    */
   .setKeyPairsDispatcher(async (_context, identifier) => {
-    if (identifier !== config.handle) return [];
+    // her own keys, and one set per group she runs
+    if (identifier !== config.handle && !isGroupId(identifier)) return [];
     const rows = db
       .prepare("SELECT idx, private_jwk, public_jwk FROM actor_keys WHERE identifier = ? ORDER BY idx")
       .all(identifier) as { idx: number; private_jwk: string; public_jwk: string }[];
@@ -188,6 +204,8 @@ federation.setWebFingerLinksDispatcher((context) => [
 
 federation
   .setFollowersDispatcher("/users/{identifier}/followers", async (_context, identifier) => {
+    // a group's followers are its members: everyone its boosts go to
+    if (identifier !== config.handle && isGroupId(identifier)) return { items: groupFollowerRecipients(identifier) };
     if (identifier !== config.handle) return null;
     const rows = db
       .prepare("SELECT follower_uri, inbox_uri, shared_inbox FROM followers")
@@ -200,10 +218,13 @@ federation
       })),
     };
   })
-  .setCounter((_context, identifier) => (identifier !== config.handle ? 0 : countFollowers()));
+  .setCounter((_context, identifier) =>
+    identifier === config.handle ? countFollowers() : isGroupId(identifier) ? groupFollowerCount(identifier) : 0,
+  );
 
 federation
   .setFollowingDispatcher("/users/{identifier}/following", async (_context, identifier) => {
+    if (identifier !== config.handle && isGroupId(identifier)) return { items: [] }; // a group follows nobody
     if (identifier !== config.handle) return null;
     const rows = db
       .prepare("SELECT actor_uri FROM following WHERE state = 'accepted'")
@@ -221,7 +242,7 @@ federation
  * ------------------------------------------------------------------ */
 
 federation.setOutboxDispatcher("/users/{identifier}/outbox", async (context, identifier) => {
-  if (identifier !== config.handle) return null;
+  if (identifier !== config.handle) return isGroupId(identifier) ? { items: [] } : null;
   // her newest public posts, as the Creates her followers received, so
   // other servers (and other Publik profiles) can show her page. Never
   // followers-only posts, stories or replies: those reach followers only.
@@ -517,6 +538,9 @@ federation
 
 federation
   .setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
+    // a post written as one of her groups (ids start with "g", lib/groups)
+    const groupPost = id.startsWith("g") ? getGroupPostByLocalId(id) : null;
+    if (groupPost) return groupPost.state === "shared" ? buildGroupNote(context, groupPost) : null;
     const post = await getPost(id);
     if (!post || post.kind === "story" || post.published_at == null) return null;
     return buildPostObject(context, post);
@@ -553,6 +577,8 @@ federation
     if (follow.id == null || follow.actorId == null || follow.objectId == null) return;
     // someone she blocked can't follow her (their server already knows: it got the Block)
     if (isBlocked(follow.actorId.href)) return;
+    // joining one of her groups
+    if (await onGroupFollow(context, follow)) return;
     const result = context.parseUri(follow.objectId);
     if (result?.type !== "actor" || result.identifier !== config.handle) return;
     const follower = await follow.getActor(await signed(context));
@@ -633,6 +659,15 @@ federation
     const actor = await create.getActor(await signed(context));
     const object = await create.getObject(await signed(context));
     if (object == null) return;
+    // a post into one of her groups. If it isn't also for her (addressed to
+    // her, or by someone she follows), it stays out of her own feed.
+    if (await onGroupCreate(context, create, object, actor)) {
+      const me = context.getActorUri(config.handle).href;
+      const forHer =
+        [...create.toIds, ...create.ccIds, ...object.toIds, ...object.ccIds].some((u) => u.href === me) ||
+        db.prepare("SELECT 1 FROM following WHERE actor_uri = ? AND state = 'accepted'").get(create.actorId.href) != null;
+      if (!forHer) return;
+    }
     const objectJson = JSON.stringify(await object.toJsonLd());
     const content = object.content?.toString();
     // read from the JSON, not Fedify's accessors: those dropped the media
@@ -716,6 +751,8 @@ federation
     // Content edits overwrite the stored copy of the same object.
     const object = await update.getObject(await signed(context));
     if (object == null || update.actorId == null || isBlocked(update.actorId.href)) return;
+    // an edit of a post shared in one of her groups refreshes the group page
+    await onGroupUpdate(object, update.actorId.href);
     // notes and articles; anything else we never stored
     if (!(object instanceof Note || object instanceof Article)) return;
     const content = object.content?.toString();
@@ -771,6 +808,8 @@ federation
     const ownedBy = (a: { actorId: URL | null }) => a.actorId == null || a.actorId.href === actorUri;
     if (undone instanceof Follow) {
       if (!ownedBy(undone)) return;
+      // leaving one of her groups is not unfollowing her
+      if (onGroupUnfollow(context, actorUri, undone.objectId?.href)) return;
       // an unfollow (or a withdrawn request): stop delivering to them
       db.prepare("DELETE FROM followers WHERE follower_uri = ?").run(actorUri);
       forgetNewFollower(actorUri);
@@ -796,9 +835,10 @@ federation
     revalidatePath("/");
     revalidatePath("/activity");
   })
-  .on(Delete, async (_context, del) => {
+  .on(Delete, async (context, del) => {
     const uri = del.objectId ?? (await del.getObject())?.id;
     if (uri == null || del.actorId == null) return;
+    await onGroupDelete(context, uri.href, del.actorId.href);
     deleteInboxItem(uri.href, del.actorId.href);
     // and the cached copy their profile page shows
     removeGone(uri.href, del.actorId.href);
