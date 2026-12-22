@@ -17,11 +17,12 @@ const dbPath = process.env.DB_PATH ?? "./data/publik.db";
 const db = new DatabaseSync(dbPath);
 const dir = path.join(path.dirname(path.resolve(dbPath)), "uploads");
 
-// spare the profile avatar (an unattached media row by design, like lib/media does)
-const avatarRow = db.prepare("SELECT value FROM settings WHERE key = 'profile_avatar_media_id'").get() as
-  | { value: string }
-  | undefined;
-const excludeIds = avatarRow?.value ? [avatarRow.value] : [];
+// spare the profile's pictures and the podcast's cover (unattached rows by design, see profileMediaIds in lib/settings)
+const excludeIds = (
+  db
+    .prepare("SELECT value FROM settings WHERE key IN ('profile_avatar_media_id', 'profile_header_media_id', 'podcast_cover_media_id') AND value != ''")
+    .all() as { value: string }[]
+).map((r) => r.value);
 
 const result = sweepOrphanMedia(db, dir, { dryRun: !apply, excludeIds });
 const kb = (n: number) => `${Math.round(n / 1024)} KB`;

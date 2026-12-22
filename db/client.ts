@@ -35,7 +35,7 @@ db.exec("PRAGMA foreign_keys = ON");
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS posts (
   id            TEXT PRIMARY KEY,
-  kind          TEXT NOT NULL CHECK (kind IN ('note', 'photo', 'article', 'video', 'story')),
+  kind          TEXT NOT NULL CHECK (kind IN ('note', 'photo', 'article', 'video', 'story', 'episode')),
   title         TEXT,
   body          TEXT NOT NULL DEFAULT '',
   url           TEXT,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS media (
   id          TEXT PRIMARY KEY,
   post_id     TEXT REFERENCES posts(id) ON DELETE CASCADE,
   position    INTEGER NOT NULL DEFAULT 1,
-  media_type  TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+  media_type  TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video', 'audio')),
   mime        TEXT NOT NULL DEFAULT 'image/*',
   path        TEXT NOT NULL,
   alt_text    TEXT,
@@ -321,12 +321,43 @@ CREATE TABLE IF NOT EXISTS article_schedule (
   email        INTEGER NOT NULL DEFAULT 0,
   problem      TEXT
 );
+
+-- what a podcast episode has beyond its post (lib/podcast.ts); its sound is a media row
+CREATE TABLE IF NOT EXISTS episodes (
+  post_id      TEXT PRIMARY KEY,
+  number       INTEGER NOT NULL UNIQUE,
+  -- what podcast apps know it by; never changes, even if her address does
+  guid         TEXT NOT NULL UNIQUE,
+  seconds      INTEGER NOT NULL DEFAULT 0,
+  bytes        INTEGER NOT NULL DEFAULT 0,
+  lead         TEXT NOT NULL DEFAULT 'text' CHECK (lead IN ('text', 'picture')),
+  -- the line from the episode the post leads with, and when it is said
+  quote        TEXT,
+  quote_at     INTEGER,
+  downloads    INTEGER NOT NULL DEFAULT 0
+);
+
+-- replies she keeps to answer in a later episode, and where she answered them
+CREATE TABLE IF NOT EXISTS kept_replies (
+  object_uri   TEXT PRIMARY KEY,
+  kept_at      TEXT NOT NULL,
+  answered_in  TEXT,
+  answered_at  INTEGER
+);
+
+-- notes that asked her listeners something, so their replies can be kept too
+CREATE TABLE IF NOT EXISTS listener_questions (
+  post_id      TEXT PRIMARY KEY
+);
 `;
 
 // Setting up and migrating is one locked step, up to the COMMIT below: next
 // build opens a new database from several processes at once, and two of them
 // could both see a column missing and both add it ("duplicate column name").
 // A failure stops the start-up, and SQLite undoes the half-done step.
+// Foreign keys are off meanwhile (that can't be switched inside a transaction),
+// so rebuilding posts doesn't take their photos along.
+db.exec("PRAGMA foreign_keys = OFF");
 db.exec("BEGIN IMMEDIATE");
 db.exec(SCHEMA);
 
@@ -410,6 +441,8 @@ if (!(db.prepare("PRAGMA table_info(remote_stories)").all() as { name: string }[
   for (const col of ["width", "height"]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE media ADD COLUMN ${col} INTEGER`);
   }
+  // (2026-12-22) the file name of a photo's print-quality original (lib/photo-original.ts)
+  if (!cols.includes("original")) db.exec("ALTER TABLE media ADD COLUMN original TEXT");
 }
 
 // (2026-12-21) feed media re-read with their real types. Posts that
@@ -432,7 +465,43 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_media_types'").get
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_media_types', '1')").run();
 }
 
+// (2026-12-22) podcast episodes: a new kind of post, and audio files
+allowInCheck("posts", "'story')", "'story', 'episode')");
+allowInCheck("media", "'video')", "'video', 'audio')");
+
+// (2026-12-22) audio in posts from other servers used to be left out
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_audio'").get()) {
+  const rows = db
+    .prepare("SELECT id, kind, object_json FROM inbox_items WHERE object_json LIKE '%audio/%' AND object_json LIKE '%attachment%'")
+    .all() as { id: string; kind: string | null; object_json: string }[];
+  const update = db.prepare("UPDATE inbox_items SET media_json = ?, kind = ? WHERE id = ?");
+  for (const row of rows) {
+    const media = mediaFromJson(row.object_json);
+    if (media.some((m) => m.type === "audio")) update.run(JSON.stringify(media), kindForMedia(media, row.kind), row.id);
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_audio', '1')").run();
+}
+
 db.exec("COMMIT");
+db.exec("PRAGMA foreign_keys = ON");
+
+/**
+ * Let a table's CHECK accept one more value. SQLite can't change a CHECK in
+ * place, so the table is made again from its own definition, with every
+ * column and index it has, and the rows are copied over.
+ */
+function allowInCheck(table: "posts" | "media", from: string, to: string): void {
+  const made = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string }).sql;
+  if (made.includes(to)) return;
+  if (!made.includes(from)) throw new Error(`Can't update the ${table} table: its definition isn't the one this version knows`);
+  const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(table) as { sql: string }[];
+  const columns = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => `"${c.name}"`).join(", ");
+  db.exec(made.replace(/^CREATE TABLE\s+\S+/, `CREATE TABLE ${table}_new`).replace(from, to));
+  db.exec(`INSERT INTO ${table}_new (${columns}) SELECT ${columns} FROM ${table}`);
+  db.exec(`DROP TABLE ${table}`);
+  db.exec(`ALTER TABLE ${table}_new RENAME TO ${table}`);
+  for (const { sql } of indexes) db.exec(sql);
+}
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);

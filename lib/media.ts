@@ -7,8 +7,10 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { db, newId, UPLOAD_DIR } from "@/db/client";
+import { dropOriginal } from "@/lib/photo-original";
 import { getSetting, setSetting, profileMediaIds } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
+import { hasRoomFor } from "@/lib/storage";
 
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB clip cap (no server transcoding — brief §5)
@@ -39,6 +41,12 @@ export async function uploadMedia(file: File): Promise<{ id: string } | { error:
   if (!(file.type in EXT)) {
     return { error: `unsupported ${isVideo ? "video" : "image"} format: ${file.type}`, status: 415 };
   }
+  if (!hasRoomFor(file.size)) {
+    return {
+      error: `There isn't room for this ${isVideo ? "video" : "photo"}: your storage is full. See Settings, Account.`,
+      status: 507,
+    };
+  }
   const id = newId();
   const ext = EXT[file.type];
   await mkdir(UPLOAD_DIR, { recursive: true });
@@ -57,7 +65,7 @@ const SWEEP_EVERY_MS = 6 * 60 * 60 * 1000;
  * runs after an upload, at most every 6 hours, and never fails the upload.
  * Only rows unattached for 24 h+ go — see lib/media-sweep.
  */
-function maybeSweepOrphans(): void {
+export function maybeSweepOrphans(): void {
   try {
     const last = Date.parse(getSetting("media_swept_at") ?? "");
     if (Number.isFinite(last) && Date.now() - last < SWEEP_EVERY_MS) return;
@@ -99,6 +107,7 @@ export function deleteMedia(id: string): boolean {
   // only detachable if not yet attached to a published post
   const attached = db.prepare("SELECT post_id FROM media WHERE id = ?").get(id) as { post_id: string | null };
   if (attached.post_id != null) return false;
+  dropOriginal(id);
   void unlink(found.file).catch(() => {});
   db.prepare("DELETE FROM media WHERE id = ?").run(id);
   return true;

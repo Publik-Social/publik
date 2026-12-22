@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImageIcon, Video as VideoIcon, X } from "lucide-react";
+import { AudioLines, ImageIcon, Video as VideoIcon, X } from "lucide-react";
+import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
 import { LanguagePicker } from "@/components/language-picker";
 import { ActorAvatar } from "@/components/actor-avatar";
@@ -11,14 +12,17 @@ import { EssayIcon, StoryMark } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { Visibility } from "@/lib/privacy";
 import { createPostAction } from "@/app/actions";
-import { compressImage, uploadImage } from "@/lib/upload-image";
+import { compressImage, uploadImage, uploadOriginal } from "@/lib/upload-image";
 import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
+import type { ComposerPodcast } from "@/lib/podcast";
+import { EpisodeComposer } from "./episode-composer";
 import { fieldClass } from "@/components/ui/input";
 
 /**
  * The one composer for notes, photos and video (new-post workshop,
  * 2026-12-20). There is no format picker: what she attaches decides it.
- * Text only is a note, 1–4 photos a photo post, a clip a video post, and
+ * Text only is a note, 1–4 photos a photo post, a clip a video post, an
+ * audio file a podcast episode (episode-composer takes over), and
  * the mono kicker at the top says which. Text is set in the reading serif,
  * the way it will be read. Photos and clips come from the bar, a paste or
  * a drop; each photo carries an ALT badge instead of a form field. The
@@ -26,7 +30,7 @@ import { fieldClass } from "@/components/ui/input";
  * have their own editors (the links in the bar).
  */
 
-type StagedImage = { key: string; id: string | null; preview: string; alt: string };
+type StagedImage = { key: string; file: File; id: string | null; preview: string; alt: string };
 type StagedVideo = {
   videoId: string | null;
   posterId: string | null;
@@ -39,6 +43,7 @@ type StagedVideo = {
 const LIMIT = 500;
 const MAX_PHOTOS = 4;
 const DRAFT_KEY = "publik:compose-draft";
+const newKey = () => Math.random().toString(36).slice(2);
 
 export function PostComposer({
   defaultAudience = "private",
@@ -46,6 +51,8 @@ export function PostComposer({
   myLanguages = [],
   me,
   overlay = false,
+  podcast,
+  asking = false,
 }: {
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
@@ -56,12 +63,18 @@ export function PostComposer({
   me: { name: string; avatarUrl: string | null };
   /** opened over the home page: Cancel goes back instead of home */
   overlay?: boolean;
+  /** her show, for when she picks an audio file */
+  podcast: ComposerPodcast;
+  /** a question for her listeners: an ordinary note whose replies she can keep for an episode */
+  asking?: boolean;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
+  const audioInput = useRef<HTMLInputElement>(null);
+  const [audio, setAudio] = useState<File | null>(null);
   const confirmed = useRef(false);
   const [audience, setAudience] = useState<Visibility>(defaultAudience);
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
@@ -69,6 +82,13 @@ export function PostComposer({
   const [images, setImages] = useState<StagedImage[]>([]);
   const [video, setVideo] = useState<StagedVideo | null>(null);
   const [uploading, setUploading] = useState(0);
+  const [printQuality, setPrintQuality] = useState(false);
+  // what the queued uploads below need to know now, not when they were queued
+  const wantOriginals = useRef(false);
+  const removed = useRef(new Set<string>());
+  /** media ids whose original is on the server */
+  const originals = useRef(new Set<string>());
+  const originalQueue = useRef<Promise<void>>(Promise.resolve());
   const [error, setError] = useState<string | null>(null);
   const [altFor, setAltFor] = useState<string | null>(null);
   const [askAlt, setAskAlt] = useState(false);
@@ -76,7 +96,7 @@ export function PostComposer({
   const [dragKey, setDragKey] = useState<string | null>(null);
 
   const kind = video ? "video" : images.length > 0 ? "photo" : "note";
-  const kicker = video ? "Video" : images.length > 0 ? `Photos · ${images.length}` : "Note";
+  const kicker = video ? "Video" : images.length > 0 ? `Photos · ${images.length}` : asking ? "Question" : "Note";
   const ready = uploading === 0 && (body.trim().length > 0 || images.length > 0 || Boolean(video?.videoId)) && body.length <= LIMIT;
 
   // the local draft: text only (uploads are already on the server)
@@ -100,11 +120,44 @@ export function PostComposer({
   useEffect(() => {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !altFor && !askAlt) close();
+      if (e.key === "Escape" && !altFor && !askAlt && !audio) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overlay, close, altFor, askAlt]);
+  }, [overlay, close, altFor, askAlt, audio]);
+
+  /** One at a time: full-size photos are big, and a small server holds each in memory. */
+  const keepOriginal = (key: string, id: string, file: File) => {
+    setUploading((n) => n + 1);
+    originalQueue.current = originalQueue.current
+      .then(async () => {
+        if (!wantOriginals.current || removed.current.has(key)) return;
+        await uploadOriginal(id, file);
+        originals.current.add(id);
+      })
+      .catch((e) => {
+        if (removed.current.has(key)) return;
+        // all or none, so the switch always tells the truth
+        dropOriginals();
+        setError(`${e instanceof Error ? e.message : e} The photos stay in standard quality.`);
+      })
+      .finally(() => setUploading((n) => n - 1));
+  };
+
+  const dropOriginals = () => {
+    wantOriginals.current = false;
+    setPrintQuality(false);
+    for (const id of originals.current) void fetch(`/api/media/${id}/original`, { method: "DELETE" }).catch(() => {});
+    originals.current.clear();
+  };
+
+  const togglePrintQuality = (on: boolean) => {
+    setError(null);
+    if (!on) return dropOriginals();
+    wantOriginals.current = true;
+    setPrintQuality(true);
+    for (const img of images) if (img.id) keepOriginal(img.key, img.id, img.file);
+  };
 
   const addPhotos = (files: File[]) => {
     setError(null);
@@ -115,18 +168,24 @@ export function PostComposer({
     const room = Math.max(0, MAX_PHOTOS - images.length);
     if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos in one post.`);
     for (const file of files.slice(0, room)) {
-      const key = Math.random().toString(36).slice(2);
+      const key = newKey();
       const preview = URL.createObjectURL(file);
-      setImages((prev) => [...prev, { key, id: null, preview, alt: "" }]);
+      setImages((prev) => [...prev, { key, file, id: null, preview, alt: "" }]);
       setUploading((n) => n + 1);
       compressImage(file, 1600)
         .then((blob) => uploadImage(blob, "image.jpg"))
         .then((id) => {
-          if (id) setImages((prev) => prev.map((img) => (img.key === key ? { ...img, id } : img)));
-          else {
+          if (id) {
+            setImages((prev) => prev.map((img) => (img.key === key ? { ...img, id } : img)));
+            if (wantOriginals.current) keepOriginal(key, id, file);
+          } else {
             setImages((prev) => prev.filter((img) => img.key !== key));
             setError("A photo didn't upload. Try it again.");
           }
+        })
+        .catch((e) => {
+          setImages((prev) => prev.filter((img) => img.key !== key));
+          setError(String(e instanceof Error ? e.message : e));
         })
         .finally(() => setUploading((n) => n - 1));
     }
@@ -148,7 +207,7 @@ export function PostComposer({
     setUploading((n) => n + 1);
     try {
       const [videoId, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
-      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg") : null;
+      const posterId = poster.blob ? await uploadImage(poster.blob, "poster.jpg").catch(() => null) : null;
       setVideo({
         videoId,
         posterId,
@@ -168,12 +227,17 @@ export function PostComposer({
   const addFiles = (files: File[]) => {
     const pics = files.filter((f) => f.type.startsWith("image/"));
     const clip = files.find((f) => f.type.startsWith("video/"));
-    if (pics.length > 0) addPhotos(pics);
+    const sound = files.find((f) => f.type.startsWith("audio/"));
+    if (sound && images.length === 0 && !video) setAudio(sound);
+    else if (sound) setError("An episode is a post of its own. Remove the photos or video first.");
+    else if (pics.length > 0) addPhotos(pics);
     else if (clip) void addVideo(clip);
   };
 
   const removeImage = (key: string) => {
     const img = images.find((i) => i.key === key);
+    removed.current.add(key);
+    if (img?.id) originals.current.delete(img.id);
     setImages((prev) => prev.filter((i) => i.key !== key));
     if (img?.id) void fetch(`/api/media/${img.id}`, { method: "DELETE" }).catch(() => {});
   };
@@ -197,6 +261,7 @@ export function PostComposer({
     });
   };
 
+  const originalMB = Math.max(1, Math.round(images.reduce((sum, i) => sum + i.file.size, 0) / 1024 / 1024));
   const missingAlt = images.filter((i) => !i.alt.trim()).length;
 
   const submit = () => {
@@ -215,6 +280,22 @@ export function PostComposer({
           { id: video?.posterId },
         ].filter((m) => m.id)
       : images.filter((i) => i.id).map((i) => ({ id: i.id, alt_text: i.alt.trim() }));
+
+  if (audio) {
+    return (
+      <EpisodeComposer
+        key={`${audio.name}-${audio.size}`}
+        file={audio}
+        onFile={setAudio}
+        onCancel={() => setAudio(null)}
+        notes={body}
+        onPublished={() => localStorage.removeItem(DRAFT_KEY)}
+        podcast={podcast}
+        defaultLanguage={defaultLanguage}
+        myLanguages={myLanguages}
+      />
+    );
+  }
 
   const altImage = images.find((i) => i.key === altFor) ?? null;
 
@@ -251,6 +332,7 @@ export function PostComposer({
       <input type="hidden" name="media" value={JSON.stringify(media)} />
       <input type="hidden" name="visibility" value={audience} />
       <input type="hidden" name="language" value={language ?? ""} />
+      {asking && <input type="hidden" name="asking" value="1" />}
 
       {/* Cancel · what it is · Post */}
       <div className="flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-(--gutter) sm:h-14 sm:px-6">
@@ -286,7 +368,7 @@ export function PostComposer({
             }
           }}
           rows={3}
-          placeholder={kind === "note" ? "Write a post" : "Say something about it (optional)"}
+          placeholder={asking && kind === "note" ? "What do you want to ask your listeners?" : kind === "note" ? "Write a post" : "Say something about it (optional)"}
           aria-label="Text"
           className="field-sizing-content mt-3 min-h-[96px] w-full resize-none bg-transparent font-serif text-[21px] leading-[1.38] text-foreground outline-none placeholder:text-muted-foreground placeholder:italic sm:text-[23px]"
         />
@@ -355,6 +437,23 @@ export function PostComposer({
         {images.length > 1 && <p className="mt-2 text-[13px] text-muted-foreground max-sm:hidden">Drag to reorder. Tap ALT to describe a photo.</p>}
         {images.length === 1 && <p className="mt-2 text-[13px] text-muted-foreground">Tap ALT to describe the photo for people who can&rsquo;t see it.</p>}
 
+        {images.length > 0 && (
+          <div className="mt-3">
+            <SwitchRow
+              name="print_quality"
+              checked={printQuality}
+              disabled={uploading > 0}
+              onChange={togglePrintQuality}
+              title="Keep print quality"
+              description={
+                printQuality
+                  ? `Your full-size ${images.length === 1 ? "photo is" : "photos are"} saved too, only for you, without the location. Uses about ${originalMB} MB of your storage.`
+                  : `For prints larger than a postcard. Also saves the full-size ${images.length === 1 ? "photo" : "photos"}, about ${originalMB} MB. You can’t add it after posting.`
+              }
+            />
+          </div>
+        )}
+
         {video && (
           <div className="relative mt-3 w-fit max-w-full overflow-hidden rounded-(--r-media) bg-muted">
             {video.preview ? (
@@ -385,7 +484,7 @@ export function PostComposer({
 
         {images.length === 0 && !video && (
           <p className="mt-4 rounded-(--r-media) border-[1.5px] border-dashed border-input px-4 py-4 text-center text-[13.5px] text-muted-foreground max-sm:hidden">
-            Drop photos or a video here, or paste them
+            Drop photos, a video or a podcast episode here
           </p>
         )}
         {error && <p className="mt-3 text-[13.5px] font-medium text-destructive">{error}</p>}
@@ -415,11 +514,25 @@ export function PostComposer({
             e.target.value = "";
           }}
         />
+        <input
+          ref={audioInput}
+          type="file"
+          accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) setAudio(f);
+            e.target.value = "";
+          }}
+        />
         <Tool label="Photos" onClick={() => photoInput.current?.click()} disabled={Boolean(video) || images.length >= MAX_PHOTOS}>
           <ImageIcon className="size-[17px]" strokeWidth={1.6} />
         </Tool>
         <Tool label="Video" onClick={() => videoInput.current?.click()} disabled={images.length > 0 || uploading > 0}>
           <VideoIcon className="size-[18px]" strokeWidth={1.6} />
+        </Tool>
+        <Tool label="Podcast episode" onClick={() => audioInput.current?.click()} disabled={images.length > 0 || Boolean(video) || uploading > 0}>
+          <AudioLines className="size-[18px]" strokeWidth={1.6} />
         </Tool>
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
         <Link href="/compose?kind=story" className={toolLink} title="A story: full screen, gone in 24 hours">
@@ -552,7 +665,7 @@ function CountRing({ used }: { used: number }) {
 }
 
 /** A small sheet over the composer: bottom sheet on phones, centred card above. */
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {

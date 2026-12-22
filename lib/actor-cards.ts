@@ -10,8 +10,8 @@ import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import type { StreamRow } from "@/lib/social";
 
-/** A miss is tried again after a day; a server that's down shouldn't be asked on every page view. */
-const RETRY_MS = 24 * 60 * 60 * 1000;
+/** A miss is tried again after an hour; a server that's down shouldn't be asked on every page view. */
+const RETRY_MS = 60 * 60 * 1000;
 /** Lookups per page view, so a feed full of strangers never holds the server up. */
 const PER_VISIT = 12;
 
@@ -56,9 +56,14 @@ export function withAvatars(rows: StreamRow[]): { rows: StreamRow[]; missing: st
   const missing = new Set<string>();
   const out = rows.map((row) => {
     const item = { ...row.item };
-    if (!item.actor_avatar && !item.mine && /^https?:\/\//.test(item.actor_uri)) {
-      item.actor_avatar = lookup(item.actor_uri);
-      if (!item.actor_avatar) missing.add(item.actor_uri);
+    if ((!item.actor_avatar || !item.actor_handle) && !item.mine && /^https?:\/\//.test(item.actor_uri)) {
+      // a post that arrived without its writer's profile (their server didn't answer then):
+      // picture, name and address from what's known, the rest looked up after the page
+      const known = knownPerson(item.actor_uri);
+      item.actor_avatar = item.actor_avatar ?? known.avatar;
+      item.actor_name = item.actor_name ?? known.name;
+      item.actor_handle = item.actor_handle ?? known.handle;
+      if (!item.actor_avatar || !item.actor_handle) missing.add(item.actor_uri);
     }
     if (item.origin && (!item.origin.avatar || !item.origin.name || !item.origin.handle)) {
       // a repost's writer: picture, and name and address when the repost didn't carry them
@@ -152,6 +157,10 @@ export async function fetchActorCards(uris: string[], lookup?: CardLookup, now =
        avatar = COALESCE(excluded.avatar, avatar), fetched_at = excluded.fetched_at`,
   );
   const fill = db.prepare("UPDATE inbox_items SET actor_avatar = ? WHERE actor_uri = ? AND actor_avatar IS NULL");
+  const fillName = db.prepare(
+    `UPDATE inbox_items SET actor_name = COALESCE(actor_name, ?), actor_handle = COALESCE(actor_handle, ?)
+      WHERE actor_uri = ? AND (actor_name IS NULL OR actor_handle IS NULL)`,
+  );
   let found = 0;
   // a few at a time: one slow server doesn't hold up the rest
   for (let i = 0; i < due.length; i += 4) {
@@ -164,6 +173,7 @@ export async function fetchActorCards(uris: string[], lookup?: CardLookup, now =
           console.error("[actor-cards] lookup failed:", uri, String(error).slice(0, 200));
         }
         save.run(uri, card?.handle ?? null, card?.name ?? null, card?.avatar ?? null, new Date(now).toISOString());
+        if (card?.handle) fillName.run(card.name, card.handle, uri);
         if (card?.avatar) {
           fill.run(card.avatar, uri);
           found++;

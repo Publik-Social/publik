@@ -8,6 +8,7 @@ import { after } from "next/server";
 import { db } from "@/db/client";
 import { fetchActorCards, knownPerson } from "@/lib/actor-cards";
 import { mentionsOf, originOf, type Mention } from "@/lib/social";
+import { episodeOf, type EpisodeCard } from "@/lib/episode-note";
 import { mediaFromJson, type ExtractedMedia } from "@/lib/threading";
 import { stripHtml } from "@/lib/text";
 
@@ -18,6 +19,7 @@ export type Repost = {
   author: { uri: string; name: string | null; handle: string | null; avatar: string | null };
   text: string | null;
   media: ExtractedMedia[];
+  episode: EpisodeCard | null;
   /** the post's own web page, when the original says so */
   url: string | null;
   /** who it @mentions, so the text can link them */
@@ -110,7 +112,7 @@ export function listReposts({ since = null, limit = 60 }: { since?: string | nul
       if (!author.avatar || !author.name) unknown.add(author.uri);
     }
     const text = row?.content ? stripHtml(row.content).trim() || null : null;
-    return { object_uri: s.object_uri, at: s.created_at, author, text, media, url: urlOf(row?.object_json ?? null) ?? s.object_uri, mentions: mentionsOf(row?.object_json ?? null) };
+    return { object_uri: s.object_uri, at: s.created_at, author, text, media, url: urlOf(row?.object_json ?? null) ?? s.object_uri, mentions: mentionsOf(row?.object_json ?? null), episode: episodeOf(row?.object_json) };
   });
   if (unknown.size > 0) {
     try {

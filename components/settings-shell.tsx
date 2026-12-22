@@ -10,6 +10,7 @@ import { supportOffered } from "@/lib/support/config";
 
 const PAGES = [
   { key: "profile", href: "/settings", label: "Profile" },
+  { key: "podcast", href: "/settings/podcast", label: "Podcast" },
   { key: "email", href: "/settings/email", label: "Email" },
   { key: "support", href: "/settings/support", label: "Support" },
   { key: "account", href: "/settings/account", label: "Account" },

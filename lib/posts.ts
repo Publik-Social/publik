@@ -20,6 +20,8 @@ export type MediaRow = {
   /** pixel size, when known (videos since 2026-12-20): portrait clips show as portrait */
   width: number | null;
   height: number | null;
+  /** its full-size file was kept for prints; only she can download it */
+  original: boolean;
 };
 
 export type Post = {
@@ -55,7 +57,28 @@ export type Post = {
   language: string | null;
   /** when she pinned it to the top of her profile (lib/pins); null when it isn't pinned */
   pinned_at: string | null;
+  /** a podcast episode's own facts; null for other kinds */
+  episode: Episode | null;
 };
+
+export type Episode = {
+  number: number;
+  guid: string;
+  /** how long it is */
+  seconds: number;
+  bytes: number;
+  /** what the post opens with in the feed */
+  lead: "text" | "picture";
+  /** a line from the episode, and when it is said (seconds) */
+  quote: string | null;
+  quote_at: number | null;
+  /** fetched by podcast apps and players, one per listener and day; nothing about who */
+  downloads: number;
+};
+
+/** An episode as an address: /podcast/12. Everything else has its own rule in postUrl. */
+export const episodePath = (post: { episode: { number: number } | null }): string | null =>
+  post.episode ? `/podcast/${post.episode.number}` : null;
 
 
 const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
@@ -91,7 +114,7 @@ export function getPost(id: string): Post | null {
 
 function withMedia(row: Record<string, unknown>): Post {
   const media = db
-    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height FROM media WHERE post_id = ? ORDER BY position")
+    .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height, original FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
   const plain: MediaRow[] = media.map((m) => ({
     id: String(m.id),
@@ -102,6 +125,7 @@ function withMedia(row: Record<string, unknown>): Post {
     alt_text: (m.alt_text as string | null) ?? null,
     width: m.width == null ? null : Number(m.width),
     height: m.height == null ? null : Number(m.height),
+    original: m.original != null,
   }));
   // node:sqlite rows have null prototypes — rebuild as plain literals so they
   // can cross the Server -> Client Component boundary.
@@ -129,7 +153,15 @@ function withMedia(row: Record<string, unknown>): Post {
     story_style: row.kind === "story" ? parseStoryStyle(row.story_style) : null,
     language: normalizeLanguage(row.language),
     pinned_at: (row.pinned_at as string | null) ?? null,
+    episode: row.kind === "episode" ? episodeRow(String(row.id)) : null,
   };
+}
+
+function episodeRow(postId: string): Episode | null {
+  const e = db
+    .prepare("SELECT number, guid, seconds, bytes, lead, quote, quote_at, downloads FROM episodes WHERE post_id = ?")
+    .get(postId) as Episode | undefined;
+  return e ? { ...e } : null;
 }
 
 /** body is the article's plain text, so this matches lib/articles' readingMinutes */
@@ -228,6 +260,50 @@ export function listPostsPaged(
   return { posts: rows.map(withMedia), hasMore: total > limit };
 }
 
+/**
+ * One page of her archive for the native app's feed, strictly older than
+ * `cursor` (a COALESCE(published_at, created_at) value handed out by the
+ * previous page; undefined = the first page). Same WHERE rules as the
+ * signed-in listPostsPaged: drafts and stories stay out. Fetches limit+1 rows
+ * so hasMore is exact.
+ */
+export function listPostsOlder(
+  kind?: string,
+  cursor?: string,
+  limit = FEED_LIMIT,
+): { posts: Post[]; hasMore: boolean; nextCursor: string | null } {
+  let where: string;
+  const params: string[] = [];
+  if (kind && kind !== "all") {
+    if (kind === "story") {
+      where = STORY_VISIBLE;
+    } else {
+      where = "kind = ?";
+      params.push(kind);
+    }
+  } else {
+    where = "kind != 'story'";
+  }
+  // article drafts live in /write, not on her profile
+  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  const key = "COALESCE(p.published_at, p.created_at)";
+  if (cursor) {
+    where += ` AND ${key} < ?`;
+    params.push(cursor);
+  }
+  const rows = db
+    .prepare(`SELECT p.* FROM posts p WHERE ${where} ORDER BY ${key} DESC LIMIT ?`)
+    .all(...params, limit + 1) as Record<string, unknown>[];
+  const hasMore = rows.length > limit;
+  const page = (hasMore ? rows.slice(0, limit) : rows).map(withMedia);
+  const last = page[page.length - 1];
+  return {
+    posts: page,
+    hasMore,
+    nextCursor: last ? String(last.published_at ?? last.created_at) : null,
+  };
+}
+
 /** Remove a post and its media rows + files (issue #7: undo). */
 /**
  * Replace a post's text (body, and title for articles). Media, kind, URL
@@ -252,6 +328,10 @@ export function deletePostRows(id: string): void {
   // nothing may publish or email it later (lib/schedule.ts, lib/email/mailings.ts)
   db.prepare("DELETE FROM article_schedule WHERE post_id = ?").run(id);
   db.prepare("UPDATE email_mailings SET state = 'cancelled', problem = NULL WHERE post_id = ? AND state IN ('waiting', 'held')").run(id);
+  // a reply answered in this episode is waiting for an answer again
+  db.prepare("UPDATE kept_replies SET answered_in = NULL, answered_at = NULL WHERE answered_in = ?").run(id);
+  db.prepare("DELETE FROM episodes WHERE post_id = ?").run(id);
+  db.prepare("DELETE FROM listener_questions WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM posts WHERE id = ?").run(id);
 }
@@ -262,7 +342,7 @@ function unlinkMediaFile(pathValue: string): void {
   const base = path.basename(pathValue);
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {
-    if (name.startsWith(base + ".")) unlinkSync(path.join(dir, name));
+    if (name.startsWith(base + ".") || name.startsWith(`${base}-original.`)) unlinkSync(path.join(dir, name));
   }
 }
 
