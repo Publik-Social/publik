@@ -120,11 +120,11 @@ export function PostComposer({
   useEffect(() => {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !altFor && !askAlt) close();
+      if (e.key === "Escape" && !altFor && !askAlt && !audio) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overlay, close, altFor, askAlt]);
+  }, [overlay, close, altFor, askAlt, audio]);
 
   /** One at a time: full-size photos are big, and a small server holds each in memory. */
   const keepOriginal = (key: string, id: string, file: File) => {

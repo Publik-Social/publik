@@ -208,7 +208,7 @@ export function EpisodeComposer({
           </div>
           <p className="mt-2 flex justify-between gap-3 text-[13.5px] text-muted-foreground tabular-nums" aria-live="polite">
             <span>
-              {refused ? "Not uploaded" : done ? "Uploaded" : waiting ? "No connection. It carries on by itself." : `${mb(sent)} of ${mb(file.size)} MB`}
+              {refused ? "Not uploaded" : done ? "Uploaded" : waiting ? "No connection. It carries on by itself." : `${sent ? mb(sent) : 0} of ${mb(file.size)} MB`}
             </span>
             {seconds != null && <span>{formatLength(seconds)}</span>}
           </p>

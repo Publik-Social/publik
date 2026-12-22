@@ -66,13 +66,13 @@ export function EpisodePlayer({ track, start, url, replyTo }: { track: Track; /*
           {playing ? <Pause className="size-4 fill-current" strokeWidth={0} /> : <Play className="size-4 fill-current" strokeWidth={0} />}
           {playing ? "Pause" : time >= 5 && !ended ? "Continue" : "Listen"}
         </Button>
-        <Button type="button" size="lg" variant="secondary" className="px-3.5" onClick={() => (mine ? skip(-15) : go(time - 15))}>
+        <Button type="button" size="lg" variant="secondary" className="px-2.5 sm:px-3.5" onClick={() => (mine ? skip(-15) : go(time - 15))}>
           Back 15
         </Button>
-        <Button type="button" size="lg" variant="secondary" className="px-3.5" onClick={() => (mine ? skip(30) : go(time + 30))}>
+        <Button type="button" size="lg" variant="secondary" className="px-2.5 sm:px-3.5" onClick={() => (mine ? skip(30) : go(time + 30))}>
           Skip 30
         </Button>
-        <Button type="button" size="lg" variant="secondary" className="min-w-[58px] px-3 tabular-nums max-sm:ml-auto" onClick={nextRate} aria-label={`Speed ${rate}. Change`}>
+        <Button type="button" size="lg" variant="secondary" className="min-w-[52px] px-2 sm:min-w-[58px] sm:px-3 tabular-nums max-sm:ml-auto" onClick={nextRate} aria-label={`Speed ${rate}. Change`}>
           {rate}×
         </Button>
         {replyTo && (

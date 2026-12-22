@@ -69,5 +69,27 @@ export function getListening(uri: string) {
     const post = id && a.uri.startsWith(config.origin.replace(/\/$/, "") + "/") ? getPost(id) : null;
     return post ? [{ at: a.at, text: replyWords(post.body ?? "").text }] : [];
   })[0];
-  return { card, author, replies: [...theirs, ...mine].sort(byMoment), answer: answer ?? null };
+  return { card, author, replies: [...theirs, ...mine].sort(byMoment), answer: answer ?? toldInReply(author.uri, card.url) };
+}
+
+/**
+ * A reply of hers that only followers may see isn't named in the episode,
+ * which is public. Its maker still wrote back "I answer you in episode 12,
+ * from 4:12: https://…/podcast/12?t=252", so read it from there.
+ */
+function toldInReply(maker: string, episodeUrl: string): { at: number | null; text: string } | null {
+  // links are kept as people see them, without https://
+  const link = episodeUrl.replace(/^https?:\/\//, "");
+  const rows = db
+    .prepare("SELECT content, in_reply_to FROM inbox_items WHERE activity_type = 'Create' AND actor_uri = ? AND in_reply_to IS NOT NULL AND instr(content, ?) > 0")
+    .all(maker, link) as { content: string; in_reply_to: string }[];
+  for (const r of rows) {
+    const after = r.content.slice(r.content.indexOf(link) + link.length);
+    // "/podcast/1" is also the start of "/podcast/12"
+    const at = /^(?:\?t=(\d{1,6}))?(?!\d)/.exec(after);
+    const id = at && localPostIdOf(r.in_reply_to);
+    const post = id && getPost(id);
+    if (post) return { at: at[1] ? Number(at[1]) : null, text: replyWords(post.body ?? "").text };
+  }
+  return null;
 }
