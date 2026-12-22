@@ -97,7 +97,8 @@ function displayName(item: DirectRow): string {
   // custom emoji arrive as :shortcode: text; without their images they are noise
   const name = item.actor_name?.replace(/:[\w-]+:/g, "").replace(/\s+/g, " ").trim();
   if (name) return name;
-  if (item.actor_handle) return item.actor_handle;
+  // the server shows beside the name, so the handle's own part is enough: "@mo"
+  if (item.actor_handle) return item.actor_handle.split("@").filter(Boolean).length > 1 ? `@${item.actor_handle.split("@").filter(Boolean)[0]}` : item.actor_handle;
   try {
     return new URL(item.actor_uri).hostname;
   } catch {

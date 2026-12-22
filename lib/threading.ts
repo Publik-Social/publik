@@ -107,11 +107,20 @@ export async function backfillParent(
     console.error("[thread] parent fetch returned null:", parentUri);
     return "not-found";
   }
+  // signed, like the post itself: servers in secure mode (authorized fetch)
+  // refuse unsigned requests for profiles. This used to pass the plain
+  // context, so the writer came back empty from those servers
   const author = await parent
-    .getAttribution(context)
+    .getAttribution({ documentLoader, contextLoader: context.contextLoader })
     .then((a) => (Array.isArray(a) ? a[0] : a))
     .catch(() => null);
-  const authorUri = author?.id?.href ?? parentUri;
+  // when their profile can't be fetched, the post still names its writer;
+  // never file the post under its own address (it then could never get a name)
+  const authorUri = author?.id?.href ?? parent.attributionId?.href ?? null;
+  if (!authorUri) {
+    console.error("[thread] parent has no writer:", parentUri);
+    return "not-found";
+  }
   const objectJson = JSON.stringify(await parent.toJsonLd());
   const media = mediaFromJson(objectJson);
   upsertInboxItem({

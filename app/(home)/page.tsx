@@ -42,7 +42,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { listPinned } from "@/lib/pins";
 import { listReposts } from "@/lib/reposts";
-import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
+import { fetchActorCards, repairSelfAuthored, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount } from "@/lib/social";
 
 export default async function Home({
@@ -134,6 +134,7 @@ export default async function Home({
   const activityCounts = unreadActivityCounts();
   const requested = people.filter((p) => p.state !== "accepted").map((p) => p.actor_uri);
   // pictures for people in the feed she doesn't follow: what's known now, the rest looked up once the page is sent
+  repairSelfAuthored();
   const { rows: streamRows, missing: noAvatar } = withAvatars(listStreamThreaded(new Set(followed)));
   if (noAvatar.length > 0) after(() => fetchActorCards(noAvatar).then(() => undefined));
   const readers = listFollowers();
