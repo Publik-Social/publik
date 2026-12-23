@@ -85,6 +85,15 @@ export function supportReady(): boolean {
 /** Open to visitors: real payments only. With a test key only she sees the page. */
 export const supportOpen = () => supportReady() && supportMode() === "live" && !isPaused();
 
+/** The Support button on her own page, before and after it's open to visitors. */
+export function ownSupport(): { support: boolean; supportNote?: string } {
+  if (!supportReady()) return { support: false };
+  return {
+    support: true,
+    supportNote: supportOpen() ? "Visitors see this too." : supportMode() === "test" ? "Test mode. Only you see this." : "Only you see this while your page is paused.",
+  };
+}
+
 export const priceCents = (monthly: number, period: Period) => monthly * 100 * (period === "year" ? YEAR_MONTHS : 1);
 
 /** "€5", "€4.50" */

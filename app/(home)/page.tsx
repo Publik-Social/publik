@@ -23,7 +23,7 @@ import { requestClock, relative } from "@/lib/relative";
 import { TAB_KINDS, listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { isAuthed } from "@/lib/auth";
 import { emailOn } from "@/lib/email/config";
-import { supportOpen } from "@/lib/support/config";
+import { ownSupport, supportOpen } from "@/lib/support/config";
 import { needsSetup } from "@/lib/setup";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -266,6 +266,7 @@ export default async function Home({
               bio={profile.bio}
               tagline={profile.tagline}
               now={now}
+              {...ownSupport()}
               stats={(({ posts, followers, following }) => ({ posts: posts ?? 0, readers: followers ?? 0, following: following ?? 0 }))(myProfileHeader())}
               readers={
                 <PeopleSheet

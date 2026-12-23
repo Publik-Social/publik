@@ -10,6 +10,7 @@ import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { listPosts, listPostsPaged, countsByKind, firstPostAt } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
+import { ownSupport } from "@/lib/support/config";
 import { requestClock } from "@/lib/relative";
 import { unreadCount } from "@/lib/social";
 import { listPinned } from "@/lib/pins";
@@ -60,6 +61,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
             tagline={profile.tagline}
             now={now}
             tally={writingTally(counts, since)}
+            {...ownSupport()}
           />
           {tabs.length > 0 && <FilterTabs items={tabs} />}
           {active === "groups" ? (
