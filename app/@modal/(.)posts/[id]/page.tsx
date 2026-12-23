@@ -15,8 +15,8 @@ export default async function InterceptedPost({ params }: { params: Promise<{ id
   const { id } = await params;
   const post = getPost(id);
   if (!post) return null; // hard route handles missing posts
-  // same gate as the full page: stories and followers-only posts are hers alone on the web
-  if ((post.kind === "story" || post.visibility === "private") && !(await isAuthed())) return null;
+  // same gate as the full page: stories, drafts and followers-only posts are hers alone on the web
+  if ((post.kind === "story" || post.visibility === "private" || !post.published_at) && !(await isAuthed())) return null;
   // articles are long reads: never in an overlay, always on their own page
   if (post.full_article && post.slug && post.published_at) redirect(`/a/${post.slug}`);
   const episode = episodePath(post);

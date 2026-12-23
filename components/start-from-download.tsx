@@ -7,6 +7,7 @@ import { fieldClass } from "@/components/ui/input";
 const ERRORS: Record<string, string> = {
   "not-a-download": "That file isn't a Publik download. Pick the .tar file you got from Download everything.",
   "no-database": "That download has no database in it. Pick the .tar file you got from Download everything.",
+  "too-large": "There isn't room for that download here.",
   code: "That setup code isn't right.",
   wait: "Too many wrong tries. Wait 15 minutes to an hour, then try again.",
   taken: "This Publik has already been set up.",

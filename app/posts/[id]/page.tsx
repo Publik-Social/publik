@@ -41,6 +41,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const post = getPost(id);
   if (!post) notFound();
+  // not published yet: hers alone, whoever it is meant for later
+  if (!post.published_at && !(await isAuthed())) notFound();
   // ephemerals are for Anna — a stranger's link 404s instead of peeking
   if (post.kind === "story" && !(await isAuthed())) notFound();
   // followers-only posts are not for the open web; visitors land on her page

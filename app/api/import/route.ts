@@ -2,7 +2,7 @@ import { createWriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { headers } from "next/headers";
 import { UPLOAD_DIR } from "@/db/client";
@@ -10,6 +10,9 @@ import { importArchive } from "@/lib/import";
 import { clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
 import { needsSetup, recordOrigin, setupCodeMatches } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
+import { largestImport } from "@/lib/storage";
+
+class TooLarge extends Error {}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +34,19 @@ export async function POST(request: Request) {
 
   const archive = path.join(path.dirname(UPLOAD_DIR), `.upload-${randomBytes(6).toString("hex")}.tar`);
   try {
-    await pipeline(Readable.fromWeb(request.body as import("node:stream/web").ReadableStream), createWriteStream(archive));
+    let left = largestImport();
+    const cap = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        left -= chunk.length;
+        done(left < 0 ? new TooLarge() : null, chunk);
+      },
+    });
+    try {
+      await pipeline(Readable.fromWeb(request.body as import("node:stream/web").ReadableStream), cap, createWriteStream(archive));
+    } catch (error) {
+      if (error instanceof TooLarge) return Response.json({ error: "too-large" }, { status: 413 });
+      throw error;
+    }
     // a second setup may have finished while the file was arriving
     if (!needsSetup()) return Response.json({ error: "taken" }, { status: 409 });
     const result = await importArchive(archive);

@@ -27,6 +27,7 @@
 import raw from "@/lib/starter-packs.json";
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
+import { mayFetch } from "@/lib/remote-follow";
 
 export type PackPerson = { handle: string; name: string | null; about: string | null };
 export type StarterPack = { slug: string; title: string; description: string | null; people: PackPerson[] };
@@ -216,7 +217,7 @@ export type RemotePack = StarterPack & { owner: { handle: string | null; name: s
 
 export async function fetchRemotePack(link: string): Promise<RemotePack | null> {
   const src = remotePackSource(link);
-  if (!src) return null;
+  if (!src || !(await mayFetch(src.json))) return null;
   try {
     const res = await fetch(src.json, {
       headers: { accept: "application/json" },

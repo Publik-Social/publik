@@ -14,6 +14,9 @@ const handle = fedifyWith(federation)();
 // their behalf.
 const JRD = /application\/(jrd|activity|ld)\+json|application\/xrd\+xml/;
 
+/** Mastodon's limit too; a real activity is a few kilobytes. */
+const INBOX_MAX_BYTES = 1024 * 1024;
+
 const FEDERATED = /application\/((jrd|activity|ld)\+json|xrd\+xml)/;
 const FEDERATED_PATH = /^\/(\.well-known|nodeinfo)\//;
 
@@ -28,6 +31,9 @@ export default async function proxy(request: Request) {
 }
 
 const federate = replaceHost((request: Request) => {
+  if (request.method === "POST" && Number(request.headers.get("content-length") ?? 0) > INBOX_MAX_BYTES && /\/inbox\/?$/.test(new URL(request.url).pathname)) {
+    return new NextResponse("Too large", { status: 413 });
+  }
   // another Publik asks for this one with the Accept header of a federation
   // request, but it's a route of the app (app/api/page)
   if (new URL(request.url).pathname === PAGE_CARD_PATH) return NextResponse.next();

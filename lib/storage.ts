@@ -2,7 +2,7 @@
  * How much space her uploads take, and the limit whoever runs this Publik may
  * set. Only uploads count, not the database: her writing always has room.
  */
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, statfsSync, statSync } from "node:fs";
 import path from "node:path";
 import { UPLOAD_DIR } from "@/db/client";
 
@@ -48,10 +48,28 @@ export function storageUsed(): StorageUse {
   return use;
 }
 
+/**
+ * What's free on the disk, less a part uploads never take: a full disk stops
+ * the database from saving, for this Publik and any other on the same disk.
+ */
+function freeForUploads(): number {
+  try {
+    const disk = statfsSync(path.dirname(UPLOAD_DIR));
+    return disk.bavail * disk.bsize - Math.min(2 * GB, disk.blocks * disk.bsize * 0.05);
+  } catch {
+    return Infinity; // can't tell: let the upload itself find out
+  }
+}
+
 /** Whether a new upload of this many bytes still fits. */
 export function hasRoomFor(bytes: number): boolean {
   const limit = storageEnv.limit;
-  return limit == null || storageUsed().total + bytes <= limit;
+  return (limit == null || storageUsed().total + bytes <= limit) && bytes <= freeForUploads();
+}
+
+/** How large a download may be to start from it: unpacking takes its size again, and the database comes on top of the limit. */
+export function largestImport(): number {
+  return Math.max(0, Math.min((storageEnv.limit ?? Infinity) + GB, freeForUploads() / 2));
 }
 
 /** "340 MB", "3.2 GB" */
