@@ -55,6 +55,15 @@ export function withoutLeadingMentions(text: string, handles: string[]): string 
   return out;
 }
 
+/**
+ * The run of @addresses a reply starts with ("@anna @testers Thanks!"):
+ * how it reached people, not what was said. Kept when it is all there is.
+ */
+export function withoutMentionRun(text: string): string {
+  const rest = text.replace(/^(\s*@[\w.-]+(@[\w.:-]+)?[,:]?\s*)+/, "");
+  return rest.trim() ? rest : text;
+}
+
 export function withoutLeadingMention(text: string, handle: string): string {
   const me = handle.replace(/^@/, "").split("@")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(new RegExp(`^(\\s*@${me}(@[\\w.-]+)?\\b[,:]?\\s*)+`, "i"), "");

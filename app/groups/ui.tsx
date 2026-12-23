@@ -1,3 +1,4 @@
+import { withoutMentionRun } from "@/lib/text";
 import Link from "next/link";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { profileHref } from "@/lib/people-href";
@@ -73,7 +74,7 @@ export function GroupPostView({ post, now, small = false, lead = false }: { post
               lead ? "font-display text-[19px] leading-[1.45]" : small ? "text-[14.5px] leading-[1.5]" : "text-[15.5px] leading-[1.5]"
             }`}
           >
-            {post.content}
+            {withoutMentionRun(post.content)}
           </p>
         )}
         {media.length > 0 && (
