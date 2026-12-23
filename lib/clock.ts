@@ -3,6 +3,7 @@
  * essay emails that are due, forget unconfirmed addresses, and once an hour
  * ask Mollie about payments it hasn't told us about, and the host (if any)
  * whether the owner has Community. On Mondays groups send their weekly issue.
+ * An import a restart cut short goes on.
  *
  * The timer starts in instrumentation.ts and calls POST /api/clock on this
  * same server, so the work runs like any request, with the federation and
@@ -14,6 +15,7 @@ import { dropUnconfirmed } from "@/lib/email/readers";
 import { sendDueMailings } from "@/lib/email/mailings";
 import { publishDue } from "@/lib/schedule";
 import { checkSupport } from "@/lib/support/supporters";
+import { resumeImports } from "@/lib/importing/imports";
 import { sendWeeklyIssues } from "@/federation/groups";
 
 const state = ((globalThis as { __publikClockRun?: { running: boolean } }).__publikClockRun ??= { running: false });
@@ -29,6 +31,7 @@ export async function tick(): Promise<{ published: number }> {
     await checkSupport();
     await checkCommunityHourly();
     await sendWeeklyIssues();
+    await resumeImports();
     return { published };
   } finally {
     state.running = false;
