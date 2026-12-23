@@ -72,7 +72,8 @@ function styledBody(html: string): string {
   );
 }
 
-function shell({ title, preview, body, footer }: { title: string; preview: string; body: string; footer: string }): string {
+/** `plain`: a short email needs neither web fonts nor blank padding after the preview, and spam filters like hidden characters least in a short one. */
+function shell({ title, preview, body, footer, plain = false }: { title: string; preview: string; body: string; footer: string; plain?: boolean }): string {
   const origin = siteOrigin();
   const name = getProfile().name;
   return `<!DOCTYPE html>
@@ -87,19 +88,19 @@ function shell({ title, preview, body, footer }: { title: string; preview: strin
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 <style>
 :root{color-scheme:light only;supported-color-schemes:light only;}
-@media screen{
+${plain ? "" : `@media screen{
 @font-face{font-family:'Newsreader';font-style:normal;font-weight:200 800;src:url(${origin}/fonts/Newsreader-latin.woff2) format('woff2');}
 @font-face{font-family:'Newsreader';font-style:italic;font-weight:200 800;src:url(${origin}/fonts/Newsreader-Italic-latin.woff2) format('woff2');}
 @font-face{font-family:'Geist';font-style:normal;font-weight:100 900;src:url(${origin}/fonts/Geist-latin.woff2) format('woff2');}
 @font-face{font-family:'Geist Mono';font-style:normal;font-weight:100 900;src:url(${origin}/fonts/GeistMono-latin.woff2) format('woff2');}
 }
-body{margin:0;padding:0;width:100% !important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
+`}body{margin:0;padding:0;width:100% !important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
 @media (max-width:640px){.card{padding:26px 20px 14px !important;border-radius:20px !important;}.title{font-size:32px !important;}}
 </style>
 </head>
 <body style="margin:0;padding:0;background:${C.paper};">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${esc(preview)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>
-<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="${C.paper}" style="background:${C.paper};">
+${plain ? "" : `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${esc(preview)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>
+`}<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="${C.paper}" style="background:${C.paper};">
 <tr><td align="center" style="padding:28px 12px 40px;">
 <!--[if mso]><table role="presentation" width="612" align="center" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width:612px;margin:0 auto;">
@@ -162,6 +163,7 @@ export type Note = {
 /** A short email that isn't an essay: a heading, a few lines, one button. */
 export function noteLetter(note: Note): Letter {
   const html = shell({
+    plain: true,
     title: note.subject,
     preview: note.paragraphs[0] ?? "",
     body: `${kicker(esc(note.kicker))}
@@ -175,16 +177,16 @@ ${note.small ? `<p style="margin:0 0 16px;font-family:${SANS};font-size:14px;lin
   return { subject: note.subject, html, text };
 }
 
-/** "Yes, send me new essays": the one email an unconfirmed address ever gets. */
+/** "Confirm your subscription": the one email an unconfirmed address ever gets. */
 export function confirmLetter(confirmToken: string): Letter {
   const name = getProfile().name;
   return noteLetter({
-    subject: `Confirm: ${name}’s essays by email`,
-    kicker: "One more step",
-    title: "Is this your address?",
-    paragraphs: [`Someone, hopefully you, asked for ${name}’s new essays at this address. Confirm and they’ll come here as they’re published.`],
-    button: { label: "Yes, send me new essays", url: `${siteOrigin()}/email/confirm/${confirmToken}` },
-    small: "If it wasn’t you, ignore this email. You won’t get another.",
+    subject: `Confirm your subscription to ${name}`,
+    kicker: "Essays by email",
+    title: "Confirm your subscription",
+    paragraphs: [`You signed up at ${siteHost()} to get ${name}’s essays by email. Confirm it here, and new essays come to this address as they’re published.`],
+    button: { label: "Confirm subscription", url: `${siteOrigin()}/email/confirm/${confirmToken}` },
+    small: "If you didn’t sign up, ignore this email. You won’t get another.",
   });
 }
 
