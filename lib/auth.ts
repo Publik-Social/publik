@@ -17,6 +17,7 @@
 import { cookies } from "next/headers";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { db } from "@/db/client";
+import { originFromHeaders } from "@/lib/request-origin";
 
 const COOKIE = "publik_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -112,12 +113,31 @@ function bearerOf(request: Request): string | undefined {
   return /^Bearer ([0-9a-f]{64})$/i.exec(header.trim())?.[1];
 }
 
+/**
+ * Whether a browser sent this from one of this site's own pages. Hosted
+ * copies are neighbours under one domain, and browsers send the cookie along
+ * between neighbours, so the cookie alone doesn't say that.
+ */
+function fromOwnPage(request: Request): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin" || site === "none";
+  const origin = request.headers.get("origin");
+  if (!origin) return true; // not a browser: nobody's page is behind it
+  try {
+    return new URL(origin).host === new URL(originFromHeaders(request.headers)).host;
+  } catch {
+    return false;
+  }
+}
+
 /** Check an incoming Request (route handlers, API surface). Accepts the
- * browser session cookie or a native-app bearer token. */
+ * browser session cookie (to change something: only from this site's own
+ * pages) or a native-app bearer token. */
 export async function authedRequest(request: Request): Promise<boolean> {
   const header = request.headers.get("cookie") ?? "";
   const match = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(header);
-  if (validToken(match?.[1])) return true;
+  const reading = request.method === "GET" || request.method === "HEAD";
+  if ((reading || fromOwnPage(request)) && validToken(match?.[1])) return true;
   return validToken(bearerOf(request));
 }
 

@@ -22,8 +22,22 @@ const federationAccept = {
   value: ".*application\\/((activity|ld)\\+json).*",
 };
 
+/** what browsers should refuse on every page: a second lock behind the app's own checks */
+const PROTECTIONS = [
+  { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" }, // frame-ancestors, for older browsers
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // browsers only listen to this one over https
+  { key: "Strict-Transport-Security", value: "max-age=15552000" },
+];
+
 const nextConfig: NextConfig = {
   deploymentId,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: PROTECTIONS }];
+  },
   /**
    * Other apps guess where a profile lives: Mastodon's /@name, or the actor
    * id /users/name. A Publik site's profile is its home page, so browsers

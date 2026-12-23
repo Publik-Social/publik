@@ -10,6 +10,7 @@
 import { signRequest } from "@fedify/fedify";
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
+import { mayFetch } from "@/lib/remote-follow";
 
 const EVERY_MS = 60 * 60_000;
 const MAX_CHECKED = 24;
@@ -23,9 +24,10 @@ async function defaultDeps(): Promise<GoneDeps> {
   const [pair] = await ctx.getActorKeyPairs(config.handle);
   return {
     get: async (url) => {
+      if (!(await mayFetch(url))) throw new Error("not a public address");
       const headers = new Headers({ Accept: 'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"' });
       const req = pair ? await signRequest(new Request(url, { headers }), pair.privateKey, pair.keyId) : new Request(url, { headers });
-      const res = await fetch(req, { redirect: "follow", signal: AbortSignal.timeout(10_000) });
+      const res = await fetch(req, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
       if (!res.ok) return { status: res.status };
       const json = (await res.json().catch(() => null)) as { type?: unknown } | null;
       return { status: res.status, type: json?.type };
