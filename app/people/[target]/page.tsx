@@ -1,3 +1,5 @@
+import { ownPostIds } from "@/lib/activity";
+import { joinedGroups } from "@/lib/joined-groups";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
@@ -108,6 +110,10 @@ export default async function PersonPage({
   const inPage = new Set(ordered.map((r) => r.object_uri));
   const older = (p.older ?? []).filter((r) => !inPage.has(r.object_uri) && (!r.warning || showing));
   const groups = p.card?.groups ?? [];
+  // a group (a Publik group, a Lemmy community): its boosts are its members' posts, shown as its own
+  const joined = joinedGroups();
+  const asGroup = joined.find((g) => g.actorUri === p.actorUri);
+  const groupPage = p.group || asGroup ? { actorUri: p.actorUri, name: p.name, handle: p.handle, private: asGroup?.private ?? false } : null;
   const there = ["article", "episode", "photo", "video", "note"].filter((k) => [...ordered, ...older].some((r) => r.kind === k && r.activity_type === "Create"));
   if (groups.length > 0) there.push("groups");
   const filter = stream && (stream === "all" || there.includes(stream)) ? stream : opensOnPhotos ? "photo" : "all";
@@ -196,7 +202,10 @@ export default async function PersonPage({
           <PersonPodcast show={p.card.podcast} rows={streamRows.map((r) => r.item)} />
         ) : (
           <Stream
+            groups={joined}
+            groupPage={groupPage}
             now={now}
+            ownPosts={ownPostIds(streamRows.map((r) => r.item))}
             rows={streamRows}
             filter={filter}
             liked={likedUris()}

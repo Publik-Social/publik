@@ -358,6 +358,39 @@ CREATE TABLE IF NOT EXISTS kept_replies (
   answered_at  INTEGER
 );
 
+-- what she brought from other services (lib/importing/imports.ts). The file waits
+-- beside the database until the import is done; a post belongs to one import,
+-- and source + key keep the same essay from arriving twice.
+CREATE TABLE IF NOT EXISTS imports (
+  id           TEXT PRIMARY KEY,
+  source       TEXT NOT NULL,
+  state        TEXT NOT NULL CHECK (state IN ('checked', 'running', 'done', 'failed', 'undone')),
+  file         TEXT,
+  summary_json TEXT NOT NULL,
+  options_json TEXT,
+  total        INTEGER NOT NULL DEFAULT 0,
+  done         INTEGER NOT NULL DEFAULT 0,
+  tries        INTEGER NOT NULL DEFAULT 0,
+  -- titles of what couldn't be saved at all
+  skipped_json TEXT NOT NULL DEFAULT '[]',
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  finished_at  TEXT
+);
+CREATE TABLE IF NOT EXISTS import_items (
+  source       TEXT NOT NULL,
+  key          TEXT NOT NULL,
+  import_id    TEXT NOT NULL,
+  post_id      TEXT NOT NULL,
+  -- the end of its old address, so /p/{name} still finds it
+  old_name     TEXT,
+  -- it arrived as a draft: once she publishes it, undoing the import leaves it
+  draft        INTEGER NOT NULL DEFAULT 0,
+  missed       INTEGER NOT NULL DEFAULT 0,
+  lost         INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (source, key)
+);
+CREATE INDEX IF NOT EXISTS import_items_post ON import_items(post_id);
+
 -- notes that asked her listeners something, so their replies can be kept too
 CREATE TABLE IF NOT EXISTS listener_questions (
   post_id      TEXT PRIMARY KEY

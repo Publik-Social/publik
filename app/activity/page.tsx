@@ -20,7 +20,13 @@ import { getProfile } from "@/lib/profile";
 import { listActivity, type ActivityItem, type ActivityReason } from "@/lib/activity";
 import { unreadCount } from "@/lib/social";
 import { relative, requestClock } from "@/lib/relative";
-import { withoutLeadingMention } from "@/lib/text";
+import { withoutLeadingMentions } from "@/lib/text";
+import { groupOfPost, type JoinedGroup } from "@/lib/joined-groups";
+
+/** The group a reply came through (a reply to her post in a group), so Reply goes back the same way and says so. */
+function remoteGroup(objectUri: string | null | undefined): JoinedGroup | null {
+  return objectUri && /^https?:\/\//.test(objectUri) ? groupOfPost(objectUri) : null;
+}
 import { FilterTabs } from "@/components/filter-tabs";
 import { ActivityReply } from "@/components/activity-reply";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
@@ -392,7 +398,9 @@ function ReasonAvatar({ item, reason }: { item: ActivityItem; reason: ActivityRe
 /** A reply or a mention: who, their words in the reading serif, what it answers, Reply in place. */
 function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
   const isNew = item.read_at == null;
-  const said = item.content ? withoutLeadingMention(item.content, config.handle) : null;
+  const group = remoteGroup(item.object_uri);
+  // a reply in a group starts with the group's address as well as hers
+  const said = item.content ? withoutLeadingMentions(item.content, [config.handle, ...(group ? [group.handle] : [])]) : null;
   const verb = item.reason === "reply" ? `replied to ${yourPost(item.post)}` : "mentioned you";
   const remote = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
   const excerpt = item.post ? (item.post.title ?? item.post.body).trim() : "";
@@ -420,7 +428,7 @@ function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
           </Link>
         )}
         {remote && (
-          <ActivityReply objectUri={remote} handle={item.actor_handle}>
+          <ActivityReply objectUri={remote} handle={item.actor_handle} group={group}>
             {item.post ? (
               <Link href={`/posts/${item.post.id}`} className="flex h-8 items-center rounded-lg px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                 See the conversation

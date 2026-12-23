@@ -10,7 +10,7 @@ import { ReplyMark } from "@/components/icons";
  * answer is a public reply, like one written in the stream (it becomes her
  * note and goes to the author).
  */
-export function ActivityReply({ objectUri, handle, children }: { objectUri: string; handle: string | null; children?: React.ReactNode }) {
+export function ActivityReply({ objectUri, handle, group = null, children }: { objectUri: string; handle: string | null; group?: { name: string | null; handle: string; private: boolean } | null; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -32,6 +32,7 @@ export function ActivityReply({ objectUri, handle, children }: { objectUri: stri
         <ReplyBox
           objectUri={objectUri}
           handle={handle}
+          group={group}
           onDone={() => {
             setOpen(false);
             router.refresh();

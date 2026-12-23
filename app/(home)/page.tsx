@@ -1,3 +1,4 @@
+import { ownPostIds } from "@/lib/activity";
 import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
 import { joinedGroups } from "@/lib/joined-groups";
@@ -222,6 +223,7 @@ export default async function Home({
             <Stream
               groups={joinedGroups()}
               now={now}
+              ownPosts={ownPostIds(streamRows.map((r) => r.item))}
               rows={streamRows}
               filter={streamFilter}
               admin={true}

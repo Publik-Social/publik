@@ -57,7 +57,7 @@ const federate = replaceHost((request: Request) => {
 // More details: https://nextjs.org/docs/app/api-reference/file-conventions/proxy#matcher.
 export const config = {
   matcher: [
-    { source: "/((?!_next/|fonts/|api/media$|api/media/[^/]+/original$|api/audio|api/import$).*)" },
+    { source: "/((?!_next/|fonts/|api/media$|api/media/[^/]+/original$|api/audio|api/imports?$).*)" },
     {
       source: "/:path*",
       has: [

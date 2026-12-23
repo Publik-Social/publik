@@ -37,6 +37,8 @@ export type RemoteProfile = {
   posts: number | null;
   joined: string | null;
   bot: boolean;
+  /** a group (Lemmy community, Publik group, …): its boosts are its members' posts */
+  group?: boolean;
   /** they approve followers by hand */
   locked: boolean;
   /** they run Publik: their profile page is their own site, not "a server" */
@@ -332,6 +334,7 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     posts: isObj(outbox) && typeof outbox.totalItems === "number" ? outbox.totalItems : null,
     joined: typeof actor.published === "string" ? actor.published : null,
     bot: actor.type === "Service" || actor.type === "Application",
+    group: actor.type === "Group",
     locked: actor.manuallyApprovesFollowers === true,
     publik,
     followersUri: idOf(actor.followers),

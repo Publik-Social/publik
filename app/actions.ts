@@ -380,6 +380,24 @@ export async function deletePostAction(formData: FormData) {
   redirect("/");
 }
 
+/**
+ * Delete one of her posts from the feed's ⋯ menu (a post a group passed
+ * on, seen on the group's page or in her feed). Same as Delete on the
+ * post itself, but stays on the page.
+ */
+export async function deleteOwnPostAction(id: string): Promise<{ ok: boolean }> {
+  await gate();
+  const post = getPost(id);
+  if (!post) return { ok: false };
+  await sendDelete(post);
+  deletePostRows(id);
+  // the group's boost of it came back into her feed: it goes too
+  // (matched by the /posts/{id} tail, as her posts are everywhere: the origin can change)
+  db.prepare("DELETE FROM inbox_items WHERE object_uri LIKE ?").run(`%/posts/${id}`);
+  revalidatePath("/");
+  return { ok: true };
+}
+
 /** Pin a post to the top of her profile, or take it down again (post ⋯ menu). */
 export async function pinPostAction(id: string, pin: boolean): Promise<{ ok: true } | { ok: false; error: PinError }> {
   await gate();
