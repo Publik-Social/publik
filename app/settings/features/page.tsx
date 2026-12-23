@@ -114,7 +114,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
           <Card className="mt-4">
             <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">When your readers want to pay you</h3>
             <p className="mt-1 text-sm text-ink-2">
-              Support from readers, straight to your own account, and more room for emails, uploads and groups.{offer?.price ? ` €${offer.price} a month instead of what you pay now.` : ""}
+              Support from readers, straight to your own account, essays only they can read in full, and more room for emails, uploads and groups.{offer?.price ? ` €${offer.price} a month instead of what you pay now.` : ""}
             </p>
             {offer ? (
               <>

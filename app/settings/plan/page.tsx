@@ -31,7 +31,7 @@ export default async function PlanPage() {
           <Card className="mt-4">
             <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">{community ? "Creator" : "Personal"}</h3>
             <p className="mt-1 text-sm text-ink-2">
-              {community ? "Everything in Personal, support from readers, and more room." : "Your page, podcast, essays by email and a group."}
+              {community ? "Everything in Personal, support from readers, essays for supporters, and more room." : "Your page, podcast, essays by email and a group."}
             </p>
             {limits && (
               <p className="mt-1 text-sm text-ink-2">
