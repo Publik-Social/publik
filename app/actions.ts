@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { joinedGroup } from "@/lib/joined-groups";
 import { parseStoryStyle } from "@/lib/story-style";
 import { Add, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
@@ -65,8 +66,10 @@ import { hasCommunity } from "@/lib/community";
 import { saveSupportSettings, supportOffered, supportSettings } from "@/lib/support/config";
 import { cleanEmail } from "@/lib/email/address";
 import { isPaused } from "@/lib/paused";
-import { emailConnected, setEmailOn, setReplyTo } from "@/lib/email/config";
-import { confirmReader, leave, removeReader, requestSignup, type SignupResult } from "@/lib/email/readers";
+import { emailConnected, emailOnServer, forgetEmailKey, saveEmailKey, saveWebhookSecret, setEmailOn, setReplyTo } from "@/lib/email/config";
+import { testLetter } from "@/lib/email/letter";
+import { sendWith } from "@/lib/email/lettermint";
+import { confirmReader, leave, removeReader, requestSignup, undoList, type SignupResult } from "@/lib/email/readers";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -815,6 +818,58 @@ export async function removeEmailReaderAction(formData: FormData) {
   await gate();
   removeReader(String(formData.get("id") ?? ""));
   revalidatePath("/manage/email");
+}
+
+/** Undo right after bringing a list (Manage > Essays by email > Import readers). */
+export async function undoReaderListAction(at: string): Promise<boolean> {
+  await gate();
+  undoList(String(at));
+  revalidatePath("/manage/email");
+  return true;
+}
+
+export type ConnectResult = "ok" | "key" | "from" | "to" | "refused" | "unreachable";
+
+/** Settings > Features > Essays by email, on her own server: kept only if a first email goes through. */
+export async function connectEmailAction(formData: FormData): Promise<ConnectResult> {
+  await gate();
+  if (emailOnServer()) return "refused";
+  const key = String(formData.get("key") ?? "").trim();
+  const from = cleanEmail(String(formData.get("from") ?? ""));
+  const to = cleanEmail(String(formData.get("to") ?? ""));
+  if (!/^[\x21-\x7e]{8,300}$/.test(key)) return "key";
+  if (!from) return "from";
+  if (!to) return "to";
+  const result = await sendWith(key, from, { to, key: `test:${randomUUID()}`, ...testLetter() });
+  if (!result.ok) {
+    console.error("[email] test not sent:", result.detail);
+    return result.why === "setup" ? "key" : result.why === "later" ? "unreachable" : "refused";
+  }
+  const first = !emailConnected();
+  saveEmailKey(key, from);
+  // she came here to turn it on
+  if (first) setEmailOn(true);
+  revalidatePath("/", "layout");
+  return "ok";
+}
+
+export async function saveWebhookSecretAction(formData: FormData): Promise<boolean> {
+  await gate();
+  const secret = String(formData.get("secret") ?? "").trim();
+  if (emailOnServer() || !/^whsec_[\x21-\x7e]{4,200}$/.test(secret)) return false;
+  saveWebhookSecret(secret);
+  revalidatePath("/settings/features/email");
+  return true;
+}
+
+export async function disconnectEmailAction() {
+  await gate();
+  if (!emailOnServer()) {
+    forgetEmailKey();
+    setEmailOn(false);
+  }
+  revalidatePath("/", "layout");
+  redirect("/settings/features/email");
 }
 
 /* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */

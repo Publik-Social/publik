@@ -98,14 +98,20 @@ tracks who opens what. Emails go out through [Lettermint](https://lettermint.co)
 1. In Lettermint, add the domain you want to send from and the DNS records it
    shows. A subdomain such as `letters.example.com` keeps newsletters apart
    from your normal mail.
-2. Create a project for both transactional and broadcast email, and copy its
-   API token.
-3. Set `LETTERMINT_TOKEN` and `EMAIL_FROM` on your host and restart.
-4. Turn it on in *Settings → Email*.
-5. So Publik stops writing to addresses that don't work, add a webhook in
-   Lettermint for `https://your-domain/api/email/webhook` with the events hard
-   bounced, spam complaint and unsubscribed, and set its signing secret as
-   `LETTERMINT_WEBHOOK_SECRET`.
+2. Create a project for both transactional and broadcast email, and copy an
+   API token from it.
+3. In Publik, open *Settings → Features → Essays by email* and paste the token
+   and the address to send from. You get a test email, and it's on.
+4. The same page shows how to add a webhook, so Publik stops writing to
+   addresses that don't work.
+
+Your readers' list from Substack or another newsletter service can come along:
+*Manage → Essays by email → Import a list*.
+
+If you'd rather keep the token on the server, set these instead. They win over
+what's in Settings, and "Download everything" leaves the token out either way.
+For the webhook, use `https://your-domain/api/email/webhook` with the events
+hard bounced, spam complaint and unsubscribed.
 
 | Setting | What it does |
 |---|---|

@@ -7,6 +7,7 @@ import { Message, Row, Rows, Section, rowHelp, rowTitle } from "@/components/set
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
+import { emailConnected } from "@/lib/email/config";
 import { getImport, importResult, pastImports, runningImport, type ImportRow, type MastodonSummary, type Source, type SubstackSummary } from "@/lib/importing/imports";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { formatBytes, storageEnv, storageUsed } from "@/lib/storage";
@@ -88,6 +89,15 @@ function Start({ undone }: { undone: boolean }) {
           </Row>
         </Rows>
       </Section>
+      {emailConnected() && (
+        <Section title="Your email readers">
+          <Row title="A list of subscribers" help="From Substack or Ghost, or a CSV file from any newsletter service">
+            <Link href="/manage/email/import" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Import
+            </Link>
+          </Row>
+        </Section>
+      )}
       {past.length > 0 && (
         <Section title="Earlier imports">
           <Rows>

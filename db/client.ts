@@ -480,6 +480,14 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
   db.exec("ALTER TABLE posts ADD COLUMN story_style TEXT");
 }
 
+// (2026-12-23) readers she brought as a list, and which addresses an old list must not bring back
+{
+  const cols = (db.prepare("PRAGMA table_info(email_readers)").all() as { name: string }[]).map((c) => c.name);
+  for (const col of ["imported_at", "left_hash"]) {
+    if (!cols.includes(col)) db.exec(`ALTER TABLE email_readers ADD COLUMN ${col} TEXT`);
+  }
+}
+
 // (2026-12-22) who a message she started is to: until they answer, nothing else knows
 {
   const cols = (db.prepare("PRAGMA table_info(direct_sent)").all() as { name: string }[]).map((c) => c.name);

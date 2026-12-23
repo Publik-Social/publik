@@ -118,7 +118,7 @@ export default async function Home({
                 hasMore={hasMore}
                 avatarName={profile.name}
                 avatarSrc={profile.avatarUrl}
-                empty="Nothing published yet."
+                empty={emailOn() ? "Nothing published yet. Leave your email below and the first essay comes to you." : "Nothing published yet."}
               />
             </section>
           )}
