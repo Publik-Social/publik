@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Lock, Users } from "lucide-react";
+import { replyAudience, type AudienceGroup } from "@/lib/group-audience";
 import { replyAction, sendDirectAction } from "@/app/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { fieldShellClass } from "@/components/ui/input";
@@ -22,7 +24,13 @@ export function ReplyBox({
   submitLabel = "Reply",
   autoFocus = true,
   showAudience = true,
+  group = null,
+  writer = null,
 }: {
+  /** the post came through a group she's in: the reply goes back through it, and the box says who sees it */
+  group?: AudienceGroup | null;
+  /** in a group: who wrote the post, to answer them alone instead (a direct message) */
+  writer?: { uri: string; name: string } | null;
   objectUri: string;
   /** the person (actor address) a direct message goes to */
   directTo?: string;
@@ -39,12 +47,15 @@ export function ReplyBox({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const left = MAX - text.length;
+  const [onlyWriter, setOnlyWriter] = useState(false);
+  const inGroup = group != null && !onlyWriter;
+  const to = onlyWriter && writer ? writer.uri : directTo;
 
   const send = () => {
     if (!text.trim() || left < 0 || pending) return;
     setError(null);
     startTransition(async () => {
-      const r = await (directTo ? sendDirectAction(directTo, text) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
+      const r = await (to ? sendDirectAction(to, text) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
       if (r.ok) {
         setText("");
         onDone({ delivered: Boolean(r.delivered) });
@@ -73,7 +84,16 @@ export function ReplyBox({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {handle && showAudience && (
+      {inGroup ? (
+        <p className="mx-2 mt-2 flex items-start gap-2 rounded-lg bg-warm px-3 py-2 text-[13px] leading-[1.45] text-ink-2">
+          {group.private ? <Lock className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} /> : <Users className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />}
+          <span>{replyAudience(group)}</span>
+        </p>
+      ) : onlyWriter && writer ? (
+        <p className="px-3.5 pt-2.5 text-[13px] text-muted-foreground">
+          Only <span className="font-medium text-highlight">{writer.name}</span> will see this, as a direct message
+        </p>
+      ) : handle && showAudience && (
         <p className="px-3.5 pt-2.5 text-[13px] text-muted-foreground">
           {directTo ? "Only " : "Replying to "}
           <span className="font-medium text-highlight">{handle}</span>
@@ -98,6 +118,11 @@ export function ReplyBox({
       />
       <div className="flex items-center justify-end gap-2.5 px-2 pb-2">
         {error && <span className="mr-auto px-1.5 text-[13px] font-medium text-destructive">{error}</span>}
+        {!error && group && writer && (
+          <button type="button" onClick={() => setOnlyWriter((v) => !v)} className="mr-auto px-1.5 text-left text-[13px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+            {onlyWriter ? `Reply in ${group.name || "the group"} instead` : `Reply to ${writer.name} only instead`}
+          </button>
+        )}
         {left < 200 && (
           <span className={`text-[13px] tabular-nums ${left < 0 ? "text-destructive" : "text-muted-foreground"}`}>{left}</span>
         )}
@@ -107,7 +132,7 @@ export function ReplyBox({
           disabled={pending || !text.trim() || left < 0}
           className={buttonVariants({ size: "sm" })}
         >
-          {pending ? "Sending…" : submitLabel}
+          {pending ? "Sending…" : inGroup ? "Reply in group" : submitLabel}
         </button>
       </div>
     </form>
