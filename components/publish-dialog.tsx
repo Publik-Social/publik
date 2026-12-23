@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { previewEmailAction } from "@/app/manage/email/design/actions";
+import { EmailPreview } from "@/components/email-preview";
+import { SendTestEmail } from "@/components/send-test-email";
 import { OverlayShell } from "@/components/overlay-shell";
 import { SwitchRow } from "@/components/switch-row";
 import { Button } from "@/components/ui/button";
@@ -40,6 +43,7 @@ export function PublishDialog({
   onClose,
   onPublish,
   onUnschedule,
+  onSave,
 }: {
   audience: EssayAudience;
   onAudience: (next: EssayAudience) => void;
@@ -53,7 +57,12 @@ export function PublishDialog({
   onClose: () => void;
   onPublish: (choice: PublishChoice) => void;
   onUnschedule: () => void;
+  /** saves the essay as it is now and gives its id, or null when that failed */
+  onSave: () => Promise<string | null>;
 }) {
+  // null = closed, "" = on its way
+  const [look, setLook] = useState<string | null>(null);
+  const [lookFailed, setLookFailed] = useState(false);
   const [later, setLater] = useState(schedule != null);
   const [when, setWhen] = useState(() => fieldValue(schedule ? new Date(schedule.at) : tomorrowMorning()));
   const [wantsEmail, setWantsEmail] = useState(schedule ? schedule.email : true);
@@ -149,6 +158,47 @@ export function PublishDialog({
           <Link href="/manage/email" className="-mt-3 w-fit text-xs font-medium underline underline-offset-4">
             See this month&rsquo;s emails
           </Link>
+        )}
+
+        {email && !followersOnly && (
+          <div className="flex flex-col gap-4">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-fit"
+              aria-expanded={look != null}
+              onClick={async () => {
+                if (look != null) return setLook(null);
+                setLookFailed(false);
+                setLook("");
+                const post = await onSave();
+                const seen = post ? await previewEmailAction({ post }).catch(() => null) : null;
+                setLookFailed(!seen);
+                // closed again while it was on its way
+                setLook((now) => (now == null ? null : (seen?.html ?? null)));
+              }}
+            >
+              {look === "" ? "One moment…" : look != null ? "Hide the email" : "See the email"}
+            </Button>
+            {lookFailed && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                The email couldn&rsquo;t be shown. Try again.
+              </p>
+            )}
+            {look && (
+              <>
+                <EmailPreview html={look} height={440} />
+                <SendTestEmail
+                  to={email.testTo}
+                  what={async () => {
+                    const post = await onSave();
+                    return post ? { post } : null;
+                  }}
+                />
+              </>
+            )}
+          </div>
         )}
 
         {error && (

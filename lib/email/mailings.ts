@@ -11,7 +11,8 @@
 import { db, newId } from "@/db/client";
 import { getArticle } from "@/lib/articles";
 import { emailOn, replyTo, siteOrigin } from "@/lib/email/config";
-import { essayLetter, withLeaveLink, type Letter } from "@/lib/email/letter";
+import { essayLetter, withLeaveLink } from "@/lib/email/essay";
+import type { Letter } from "@/lib/email/letter";
 import { sendEssays, type OutgoingEmail, type SendResult } from "@/lib/email/lettermint";
 import { countReaders } from "@/lib/email/readers";
 import { supportingReaders } from "@/lib/support/reading";

@@ -15,7 +15,7 @@ import sharp from "sharp";
 
 type Picture = { file: string; mime: string };
 
-/** twice the text width in lib/email/letter.ts, for sharp screens */
+/** twice the text width in lib/email/essay.ts, for sharp screens */
 const MAX_WIDTH = 1072;
 
 let folder: Promise<string> | null = null;
