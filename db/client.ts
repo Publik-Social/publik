@@ -306,12 +306,16 @@ CREATE TABLE IF NOT EXISTS email_usage (
 -- real ones; the token is the reader's private link to see and cancel it.
 CREATE TABLE IF NOT EXISTS supporters (
   id               TEXT PRIMARY KEY,
+  -- mollie, or how they paid for her Substack: stripe, apple, gift (lib/support/moved.ts)
+  source           TEXT NOT NULL DEFAULT 'mollie',
   mode             TEXT NOT NULL CHECK (mode IN ('live', 'test')),
   email            TEXT NOT NULL,
   amount_cents     INTEGER NOT NULL,
+  currency         TEXT NOT NULL DEFAULT 'eur',
   period           TEXT NOT NULL CHECK (period IN ('month', 'year')),
   state            TEXT NOT NULL CHECK (state IN ('pending', 'active', 'cancelled', 'ended')),
   token            TEXT NOT NULL UNIQUE,
+  -- for a payment at Stripe its own id, because one customer can have several
   customer_id      TEXT NOT NULL UNIQUE,
   first_payment_id TEXT NOT NULL,
   subscription_id  TEXT,
@@ -320,6 +324,9 @@ CREATE TABLE IF NOT EXISTS supporters (
   cancelled_at     TEXT,
   warned_at        TEXT,
   refund_owed      INTEGER NOT NULL DEFAULT 0,
+  -- from Substack only: the share it still takes, and when we told them about the move
+  fee_percent      REAL NOT NULL DEFAULT 0,
+  told_at          TEXT,
   created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE TABLE IF NOT EXISTS support_payments (
@@ -574,6 +581,13 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_media_types'").get
 for (const [table, col] of [["article_schedule", "supporters"], ["email_deliveries", "whole"]]) {
   if (!(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col)) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+  }
+}
+
+// (2026-12-23) supporters who came from Substack, who don't pay through Mollie
+for (const [col, type] of [["source", "TEXT NOT NULL DEFAULT 'mollie'"], ["currency", "TEXT NOT NULL DEFAULT 'eur'"], ["fee_percent", "REAL NOT NULL DEFAULT 0"], ["told_at", "TEXT"]]) {
+  if (!(db.prepare("PRAGMA table_info(supporters)").all() as { name: string }[]).some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE supporters ADD COLUMN ${col} ${type}`);
   }
 }
 

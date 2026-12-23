@@ -1,5 +1,7 @@
 /**
- * Readers who support her with money. Mollie holds the truth about
+ * Readers who support her with money. Those who came from Substack are in
+ * the same table and end here too, but lib/support/moved.ts follows their
+ * payments. For everyone else Mollie holds the truth about
  * payments; these rows follow it.
  *
  * - Mollie only tells us a payment's id. We look the payment up ourselves,
@@ -13,7 +15,8 @@
 import { randomBytes } from "node:crypto";
 import { db, newId } from "@/db/client";
 import { cleanEmail } from "@/lib/email/address";
-import { siteHost, siteOrigin } from "@/lib/email/config";
+import { hasCommunity } from "@/lib/community";
+import { emailConnected, siteHost, siteOrigin } from "@/lib/email/config";
 import type { Letter } from "@/lib/email/letter";
 import { sendOne } from "@/lib/email/lettermint";
 import { countSent } from "@/lib/email/usage";
@@ -21,14 +24,20 @@ import { getProfile } from "@/lib/profile";
 import { getSetting, setSetting } from "@/lib/settings";
 import { priceCents, supportMode, supportReady, supportSettings, webhookUrl, type Mode, type Period } from "@/lib/support/config";
 import { endedLetter, failedLetter, receiptLetter, thanksLetter } from "@/lib/support/letters";
+import { broughtAt, checkMoved } from "@/lib/support/moved";
 import * as mollie from "@/lib/support/mollie";
+import { cancelAtPeriodEnd, endOf, stripeMode } from "@/lib/support/stripe";
 
 export type SupporterState = "pending" | "active" | "cancelled" | "ended";
 export type Supporter = {
   id: string;
+  /** mollie, or how they paid for her Substack (lib/support/moved.ts) */
+  source: "mollie" | "stripe" | "apple" | "gift";
   mode: Mode;
   email: string;
+  /** 0 = not known: a discount, or someone who doesn't pay here */
   amount_cents: number;
+  currency: string;
   period: Period;
   state: SupporterState;
   token: string;
@@ -40,6 +49,8 @@ export type Supporter = {
   cancelled_at: string | null;
   warned_at: string | null;
   refund_owed: number;
+  fee_percent: number;
+  told_at: string | null;
   created_at: string;
 };
 type PaymentRow = { id: string; supporter_id: string; status: string; amount_cents: number; returned_cents: number; paid_at: string | null };
@@ -60,13 +71,33 @@ export function supporterByToken(token: string): Supporter | null {
   return (db.prepare("SELECT * FROM supporters WHERE token = ?").get(token) as Supporter | undefined) ?? null;
 }
 
-/** Everyone who has paid at least once, newest first. */
-export function listSupporters(mode: Mode): Supporter[] {
-  return db.prepare("SELECT * FROM supporters WHERE mode = ? AND state <> 'pending' ORDER BY started_at DESC").all(mode) as Supporter[];
+/** Test payments only count while she tests, at Mollie and at Stripe each by its own key. */
+const CURRENT = "((source = 'mollie' AND mode = ?) OR (source <> 'mollie' AND mode = ?))";
+const modeFor = (s: Supporter) => (s.source === "mollie" ? supportMode() : stripeMode());
+
+/** Everyone who has paid at least once, or came along from Substack, newest first. */
+export function listSupporters(): Supporter[] {
+  return db.prepare(`SELECT * FROM supporters WHERE ${CURRENT} AND state <> 'pending' ORDER BY started_at DESC`).all(supportMode(), stripeMode()) as Supporter[];
 }
 
-export const countActive = (mode: Mode) =>
-  (db.prepare("SELECT COUNT(*) AS n FROM supporters WHERE mode = ? AND state = 'active'").get(mode) as { n: number }).n;
+/** The real ones, for the download, whatever is connected now. */
+export const listLive = () => db.prepare("SELECT * FROM supporters WHERE mode = 'live' AND state <> 'pending' ORDER BY started_at DESC").all() as Supporter[];
+
+export const countActive = () =>
+  (db.prepare(`SELECT COUNT(*) AS n FROM supporters WHERE ${CURRENT} AND state = 'active'`).get(supportMode(), stripeMode()) as { n: number }).n;
+
+/** Those whose payments only the Mollie key can stop. */
+export const countAtMollie = (mode: Mode) =>
+  (db.prepare("SELECT COUNT(*) AS n FROM supporters WHERE source = 'mollie' AND mode = ? AND state = 'active'").get(mode) as { n: number }).n;
+
+/**
+ * Whether an essay can be for supporters: "test" while only she can pay,
+ * "moved" when the only ones are readers from Substack.
+ */
+export function essaysForSupporters(): Mode | "moved" | null {
+  if (supportReady()) return supportMode();
+  return broughtAt() && hasCommunity() && emailConnected() ? "moved" : null;
+}
 
 /** The same day next month or year; the 31st becomes the last day of a shorter month. */
 export function nextDate(from: string, period: Period): string {
@@ -238,6 +269,11 @@ export function firstPaymentStatus(s: Supporter): "open" | "failed" | "paid" {
 export type EndResult = "ok" | "gone" | "failed";
 
 async function stop(s: Supporter): Promise<void> {
+  if (s.source === "stripe") {
+    const sub = await cancelAtPeriodEnd(s.customer_id);
+    db.prepare("UPDATE supporters SET state = 'cancelled', cancelled_at = ?, paid_until = COALESCE(?, paid_until) WHERE id = ? AND state = 'active'").run(now(), endOf(sub), s.id);
+    return;
+  }
   if (s.subscription_id) await mollie.stopSubscription(s.customer_id, s.subscription_id);
   db.prepare("UPDATE supporters SET state = 'cancelled', cancelled_at = ? WHERE id = ? AND state = 'active'").run(now(), s.id);
 }
@@ -246,7 +282,7 @@ async function stop(s: Supporter): Promise<void> {
 export function cancelSupport(token: string, by: "reader" | "writer" = "reader"): Promise<EndResult> {
   return oneAtATime(async () => {
     const s = supporterByToken(token);
-    if (!s || s.mode !== supportMode()) return "gone";
+    if (!s || s.mode !== modeFor(s)) return "gone";
     if (s.state !== "active") return s.state === "pending" ? "gone" : "ok";
     try {
       await stop(s);
@@ -304,10 +340,8 @@ export function markRefunded(id: string): void {
 
 /** Stop every repeating payment. Returns how many couldn't be stopped. */
 export async function stopEveryone(): Promise<number> {
-  const mode = supportMode();
-  if (!mode) return 0;
   let left = 0;
-  for (const s of listSupporters(mode)) {
+  for (const s of listSupporters()) {
     if (s.state === "active" && (await cancelSupport(s.token, "writer")) !== "ok") left++;
   }
   return left;
@@ -320,7 +354,7 @@ export async function stopEveryone(): Promise<number> {
  * from another Mollie account can't see, or stop, their payments.
  */
 export async function keyKnowsSupporters(key: string, mode: Mode): Promise<boolean> {
-  const s = db.prepare("SELECT * FROM supporters WHERE mode = ? AND state = 'active' AND subscription_id IS NOT NULL LIMIT 1").get(mode) as Supporter | undefined;
+  const s = db.prepare("SELECT * FROM supporters WHERE source = 'mollie' AND mode = ? AND state = 'active' AND subscription_id IS NOT NULL LIMIT 1").get(mode) as Supporter | undefined;
   if (!s) return true;
   try {
     await mollie.getSubscription(s.customer_id, s.subscription_id!, key);
@@ -335,8 +369,8 @@ export async function keyKnowsSupporters(key: string, mode: Mode): Promise<boole
 async function followAddress(mode: Mode): Promise<void> {
   const url = webhookUrl();
   if (!url || getSetting(`support_reports_${mode}`) === url) return;
-  for (const s of listSupporters(mode)) {
-    if (s.state === "active" && s.subscription_id) await mollie.moveSubscription(s.customer_id, s.subscription_id);
+  for (const s of listSupporters()) {
+    if (s.source === "mollie" && s.state === "active" && s.subscription_id) await mollie.moveSubscription(s.customer_id, s.subscription_id);
   }
   setSetting(`support_reports_${mode}`, url);
 }
@@ -345,13 +379,15 @@ async function followAddress(mode: Mode): Promise<void> {
 
 const clock = ((globalThis as { __publikSupportClock?: { next: number } }).__publikSupportClock ??= { next: 0 });
 
-export async function checkSupport(at = Date.now()): Promise<void> {
+export async function checkSupport(paused: boolean, at = Date.now()): Promise<void> {
+  await checkMoved(paused, at);
   const mode = supportMode();
-  if (!mode || at < clock.next) return;
+  if (at < clock.next) return;
   clock.next = at + HOUR;
   const ago = (ms: number) => new Date(at - ms).toISOString();
 
   db.prepare("UPDATE supporters SET state = 'ended' WHERE state = 'cancelled' AND paid_until < ?").run(ago(0));
+  if (!mode) return;
 
   const attempt = async (work: () => Promise<void>) => {
     try {
@@ -368,7 +404,7 @@ export async function checkSupport(at = Date.now()): Promise<void> {
   db.prepare("DELETE FROM supporters WHERE state = 'pending' AND created_at < ?").run(ago(PENDING_MS));
 
   // the next payment is late: catch up, and see whether Mollie has given up
-  const late = db.prepare("SELECT * FROM supporters WHERE mode = ? AND state = 'active' AND paid_until < ? ORDER BY paid_until LIMIT 50").all(mode, ago(LATE_MS)) as Supporter[];
+  const late = db.prepare("SELECT * FROM supporters WHERE source = 'mollie' AND mode = ? AND state = 'active' AND paid_until < ? ORDER BY paid_until LIMIT 50").all(mode, ago(LATE_MS)) as Supporter[];
   for (const s of late) {
     await attempt(() =>
       oneAtATime(async () => {
