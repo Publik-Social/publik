@@ -37,6 +37,8 @@ const federate = replaceHost((request: Request) => {
   // another Publik asks for this one with the Accept header of a federation
   // request, but it's a route of the app (app/api/page)
   if (new URL(request.url).pathname === PAGE_CARD_PATH) return NextResponse.next();
+  // and a member's Publik reads a group's conversations the same way (app/groups/[id]/conversations)
+  if (/^\/groups\/[^/]+\/conversations$/.test(new URL(request.url).pathname)) return NextResponse.next();
   if (new URL(request.url).pathname === "/.well-known/webfinger" && !JRD.test(request.headers.get("accept") ?? "")) {
     const headers = new Headers(request.headers);
     headers.set("accept", "application/jrd+json");

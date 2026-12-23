@@ -21,6 +21,7 @@ import { normalizeTarget, safeUrl } from "@/lib/people-href";
 import { storiesCollectionOf } from "@/lib/remote-stories";
 import { readPageCard, type PageCard } from "@/lib/page-card";
 import { PAGE_CARD_PATH } from "@/lib/page-card-path";
+import { conversationsUrl, readConversations, type GroupConversation } from "@/lib/group-conversations";
 
 export type RemoteProfile = {
   actorUri: string;
@@ -39,6 +40,8 @@ export type RemoteProfile = {
   bot: boolean;
   /** a group (Lemmy community, Publik group, …): its boosts are its members' posts */
   group?: boolean;
+  /** a Publik group's conversations with their replies, from its own server (lib/group-conversations) */
+  conversations?: GroupConversation[] | null;
   /** they approve followers by hand */
   locked: boolean;
   /** they run Publik: their profile page is their own site, not "a server" */
@@ -251,6 +254,9 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
   // Publik advertises its stories collection; Mastodon & co. don't
   const publik = storiesCollectionOf(actor) != null;
   const site = new URL(actorUri).origin;
+  // a Publik group: its threads, replies included (the group passes on only first posts)
+  const talkUrl = actor.type === "Group" ? conversationsUrl(actorUri) : null;
+  const talkLoad = talkUrl ? withTimeout(d.load(talkUrl)).then((raw) => readConversations(raw, actorUri), () => null) : null;
   const cardLoad = publik ? withTimeout(d.load(site + PAGE_CARD_PATH)).then((raw) => readPageCard(raw, site), () => null) : null;
 
   // newest page of public posts and boosts; replies stay on their server
@@ -335,6 +341,7 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
     joined: typeof actor.published === "string" ? actor.published : null,
     bot: actor.type === "Service" || actor.type === "Application",
     group: actor.type === "Group",
+    conversations: talkLoad ? await talkLoad : null,
     locked: actor.manuallyApprovesFollowers === true,
     publik,
     followersUri: idOf(actor.followers),

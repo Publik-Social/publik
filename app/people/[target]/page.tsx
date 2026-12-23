@@ -1,4 +1,5 @@
 import { ownPostIds } from "@/lib/activity";
+import { GroupHome } from "./group-home";
 import { joinedGroups } from "@/lib/joined-groups";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -160,6 +161,51 @@ export default async function PersonPage({
     </div>
   );
   const firstName = p.name.split(/\s+/)[0] || p.name;
+
+  if (groupPage) {
+    // a group is a place, not a person: its home, with whole conversations when its server shares them
+    const talk = p.conversations ?? null;
+    const groupRows = talk
+      ? withAvatars(
+          talk.flatMap(({ root, replies, pinned }) => [
+            { item: { ...root, pinned }, depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: root.id },
+            ...replies.map((r) => ({ item: r, depth: 1 as const, unknownParent: false, replyingToMine: false, rootId: root.id })),
+          ]),
+        ).rows
+      : streamRows;
+    const member = follow?.state === "accepted";
+    return (
+      <GroupHome
+        p={p}
+        header={
+          <AppHeader handle={config.displayHandle} me={getProfile()} unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/?kind=groups" folio={{ section: "Groups", detail: p.name }} />
+        }
+        now={now}
+        member={member}
+        isPrivate={groupPage.private}
+        times={groupRows.map((r) => r.item.occurred_at).filter((t): t is string => !!t)}
+        joinButton={
+          <ProfileFollowButton actorUri={p.actorUri} initial={member ? "accepted" : follow ? "pending" : "none"} locked={p.locked} group small />
+        }
+      >
+        <Stream
+          groups={joined}
+          groupPage={groupPage}
+          now={now}
+          ownPosts={ownPostIds(groupRows.map((r) => r.item))}
+          rows={groupRows}
+          liked={likedUris()}
+          boosted={boostedUris()}
+          showFilters={false}
+          label={`Conversations in ${p.name}`}
+          empty={{
+            title: "No conversations yet",
+            text: member ? "Write the first post: it goes to every member." : "Nothing from this group has reached you yet.",
+          }}
+        />
+      </GroupHome>
+    );
+  }
   const externalLabel = p.publik ? `Visit ${host ?? "their site"}` : host ? `Open on ${host}` : "Open on their server";
 
   return (
