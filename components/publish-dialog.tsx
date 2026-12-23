@@ -145,7 +145,7 @@ export function PublishDialog({
               email.readers === 0
                 ? "Nobody has signed up for your essays by email yet."
                 : followersOnly
-                  ? "Essays for followers only can’t go by email, since a forwarded email can’t be taken back."
+                  ? "Not for followers-only essays."
                   : !enough
                     ? `You have ${email.left} emails left this month.${later ? " If that’s still so when it publishes, the email waits." : " You can still publish."}`
                     : `${paid ? split(email) : ""}${
