@@ -18,7 +18,7 @@ const MAX_BYTES = 1024 ** 3;
 
 /**
  * POST /api/email/list: a list of subscribers from another service (Manage >
- * Essays by email). The body is the file. Answers with what's in it and adds
+ * Email list). The body is the file. Answers with what's in it and adds
  * nothing; the page sends the same file again with ?add=1 once she has said
  * that these people signed up themselves. The file is deleted both times.
  */

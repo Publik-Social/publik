@@ -802,7 +802,7 @@ export async function essayEmailAction(formData: FormData) {
   if (slug) revalidatePath(`/a/${slug}`);
 }
 
-/** Manage > Essays by email: where replies go. */
+/** Manage > Email list: where replies go. */
 export async function saveEmailSettingsAction(formData: FormData) {
   await gate();
   if (!emailConnected()) redirect("/manage/email");
@@ -820,7 +820,7 @@ export async function removeEmailReaderAction(formData: FormData) {
   revalidatePath("/manage/email");
 }
 
-/** Undo right after bringing a list (Manage > Essays by email > Import readers). */
+/** Undo right after bringing a list (Manage > Email list > Import readers). */
 export async function undoReaderListAction(at: string): Promise<boolean> {
   await gate();
   undoList(String(at));

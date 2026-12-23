@@ -9,7 +9,7 @@ import { BringList } from "./bring-list";
 export const metadata = { title: "Import readers" };
 export const dynamic = "force-dynamic";
 
-/** Manage > Essays by email > Import readers: a list from Substack or another newsletter service. */
+/** Manage > Email list > Import readers: a list from Substack or another newsletter service. */
 export default async function ImportReadersPage() {
   if (!(await isAuthed())) redirect("/login");
   if (!emailConnected()) redirect("/manage/email");

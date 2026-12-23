@@ -7,9 +7,10 @@ import { managed, type Feature } from "@/lib/features";
 import { listSchedules } from "@/lib/schedule";
 
 const PAGES: Record<Feature, Pick<SideItem, "href" | "label" | "icon">> = {
+  // not "Essays by email", its name in Settings: next to Essays that reads as the same thing twice
+  email: { href: "/manage/email", label: "Email list", icon: Mail },
   podcast: { href: "/manage/podcast", label: "Podcast", icon: Mic },
   groups: { href: "/manage/groups", label: "Groups", icon: Users },
-  email: { href: "/manage/email", label: "Essays by email", icon: Mail },
   support: { href: "/manage/support", label: "Support", icon: HeartHandshake },
 };
 
@@ -20,11 +21,15 @@ function essays(): SideItem {
   return { key: "essays", href: "/manage/essays", label: "Essays", line: line || "Drafts and planned essays", icon: FileText };
 }
 
+/** the email list belongs with the essays it sends, so it comes right after them */
+const ORDER = ["essays", ...Object.keys(PAGES)];
+
 /** Manage: where she runs what she has turned on. A feature is listed once there is something to run. */
 export function ManageShell(props: { current: "essays" | Feature; index?: boolean; heading?: string; back?: string; action?: ReactNode; children: ReactNode }) {
   const items: SideItem[] = [essays(), ...managed().map(({ key, line, count }) => ({ key, line, count, ...PAGES[key] }))];
   // the page being set up is in the list too, before it counts as running
   if (!items.some((i) => i.key === props.current)) items.push({ key: props.current, line: "Not finished", ...PAGES[props.current as Feature] });
+  items.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
   return (
     <SideShell
       title="Manage"
