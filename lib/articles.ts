@@ -12,10 +12,7 @@
  * excerpts work unchanged.
  */
 import sanitizeHtml from "sanitize-html";
-import { linkSync, readdirSync, rmSync } from "node:fs";
-import path from "node:path";
-import { db, newId, transaction, UPLOAD_DIR } from "@/db/client";
-import { newMediaId } from "@/lib/media-id";
+import { db, newId, transaction } from "@/db/client";
 import { defaultPostLanguage } from "@/lib/languages";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { readingMinutesOfText } from "@/lib/posts";
@@ -271,59 +268,6 @@ export function updateArticle(
   return { ok: true, published };
 }
 
-/**
- * Give a published article a new id, keeping its address (/a/{slug}), date
- * and pictures. Going from everyone to followers only needs this: other
- * servers keep the audience a post arrived with, so an Update carrying the
- * full text would land in copies that are still public. The old id is
- * deleted out there instead, and servers never take a deleted id again.
- * Its pictures get new addresses too: the old ones were open to everyone.
- */
-export function renewArticleId(id: string): string {
-  const next = newId();
-  const old: string[] = [];
-  transaction(() => {
-    // media rows point at the post: check them at COMMIT, not in between
-    db.exec("PRAGMA defer_foreign_keys = ON");
-    db.prepare("UPDATE posts SET id = ? WHERE id = ? AND kind = 'article'").run(next, id);
-    db.prepare("UPDATE media SET post_id = ? WHERE post_id = ?").run(next, id);
-    old.push(...renewMediaIds(next));
-  });
-  // the old addresses stop working once the new ones are saved
-  for (const file of old) rmSync(file, { force: true });
-  return next;
-}
-
-/** New addresses for an essay's pictures. Returns the old files, to delete after COMMIT. */
-function renewMediaIds(postId: string): string[] {
-  const media = db.prepare("SELECT id, original FROM media WHERE post_id = ? AND path LIKE '/api/media/%'").all(postId) as {
-    id: string;
-    original: string | null;
-  }[];
-  if (media.length === 0) return [];
-  const names = readdirSync(UPLOAD_DIR);
-  const old: string[] = [];
-  for (const m of media) {
-    // a picture another essay also shows keeps its address, or it would go missing there
-    if (db.prepare("SELECT 1 FROM posts WHERE id != ? AND instr(content_html, ?) > 0").get(postId, `/api/media/${m.id}`)) continue;
-    const files = names.filter((n) => n.startsWith(`${m.id}.`) || n === m.original);
-    if (files.length === 0) continue;
-    const next = newMediaId();
-    const renamed = (name: string) => next + name.slice(m.id.length);
-    for (const name of files) {
-      linkSync(path.join(UPLOAD_DIR, name), path.join(UPLOAD_DIR, renamed(name)));
-      old.push(path.join(UPLOAD_DIR, name));
-    }
-    db.prepare("UPDATE media SET id = ?, path = ?, original = ? WHERE id = ?").run(next, `/api/media/${next}`, m.original && renamed(m.original), m.id);
-    db.prepare(
-      `UPDATE posts SET content_html = replace(content_html, ?, ?),
-         cover_media_id = CASE WHEN cover_media_id = ? THEN ? ELSE cover_media_id END
-       WHERE id = ?`,
-    ).run(`/api/media/${m.id}"`, `/api/media/${next}"`, m.id, next, postId);
-  }
-  return old;
-}
-
 /** Publish a draft: it gets its address and a date. Idempotent for published articles. */
 export function publishArticle(
   id: string,
@@ -339,7 +283,7 @@ export function publishArticle(
   if (!hasBody(row.content_html, textFromHtml(row.content_html))) return { ok: false, error: "no-body" };
   const slug = row.slug ?? uniqueSlug(row.title ?? "article", id);
   // the audience is decided now, not when the draft was started
-  db.prepare("UPDATE posts SET slug = ?, published_at = COALESCE(published_at, ?), visibility = ? WHERE id = ?").run(
+  db.prepare("UPDATE posts SET slug = ?, published_at = COALESCE(published_at, ?), archived_at = NULL, quiet = 0, visibility = ? WHERE id = ?").run(
     slug,
     now.toISOString(),
     visibilityForNewPost(visibility),
@@ -394,7 +338,7 @@ export function getArticleBySlug(slug: string): ArticleRow | null {
 export function listArticleDrafts(): ArticleRow[] {
   return (
     db
-      .prepare("SELECT * FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL ORDER BY COALESCE(edited_at, created_at) DESC")
+      .prepare("SELECT * FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL AND archived_at IS NULL ORDER BY COALESCE(edited_at, created_at) DESC")
       .all() as Record<string, unknown>[]
   )
     .map(toArticle)
@@ -403,7 +347,7 @@ export function listArticleDrafts(): ArticleRow[] {
 
 /** How many essays wait unpublished, planned ones included. */
 export function countArticleDrafts(): number {
-  return Number((db.prepare("SELECT COUNT(*) AS n FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL").get() as { n: number }).n);
+  return Number((db.prepare("SELECT COUNT(*) AS n FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL AND archived_at IS NULL").get() as { n: number }).n);
 }
 
 /** Her published public articles, newest first (RSS). Followers-only ones never leave. */

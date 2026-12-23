@@ -3,19 +3,25 @@
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { deleteArchivedAction, publishArchivedAction } from "@/app/actions";
+import { useRouter } from "next/navigation";
+import { deleteArchivedAction, publishArchivedAction, setAudienceAction } from "@/app/actions";
+import { AudienceChoice, type Seen } from "@/components/audience-choice";
 import { rowHelp, rowTitle } from "@/components/setting-parts";
 import { Ask } from "@/components/setting-controls";
 import { Button } from "@/components/ui/button";
-import type { Visibility } from "@/lib/privacy";
+import type { Audience } from "@/lib/audience";
 
-export type ArchivedLine = { id: string; words: string; when: string; picture: string | null; clip: string | null; pictures: number };
+export type PostLine = Seen & { id: string; href: string; words: string; when: string; picture: string | null; clip: string | null; pictures: number };
 
 const count = (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "post" : "posts"}`;
-type Asking = { about: string[]; what: "publish" | "delete" } | null;
+type Asking = { about: string[]; what: "who" | "delete" } | null;
 
-/** Posts only she can see: publish or delete one, or pick several. */
-export function ArchiveList({ list, audience }: { list: ArchivedLine[]; audience: Visibility }) {
+/**
+ * Manage > Posts and Manage > Archive: change who can see one post, or pick
+ * several. In the archive that means publishing them, and they can go for good.
+ */
+export function PostList({ list, archive, start }: { list: PostLine[]; archive: boolean; /** the answer ticked first */ start: Audience }) {
+  const router = useRouter();
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking>(null);
@@ -38,6 +44,12 @@ export function ArchiveList({ list, audience }: { list: ArchivedLine[]; audience
     });
   }
 
+  async function change(ids: string[], who: Audience) {
+    const { ok } = await setAudienceAction(ids, who);
+    router.refresh();
+    if (!ok) throw new Error("not all changed");
+  }
+
   function pick(id: string, on: boolean) {
     const next = new Set(picked);
     if (on) next.add(id);
@@ -47,8 +59,21 @@ export function ArchiveList({ list, audience }: { list: ArchivedLine[]; audience
   }
 
   const question = (about: string[]) =>
-    asking?.what === "publish" ? (
-      <WhoCanSee n={about.length} audience={audience} pending={pending} onYes={(who) => run(() => publishArchivedAction(about, who))} onNo={() => setAsking(null)} />
+    asking?.what === "who" ? (
+      <div className="mt-3 rounded-(--r-media) border bg-card px-4 py-4">
+        <AudienceChoice
+          key={about.join()}
+          title={about.length === 1 ? "Who can see this post?" : `Who can see these ${count(about.length)}?`}
+          posts={list.filter((p) => about.includes(p.id))}
+          options={archive ? ["public", "private"] : ["public", "private", "me"]}
+          start={about.length === 1 && !archive ? list.find((p) => p.id === about[0])!.who : start}
+          yes={archive ? "Publish" : "Change"}
+          busy={archive ? "Publishing…" : "Changing…"}
+          pending={pending}
+          onYes={(who) => run(() => (archive && who !== "me" ? publishArchivedAction(about, who) : change(about, who)))}
+          onNo={() => setAsking(null)}
+        />
+      </div>
     ) : (
       <Ask
         title={about.length === 1 ? "Delete this post?" : `Delete ${count(about.length)}?`}
@@ -80,12 +105,14 @@ export function ArchiveList({ list, audience }: { list: ArchivedLine[]; audience
                   All shown
                 </label>
                 <span className="ml-auto flex flex-wrap items-center gap-2">
-                  <Button type="button" size="sm" disabled={chosen.length === 0 || pending} onClick={() => setAsking({ about: chosen, what: "publish" })}>
-                    {chosen.length > 0 ? `Publish ${count(chosen.length)}` : "Publish"}
+                  <Button type="button" size="sm" disabled={chosen.length === 0 || pending} onClick={() => setAsking({ about: chosen, what: "who" })}>
+                    {`${archive ? "Publish" : "Change"}${chosen.length > 0 ? ` ${count(chosen.length)}` : ""}`}
                   </Button>
-                  <Button type="button" size="sm" variant="destructive" disabled={chosen.length === 0 || pending} onClick={() => setAsking({ about: chosen, what: "delete" })}>
-                    Delete
-                  </Button>
+                  {archive && (
+                    <Button type="button" size="sm" variant="destructive" disabled={chosen.length === 0 || pending} onClick={() => setAsking({ about: chosen, what: "delete" })}>
+                      Delete
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
@@ -137,15 +164,18 @@ export function ArchiveList({ list, audience }: { list: ArchivedLine[]; audience
                   </label>
                 ) : (
                   <>
-                    <Link href={`/posts/${p.id}`} scroll={false} className="group flex min-w-0 flex-1 items-center gap-3">
+                    <Link href={p.href} scroll={false} className="group flex min-w-0 flex-1 items-center gap-3">
                       <Line post={p} />
                     </Link>
-                    <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => setAsking({ about: [p.id], what: "publish" })}>
-                      Publish<span className="sr-only"> {name}</span>
+                    <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => setAsking({ about: [p.id], what: "who" })}>
+                      {archive ? "Publish" : "Change"}
+                      <span className="sr-only"> {name}</span>
                     </Button>
-                    <Button type="button" size="icon" variant="ghost" aria-label={`Delete ${name}`} title="Delete" disabled={pending} onClick={() => setAsking({ about: [p.id], what: "delete" })}>
-                      <Trash2 strokeWidth={1.6} />
-                    </Button>
+                    {archive && (
+                      <Button type="button" size="icon" variant="ghost" aria-label={`Delete ${name}`} title="Delete" disabled={pending} onClick={() => setAsking({ about: [p.id], what: "delete" })}>
+                        <Trash2 strokeWidth={1.6} />
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
@@ -158,52 +188,27 @@ export function ArchiveList({ list, audience }: { list: ArchivedLine[]; audience
   );
 }
 
-function Line({ post }: { post: ArchivedLine }) {
+function Line({ post }: { post: PostLine }) {
   return (
     <>
-      <span className="size-16 shrink-0 overflow-hidden rounded-(--r-media) bg-muted">
-        {post.picture ? (
-          // eslint-disable-next-line @next/next/no-img-element -- her own upload, served by us
-          <img src={post.picture} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-        ) : post.clip ? (
-          <video src={`${post.clip}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
-        ) : null}
-      </span>
+      {(post.picture || post.clip) && (
+        <span className="size-16 shrink-0 overflow-hidden rounded-(--r-media) bg-muted">
+          {post.picture ? (
+            // eslint-disable-next-line @next/next/no-img-element -- her own upload, served by us
+            <img src={post.picture} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+          ) : (
+            <video src={`${post.clip}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
+          )}
+        </span>
+      )}
       <span className="min-w-0">
-        <span className={`${rowTitle} truncate group-hover:underline`}>{post.words || (post.picture ? "Without words" : "Clip without words")}</span>
+        <span className={`${rowTitle} truncate group-hover:underline`}>{post.words || (post.clip ? "Clip without words" : "Without words")}</span>
         <span className={rowHelp}>
           {post.when}
+          {post.who !== "me" && ` · ${post.who === "public" ? "Everyone" : "Followers only"}`}
           {post.pictures > 1 && ` · ${post.pictures} pictures`}
         </span>
       </span>
     </>
-  );
-}
-
-/** Asked each time: these were hidden, so nothing goes out in the open by itself. */
-function WhoCanSee({ n, audience, pending, onYes, onNo }: { n: number; audience: Visibility; pending: boolean; onYes: (who: Visibility) => void; onNo: () => void }) {
-  const [who, setWho] = useState<Visibility>(audience);
-  return (
-    <fieldset className="mt-3 rounded-(--r-media) border bg-card px-4 py-4">
-      <legend className="contents">
-        <span className="block text-sm font-medium">{n === 1 ? "Who can see this post?" : `Who can see these ${count(n)}?`}</span>
-      </legend>
-      <div className="mt-2 grid gap-1 text-sm">
-        {([["public", "Everyone"], ["private", "Only your followers"]] as const).map(([value, text]) => (
-          <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2.5">
-            <input type="radio" name="who" checked={who === value} onChange={() => setWho(value)} className="size-4 accent-[var(--action)]" />
-            {text}
-          </label>
-        ))}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={pending} onClick={() => onYes(who)}>
-          {pending ? "Publishing…" : "Publish"}
-        </Button>
-        <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={onNo}>
-          Cancel
-        </Button>
-      </div>
-    </fieldset>
   );
 }

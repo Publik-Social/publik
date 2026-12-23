@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Download, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Download, Eye, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { deletePostAction, pinPostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
+import { AudienceDialog } from "@/components/audience-dialog";
 import { EditPostDialog } from "@/components/edit-post-dialog";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/posts";
@@ -45,6 +46,7 @@ export function PostAdmin({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [, startPin] = useTransition();
   const router = useRouter();
@@ -60,6 +62,8 @@ export function PostAdmin({
   const originals = post.media.filter((m) => m.original);
   const menu: MenuItem[] = [
     ...(editable ? [{ label: "Edit", icon: Pencil, onSelect: edit }] : []),
+    // the same rule as lib/audience.ts
+    ...(editable && post.kind !== "episode" && !post.to_group && !post.reply_to_actor ? [{ label: "Who can see this", icon: Eye, onSelect: () => setChoosing(true) }] : []),
     // replies can't be pinned; unpinning always works
     ...(editable && (post.pinned_at || !post.in_reply_to)
       ? [{ label: post.pinned_at ? "Unpin from profile" : "Pin to profile", icon: post.pinned_at ? PinOff : Pin, onSelect: pin }]
@@ -140,6 +144,7 @@ export function PostAdmin({
           {notice}
         </p>
       )}
+      {choosing && <AudienceDialog post={post} reactions={reactions} onClose={() => setChoosing(false)} />}
       {editable && !post.full_article && <EditPostDialog post={post} open={editing} onClose={() => setEditing(false)} />}
     </div>
   );

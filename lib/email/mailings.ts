@@ -89,7 +89,7 @@ export function retryMailing(postId: string): boolean {
   return true;
 }
 
-/** Going to followers only gives an essay a new id (renewArticleId): keep "already emailed" with it. */
+/** Going to followers only gives an essay a new id (renewPostId): keep "already emailed" with it. */
 export function moveMailing(from: string, to: string): void {
   db.prepare("UPDATE email_mailings SET post_id = ? WHERE post_id = ?").run(to, from);
 }
