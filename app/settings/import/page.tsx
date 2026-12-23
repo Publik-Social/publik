@@ -80,9 +80,18 @@ function Start({ undone }: { undone: boolean }) {
           steps={["In Mastodon, open Preferences, then Import and export.", "Choose Request your archive. Mastodon emails you when the file is ready to download.", "Pick that file here. You don’t need to open it first."]}
         />
       </div>
+      <Section title="Your followers">
+        <Rows>
+          <Row title="Bring your followers from Mastodon" help="They can follow you here without doing anything themselves">
+            <Link href="/settings/import/followers" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Open
+            </Link>
+          </Row>
+        </Rows>
+      </Section>
       {emailConnected() && (
         <Section title="Your email readers">
-          <Row title="A list of subscribers" help="From Substack, or a CSV file from any newsletter service">
+          <Row title="A list of subscribers" help="From Substack or Ghost, or a CSV file from any newsletter service">
             <Link href="/manage/email/import" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Import
             </Link>
