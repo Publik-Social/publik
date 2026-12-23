@@ -106,7 +106,7 @@ tracks who opens what. Emails go out through [Lettermint](https://lettermint.co)
    addresses that don't work.
 
 Your readers' list from Substack or another newsletter service can come along:
-*Manage → Essays by email → Import a list*.
+*Manage → Email list → Import a list*.
 
 If you'd rather keep the token on the server, set these instead. They win over
 what's in Settings, and "Download everything" leaves the token out either way.

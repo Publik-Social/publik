@@ -15,7 +15,7 @@ import { countReaders, listReaders } from "@/lib/email/readers";
 import { earlierMonths, sentThisMonth } from "@/lib/email/usage";
 import { EmailForm } from "./email-form";
 
-export const metadata = { title: "Essays by email" };
+export const metadata = { title: "Email list" };
 
 const PROBLEMS: Record<string, string> = {
   limit: "Not sent: it would go over this month’s emails.",
@@ -32,7 +32,7 @@ const problem = (key: string | null) => {
 
 const people = (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "reader" : "readers"}`;
 
-/** Manage > Essays by email: how many went out, who gets them, and where replies go. */
+/** Manage > Email list: how many went out, who gets them, and where replies go. */
 export default async function EmailSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { saved, error } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
