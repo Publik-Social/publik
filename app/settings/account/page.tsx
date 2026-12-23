@@ -17,7 +17,7 @@ const PASSWORD_NOTES: Record<string, string> = {
   wrong: "That isn’t your current password.",
   short: `Choose a new password with at least ${PASSWORD_MIN} characters.`,
   mismatch: "The two new passwords don’t match.",
-  wait: "Too many wrong tries. Wait 15 minutes, then try again.",
+  wait: "Too many wrong tries. Wait 15 minutes to an hour, then try again.",
 };
 
 const FIELDS = [

@@ -6,7 +6,8 @@
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { db, newId, UPLOAD_DIR } from "@/db/client";
+import { db, UPLOAD_DIR } from "@/db/client";
+import { newMediaId } from "@/lib/media-id";
 import { dropOriginal } from "@/lib/photo-original";
 import { getSetting, setSetting, profileMediaIds } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
@@ -47,7 +48,7 @@ export async function uploadMedia(file: File): Promise<{ id: string } | { error:
       status: 507,
     };
   }
-  const id = newId();
+  const id = newMediaId();
   const ext = EXT[file.type];
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, `${id}.${ext}`), Buffer.from(await file.arrayBuffer()));
@@ -96,6 +97,14 @@ export function findMedia(id: string): { row: { mime: string; path: string }; fi
   const file = path.join(UPLOAD_DIR, names[0]);
   if (!file.startsWith(UPLOAD_DIR)) return null;
   return { row, file };
+}
+
+/** False for a file in a followers-only or unpublished post. Files in no post (her portrait, covers) are open. */
+export function inOpenPost(id: string): boolean {
+  const post = db
+    .prepare("SELECT p.visibility, p.published_at FROM media m JOIN posts p ON p.id = m.post_id WHERE m.id = ?")
+    .get(id) as { visibility: string; published_at: string | null } | undefined;
+  return !post || (post.visibility !== "private" && post.published_at != null);
 }
 
 export function deleteMedia(id: string): boolean {

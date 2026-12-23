@@ -14,8 +14,8 @@ import path from "node:path";
 
 export const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** Only files the app itself writes: `{8 hex id}.{known ext}` (see uploadMedia), an audio file still arriving (`….part`, lib/audio-upload), and a photo's `{id}-original.{ext}`. */
-const UPLOAD_NAME = /^([0-9a-f]{8})(?:-original)?\.(jpg|png|webp|gif|avif|mp4|webm|mov|mp3|m4a)(?:\.part)?$/;
+/** Only files the app itself writes: `{id}.{known ext}` (see uploadMedia), an audio file still arriving (`….part`, lib/audio-upload), and a photo's `{id}-original.{ext}`. */
+const UPLOAD_NAME = /^([0-9a-f]{8}|[0-9a-f]{32})(?:-original)?\.(jpg|png|webp|gif|avif|mp4|webm|mov|mp3|m4a)(?:\.part)?$/;
 
 export type SweepResult = {
   rows: { id: string; files: string[]; bytes: number }[];

@@ -7,7 +7,7 @@
  */
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
-import { groupCover, groupHandle, groupsOn, listGroups, listReplies, listThreads } from "@/lib/groups";
+import { groupCover, groupHandle, groupsOn, isMembersOnly, listGroups, listReplies, listThreads } from "@/lib/groups";
 import { safeUrl } from "@/lib/people-href";
 import { feedUrl, getShow, listEpisodes, origin, podcastOn } from "@/lib/podcast";
 import { getProfile } from "@/lib/profile";
@@ -66,8 +66,9 @@ export function buildPageCard(): PageCard {
       ? listGroups()
           .slice(0, MAX_GROUPS_SHOWN)
           .map((g) => {
-            // the host's own posts first, as on the page
-            const threads = listThreads(g.id);
+            // the host's own posts first, as on the page; anyone can read this
+            // card, so a members-only group shows no conversations here either
+            const threads = isMembersOnly(g) ? [] : listThreads(g.id);
             const cover = groupCover(g);
             const latest = [...threads.filter((t) => t.local_id), ...threads.filter((t) => !t.local_id)].slice(0, MAX_LATEST);
             return {

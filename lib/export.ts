@@ -182,6 +182,7 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
     // would publish the essay or email the same readers a second time
     scrub.exec(`
       DELETE FROM sessions;
+      DELETE FROM known_devices;
       DELETE FROM article_schedule;
       DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}');
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');

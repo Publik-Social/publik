@@ -11,10 +11,10 @@ export const runtime = "nodejs";
  */
 export async function POST(request: Request) {
   const ip = clientIp(request.headers);
-  // blocked addresses are not even checked, so a right guess during the wait proves nothing
-  if (loginBlocked(ip)) return Response.json({ error: "wait" }, { status: 429 });
   const body = (await request.json().catch(() => null)) as { password?: unknown } | null;
   const password = typeof body?.password === "string" ? body.password : "";
+  // blocked addresses are not even checked, so a right guess during the wait proves nothing
+  if (loginBlocked(ip)) return Response.json({ error: "wait" }, { status: 429 });
   if (!matchesPassword(password)) {
     recordFailedLogin(ip);
     return Response.json({ error: "wrong password" }, { status: 401 });

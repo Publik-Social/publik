@@ -13,6 +13,7 @@ import { config } from "@/lib/config";
 import { isPublicObject } from "@/lib/addressing";
 import { episodeOf } from "@/lib/episode-note";
 import { articleOf, deriveKind, type FollowingItem } from "@/lib/social";
+import { bylineHolds, sameServer } from "@/lib/authorship";
 import { warningOf } from "@/lib/sensitive";
 import { stripHtml } from "@/lib/text";
 import { mediaFromJson } from "@/lib/threading";
@@ -134,6 +135,18 @@ async function count(deps: ProfileDeps, collection: unknown): Promise<number | n
   }
 }
 
+/**
+ * A post named in a list on `site`: the copy in the list when it is that
+ * server's own, else the original from where the post lives. Null when it
+ * can't be had, or names a writer from another server.
+ */
+async function postOf(deps: ProfileDeps, ref: unknown, site: string): Promise<Json | null> {
+  const uri = idOf(ref);
+  if (!uri) return null;
+  const obj = isObj(ref) && sameServer(uri, site) ? ref : await withTimeout(deps.load(uri));
+  return isObj(obj) && sameServer(idOf(obj.id), uri) && bylineHolds(obj, idOf(obj.id)) ? obj : null;
+}
+
 /** the items of an outbox's first page, whatever shape it arrives in */
 async function firstPageItems(deps: ProfileDeps, outbox: Json): Promise<unknown[]> {
   const direct = outbox.orderedItems ?? outbox.items;
@@ -248,9 +261,9 @@ export async function fetchRemoteProfile(input: string, deps?: ProfileDeps): Pro
         if (!isObj(item)) return null;
         const type = item.type;
         if (type !== "Create" && type !== "Announce") return null;
-        const ref = item.object;
-        const obj = isObj(ref) ? ref : idOf(ref) ? await withTimeout(d.load(idOf(ref)!)) : null;
-        if (!isObj(obj) || !isPublicObject(JSON.stringify(type === "Create" ? obj : item))) return null;
+        const obj = await postOf(d, item.object, site);
+        if (type === "Create" && !bylineHolds(obj, idOf(obj?.id), owner.actorUri)) return null;
+        if (!obj || !isPublicObject(JSON.stringify(type === "Create" ? obj : item))) return null;
         if (type === "Create" && obj.inReplyTo) return null;
         return { type, obj } as const;
       }),

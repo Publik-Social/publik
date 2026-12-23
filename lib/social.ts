@@ -1,6 +1,7 @@
 /** The reading model: inbox items, following, and the threaded stream. */
 import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
+import { sameServer } from "@/lib/authorship";
 import { isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
@@ -301,6 +302,10 @@ export function upsertInboxItem(row: {
         (row.objectUri != null
           ? `${row.activityType}:${row.actorUri}:${row.objectUri}`
           : `${row.activityType}:${row.actorUri}:${newId()}`));
+  // a stored row is its sender's to change, nobody else's; except a post filed
+  // under someone from another server, which gives way to its real writer
+  const stored = db.prepare("SELECT actor_uri FROM inbox_items WHERE id = ?").get(id) as { actor_uri: string } | undefined;
+  if (stored && stored.actor_uri !== row.actorUri && (row.activityType !== "Create" || sameServer(stored.actor_uri, row.objectUri))) return;
   db.prepare(
     `INSERT INTO inbox_items
        (id, activity_type, activity_id, actor_uri, actor_name, actor_avatar, actor_handle,
@@ -309,6 +314,8 @@ export function upsertInboxItem(row: {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        activity_id=excluded.activity_id,
+       actor_avatar=CASE WHEN actor_uri = excluded.actor_uri THEN actor_avatar ELSE excluded.actor_avatar END,
+       actor_uri=excluded.actor_uri,
        actor_name=excluded.actor_name,
        actor_handle=excluded.actor_handle,
        kind=excluded.kind,
