@@ -6,6 +6,7 @@
  */
 import type { FollowingItem } from "@/lib/social";
 import type { ExtractedMedia } from "@/lib/attachments";
+import { stripHtml } from "@/lib/text";
 
 export type GroupConversation = { root: FollowingItem; replies: FollowingItem[]; pinned: boolean };
 
@@ -56,7 +57,8 @@ function toItem(v: unknown, origin: string): FollowingItem | null {
   });
   const icon = who && isObj(who.icon) ? str(who.icon.url) : null;
   const title = str(v.name);
-  const text = str(v.content) ?? "";
+  // plain text as the group keeps it; older rows still hold their HTML
+  const text = stripHtml(str(v.content) ?? "").trim();
   void origin;
   return {
     id: `group:${id}`,
