@@ -9,6 +9,7 @@ import { Ask } from "@/components/setting-controls";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Source } from "@/lib/importing/imports";
+import { slim } from "@/lib/importing/slim";
 
 const ERRORS: Record<string, string> = {
   "not-substack": "That isn’t a Substack export. Pick the .zip file you downloaded from Substack, without opening it first.",
@@ -29,6 +30,8 @@ const ACCEPT: Record<Source, string> = {
   instagram: ".zip,application/zip",
 };
 
+const megabytes = (files: File[]) => `${Math.max(1, Math.round(files.reduce((n, f) => n + f.size, 0) / 1024 ** 2)).toLocaleString("en-GB")} MB`;
+
 /** Sends the file itself as the request body, so a large one isn't held in memory. */
 export function ChooseFile({ from, name }: { from: Source; name: string }) {
   const router = useRouter();
@@ -37,13 +40,21 @@ export function ChooseFile({ from, name }: { from: Source; name: string }) {
   const [opening, open] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  async function send(files: File[]) {
+  async function send(chosen: File[]) {
     setBusy(true);
     setError(null);
     try {
+      // the import's own files are a small part of these exports: the rest stays on her computer
+      const smaller = from === "instagram" || from === "ghost" ? await slim(from, chosen) : null;
+      if (typeof smaller === "string") {
+        setError(ERRORS[smaller]);
+        setBusy(false);
+        return;
+      }
+      const files = smaller ?? chosen;
       const query = new URLSearchParams({ from });
       let res: Response;
-      let result: { id?: string; part?: string; error?: string };
+      let result: { id?: string; part?: string; error?: string; room?: string };
       let left = files.length;
       do {
         left--;
@@ -52,6 +63,7 @@ export function ChooseFile({ from, name }: { from: Source; name: string }) {
         if (result.part) query.append("with", result.part);
       } while (left && res.ok);
       if (res.ok && result.id) open(() => router.push(`/settings/import?id=${result.id}`));
+      else if (result.error === "too-large" && result.room) setError(`There isn’t room for it on the server: what we need from the file is ${megabytes(files)}, and there is room for ${result.room}. Make room under Storage first.`);
       else setError(ERRORS[result.error ?? ""] ?? "Something went wrong with the file. Try again.");
     } catch {
       setError("The upload stopped. Check your connection and try again.");

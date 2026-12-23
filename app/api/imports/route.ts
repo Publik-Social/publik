@@ -5,7 +5,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { authedRequest } from "@/lib/auth";
 import { checkImport, DATA_DIR, isSource, isWaitingFile, runningImport, waitingFile } from "@/lib/importing/imports";
-import { largestImport } from "@/lib/storage";
+import { formatBytes, largestImport } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   const before = others.map((name) => path.join(DATA_DIR, name));
   if (!request.body) return Response.json({ error: "stopped" }, { status: 400 });
   const max = Math.min(MAX_BYTES[source], largestImport());
-  if (Number(request.headers.get("content-length")) > max) return Response.json({ error: "too-large" }, { status: 413 });
+  if (Number(request.headers.get("content-length")) > max) return Response.json({ error: "too-large", room: formatBytes(max) }, { status: 413 });
   const file = waitingFile();
   let size = 0;
   const limit = new Transform({
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     await pipeline(Readable.fromWeb(request.body as import("node:stream/web").ReadableStream), limit, createWriteStream(file));
   } catch (error) {
     await rm(file, { force: true });
-    if (error instanceof TooLarge) return Response.json({ error: "too-large" }, { status: 413 });
+    if (error instanceof TooLarge) return Response.json({ error: "too-large", room: formatBytes(max) }, { status: 413 });
     return Response.json({ error: "stopped" }, { status: 400 });
   }
   if (source === "instagram" && asked.get("more")) return Response.json({ part: path.basename(file) }, { status: 201 });

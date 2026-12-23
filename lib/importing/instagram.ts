@@ -12,6 +12,7 @@
  * Stories and archived posts are only counted: she had them out of sight.
  */
 import { openArchive, type Archive } from "@/lib/importing/archive";
+import { INSTAGRAM_ACCOUNT, INSTAGRAM_ARCHIVED, INSTAGRAM_PAGES, INSTAGRAM_POSTS, INSTAGRAM_REELS, INSTAGRAM_STORIES, instagramClosed, isMacExtra, mediaPath } from "@/lib/importing/slim";
 
 const JSON_MAX = 200 * 1024 * 1024;
 
@@ -57,7 +58,7 @@ export function mended(value: unknown): string {
 async function together(files: string[]): Promise<Archive> {
   const parts = await Promise.all(files.map((f) => openArchive(f)));
   return {
-    files: parts.flatMap((p, i) => p.files.filter((f) => !f.name.startsWith("__MACOSX/") && !/(^|\/)\._/.test(f.name)).map((f) => ({ ...f, name: `${i}/${f.name}` }))),
+    files: parts.flatMap((p, i) => p.files.filter((f) => !isMacExtra(f.name)).map((f) => ({ ...f, name: `${i}/${f.name}` }))),
     read: (name, max) => {
       const cut = name.indexOf("/");
       return parts[Number(name.slice(0, cut))].read(name.slice(cut + 1), max);
@@ -91,17 +92,16 @@ export async function readInstagram(files: string[]): Promise<InstagramFile> {
     return all;
   };
 
-  const from = [...named(/\/posts_\d+\.json$/), ...named(/\/(reels|igtv_videos)\.json$/)];
+  const from = [...named(INSTAGRAM_POSTS), ...named(INSTAGRAM_REELS)];
   if (from.length === 0) {
-    if (named(/\/(posts_\d+|reels|start_here|index)\.html$/).length) throw new InstagramPages();
+    if (named(INSTAGRAM_PAGES).length) throw new InstagramPages();
     throw new NotInstagram("no posts");
   }
 
-  // "media/posts/202405/x.jpg", whatever folder the zip has around it
   const sizes = new Map<string, { name: string; size: number }>();
   for (const f of archive.files) {
-    const at = /\/((?:[^/]+\/)?media\/.+)$/.exec(f.name);
-    if (at) sizes.set(at[1].slice(at[1].indexOf("media/")), f);
+    const at = mediaPath(f.name);
+    if (at) sizes.set(at, f);
   }
   const fileOf = (uri: unknown) => {
     const at = /media\/.+$/.exec(typeof uri === "string" ? uri : "")?.[0];
@@ -136,13 +136,13 @@ export async function readInstagram(files: string[]): Promise<InstagramFile> {
     });
   }
   const count = async (pattern: RegExp) => (await entries(named(pattern)).catch(() => [])).length;
-  left.stories = await count(/\/stories\.json$/);
-  left.archived = await count(/\/archived_posts\.json$/);
+  left.stories = await count(INSTAGRAM_STORIES);
+  left.archived = await count(INSTAGRAM_ARCHIVED);
 
   let closed: boolean | null = null;
-  const about = named(/\/personal_information\.json$/)[0];
+  const about = named(INSTAGRAM_ACCOUNT)[0];
   if (about) {
-    const said = /"Private Account":\s*\{[^}]*?"value":\s*"(\w+)"/.exec((await archive.read(about, JSON_MAX).catch(() => "")).toString("utf8"))?.[1];
+    const said = instagramClosed((await archive.read(about, JSON_MAX).catch(() => "")).toString("utf8"));
     if (said) closed = said.toLowerCase() !== "false";
   }
   return { archive, posts: [...posts.values()].sort((a, b) => a.date.localeCompare(b.date)), left, closed };
