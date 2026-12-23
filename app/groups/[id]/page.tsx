@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -27,6 +28,7 @@ import { writeAsGroupAction } from "@/app/groups/actions";
 import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
 import { JoinBox, type JoinProblem } from "@/app/groups/join-box";
 import { IssueView } from "@/app/groups/issue";
+import { NewSince } from "@/app/groups/new-since";
 import { issuesByPost } from "@/lib/group-issues";
 import { trialLink } from "@/app/groups/trial";
 
@@ -185,18 +187,26 @@ export default async function GroupPage({ params, searchParams }: Params) {
                 )}
               </p>
             ) : (
-              threads.map((t) => {
+              threads.map((t, i) => {
                 const issue = issues.get(t.id);
+                // the newest unpinned thread above this one, for the "New since" line
+                const prev = threads.slice(0, i).filter((p) => !p.pinned).at(-1);
+                const since = t.pinned ? null : <NewSince groupId={group.id} at={t.last_activity} above={prev?.last_activity ?? null} />;
                 if (issue)
                   return (
-                    <article key={t.id} id={t.id} className="border-t py-5">
-                      <IssueView group={group} issue={issue} card />
-                    </article>
+                    <Fragment key={t.id}>
+                      {since}
+                      <article id={t.id} className="border-t py-5">
+                        <IssueView group={group} issue={issue} card />
+                      </article>
+                    </Fragment>
                   );
                 const replies = t.replies > 0 ? listReplies(group.id, t.object_uri) : [];
                 const fromHost = t.local_id != null;
                 return (
-                  <article key={t.id} id={t.id} className="flex flex-col gap-3 border-t py-5">
+                  <Fragment key={t.id}>
+                  {since}
+                  <article id={t.id} className="flex flex-col gap-3 border-t py-5">
                     {(t.pinned || fromHost) ? (
                       <p className="flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.08em] text-highlight uppercase">
                         {t.pinned ? <Pin className="size-3" strokeWidth={1.8} /> : null}
@@ -217,6 +227,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
                       </details>
                     )}
                   </article>
+                  </Fragment>
                 );
               })
             )}
