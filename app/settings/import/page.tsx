@@ -102,6 +102,11 @@ function Start({ undone }: { undone: boolean }) {
       </div>
       <Section title="Your followers">
         <Rows>
+          <Row title="Tell your people where you are" help="A note, a picture and a link to post on Instagram, Facebook or anywhere else">
+            <Link href="/settings/import/tell" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Open
+            </Link>
+          </Row>
           <Row title="Bring your followers from Mastodon" help="They can follow you here without doing anything themselves">
             <Link href="/settings/import/followers" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Open
