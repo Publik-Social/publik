@@ -354,7 +354,11 @@ export async function buildPostObject(
     // off public timelines and won't let anyone boost it.
     ...(post.visibility === "private"
       ? { tos: [followers], ccs: replyAuthor ? [replyAuthor] : [] }
-      : { tos: [PUBLIC_COLLECTION], ccs: [followers, ...(replyAuthor ? [replyAuthor] : []), ...(group ? [group] : [])] }),
+      : inGroup
+        ? // a group post is for the group: addressed to it (and whoever it
+          // answers), readable by anyone but kept out of her followers' feeds
+          { tos: [inGroup], ccs: [PUBLIC_COLLECTION, ...(replyAuthor && replyAuthor.href !== inGroup.href ? [replyAuthor] : [])] }
+        : { tos: [PUBLIC_COLLECTION], ccs: [followers, ...(replyAuthor ? [replyAuthor] : [])] }),
     published: safeInstant(post.published_at),
     // servers show "edited" and replace their copy when this moves forward
     updated: safeInstant(post.edited_at),
@@ -487,7 +491,9 @@ export async function buildPostObject(
  * reply author is a failure, because reaching them is the point of a reply.
  */
 export async function sendToAudience(context: FedifyRequestContext<unknown>, post: Post, activity: Activity) {
-  await context.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
+  // a group post goes to the group (which passes it to its members), not to her followers
+  const inGroup = Boolean(post.to_group) && post.visibility !== "private";
+  if (!inGroup) await context.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
   if (post.reply_to_actor) {
     const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
     const author = await context.lookupObject(post.reply_to_actor, { documentLoader });

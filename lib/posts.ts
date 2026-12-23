@@ -84,6 +84,12 @@ export const episodePath = (post: { episode: { number: number } | null }): strin
   post.episode ? `/podcast/${post.episode.number}` : null;
 
 
+/**
+ * Posts she wrote in a group (to_group) belong to that group's page, not
+ * her profile, so profile lists, counts and her outbox leave them out.
+ */
+const NOT_IN_GROUP = "to_group IS NULL";
+
 const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
 
 export function listPosts(kind?: string): Post[] {
@@ -258,6 +264,7 @@ export function listPostsPaged(
   }
   // article drafts live in /write, not on her profile
   if (!visitor) where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  where = `(${where}) AND ${NOT_IN_GROUP}`;
   const total = (db.prepare(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`).get(...params) as { n: number }).n;
   const rows = db
     .prepare(
@@ -294,7 +301,7 @@ export function listPostsOlder(
     where = "kind != 'story'";
   }
   // article drafts live in /write, not on her profile
-  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL) AND ${NOT_IN_GROUP}`;
   const key = "COALESCE(p.published_at, p.created_at)";
   if (cursor) {
     where += ` AND ${key} < ?`;
@@ -379,7 +386,7 @@ export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): R
   const where = visitor
     ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL"
     : "kind != 'story' AND NOT (kind = 'article' AND published_at IS NULL)";
-  const rows = db.prepare(`SELECT kind, COUNT(*) AS n FROM posts WHERE ${where} GROUP BY kind`).all() as { kind: string; n: number }[];
+  const rows = db.prepare(`SELECT kind, COUNT(*) AS n FROM posts WHERE (${where}) AND ${NOT_IN_GROUP} GROUP BY kind`).all() as { kind: string; n: number }[];
   const out: Record<string, number> = { all: 0 };
   for (const r of rows) {
     out[r.kind] = Number(r.n);
@@ -391,6 +398,6 @@ export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): R
 /** When her archive starts ("since March"): the first published, non-story post. */
 export function firstPostAt({ visitor = false }: { visitor?: boolean } = {}): string | null {
   const where = visitor ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL" : "kind != 'story' AND published_at IS NOT NULL";
-  const row = db.prepare(`SELECT MIN(published_at) AS t FROM posts WHERE ${where}`).get() as { t: string | null };
+  const row = db.prepare(`SELECT MIN(published_at) AS t FROM posts WHERE (${where}) AND ${NOT_IN_GROUP}`).get() as { t: string | null };
   return row.t;
 }
