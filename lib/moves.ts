@@ -21,7 +21,8 @@ const LOOKUP_MS = 20_000;
 /** how often each person she follows is asked */
 const ASK_EVERY_DAYS = 3;
 
-async function lookup(uri: string): Promise<Actor | null> {
+/** An account, fetched fresh and signed; null when it can't be found or takes too long. */
+export async function lookup(uri: string): Promise<Actor | null> {
   const { federation } = await import("@/federation");
   const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
   const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
@@ -39,7 +40,7 @@ async function lookup(uri: string): Promise<Actor | null> {
   }
 }
 
-const myActor = () => `${config.origin}/users/${config.handle}`;
+export const myActor = () => `${config.origin}/users/${config.handle}`;
 const followed = (uri: string) => db.prepare("SELECT handle, name FROM following WHERE actor_uri = ?").get(uri) as { handle: string | null; name: string | null } | undefined;
 const muted = (uri: string) => db.prepare("SELECT kind FROM muted_people WHERE actor_uri = ?").get(uri) as { kind: "mute" | "block" } | undefined;
 

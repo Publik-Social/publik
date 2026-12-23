@@ -55,12 +55,18 @@ const REACTIONS: ActivityReason[] = ["like", "boost"];
 type Row =
   | { type: "talk"; item: ActivityItem }
   | { type: "follow"; item: ActivityItem }
+  | { type: "follows"; items: ActivityItem[] }
   | { type: "move"; item: ActivityItem }
   | { type: "reaction"; reason: "like" | "boost"; items: ActivityItem[] };
 
 /** Reactions to the same post (same reason) collapse into the first row that has them. */
-function rowsOf(items: ActivityItem[]): Row[] {
+/** more new followers than this share one row */
+const FOLLOWS_APART = 5;
+
+function rowsOf(items: ActivityItem[], foldFollows: boolean): Row[] {
   const rows: Row[] = [];
+  const follows = items.filter((i) => i.reason === "follow");
+  const fold = foldFollows && follows.length > FOLLOWS_APART;
   const byKey = new Map<string, Row & { type: "reaction" }>();
   for (const item of items) {
     if (item.reason === "like" || item.reason === "boost") {
@@ -72,6 +78,8 @@ function rowsOf(items: ActivityItem[]): Row[] {
         byKey.set(key, fresh);
         rows.push(fresh);
       }
+    } else if (item.reason === "follow" && fold) {
+      if (item === follows[0]) rows.push({ type: "follows", items: follows });
     } else if (item.reason === "follow" || item.reason === "move") rows.push({ type: item.reason, item });
     else rows.push({ type: "talk", item });
   }
@@ -103,8 +111,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const followsCount = all.filter((i) => i.reason === "follow").length;
   // whether she already follows each person here, for the Follow back buttons
   const back = followingStates();
-  const fresh = rowsOf(items.filter((i) => i.read_at == null));
-  const earlier = rowsOf(items.filter((i) => i.read_at != null));
+  const fresh = rowsOf(items.filter((i) => i.read_at == null), show !== "follows");
+  const earlier = rowsOf(items.filter((i) => i.read_at != null), show !== "follows");
   const talkCount = all.filter((i) => TALK.includes(i.reason)).length;
 
   return (
@@ -211,6 +219,8 @@ function ActivitySection({ label, rows, now, back }: { label: string | null; row
       {rows.map((row) =>
         row.type === "talk" ? (
           <TalkRow key={row.item.id} item={row.item} now={now} />
+        ) : row.type === "follows" ? (
+          <FollowsRow key="follows" items={row.items} now={now} />
         ) : row.type === "move" ? (
           <MoveRow key={row.item.id} item={row.item} now={now} state={back.get(row.item.actor_uri) ?? "none"} />
         ) : row.type === "follow" ? (
@@ -463,6 +473,25 @@ function FollowRow({ item, now, back }: { item: ActivityItem; now: number; back:
         {item.actor_handle && <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>}
       </div>
       <ProfileFollowButton actorUri={item.actor_uri} initial={back} locked={false} small followLabel="Follow back" />
+    </article>
+  );
+}
+
+/** Many new followers at once, as when they come along from Mastodon: one row. */
+function FollowsRow({ items, now }: { items: ActivityItem[]; now: number }) {
+  const isNew = items[0].read_at == null;
+  return (
+    <article className={`${rowClass(isNew)} items-center`}>
+      <ReasonAvatar item={items[0]} reason="follow" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] leading-5">
+          <Who item={items[0]} /> <span className="text-muted-foreground">and {items.length - 1} others followed you</span>
+          <Time at={items[0].occurred_at} now={now} isNew={isNew} />
+        </p>
+        <Link href="/activity?show=follows" className="mt-0.5 inline-block text-[13.5px] text-muted-foreground hover:text-foreground">
+          See them all
+        </Link>
+      </div>
     </article>
   );
 }

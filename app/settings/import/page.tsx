@@ -79,6 +79,15 @@ function Start({ undone }: { undone: boolean }) {
           steps={["In Mastodon, open Preferences, then Import and export.", "Choose Request your archive. Mastodon emails you when the file is ready to download.", "Pick that file here. You don’t need to open it first."]}
         />
       </div>
+      <Section title="Your followers">
+        <Rows>
+          <Row title="Bring your followers from Mastodon" help="They can follow you here without doing anything themselves">
+            <Link href="/settings/import/followers" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Open
+            </Link>
+          </Row>
+        </Rows>
+      </Section>
       {past.length > 0 && (
         <Section title="Earlier imports">
           <Rows>

@@ -107,6 +107,10 @@ function candidates(): Candidate[] {
            activity_type IN ('Announce', 'Like', 'Follow', 'Move')
            OR (activity_type = 'Create' AND (is_mention = 1 OR in_reply_to LIKE '%/posts/%'))
          )
+         -- followers who moved here arrive by the hundred: they don't push out the rest
+         AND (activity_type != 'Follow' OR id IN (
+           SELECT id FROM inbox_items WHERE activity_type = 'Follow' ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 100
+         ))
          ORDER BY COALESCE(occurred_at, created_at) DESC
          LIMIT 300`,
       )
