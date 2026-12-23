@@ -5,12 +5,23 @@
  * Federation builds them as a Note addressed to the other person only
  * (federation/index.ts: buildDirectNote, deliverDirect).
  */
-import { db, newId } from "@/db/client";
+import { db, newId, transaction } from "@/db/client";
 import { audienceOf } from "@/lib/addressing";
+import { mediaFromJson, type ExtractedMedia } from "@/lib/attachments";
 import { config } from "@/lib/config";
 import { noDirectReason } from "@/lib/direct-reach";
+import { deleteDirectMedia } from "@/lib/media";
+import { warningOf } from "@/lib/sensitive";
+import { profileMediaIds } from "@/lib/settings";
 
 export const DIRECT_MAX = 5000;
+/** Mastodon shows four, and drops the rest */
+export const DIRECT_PHOTOS_MAX = 4;
+
+/** A photo she uploaded for a message (POST /api/media), with its description and size. */
+export type DirectPhoto = { id: string; alt?: string | null; width?: number | null; height?: number | null };
+
+export type DirectSentMedia = { id: string; path: string; mime: string; alt_text: string | null; width: number | null; height: number | null };
 
 export type DirectSent = {
   id: string;
@@ -22,7 +33,11 @@ export type DirectSent = {
   body: string;
   created_at: string;
   delivery_state: "pending" | "ok" | "failed";
+  media: DirectSentMedia[];
 };
+
+const photosOf = (id: string) =>
+  (db.prepare("SELECT id, path, mime, alt_text, width, height FROM media WHERE direct_id = ? ORDER BY position").all(id) as DirectSentMedia[]).map((m) => ({ ...m }));
 
 function rowOf(r: Record<string, unknown>): DirectSent {
   const state = String(r.delivery_state);
@@ -36,28 +51,46 @@ function rowOf(r: Record<string, unknown>): DirectSent {
     body: String(r.body),
     created_at: String(r.created_at),
     delivery_state: state === "ok" || state === "failed" ? state : "pending",
+    media: photosOf(String(r.id)),
   };
 }
 
 export type PrepareDirectResult =
   | { ok: true; id: string }
-  | { ok: false; error: "empty" | "too-long" | "unknown-message" | "unknown-person" | "hidden" | "unreachable" };
+  | { ok: false; error: "empty" | "too-long" | "photos" | "unknown-message" | "unknown-person" | "hidden" | "unreachable" };
 
 type Recipient = { actorUri: string; handle: string | null; name: string | null; avatar: string | null };
 
-function store(to: Recipient, inReplyTo: string | null, text: string): PrepareDirectResult {
+function store(to: Recipient, inReplyTo: string | null, text: string, photos: DirectPhoto[]): PrepareDirectResult {
   const body = text.trim();
-  if (!body) return { ok: false, error: "empty" };
+  if (!body && photos.length === 0) return { ok: false, error: "empty" };
   if (body.length > DIRECT_MAX) return { ok: false, error: "too-long" };
+  // her portrait and covers have no post either, and must outlive a message
+  const taken = new Set(profileMediaIds());
+  if (photos.length > DIRECT_PHOTOS_MAX || photos.some((p) => taken.has(p.id))) return { ok: false, error: "photos" };
   const id = newId();
-  db.prepare(
-    "INSERT INTO direct_sent (id, to_actor, to_handle, to_name, to_avatar, in_reply_to, body) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(id, to.actorUri, to.handle && /^@[^@]+@[^@]+$/.test(to.handle) ? to.handle : null, to.name, to.avatar, inReplyTo, body);
+  const attach = db.prepare(
+    `UPDATE media SET direct_id = ?, position = ?, alt_text = ?, width = ?, height = ?
+      WHERE id = ? AND media_type = 'image' AND post_id IS NULL AND direct_id IS NULL`,
+  );
+  const insert = db.prepare("INSERT INTO direct_sent (id, to_actor, to_handle, to_name, to_avatar, in_reply_to, body) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  try {
+    transaction(() => {
+      insert.run(id, to.actorUri, to.handle && /^@[^@]+@[^@]+$/.test(to.handle) ? to.handle : null, to.name, to.avatar, inReplyTo, body);
+      photos.forEach((p, i) => {
+        const done = attach.run(id, i + 1, p.alt?.trim().slice(0, 1500) || null, p.width ?? null, p.height ?? null, p.id);
+        if (Number(done.changes) !== 1) throw new Error("photo gone");
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "photo gone") return { ok: false, error: "photos" };
+    throw error;
+  }
   return { ok: true, id };
 }
 
 /** Store her answer to the direct message inbox_items.id = itemId (not yet delivered). */
-export function prepareDirectReply(itemId: string, text: string): PrepareDirectResult {
+export function prepareDirectReply(itemId: string, text: string, photos: DirectPhoto[] = []): PrepareDirectResult {
   // only an actual direct message can be answered privately
   const item = db
     .prepare("SELECT actor_uri, actor_handle, actor_name, actor_avatar, object_uri FROM inbox_items WHERE id = ? AND direct = 1")
@@ -69,6 +102,7 @@ export function prepareDirectReply(itemId: string, text: string): PrepareDirectR
     { actorUri: item.actor_uri, handle: item.actor_handle, name: item.actor_name, avatar: item.actor_avatar },
     item.object_uri,
     text,
+    photos,
   );
 }
 
@@ -78,21 +112,21 @@ export function prepareDirectReply(itemId: string, text: string): PrepareDirectR
  * has opened (it is fetched when she picks them), so an address from the
  * browser is never trusted.
  */
-export function prepareDirectTo(actorUri: string, text: string): PrepareDirectResult {
+export function prepareDirectTo(actorUri: string, text: string, photos: DirectPhoto[] = []): PrepareDirectResult {
   if (noDirectReason(actorUri)) return { ok: false, error: "unreachable" };
   if (db.prepare("SELECT 1 FROM muted_people WHERE actor_uri = ?").get(actorUri)) return { ok: false, error: "hidden" };
   const theirs = db
     .prepare("SELECT id FROM inbox_items WHERE direct = 1 AND actor_uri = ? ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 1")
     .get(actorUri) as { id: string } | undefined;
-  if (theirs) return prepareDirectReply(theirs.id, text);
+  if (theirs) return prepareDirectReply(theirs.id, text, photos);
   const mine = db
     .prepare("SELECT to_handle, to_name, to_avatar FROM direct_sent WHERE to_actor = ? ORDER BY created_at DESC LIMIT 1")
     .get(actorUri) as { to_handle: string | null; to_name: string | null; to_avatar: string | null } | undefined;
-  if (mine) return store({ actorUri, handle: mine.to_handle, name: mine.to_name, avatar: mine.to_avatar }, null, text);
+  if (mine) return store({ actorUri, handle: mine.to_handle, name: mine.to_name, avatar: mine.to_avatar }, null, text, photos);
   const row = db.prepare("SELECT profile_json FROM remote_actors WHERE actor_uri = ?").get(actorUri) as { profile_json: string } | undefined;
   if (!row) return { ok: false, error: "unknown-person" };
   const p = JSON.parse(row.profile_json) as { handle: string; name: string; avatar: string | null };
-  return store({ actorUri, handle: p.handle, name: p.name, avatar: p.avatar }, null, text);
+  return store({ actorUri, handle: p.handle, name: p.name, avatar: p.avatar }, null, text, photos);
 }
 
 export function getDirectSent(id: string): DirectSent | null {
@@ -135,6 +169,36 @@ export function deleteDirectRequest(actorUri: string): void {
   db.prepare(`DELETE FROM inbox_items WHERE direct = 1 AND actor_uri = ? AND NOT ${DIRECT_KNOWN}`).run(actorUri);
 }
 
+/** Hers to one person, oldest first. */
+export function listDirectSentTo(actorUri: string): DirectSent[] {
+  return (db.prepare("SELECT * FROM direct_sent WHERE to_actor = ? ORDER BY created_at ASC").all(actorUri) as Record<string, unknown>[]).map(rowOf);
+}
+
+/**
+ * Delete one of her messages here, with its photos. They stay someone she
+ * knows: deleting must not send their next message to Requests.
+ */
+export function deleteDirectSent(message: DirectSent): void {
+  keepIfKnown(message.to_actor);
+  deleteDirectMedia(message.id);
+  db.prepare("DELETE FROM direct_sent WHERE id = ?").run(message.id);
+}
+
+/** Delete a message she received. Only here: it is theirs. */
+export function deleteDirectReceived(itemId: string): void {
+  const row = db.prepare("SELECT actor_uri FROM inbox_items WHERE id = ? AND direct = 1").get(itemId) as { actor_uri: string } | undefined;
+  if (!row) return;
+  keepIfKnown(row.actor_uri);
+  db.prepare("DELETE FROM inbox_items WHERE id = ? AND direct = 1").run(itemId);
+}
+
+/** Delete everything between her and one person here, up to what `sent` lists of hers. */
+export function deleteConversation(actorUri: string, sent: DirectSent[]): void {
+  keepIfKnown(actorUri);
+  for (const message of sent) deleteDirectSent(message);
+  db.prepare("DELETE FROM inbox_items WHERE direct = 1 AND actor_uri = ?").run(actorUri);
+}
+
 /** Answering someone reads their messages (and only theirs). */
 export function markConversationRead(actorUri: string): void {
   db.prepare(
@@ -154,8 +218,11 @@ export type ConversationMessage =
       unread: boolean;
       /** the others it was also sent to; an answer goes to the sender only */
       others: string[];
+      media: ExtractedMedia[];
+      /** their content warning, when they marked it sensitive */
+      warning: string | null;
     }
-  | { from: "me"; id: string; at: string; body: string; state: DirectSent["delivery_state"] };
+  | { from: "me"; id: string; at: string; body: string; state: DirectSent["delivery_state"]; media: DirectSentMedia[] };
 
 export type Conversation = {
   actorUri: string;
@@ -238,6 +305,8 @@ function conversationsWhere(senders: string, withSent: boolean): Conversation[] 
       objectUri: r.object_uri,
       unread: r.read_at == null,
       others: othersIn(r.object_json, r.actor_uri),
+      media: mediaFromJson(r.object_json).filter((x) => /^https?:\/\//.test(x.url)),
+      warning: warningOf(r.object_json, r.summary),
     });
     if (r.read_at == null) c.unread++;
   }
@@ -253,7 +322,7 @@ function conversationsWhere(senders: string, withSent: boolean): Conversation[] 
     c.name ??= m.to_name;
     c.handle ??= m.to_handle;
     c.avatar ??= m.to_avatar;
-    c.messages.push({ from: "me", id: m.id, at: m.created_at, body: m.body, state: m.delivery_state });
+    c.messages.push({ from: "me", id: m.id, at: m.created_at, body: m.body, state: m.delivery_state, media: m.media });
   }
   for (const c of byActor.values()) {
     c.messages.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));

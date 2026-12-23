@@ -58,9 +58,9 @@ export function sweepOrphanMedia(
 
   // 1. unattached rows past the cutoff (data: URI seeds never match the path filter)
   const orphans = db
-    .prepare("SELECT id FROM media WHERE post_id IS NULL AND path LIKE '/api/media/%' AND created_at < ?")
+    .prepare("SELECT id FROM media WHERE post_id IS NULL AND direct_id IS NULL AND path LIKE '/api/media/%' AND created_at < ?")
     .all(cutoff) as { id: string }[];
-  const deleteRow = db.prepare("DELETE FROM media WHERE id = ? AND post_id IS NULL");
+  const deleteRow = db.prepare("DELETE FROM media WHERE id = ? AND post_id IS NULL AND direct_id IS NULL");
 
   for (const { id } of orphans) {
     if (spared.has(id)) continue;

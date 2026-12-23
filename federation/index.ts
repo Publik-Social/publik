@@ -29,6 +29,7 @@ import {
   Person,
   PropertyValue,
   PUBLIC_COLLECTION,
+  Tombstone,
   Reject,
   Undo,
   Update,
@@ -56,6 +57,7 @@ import {
   countFollowers,
   deleteInboxItem,
   deriveKind,
+  findInboxByObjectUri,
   markFollowingAccepted,
   removeFollowing,
   removeUndone,
@@ -539,6 +541,18 @@ export function buildDirectNote(context: FedifyContext<unknown>, message: Direct
     replyTarget: message.in_reply_to ? new URL(message.in_reply_to) : undefined,
     tags: [new Mention({ href: to, name: message.to_handle ?? undefined })],
     content: `<p>${mention}${escapeHtmlText(message.body)}</p>`,
+    // servers fetch pictures without saying who asks, so like those in a
+    // followers-only post they are protected by an address nobody can guess
+    attachments: message.media.map(
+      (m) =>
+        new Image({
+          url: new URL(m.path, config.origin),
+          mediaType: m.mime.includes("/") ? m.mime : undefined,
+          name: m.alt_text ?? undefined,
+          width: m.width ?? undefined,
+          height: m.height ?? undefined,
+        }),
+    ),
     published: safeInstant(message.created_at),
   });
 }
@@ -607,6 +621,42 @@ export async function deliverDirect(id: string): Promise<"ok" | "failed" | "skip
   }
   markDirectDelivery(id, state);
   return state;
+}
+
+/**
+ * Ask the server of the person these messages went to (all to one person) to
+ * delete them. False when that server can't be reached now; once it has
+ * answered, the queue keeps trying. The messages can then go from here.
+ */
+export async function tellDirectDeleted(messages: DirectSent[]): Promise<boolean> {
+  if (messages.length === 0) return true;
+  const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+  const to = messages[0].to_actor;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const documentLoader = await ctx.getDocumentLoader({ identifier: config.handle });
+    const recipient = await Promise.race([
+      ctx.lookupObject(to, { documentLoader }),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), DIRECT_TIMEOUT_MS);
+      }),
+    ]);
+    if (!isActor(recipient) || recipient.id == null) return false;
+    for (const message of messages) {
+      const id = ctx.getObjectUri(Note, { id: message.id });
+      await ctx.sendActivity(
+        { identifier: config.handle },
+        recipient,
+        new Delete({ id: new URL("#delete", id), actor: ctx.getActorUri(config.handle), to: new URL(to), object: new Tombstone({ id }) }),
+      );
+    }
+    return true;
+  } catch (error) {
+    console.error("direct message delete failed:", error);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -914,6 +964,15 @@ federation
     await onGroupUpdate(context, update, object, update.actorId.href);
     // notes and articles; anything else we never stored
     if (!(object instanceof Note || object instanceof Article)) return;
+    // an edit of a private message she has deleted must not bring it back
+    // (as a new item it would even land among the posts)
+    if (
+      object.id != null &&
+      isDirectMessage({ recipient: context.getActorUri(config.handle).href, addressing: [...object.toIds, ...object.ccIds].map(String) }) &&
+      findInboxByObjectUri(object.id.href) == null
+    ) {
+      return;
+    }
     const content = object.content?.toString();
     // an edit replaces the whole stored copy, attachments included: without
     // them an edited photo post lost its pictures (and became a "note")

@@ -316,8 +316,9 @@ export function upsertInboxItem(row: {
        activity_id=excluded.activity_id,
        actor_avatar=CASE WHEN actor_uri = excluded.actor_uri THEN actor_avatar ELSE excluded.actor_avatar END,
        actor_uri=excluded.actor_uri,
-       actor_name=excluded.actor_name,
-       actor_handle=excluded.actor_handle,
+       -- an edit doesn't say who wrote it: the name stays
+       actor_name=CASE WHEN actor_uri = excluded.actor_uri THEN COALESCE(excluded.actor_name, actor_name) ELSE excluded.actor_name END,
+       actor_handle=CASE WHEN actor_uri = excluded.actor_uri THEN COALESCE(excluded.actor_handle, actor_handle) ELSE excluded.actor_handle END,
        kind=excluded.kind,
        summary=excluded.summary,
        content=excluded.content,
