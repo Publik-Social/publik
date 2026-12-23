@@ -6,7 +6,7 @@ import { Card, Message, Row, Rows, Section } from "@/components/setting-parts";
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { checkCommunity, communityOffer, hasCommunity } from "@/lib/community";
+import { checkCommunity, communityOffer, groupLimit, hasCommunity } from "@/lib/community";
 import { emailConnected, hostedBy } from "@/lib/email/config";
 import { countReaders } from "@/lib/email/readers";
 import { featureStates } from "@/lib/features";
@@ -27,7 +27,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   if (!(await isAuthed())) redirect("/login");
   const { closed } = await searchParams;
   const host = hostedBy();
-  // ask now when it's missing, because they may come straight back from adding it
+  // ask now when it's missing, because they may come straight back from changing plan
   if (host && !hasCommunity()) await checkCommunity();
   else if (host) after(() => checkCommunity().then(() => undefined));
 
@@ -49,6 +49,11 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   return (
     <SettingsShell current="features">
       <Section title="On your page">
+        {closed && (
+          <div className="pt-4">
+            <Message>The group is closed. Members&rsquo; posts stay on their own profiles.</Message>
+          </div>
+        )}
         <Rows>
           <FeatureRow
             key={`podcast-${states.podcast}`}
@@ -87,34 +92,6 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             ask={readers > 0 ? { title: "Stop sending essays by email?", text: `New essays won’t be emailed, including any waiting to go out. Your ${count(readers, "reader stays", "readers stay")} on the list.` } : undefined}
             aside={<span className={tag}>Soon</span>}
           />
-        </Rows>
-      </Section>
-
-      <Section title="Community" id="community">
-        {closed && (
-          <div className="pt-4">
-            <Message>The group is closed. Members&rsquo; posts stay on their own profiles.</Message>
-          </div>
-        )}
-        {!community && (
-          <Card className="mt-4">
-            <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">Bring people together</h3>
-            <p className="mt-1 text-sm text-ink-2">
-              Host a group and let readers support you.{offer ? ` €${offer.price} a month on top of your plan.` : ""} Group members always join free.
-            </p>
-            {offer ? (
-              <>
-                <a href={offer.url} rel="noreferrer" className={buttonVariants({ className: "mt-4" })}>
-                  Add Community
-                </a>
-                <p className="mt-2.5 text-xs text-muted-foreground">Opens your account page on {host}, where you see what you&rsquo;ll pay before you add it.</p>
-              </>
-            ) : (
-              <p className="mt-3 text-xs text-muted-foreground">We couldn&rsquo;t reach {host} just now. Try again in a few minutes.</p>
-            )}
-          </Card>
-        )}
-        <Rows>
           <FeatureRow
             key={`groups-${states.groups}`}
             feature="groups"
@@ -124,10 +101,34 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             state={states.groups}
             status={`${names}.`}
             offStatus="Off. It isn’t on your page and nobody new can join. Nothing is deleted."
-            setUp={community ? "/settings/features/group" : undefined}
+            setUp={groupLimit() > 0 ? "/settings/features/group" : undefined}
             manage={groups.length > 0 ? "/manage/groups" : undefined}
+            another={groups.length > 0 && groups.length < groupLimit() ? { href: "/settings/features/group", label: "Start another" } : undefined}
             ask={{ title: "Turn off groups?", text: `${names} leaves your page and nobody new can join. The members stay and can keep talking.` }}
           />
+        </Rows>
+      </Section>
+
+      <Section title={host ? "Creator" : "From your readers"} id="creator">
+        {!community && (
+          <Card className="mt-4">
+            <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">When your readers want to pay you</h3>
+            <p className="mt-1 text-sm text-ink-2">
+              Support from readers, straight to your own account, and more room for emails, uploads and groups.{offer?.price ? ` €${offer.price} a month instead of what you pay now.` : ""}
+            </p>
+            {offer ? (
+              <>
+                <a href={offer.url} rel="noreferrer" className={buttonVariants({ className: "mt-4" })}>
+                  See Creator
+                </a>
+                <p className="mt-2.5 text-xs text-muted-foreground">Opens your account page on {host}, where you see what you&rsquo;ll pay before you switch.</p>
+              </>
+            ) : (
+              <p className="mt-3 text-xs text-muted-foreground">We couldn&rsquo;t reach {host} just now. Try again in a few minutes.</p>
+            )}
+          </Card>
+        )}
+        <Rows>
           {(supportOffered() || supporters > 0) && (
             <FeatureRow
               key={`support-${states.support}`}
@@ -142,7 +143,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
               state={states.support}
               status={
                 !canSupport && mode
-                  ? `Closed to new supporters, because ${!community ? "you no longer have Community" : !connected ? "email isn’t connected" : "support is off on this server"}.${goOn}`
+                  ? `Closed to new supporters, because ${!community ? "you’re no longer on Creator" : !connected ? "email isn’t connected" : "support is off on this server"}.${goOn}`
                   : mode === "test"
                     ? "On, with a test key. Only you see the support page."
                     : payers

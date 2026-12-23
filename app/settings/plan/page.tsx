@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
 import { checkCommunity, communityOffer, hasCommunity } from "@/lib/community";
 import { hostedBy } from "@/lib/email/config";
+import { planLimits } from "@/lib/plan";
 import { formatBytes, storageEnv, storageUsed } from "@/lib/storage";
 
 export const metadata = { title: "Plan and storage" };
@@ -15,9 +16,12 @@ export const metadata = { title: "Plan and storage" };
 export default async function PlanPage() {
   if (!(await isAuthed())) redirect("/login");
   const host = hostedBy();
-  if (host) after(() => checkCommunity().then(() => undefined));
+  // ask now on Personal, because they may come straight back from changing plan
+  if (host && !hasCommunity()) await checkCommunity();
+  else if (host) after(() => checkCommunity().then(() => undefined));
   const community = hasCommunity();
   const offer = communityOffer();
+  const limits = planLimits();
   const storage = storageUsed();
   const limit = storageEnv.limit;
   return (
@@ -25,10 +29,15 @@ export default async function PlanPage() {
       {host && (
         <Section title="Your plan">
           <Card className="mt-4">
-            <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">{community ? "Publik with Community" : "Publik"}</h3>
+            <h3 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">{community ? "Creator" : "Personal"}</h3>
             <p className="mt-1 text-sm text-ink-2">
-              {community ? "Your page, podcast, essays by email, groups and support from readers." : "Your page, podcast and essays by email."}
+              {community ? "Everything in Personal, support from readers, and more room." : "Your page, podcast, essays by email and a group."}
             </p>
+            {limits && (
+              <p className="mt-1 text-sm text-ink-2">
+                {limits.emails.toLocaleString("en-GB")} emails a month, {limits.storageGb} GB for uploads, and {limits.groups === 1 ? "one group" : `${limits.groups} groups`} of up to {limits.members.toLocaleString("en-GB")} members{limits.groups === 1 ? "" : " each"}.
+              </p>
+            )}
             {offer ? (
               <>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -37,7 +46,7 @@ export default async function PlanPage() {
                   </a>
                   {!community && (
                     <a href={offer.url} rel="noreferrer" className={buttonVariants({ variant: "secondary" })}>
-                      Add Community, €{offer.price} a month
+                      See Creator{offer.price ? `, €${offer.price} a month` : ""}
                     </a>
                   )}
                 </div>

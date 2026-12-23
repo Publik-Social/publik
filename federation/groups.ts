@@ -42,6 +42,7 @@ import {
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
 import { federation } from "@/federation";
+import { memberLimit } from "@/lib/community";
 import { config } from "@/lib/config";
 import { deleteMedia } from "@/lib/media";
 import { stripHtml } from "@/lib/text";
@@ -505,10 +506,13 @@ export async function onGroupFollow(ctx: Ctx, follow: Follow): Promise<boolean> 
   const actor = await follow.getActor(await loaders(ctx));
   if (actor == null) throw new Error("joiner not found");
   const actorUri = follow.actorId.href;
+  const avatar = await avatarFromActor(ctx, actor).catch(() => null);
   const existing = getMember(group.id, actorUri);
   // groups are turned off: members stay, nobody new gets in
   const closed = !groupsOn() && existing?.state !== "member";
-  const state = existing?.state === "blocked" ? "blocked" : existing?.state === "member" || group.join_mode === "open" ? "member" : "pending";
+  // a full group (memberLimit) keeps new people waiting, for the owner to let in when there's room
+  const lets = group.join_mode === "open" && countMembers(group.id) < memberLimit();
+  const state = existing?.state === "blocked" ? "blocked" : existing?.state === "member" || lets ? "member" : "pending";
   const member: Omit<GroupMember, "joined_at" | "trusted"> = {
     group_id: group.id,
     actor_uri: actorUri,
@@ -517,7 +521,7 @@ export async function onGroupFollow(ctx: Ctx, follow: Follow): Promise<boolean> 
     follow_activity: follow.id.href,
     handle: handleOf(actor, actorUri),
     name: actor.name?.toString() ?? null,
-    avatar: await avatarFromActor(ctx, actor).catch(() => null),
+    avatar,
     state,
   };
   if (closed) {
