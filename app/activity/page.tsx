@@ -179,6 +179,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               Your answer is saved, but their server couldn&apos;t be reached to tell them.
             </p>
           )}
+          {error === "full" && (
+            <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+              That group is full, so they&apos;re still waiting. Remove a member first, or see your plan in Settings.
+            </p>
+          )}
           {groupsCount > 0 && (
             <section className="rounded-(--r-panel) bg-card p-2 ring-1 ring-border" aria-label="Waiting in your groups">
               <h2 className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">

@@ -183,9 +183,6 @@ const plain = <T>(row: unknown): T => ({ ...(row as object) }) as T;
 export const groupsOn = (): boolean => getSetting("groups_on") !== "0";
 export const setGroupsOn = (on: boolean): void => setSetting("groups_on", on ? "1" : "0");
 
-/** Phase 1: one group per Publik. */
-export const MAX_GROUPS = 1;
-
 /** Addresses that would clash with the owner or with words people expect to mean something else. */
 const RESERVED = new Set(["admin", "administrator", "root", "support", "help", "inbox", "outbox", "followers", "following", "groups", "users", "posts", "api", "www", "mail", "postmaster", "abuse", "security", "noreply", "no-reply", "publik"]);
 

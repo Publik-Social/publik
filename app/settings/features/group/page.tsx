@@ -7,9 +7,9 @@ import { fieldShellClass, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthed } from "@/lib/auth";
-import { hasCommunity } from "@/lib/community";
+import { groupLimit } from "@/lib/community";
 import { config } from "@/lib/config";
-import { listGroups, MAX_GROUPS } from "@/lib/groups";
+import { listGroups } from "@/lib/groups";
 
 export const metadata = { title: "Start your group" };
 
@@ -17,14 +17,12 @@ const ERRORS: Record<string, string> = {
   format: "The address can use 2 to 30 lowercase letters, numbers, - and _.",
   taken: "That address is taken. Try another.",
   name: "Give the group a name.",
-  limit: "You can run one group for now.",
 };
 
-/** Settings > Features > Groups, the first time: its name, address, subject and rules. */
+/** Settings > Features > Groups, starting one: its name, address, subject and rules. */
 export default async function NewGroupPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
-  if (listGroups().length >= MAX_GROUPS) redirect("/manage/groups");
-  if (!hasCommunity()) redirect("/settings/features#community");
+  if (listGroups().length >= groupLimit()) redirect("/settings/features");
   const { error } = await searchParams;
   const host = new URL(config.origin).host;
   return (

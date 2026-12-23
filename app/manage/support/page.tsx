@@ -45,10 +45,10 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
         <Card>
           <h2 className="text-sm font-medium">Let readers support you</h2>
           <p className="mt-1.5 text-sm text-ink-2">
-            Readers can pay you every month, straight to your own account. It&rsquo;s part of Community, an add-on to your plan.
+            Readers can pay you every month, straight to your own account. It&rsquo;s part of the Creator plan.
           </p>
           <Link href={COMMUNITY_PAGE} className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
-            See Community
+            See Creator
           </Link>
         </Card>
       </ManageShell>
@@ -85,8 +85,8 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
     <ManageShell current="support">
       {!community && (
         <Message>
-          You no longer have Community, so nobody new can support you. The people below still pay until they cancel or you stop
-          their payments. <Link href={COMMUNITY_PAGE} className="font-medium text-foreground underline underline-offset-4">Add Community again</Link>
+          You&rsquo;re no longer on Creator, so nobody new can support you. The people below still pay until they cancel or you stop
+          their payments. <Link href={COMMUNITY_PAGE} className="font-medium text-foreground underline underline-offset-4">Go back to Creator</Link>
         </Message>
       )}
       {!email && (

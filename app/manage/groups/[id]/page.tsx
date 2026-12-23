@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthed } from "@/lib/auth";
+import { hasCommunity, memberLimit } from "@/lib/community";
 import { getGroup, groupCover, groupHandle, groupsOn, listGroupPosts, listGroups, listMembers, type GroupMember, type GroupPost } from "@/lib/groups";
 import { profileHref } from "@/lib/people-href";
 import { relative, requestClock } from "@/lib/relative";
@@ -27,6 +28,7 @@ const NOTES: Record<string, { text: string; bad?: boolean }> = {
   saved: { text: "Saved." },
   name: { text: "Give the group a name.", bad: true },
   reach: { text: "Your answer is saved, but their server couldn’t be reached to tell them.", bad: true },
+  full: { text: "The group is full, so they’re still waiting.", bad: true },
   confirm: { text: "Type the group’s address to close it.", bad: true },
 };
 
@@ -47,6 +49,8 @@ export default async function ManageGroupPage({ params, searchParams }: { params
   const shared = listGroupPosts(group.id, "shared", 50);
   const handle = groupHandle(group.id);
   const on = groupsOn();
+  const room = memberLimit();
+  const full = members.length >= room;
 
   return (
     <ManageShell
@@ -115,6 +119,19 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             </MemberRow>
           ))}
         </Rows>
+        {Number.isFinite(room) && (
+          <p className="border-t py-4 text-sm text-muted-foreground">
+            {full
+              ? `Full: ${members.length} members, and your plan has room for ${room}. New people wait here until there’s room.`
+              : `${members.length} of ${room} members.`}
+            {full && !hasCommunity() && (
+              <>
+                {" "}
+                <Link href="/settings/features#creator" className="font-medium text-foreground underline underline-offset-4">Creator has room for more</Link>
+              </>
+            )}
+          </p>
+        )}
         {members.length === 0 && <p className="border-t py-4 text-sm text-muted-foreground">No members yet.</p>}
         {blocked.length > 0 && (
           <details className="border-t pt-3">

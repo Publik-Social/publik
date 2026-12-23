@@ -7,6 +7,7 @@
  * sent back to the browser.
  */
 import { config } from "@/lib/config";
+import { planLimits } from "@/lib/plan";
 import { getSetting, setSetting } from "@/lib/settings";
 
 const env = (name: string) => process.env[name]?.trim() || null;
@@ -49,9 +50,9 @@ export const emailEnv = {
   get webhookSecret() {
     return env("LETTERMINT_WEBHOOK_SECRET") ?? typed(EMAIL_SECRET);
   },
-  /** emails a month; null = Publik sets no limit */
+  /** emails a month; the plan decides on a hosted copy; null = Publik sets no limit */
   get monthlyLimit(): number | null {
-    const n = Number(env("EMAIL_MONTHLY_LIMIT") ?? NaN);
+    const n = planLimits()?.emails ?? Number(env("EMAIL_MONTHLY_LIMIT") ?? NaN);
     return Number.isInteger(n) && n > 0 ? n : null;
   },
   /** where "Add more" goes, when whoever runs this Publik sells more */
