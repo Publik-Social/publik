@@ -13,6 +13,7 @@ import { siteHost, siteOrigin } from "@/lib/email/config";
 import { noteLetter } from "@/lib/email/letter";
 import { sendOne } from "@/lib/email/lettermint";
 import { countSent } from "@/lib/email/usage";
+import { networkOf } from "@/lib/login-limit";
 import { getProfile } from "@/lib/profile";
 import { supportMode } from "@/lib/support/config";
 import { stripeMode } from "@/lib/support/stripe";
@@ -82,7 +83,8 @@ const hits: Hit[] = ((globalThis as { __publikReadingHits?: Hit[] }).__publikRea
 /** False when this reader, or everyone together, has asked too often in the last hour. */
 export function mayAsk(ip: string): boolean {
   while (hits.length && hits[0].at < Date.now() - HOUR) hits.shift();
-  return hits.length < LIMITS.total && hits.filter((h) => h.ip === ip).length < LIMITS.ip;
+  const from = networkOf(ip);
+  return hits.length < LIMITS.total && hits.filter((h) => h.ip === from).length < LIMITS.ip;
 }
 
 /**
@@ -93,7 +95,7 @@ export async function sendReadingLink(rawEmail: string, slug: string, ip: string
   const email = cleanEmail(rawEmail);
   if (!email) return;
   const asked = hits.filter((h) => h.email === email).length;
-  hits.push({ ip, email, at: Date.now() });
+  hits.push({ ip: networkOf(ip), email, at: Date.now() });
   if (asked >= LIMITS.email || !supports(email)) return;
 
   const token = randomBytes(32).toString("base64url");

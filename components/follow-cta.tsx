@@ -133,6 +133,8 @@ export function FollowCta({
     ) : (
       <>That doesn&rsquo;t look complete. It looks like you@you.publik.social, or you@mastodon.social.</>
     )
+  ) : error === "nomail" ? (
+    <>That address can&rsquo;t get email. Is the part after the @ spelled right?</>
   ) : error === "name" ? (
     <>Add your own name, like you@{step.at === "ask" ? step.host : ""}.</>
   ) : error === "unreachable" ? (
@@ -206,7 +208,7 @@ export function FollowCta({
                   if (error) setStep({ at: "ask" });
                 }}
                 placeholder={byEmail ? "Email or social address" : "you@you.publik.social"}
-                aria-invalid={error === "address" || error === "name" || undefined}
+                aria-invalid={error === "address" || error === "nomail" || error === "name" || undefined}
                 aria-describedby="follow-note"
                 className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground @min-[480px]:text-[17px]"
               />

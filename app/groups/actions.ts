@@ -6,9 +6,12 @@
  * stay one feature in one place.
  */
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { isAuthed } from "@/lib/auth";
+import { clientIp } from "@/lib/login-limit";
+import { mayLookUp } from "@/lib/visitor-limit";
 import { deleteMedia } from "@/lib/media";
 import { groupLimit, memberLimit } from "@/lib/community";
 import {
@@ -235,7 +238,7 @@ export async function writeAsGroupAction(form: FormData) {
 /** A visitor's "Join from your app": their own server's follow page, with the group filled in. */
 /** "Sign in with Mastodon": where to send the visitor to sign in on their own server. */
 export async function signInToJoinAction(groupId: string, server: string): Promise<{ url: string } | { error: "server" | "unsupported" | "unreachable" }> {
-  if (!getGroup(String(groupId))) return { error: "unreachable" };
+  if (!getGroup(String(groupId)) || !mayLookUp(clientIp(await headers()))) return { error: "unreachable" };
   const { beginJoin } = await import("@/lib/mastodon-join");
   const res = await beginJoin(String(groupId), String(server ?? ""));
   if ("url" in res) return res;
@@ -245,6 +248,7 @@ export async function signInToJoinAction(groupId: string, server: string): Promi
 export async function joinFromAppAction(groupId: string, address: string): Promise<{ url: string } | { error: "address" | "unreachable" }> {
   const { parseAddress, subscribeUrl } = await import("@/lib/remote-follow");
   if (!getGroup(groupId)) return { error: "unreachable" };
+  if (!mayLookUp(clientIp(await headers()))) return { error: "unreachable" };
   if (typeof address !== "string" || address.length > 320 || !parseAddress(address)) return { error: "address" };
   const url = await subscribeUrl(address, groupHandle(groupId).replace(/^@/, ""));
   return url ? { url } : { error: "unreachable" };
