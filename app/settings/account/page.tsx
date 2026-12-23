@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { changePasswordAction, logoutAction } from "@/app/actions";
 import { Message, Row, Rows, Section, rowHelp, rowTitle } from "@/components/setting-parts";
@@ -67,11 +68,18 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
         )}
       </Section>
       <Section title="Your data">
-        <Row title="Download everything" help="Your posts, photos, videos and followers in one file. Keep it as a backup, or use it to move to another Publik.">
-          <a href="/api/export" download className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            Download
-          </a>
-        </Row>
+        <Rows>
+          <Row title="Download everything" help="Your posts, photos, videos and followers in one file. Keep it as a backup, or use it to move to another Publik.">
+            <a href="/api/export" download className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Download
+            </a>
+          </Row>
+          <Row title="Import" help="Bring your essays from Substack.">
+            <Link href="/settings/import" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Import
+            </Link>
+          </Row>
+        </Rows>
       </Section>
       <Section title="This device">
         <Rows>

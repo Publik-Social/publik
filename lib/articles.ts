@@ -227,6 +227,31 @@ export function createArticleDraft(input: ArticleInput): { ok: true; id: string 
 }
 
 /**
+ * An essay from another service (lib/importing), with the date it had there.
+ * It is only saved: nothing goes to followers, feeds or email. Without
+ * `publishedAt` it is a draft, listed under the day it was written.
+ */
+export function importArticle(
+  input: ArticleInput & { slug: string | null; publishedAt: string | null; writtenAt: string | null; visibility: Visibility; language: string | null },
+  /** saved together with the essay, or not at all */
+  alongside: (id: string) => void,
+): { ok: true; id: string } | { ok: false; error: ArticleError } {
+  const c = clean(input, input.publishedAt != null);
+  if (!c.ok) return c;
+  if (input.coverId && !coverOk(input.coverId, null)) return { ok: false, error: "bad-cover" };
+  const id = newId();
+  transaction(() => {
+    db.prepare(
+      `INSERT INTO posts (id, kind, title, subtitle, body, content_html, cover_media_id, slug, published_at, visibility, language, created_at)
+       VALUES (?, 'article', ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`,
+    ).run(id, c.title, c.subtitle, c.text, c.html, input.coverId ?? null, input.publishedAt ? input.slug : null, input.publishedAt, input.visibility, input.language, input.writtenAt);
+    attachMedia(id, c.html, input.coverId ?? null);
+    alongside(id);
+  });
+  return { ok: true, id };
+}
+
+/**
  * Save changes to a draft or a published article. A published article
  * keeps its address (links never break) and gets edited_at, which the
  * fediverse Update uses.

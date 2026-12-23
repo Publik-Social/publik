@@ -185,6 +185,8 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
       DELETE FROM known_devices;
       DELETE FROM article_schedule;
       DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}');
+      DELETE FROM imports WHERE state = 'checked';
+      UPDATE imports SET state = 'failed', file = NULL WHERE state = 'running';
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
     `);
     // a username set on the server (ACTOR_HANDLE, as on hosted copies) isn't in
