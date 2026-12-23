@@ -8,7 +8,8 @@ import { warningOf } from "@/lib/sensitive";
 import { db } from "@/db/client";
 import { localPostIdOf } from "@/lib/activity";
 import { isPublicObject } from "@/lib/addressing";
-import { stripHtml } from "@/lib/text";
+import { stripHtml, withoutLeadingMentions } from "@/lib/text";
+import { config } from "@/lib/config";
 import type { ArticleRow } from "@/lib/articles";
 
 
@@ -72,6 +73,9 @@ export function repliesTo(postId: string, { publicOnly }: { publicOnly: boolean 
     object_json: string | null;
     at: string;
   }[];
+  // a reply in a group starts with the group's address (and often hers): not part of what they said
+  const groupHandle = (db.prepare("SELECT to_group_handle FROM posts WHERE id = ?").get(postId) as { to_group_handle: string | null } | undefined)?.to_group_handle;
+  const leading = groupHandle ? [groupHandle, config.handle] : [];
   const seen = new Set<string>();
   const out: ArticleReply[] = [];
   for (const r of rows) {
@@ -80,7 +84,7 @@ export function repliesTo(postId: string, { publicOnly }: { publicOnly: boolean 
     if (seen.has(key)) continue;
     seen.add(key);
     if (publicOnly && !isPublicObject(r.object_json)) continue;
-    const text = stripHtml(r.content ?? "").trim();
+    const text = withoutLeadingMentions(stripHtml(r.content ?? "").trim(), leading).trim();
     if (!text) continue;
     // visitors to her pages never see a reply its author marked sensitive
     const warning = warningOf(r.object_json, r.summary);

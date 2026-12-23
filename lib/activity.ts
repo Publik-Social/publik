@@ -20,6 +20,24 @@ export function localPostIdOf(uri: string | null | undefined, exists: (id: strin
   return id && exists(id) ? id : null;
 }
 
+/**
+ * Her own posts among feed rows (a group passes them on, so they come back
+ * as its boosts): post URL → post id, for Delete in the ⋯ menu. Only rows
+ * written by her own actor count.
+ */
+export function ownPostIds(items: { actor_uri: string; object_uri: string | null; origin?: { uri: string } | null }[]): Record<string, string> {
+  const me = `/users/${config.handle}`;
+  const out: Record<string, string> = {};
+  for (const it of items) {
+    // a boost's writer is its origin; the booster (the group) is actor_uri
+    const writer = it.origin?.uri ?? it.actor_uri;
+    if (!it.object_uri || !writer.endsWith(me)) continue;
+    const id = localPostIdOf(it.object_uri);
+    if (id) out[it.object_uri] = id;
+  }
+  return out;
+}
+
 function postExists(id: string): boolean {
   return Boolean(db.prepare("SELECT 1 FROM posts WHERE id = ?").get(id));
 }

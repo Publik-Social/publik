@@ -2,7 +2,7 @@
 
 import { createContext, Fragment, useContext, useState, useTransition } from "react";
 import Link from "next/link";
-import { Ban, EyeOff, Layers, Lock, Pin, Play, UserMinus, UserPlus, Users, VolumeX } from "lucide-react";
+import { Ban, EyeOff, Layers, Lock, Pin, Play, Trash2, UserMinus, UserPlus, Users, VolumeX } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -11,7 +11,7 @@ import { VideoThumb } from "@/components/video-thumb";
 import { LikeButton } from "@/components/like-button";
 import { BoostButton } from "@/components/boost-button";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
-import { muteAction, toggleFollowAction, unmuteAction } from "@/app/actions";
+import { deleteOwnPostAction, muteAction, toggleFollowAction, unmuteAction } from "@/app/actions";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
 import { AudioAttachment } from "@/components/audio-attachment";
@@ -194,6 +194,29 @@ function unwrapCopy(item: DirectRow, group: FeedGroup | null): DirectRow | null 
 
 const groupName = (g: FeedGroup) => g.name || g.handle;
 
+/** On a group's own page (opened inside her Publik) its posts need no "In …" line: you're there. */
+const GroupPage = createContext<FeedGroup | null>(null);
+/** her own posts that came back to her (a group passing them on): post URL → post id, for Delete in the ⋯ menu */
+const OwnPosts = createContext<Record<string, string>>({});
+
+/**
+ * A post written for a group starts with the group's address ("@testers
+ * Testing…"): that's how it reached the group, not something to read. Take
+ * it off the front wherever the group is already said.
+ */
+function withoutGroupMention(item: DirectRow, groups: (FeedGroup | null)[]): DirectRow {
+  const text = item.content;
+  const users = new Set(groups.flatMap((g) => (g ? [g.handle.replace(/^@/, "").split("@")[0].toLowerCase()] : [])).filter(Boolean));
+  if (!text || users.size === 0) return item;
+  // the run of @mentions the text starts with, minus the group's own
+  const lead = /^(\s*@[\w.-]+(?:@[\w.:-]+)?[\s,]*)+/.exec(text)?.[0] ?? "";
+  if (!lead) return item;
+  const kept = lead.split(/[\s,]+/).filter((m) => m && !users.has(m.replace(/^@/, "").split("@")[0].toLowerCase()));
+  const rest = text.slice(lead.length);
+  const out = kept.length > 0 ? `${kept.join(" ")} ${rest}` : rest;
+  return out === text ? item : { ...item, content: out };
+}
+
 /** The archive's line over a post (components/archive-item): the kind and the time, then whose post it is when reposted. */
 function PageMeta({ item, reposted, now }: { item: DirectRow; reposted: boolean; now: number }) {
   const kind = item.article ? "Essay" : item.kind === "photo" ? "Photo" : item.kind === "video" ? "Video" : item.episode ? episodeKicker(item.episode.number, item.episode.seconds) : item.kind === "episode" ? "Audio" : "Note";
@@ -267,10 +290,13 @@ function Row({
 }) {
   const groups = useContext(Groups);
   const threadVia = useContext(ThreadVia);
+  const here = useContext(GroupPage);
   const via = groupOfRow(row.item, groups);
   const copy = unwrapCopy(row.item, via);
-  const reposter = via ? null : repostLine(row.item);
-  const item = copy ?? authorOf(row.item);
+  // on the group's own page its boosts are simply its posts
+  const atHome = here != null && (via?.actorUri === here.actorUri || row.item.actor_uri === here.actorUri || (row.item.reposters ?? []).some((p) => p.uri === here.actorUri));
+  const reposter = via || atHome ? null : repostLine(row.item);
+  const item = withoutGroupMention(copy ?? authorOf(row.item), [via, threadVia, here]);
   /** where a reply to this goes: its group, or the group its thread is in */
   const replyVia = via ?? threadVia;
   const media: ExtractedMedia[] = (() => {
@@ -295,10 +321,16 @@ function Row({
   const asPage = useContext(AsPage);
   const people = useContext(People);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const own = useContext(OwnPosts);
+  // her own post, passed on by a group: she can delete it from here
+  const ownId = objectUri && !item.mine ? (own[objectUri] ?? null) : null;
   const [busy, startBusy] = useTransition();
   const hidden = people.hidden.get(item.actor_uri);
   const who = { handle: item.actor_handle, name: item.actor_name, avatar: item.actor_avatar };
 
+  if (deleted) return null;
   if (hidden) {
     // every post of theirs goes; the one she acted on keeps an undo line
     if (hidden.at !== row.item.id) return null;
@@ -337,7 +369,7 @@ function Row({
     });
   const followState = people.stateOf(item.actor_uri);
   const personItems: MenuItem[] =
-    people.enabled && !item.mine && !copy && /^https?:\/\//.test(item.actor_uri)
+    people.enabled && !item.mine && !ownId && !copy && /^https?:\/\//.test(item.actor_uri)
       ? [
           followState === "none"
             ? {
@@ -375,7 +407,7 @@ function Row({
           <Pin className="size-3.5" strokeWidth={1.6} />
           Pinned
         </span>
-      ) : via ? (
+      ) : via && !atHome ? (
         <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px]">
           <Link
             href={profileHref(via.handle, via.actorUri) ?? via.actorUri}
@@ -519,15 +551,23 @@ function Row({
               <ReplyMark className="size-[18px]" strokeWidth={1.5} />
               {(item.replies ?? 0) > 0 && <span className="ml-1.5 text-[13.5px] tabular-nums">{item.replies}</span>}
             </button>
-            <BoostButton
-              objectUri={objectUri}
-              initialBoosted={boosted.has(objectUri)}
-              boostable={item.boostable ?? false}
-              count={item.shares ?? null}
-            />
-            <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} count={item.likes ?? null} />
+            {/* her own post: nothing to repost or like */}
+            {!ownId && (
+              <>
+                <BoostButton
+                  objectUri={objectUri}
+                  initialBoosted={boosted.has(objectUri)}
+                  boostable={item.boostable ?? false}
+                  count={item.shares ?? null}
+                />
+                <LikeButton objectUri={objectUri} initialLiked={liked.has(objectUri)} count={item.likes ?? null} />
+              </>
+            )}
             <div className="ml-auto">
-              <PostMoreMenu url={objectUri} items={personItems} />
+              <PostMoreMenu
+                url={objectUri}
+                items={ownId ? [{ label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirmDelete(true) }] : personItems}
+              />
             </div>
           </div>
         )}
@@ -542,6 +582,37 @@ function Row({
               setNotice(delivered ? null : "Reply saved to your profile, but their server didn't answer. Retry from there.");
             }}
           />
+        )}
+        {confirmDelete && ownId && (
+          <div className="mt-2 rounded-xl bg-destructive/[0.07] p-3 text-[13.5px]">
+            <p className="text-foreground">
+              Delete this post? It goes from your Publik, from the group and from every server that has a copy.
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  startBusy(async () => {
+                    const r = await deleteOwnPostAction(ownId).catch(() => ({ ok: false }));
+                    if (r.ok) setDeleted(true);
+                    else setNotice("Couldn\u2019t delete it. Try again.");
+                  })
+                }
+                className="rounded-lg bg-destructive px-3 py-1.5 text-[13px] font-medium text-white hover:bg-destructive/90"
+              >
+                {busy ? "Deleting\u2026" : "Delete"}
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setConfirmDelete(false)}
+                className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-foreground hover:bg-muted"
+              >
+                Keep
+              </button>
+            </div>
+          </div>
         )}
         {confirmBlock && (
           <div className="mt-2 rounded-xl bg-destructive/[0.07] p-3 text-[13.5px]">
@@ -695,7 +766,13 @@ export function Stream({
   showFilters = true,
   endline = null,
   groups: joined = [],
+  groupPage = null,
+  ownPosts = {},
 }: {
+  /** her own posts in the rows (a group passed them on): post URL → id, so the ⋯ menu can delete them */
+  ownPosts?: Record<string, string>;
+  /** the stream is a group's own page: its boosts show as its posts, without "reposted" */
+  groupPage?: FeedGroup | null;
   /** groups she's in: their posts say "In Alpha testers", and replies go back through them */
   groups?: FeedGroup[];
   rows: StreamRow[];
@@ -788,6 +865,8 @@ export function Stream({
   return (
     <People.Provider value={peopleValue}>
     <Groups.Provider value={groupMap}>
+    <GroupPage.Provider value={groupPage}>
+<OwnPosts.Provider value={ownPosts}>
     <section className="flex flex-col gap-3" aria-label={label}>
       {showFilters && (
       <div className="flex items-center gap-2">
@@ -894,6 +973,8 @@ export function Stream({
         <LightboxFor lightbox={lightbox} now={now} onClose={() => setLightbox(null)} />
       )}
     </section>
+    </OwnPosts.Provider>
+</GroupPage.Provider>
     </Groups.Provider>
     </People.Provider>
   );
