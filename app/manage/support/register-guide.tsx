@@ -14,8 +14,7 @@ export function RegisterGuide() {
       <summary className="cursor-pointer text-sm font-medium">I don&rsquo;t have a business yet</summary>
       <div className="mt-3 flex flex-col gap-3 text-sm text-ink-2">
         <p>
-          Mollie only takes registered businesses. The simplest kind, run by one person in their own name, is enough. In Sweden
-          that&rsquo;s an enskild firma.
+          Mollie only takes registered businesses. The simplest kind, run by one person in their own name, is enough.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Your country" value={name} onChange={(e) => setName(e.target.value)} className={`${fieldClass} h-[38px] w-auto max-w-full px-3`}>
