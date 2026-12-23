@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
       { source: "/settings/podcast", destination: "/manage/podcast", permanent: false },
       { source: "/settings/email", destination: "/manage/email", permanent: false },
       { source: "/settings/support", destination: "/manage/support", permanent: false },
-      { source: "/settings/community", destination: "/settings/features#community", permanent: false },
+      { source: "/settings/community", destination: "/settings/features#creator", permanent: false },
       // the page to share for essays by email, until 2026-12-23
       { source: "/subscribe", destination: "/follow", permanent: false },
       { source: "/podcast/replies", destination: "/manage/podcast/replies", permanent: false },

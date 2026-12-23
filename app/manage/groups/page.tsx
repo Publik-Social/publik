@@ -4,6 +4,7 @@ import { GroupMark } from "@/app/groups/ui";
 import { ManageShell } from "@/components/manage-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
+import { groupLimit } from "@/lib/community";
 import { countWaiting, groupHandle, listGroups, listMembers } from "@/lib/groups";
 
 export const metadata = { title: "Groups" };
@@ -15,7 +16,16 @@ export default async function ManageGroupsPage() {
   if (groups.length === 0) redirect("/settings/features/group");
   if (groups.length === 1) redirect(`/manage/groups/${groups[0].id}`);
   return (
-    <ManageShell current="groups">
+    <ManageShell
+      current="groups"
+      action={
+        groups.length < groupLimit() ? (
+          <Link href="/settings/features/group" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            Start another
+          </Link>
+        ) : undefined
+      }
+    >
       <ul className="-mt-4 divide-y">
         {groups.map((g) => {
           const waiting = countWaiting(g.id) + listMembers(g.id, "pending").length;

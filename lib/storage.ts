@@ -5,6 +5,7 @@
 import { readdirSync, statfsSync, statSync } from "node:fs";
 import path from "node:path";
 import { UPLOAD_DIR } from "@/db/client";
+import { planLimits } from "@/lib/plan";
 
 const GB = 1024 ** 3;
 const VIDEO = /\.(mp4|webm|mov)$/;
@@ -12,9 +13,9 @@ const AUDIO = /\.(mp3|m4a)(\.part)?$/;
 const ORIGINAL = /-original\.[a-z]+$/; // lib/photo-original.ts
 
 export const storageEnv = {
-  /** in bytes; null = Publik sets no limit */
+  /** in bytes; the plan decides on a hosted copy; null = Publik sets no limit */
   get limit(): number | null {
-    const gb = Number(process.env.STORAGE_LIMIT_GB?.trim() || NaN);
+    const gb = planLimits()?.storageGb ?? Number(process.env.STORAGE_LIMIT_GB?.trim() || NaN);
     return Number.isFinite(gb) && gb > 0 ? Math.round(gb * GB) : null;
   },
   /** where "Add more" goes, when whoever runs this Publik sells more */

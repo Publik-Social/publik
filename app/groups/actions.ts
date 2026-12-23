@@ -10,15 +10,15 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { isAuthed } from "@/lib/auth";
 import { deleteMedia } from "@/lib/media";
-import { hasCommunity } from "@/lib/community";
+import { groupLimit, memberLimit } from "@/lib/community";
 import {
+  countMembers,
   createGroup,
   getGroup,
   getGroupPostById,
   groupHandle,
   groupIdProblem,
   listGroups,
-  MAX_GROUPS,
   setGroupsOn,
   setPinned,
   updateGroup,
@@ -59,9 +59,8 @@ function ownGroup(id: string) {
 
 export async function createGroupAction(form: FormData) {
   await gate();
-  // starting a group takes the Community add-on on hosted Publik
-  if (!hasCommunity()) redirect("/settings/features#community");
-  if (listGroups().length >= MAX_GROUPS) redirect("/settings/features/group?error=limit");
+  // on hosted Publik the plan says how many
+  if (listGroups().length >= groupLimit()) redirect("/settings/features");
   const id = field(form, "id", 40).toLowerCase().replace(/^@/, "");
   const name = field(form, "name", NAME_MAX);
   if (!name) redirect("/settings/features/group?error=name");
@@ -184,6 +183,7 @@ export async function memberAction(form: FormData) {
   const actor = field(form, "actor", 2000);
   const decision = field(form, "decision", 20);
   const ctx = groupContext();
+  if (decision === "approve" && countMembers(group.id) >= memberLimit()) redirect(inActivity ? "/activity?error=full" : `/manage/groups/${group.id}?error=full#members`);
   try {
     if (decision === "approve") await approveMember(ctx, group.id, actor);
     else if (decision === "remove") await dropMember(ctx, group.id, actor);

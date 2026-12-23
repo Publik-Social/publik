@@ -23,6 +23,7 @@ export function FeatureRow({
   offStatus = "Off. It isn’t on your page. Nothing is deleted.",
   setUp,
   manage,
+  another,
   ask,
   closed = false,
   aside,
@@ -39,6 +40,8 @@ export function FeatureRow({
   /** where setting it up starts; none when it can't be set up now */
   setUp?: string;
   manage?: string;
+  /** beside Manage, to start one more */
+  another?: { href: string; label: string };
   /** asked before it goes off; none when nobody would notice */
   ask?: { title: string; text: string };
   /** it can't be turned on now, only managed */
@@ -80,10 +83,19 @@ export function FeatureRow({
               That didn&rsquo;t save. Try again.
             </p>
           )}
-          {manage && (
-            <Link href={manage} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2.5" })}>
-              Manage
-            </Link>
+          {(manage || another) && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {manage && (
+                <Link href={manage} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  Manage
+                </Link>
+              )}
+              {another && (
+                <Link href={another.href} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  {another.label}
+                </Link>
+              )}
+            </div>
           )}
         </div>
         {closed ? null : ready ? (

@@ -12,7 +12,7 @@ type Props = {
   settings: { on: boolean; text: string; amounts: number[]; yearly: boolean; seller: string };
   /** it has been set up, so its switch is in Settings > Features; until then this form ends with "Save and turn on" */
   done: boolean;
-  /** it can be opened now: Community and email are there */
+  /** it can be opened now: the plan and email are there */
   canOpen: boolean;
   limits: { text: number; seller: number };
   error?: string;
