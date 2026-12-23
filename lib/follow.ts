@@ -22,22 +22,21 @@ function displayHandleOf(actor: { preferredUsername?: unknown; id: URL }): strin
 }
 void displayHandleOf;
 
-export async function followHandle(raw: string): Promise<FollowResult> {
-  // Accepts handles (@user@host, user@host, acct:) AND profile URLs.
+/** What she typed, as something to look up: handles (@user@host, user@host, acct:) and profile links. */
+export function lookupTarget(raw: string): string | null {
   let trimmed = raw.trim();
   // a bare site ("loverus.se", "mastodon.social/@name"): someone's own Publik, or a profile link without https://
   if (!trimmed.includes("@") || /^[a-z0-9.-]+\.[a-z]{2,}\/@/i.test(trimmed)) {
     if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(trimmed)) trimmed = `https://${trimmed}`;
   }
-  const isUrl = /^https?:\/\//i.test(trimmed);
-  let target: string;
-  if (isUrl) {
-    target = trimmed;
-  } else {
-    const handle = trimmed.replace(/^@+/, "").replace(/@+$/, "").replace(/^acct:/, "");
-    if (!handle || !handle.includes("@")) return { ok: false, error: "invalid" };
-    target = handle;
-  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const handle = trimmed.replace(/^@+/, "").replace(/@+$/, "").replace(/^acct:/, "");
+  return handle.includes("@") ? handle : null;
+}
+
+export async function followHandle(raw: string): Promise<FollowResult> {
+  const target = lookupTarget(raw);
+  if (!target) return { ok: false, error: "invalid" };
 
   let ctx;
   try {

@@ -431,6 +431,10 @@ if (!(db.prepare("PRAGMA table_info(following)").all() as { name: string }[]).so
 if (!(db.prepare("PRAGMA table_info(following)").all() as { name: string }[]).some((c) => c.name === "group_private")) {
   db.exec("ALTER TABLE following ADD COLUMN group_private INTEGER NOT NULL DEFAULT 0");
 }
+// (2026-12-23) when they were last asked whether their account has moved (lib/moves.ts)
+if (!(db.prepare("PRAGMA table_info(following)").all() as { name: string }[]).some((c) => c.name === "moved_asked_at")) {
+  db.exec("ALTER TABLE following ADD COLUMN moved_asked_at TEXT");
+}
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");
 }

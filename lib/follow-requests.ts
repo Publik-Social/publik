@@ -135,10 +135,11 @@ export async function decideFollowRequest(
   return true;
 }
 
-/** Turning approval off accepts everyone who was waiting (as Mastodon does). */
-export async function acceptAllFollowRequests(deps: FollowReplyDeps): Promise<number> {
+/** Turning approval off accepts everyone who was waiting (as Mastodon does); `since` leaves out who asked before. */
+export async function acceptAllFollowRequests(deps: FollowReplyDeps, since = ""): Promise<number> {
   let n = 0;
   for (const req of listFollowRequests()) {
+    if (req.created_at < since) continue;
     try {
       if (await decideFollowRequest(req.actor_uri, "accept", deps)) n++;
     } catch (error) {

@@ -1,6 +1,6 @@
 /**
  * Activity: public reactions to HER — replies to her posts, mentions,
- * boosts and likes of her posts, and new followers (2026-12-21). Distinct from the Inbox (direct messages)
+ * boosts and likes of her posts, new followers (2026-12-21), and people she follows who moved. Distinct from the Inbox (direct messages)
  * and from the stream (what people she follows post). Team review
  * 2026-12-19: "three questions, three places".
  */
@@ -42,7 +42,7 @@ function postExists(id: string): boolean {
   return Boolean(db.prepare("SELECT 1 FROM posts WHERE id = ?").get(id));
 }
 
-export type ActivityReason = "reply" | "mention" | "boost" | "like" | "follow";
+export type ActivityReason = "reply" | "mention" | "boost" | "like" | "follow" | "move";
 
 type Classifiable = {
   activity_type: string;
@@ -69,6 +69,8 @@ export function classifyActivity(row: Classifiable, isMine: (uri: string | null)
       return isMine(row.object_uri) ? "like" : null;
     case "Follow":
       return "follow";
+    case "Move":
+      return "move";
     default:
       return null;
   }
@@ -102,9 +104,13 @@ function candidates(): Candidate[] {
                 is_mention, direct, content, summary, object_json, occurred_at, read_at
          FROM inbox_items
          WHERE direct = 0 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) AND (
-           activity_type IN ('Announce', 'Like', 'Follow')
+           activity_type IN ('Announce', 'Like', 'Follow', 'Move')
            OR (activity_type = 'Create' AND (is_mention = 1 OR in_reply_to LIKE '%/posts/%'))
          )
+         -- followers who moved here arrive by the hundred: they don't push out the rest
+         AND (activity_type != 'Follow' OR id IN (
+           SELECT id FROM inbox_items WHERE activity_type = 'Follow' ORDER BY COALESCE(occurred_at, created_at) DESC LIMIT 100
+         ))
          ORDER BY COALESCE(occurred_at, created_at) DESC
          LIMIT 300`,
       )
@@ -169,7 +175,7 @@ export type ActivityCounts = Record<ActivityReason, number> & { requests: number
 export function unreadActivityCounts(): ActivityCounts {
   const requests = countFollowRequests();
   const groups = countGroupsWaiting();
-  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, requests, groups, total: requests + groups };
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, move: 0, requests, groups, total: requests + groups };
   for (const item of listActivity()) {
     if (item.read_at != null) continue;
     counts[item.reason]++;
@@ -189,10 +195,10 @@ export function markActivityRead(): number {
 }
 
 /**
- * The badge in the iPhone app: without what waits in groups, because the app
- * has no place to answer it yet and its badge would never clear.
+ * The badge in the iPhone app: without what waits in groups and people who
+ * moved, because the app doesn't show those yet and its badge would never clear.
  */
 export function appActivityCount(): number {
   const counts = unreadActivityCounts();
-  return counts.total - counts.groups;
+  return counts.total - counts.groups - counts.move;
 }
