@@ -49,9 +49,9 @@ import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; stream?: string; pane?: string; follow?: string }>;
+  searchParams: Promise<{ kind?: string; stream?: string; pane?: string; follow?: string; error?: string }>;
 }) {
-  const { kind, stream, pane, follow } = await searchParams;
+  const { kind, stream, pane, follow, error } = await searchParams;
   // a fresh install has no owner yet: send the first visitor to setup
   if (needsSetup()) redirect("/setup");
   seedIfEmpty();
@@ -309,7 +309,7 @@ export default async function Home({
             {ownTabs.length > 0 && <FilterTabs items={ownTabs} />}
 
             {active === "groups" ? (
-              <ProfileGroups owner now={now} />
+              <ProfileGroups owner now={now} joinError={error ?? null} />
             ) : active === "episode" ? (
               <ProfilePodcast owner />
             ) : (
