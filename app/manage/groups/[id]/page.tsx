@@ -11,6 +11,7 @@ import { ManageShell } from "@/components/manage-shell";
 import { OffNote } from "@/components/off-note";
 import { Empty, Message, Rows, Section, rowHelp, rowTitle } from "@/components/setting-parts";
 import { InstantChoice, InstantSwitch, SaveForm } from "@/components/setting-controls";
+import { weeklyIssueOn } from "@/lib/group-issues";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -156,6 +157,20 @@ export default async function ManageGroupPage({ params, searchParams }: { params
       <Section title="Who can do what" id="rules">
         <Rows>
           <InstantChoice
+            title="Who can read"
+            help={{
+              public: "Anyone can read what\u2019s shared, on the web too. Posts reach members as boosts.",
+              members: "Only members. Posts reach them as private copies, like direct messages, and you let each person in. Private, not encrypted.",
+            }}
+            options={[
+              ["public", "Anyone"],
+              ["members", "Members only"],
+            ]}
+            initial={group.visibility}
+            save={groupRuleAction.bind(null, group.id, "visibility")}
+          />
+          {group.visibility !== "members" && (
+          <InstantChoice
             title="Joining"
             help={{ open: "Anyone who follows the group is a member.", approve: "You let each person in." }}
             options={[
@@ -165,6 +180,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             initial={group.join_mode}
             save={groupRuleAction.bind(null, group.id, "join_mode")}
           />
+          )}
           <InstantChoice
             title="Posting"
             help={{ members: "Every member can start a conversation.", owner: "Only you start conversations. Members can reply." }}
@@ -180,6 +196,12 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             help="You read a new member’s first post before it’s shared. People you let in yourself skip this."
             initial={group.review_first_post === 1}
             save={groupRuleAction.bind(null, group.id, "review_first_post")}
+          />
+          <InstantSwitch
+            title="Weekly issue"
+            help="On Mondays the group sends members last week’s best conversations and one quote, like a small magazine. Quiet weeks are skipped."
+            initial={weeklyIssueOn(group)}
+            save={groupRuleAction.bind(null, group.id, "weekly_issue")}
           />
         </Rows>
       </Section>

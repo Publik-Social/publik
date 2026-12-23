@@ -67,7 +67,13 @@ export async function createGroupAction(form: FormData) {
   if (!name) redirect("/settings/features/group?error=name");
   const problem = groupIdProblem(id);
   if (problem) redirect(`/settings/features/group?error=${problem}`);
-  createGroup({ id, name, summary: field(form, "summary", SUMMARY_MAX), rules: field(form, "rules", RULES_MAX) });
+  createGroup({
+    id,
+    name,
+    summary: field(form, "summary", SUMMARY_MAX),
+    rules: field(form, "rules", RULES_MAX),
+    visibility: form.get("visibility") === "members" ? "members" : "public",
+  });
   revalidatePath("/");
   setGroupsOn(true);
   redirect("/?kind=groups&started=1");
@@ -114,19 +120,26 @@ export async function setGroupCoverAction(groupId: string, mediaId: string | nul
 }
 
 /** Who can join, who can post, and first posts: each saved as soon as it changes. */
-export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post", value: string | boolean): Promise<{ ok: boolean }> {
+export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post" | "visibility" | "weekly_issue", value: string | boolean): Promise<{ ok: boolean }> {
   await gate();
   const group = getGroup(String(groupId));
   if (!group) return { ok: false };
+  if (rule === "weekly_issue") {
+    const { setWeeklyIssue } = await import("@/lib/group-issues");
+    setWeeklyIssue(group.id, value === true);
+    return { ok: true };
+  }
   const next = { ...group, review_first_post: group.review_first_post === 1 };
   if (rule === "join_mode") next.join_mode = value === "approve" ? "approve" : "open";
   else if (rule === "post_mode") next.post_mode = value === "owner" ? "owner" : "members";
   else if (rule === "review_first_post") next.review_first_post = value === true;
+  else if (rule === "visibility") next.visibility = value === "members" ? "members" : "public";
   else return { ok: false };
   updateGroup(group.id, next);
-  // joining shows in the group's profile: other servers put a lock on it
-  if (rule === "join_mode") await sendProfileUpdate(group.id);
+  // joining and reading show in the group's profile: other servers put a lock on it
+  if (rule === "join_mode" || rule === "visibility") await sendProfileUpdate(group.id);
   revalidatePath(`/groups/${group.id}`);
+  if (rule === "visibility") revalidatePath(`/manage/groups/${group.id}`);
   return { ok: true };
 }
 
@@ -220,6 +233,15 @@ export async function writeAsGroupAction(form: FormData) {
 }
 
 /** A visitor's "Join from your app": their own server's follow page, with the group filled in. */
+/** "Sign in with Mastodon": where to send the visitor to sign in on their own server. */
+export async function signInToJoinAction(groupId: string, server: string): Promise<{ url: string } | { error: "server" | "unsupported" | "unreachable" }> {
+  if (!getGroup(String(groupId))) return { error: "unreachable" };
+  const { beginJoin } = await import("@/lib/mastodon-join");
+  const res = await beginJoin(String(groupId), String(server ?? ""));
+  if ("url" in res) return res;
+  return { error: res.error === "server" ? "server" : "unsupported" };
+}
+
 export async function joinFromAppAction(groupId: string, address: string): Promise<{ url: string } | { error: "address" | "unreachable" }> {
   const { parseAddress, subscribeUrl } = await import("@/lib/remote-follow");
   if (!getGroup(groupId)) return { error: "unreachable" };

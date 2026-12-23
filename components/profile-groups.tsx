@@ -3,7 +3,7 @@ import { GroupCover, repliedBy } from "@/app/groups/ui";
 import { OwnerLine } from "@/components/owner-line";
 import { buttonVariants } from "@/components/ui/button";
 import { config } from "@/lib/config";
-import { groupCover, listGroups, listReplies, listThreads, type Group } from "@/lib/groups";
+import { groupCover, isMembersOnly, listGroups, listReplies, listThreads, type Group } from "@/lib/groups";
 import { getProfile } from "@/lib/profile";
 import { relative } from "@/lib/relative";
 
@@ -23,7 +23,8 @@ export function ProfileGroups({ owner = false, now }: { owner?: boolean; now: nu
 
 function GroupSection({ group, host, owner, now }: { group: Group; host: string; owner: boolean; now: number }) {
   // hers first: they say what the group is about, and they're hers to show
-  const threads = listThreads(group.id);
+  // a members-only group's conversations are for its members
+  const threads = !owner && isMembersOnly(group) ? [] : listThreads(group.id);
   const latest = [...threads.filter((t) => t.local_id), ...threads.filter((t) => !t.local_id)].slice(0, LATEST);
   return (
     <section aria-label={group.name}>

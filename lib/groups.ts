@@ -95,12 +95,19 @@ CREATE TABLE IF NOT EXISTS closed_groups (
 `);
 
 
+// who can read it (2026-12-23): 'public' anyone · 'members' only members.
+// A members-only group sends private copies ("Lea wrote:") instead of boosts.
+if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "visibility")) {
+  db.exec("ALTER TABLE groups ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'");
+}
+
 // a cover photo the owner uploaded (2026-12-22): a media row id
 if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_media_id")) {
   db.exec("ALTER TABLE groups ADD COLUMN cover_media_id TEXT");
 }
 
 export type JoinMode = "open" | "approve";
+export type GroupVisibility = "public" | "members";
 export type PostMode = "members" | "owner";
 
 export type Group = {
@@ -114,7 +121,13 @@ export type Group = {
   created_at: string;
   /** the cover photo's media row, or null (the lettered cover is shown) */
   cover_media_id: string | null;
+  visibility: GroupVisibility;
 };
+
+/** Only members can read it: posts go out as private copies, the page shows no posts to visitors. */
+export function isMembersOnly(group: Pick<Group, "visibility"> | null | undefined): boolean {
+  return group?.visibility === "members";
+}
 
 export type MemberState = "member" | "pending" | "blocked";
 
@@ -199,23 +212,28 @@ export function isGroupId(id: string | null | undefined): boolean {
   return getGroup(id) != null;
 }
 
-export function createGroup(g: { id: string; name: string; summary?: string; rules?: string }): Group {
-  db.prepare("INSERT INTO groups (id, name, summary, rules) VALUES (?, ?, ?, ?)").run(
+export function createGroup(g: { id: string; name: string; summary?: string; rules?: string; visibility?: GroupVisibility }): Group {
+  const members = g.visibility === "members";
+  // members only means the host lets each person in
+  db.prepare("INSERT INTO groups (id, name, summary, rules, visibility, join_mode) VALUES (?, ?, ?, ?, ?, ?)").run(
     g.id,
     g.name,
     g.summary ?? "",
     g.rules ?? "",
+    members ? "members" : "public",
+    members ? "approve" : "open",
   );
   return getGroup(g.id)!;
 }
 
 export function updateGroup(
   id: string,
-  g: { name: string; summary: string; rules: string; join_mode: JoinMode; post_mode: PostMode; review_first_post: boolean },
+  g: { name: string; summary: string; rules: string; join_mode: JoinMode; post_mode: PostMode; review_first_post: boolean; visibility?: GroupVisibility },
 ): void {
+  const visibility = g.visibility ?? getGroup(id)?.visibility ?? "public";
   db.prepare(
-    "UPDATE groups SET name = ?, summary = ?, rules = ?, join_mode = ?, post_mode = ?, review_first_post = ? WHERE id = ?",
-  ).run(g.name, g.summary, g.rules, g.join_mode, g.post_mode, g.review_first_post ? 1 : 0, id);
+    "UPDATE groups SET name = ?, summary = ?, rules = ?, join_mode = ?, post_mode = ?, review_first_post = ?, visibility = ? WHERE id = ?",
+  ).run(g.name, g.summary, g.rules, visibility === "members" ? "approve" : g.join_mode, g.post_mode, g.review_first_post ? 1 : 0, visibility, id);
 }
 
 /** The cover photo's address and type, or null. */

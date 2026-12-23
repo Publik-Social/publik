@@ -42,6 +42,8 @@ export type Post = {
   /** a group she posted this to (its actor URI and @handle), or null */
   to_group: string | null;
   to_group_handle: string | null;
+  /** the group is members-only: the post went to the group alone, privately */
+  to_group_private: boolean;
   reply_to_handle: string | null;
   /** 'private' = followers only (published while her profile was private) */
   visibility: Visibility;
@@ -83,6 +85,12 @@ export type Episode = {
 export const episodePath = (post: { episode: { number: number } | null }): string | null =>
   post.episode ? `/podcast/${post.episode.number}` : null;
 
+
+/**
+ * Posts she wrote in a group (to_group) belong to that group's page, not
+ * her profile, so profile lists, counts and her outbox leave them out.
+ */
+const NOT_IN_GROUP = "to_group IS NULL";
 
 const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
 
@@ -148,6 +156,7 @@ function withMedia(row: Record<string, unknown>): Post {
     reply_to_handle: (row.reply_to_handle as string | null) ?? null,
     to_group: (row.to_group as string | null) ?? null,
     to_group_handle: (row.to_group_handle as string | null) ?? null,
+    to_group_private: row.to_group_private === "1" || row.to_group_private === 1,
     visibility: row.visibility === "private" ? "private" : "public",
     full_article: row.kind === "article" && row.content_html != null,
     slug: (row.slug as string | null) ?? null,
@@ -184,7 +193,7 @@ export type NewPost = {
   media?: NewMediaRef[];
   replyTo?: { objectUri: string; actorUri: string; handle: string };
   /** a group she joined: the post goes to its members too */
-  toGroup?: { actorUri: string; handle: string } | null;
+  toGroup?: { actorUri: string; handle: string; private?: boolean } | null;
   /** her choice for this post; the default audience when absent */
   visibility?: Visibility;
   /** stories: how it looks */
@@ -199,8 +208,8 @@ export function createPost(input: NewPost, publish = true): string {
   const chosen = normalizeLanguage(input.language);
   if (chosen) rememberPostLanguage(chosen);
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language, to_group, to_group_handle)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language, to_group, to_group_handle, to_group_private)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -212,11 +221,12 @@ export function createPost(input: NewPost, publish = true): string {
     input.replyTo?.objectUri ?? null,
     input.replyTo?.actorUri ?? null,
     input.replyTo?.handle ?? null,
-    input.toGroup ? "public" : visibilityForNewPost(input.visibility),
+    input.toGroup ? (input.toGroup.private ? "private" : "public") : visibilityForNewPost(input.visibility),
     input.kind === "story" && input.storyStyle ? JSON.stringify(input.storyStyle) : null,
     chosen ?? defaultPostLanguage(),
     input.toGroup?.actorUri ?? null,
     input.toGroup?.handle ?? null,
+    input.toGroup?.private ? "1" : null,
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {
@@ -258,6 +268,7 @@ export function listPostsPaged(
   }
   // article drafts live in /write, not on her profile
   if (!visitor) where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  where = `(${where}) AND ${NOT_IN_GROUP}`;
   const total = (db.prepare(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`).get(...params) as { n: number }).n;
   const rows = db
     .prepare(
@@ -294,7 +305,7 @@ export function listPostsOlder(
     where = "kind != 'story'";
   }
   // article drafts live in /write, not on her profile
-  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL)`;
+  where = `(${where}) AND NOT (kind = 'article' AND published_at IS NULL) AND ${NOT_IN_GROUP}`;
   const key = "COALESCE(p.published_at, p.created_at)";
   if (cursor) {
     where += ` AND ${key} < ?`;
@@ -379,7 +390,7 @@ export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): R
   const where = visitor
     ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL"
     : "kind != 'story' AND NOT (kind = 'article' AND published_at IS NULL)";
-  const rows = db.prepare(`SELECT kind, COUNT(*) AS n FROM posts WHERE ${where} GROUP BY kind`).all() as { kind: string; n: number }[];
+  const rows = db.prepare(`SELECT kind, COUNT(*) AS n FROM posts WHERE (${where}) AND ${NOT_IN_GROUP} GROUP BY kind`).all() as { kind: string; n: number }[];
   const out: Record<string, number> = { all: 0 };
   for (const r of rows) {
     out[r.kind] = Number(r.n);
@@ -391,6 +402,6 @@ export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): R
 /** When her archive starts ("since March"): the first published, non-story post. */
 export function firstPostAt({ visitor = false }: { visitor?: boolean } = {}): string | null {
   const where = visitor ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL" : "kind != 'story' AND published_at IS NOT NULL";
-  const row = db.prepare(`SELECT MIN(published_at) AS t FROM posts WHERE ${where}`).get() as { t: string | null };
+  const row = db.prepare(`SELECT MIN(published_at) AS t FROM posts WHERE (${where}) AND ${NOT_IN_GROUP}`).get() as { t: string | null };
   return row.t;
 }

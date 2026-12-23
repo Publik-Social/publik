@@ -18,6 +18,7 @@ import {
   Document,
   Endpoints,
   Follow,
+  Group,
   Image,
   LanguageString,
   Like,
@@ -34,6 +35,7 @@ import {
   isActor,
   type Activity,
 } from "@fedify/vocab";
+import { groupIsMembersOnly, noteGroupPrivacy } from "@/lib/joined-groups";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { backfillParent, avatarFromActor, mediaFromJson } from "@/lib/threading";
@@ -82,6 +84,7 @@ import {
   getGroup,
   getGroupPostByLocalId,
   isClosedGroupId,
+  isMembersOnly,
   isGroupId,
   removeGoneMember,
   removeMemberByFollow,
@@ -343,7 +346,9 @@ export async function buildPostObject(
   // a reply names its parent, mentions the author (so it lands in their
   // notifications) and copies them in; everyone else is the usual audience
   const replyAuthor = post.in_reply_to && post.reply_to_actor ? new URL(post.reply_to_actor) : null;
-  const inGroup = post.to_group && post.visibility !== "private" ? new URL(post.to_group) : null;
+  // a members-only group: the post goes to the group alone, privately
+  const privateGroup = post.to_group && post.to_group_private ? new URL(post.to_group) : null;
+  const inGroup = post.to_group && (post.visibility !== "private" || privateGroup) ? new URL(post.to_group) : null;
   // answering the group's own post: it is already the one copied in
   const group = inGroup && inGroup.href !== replyAuthor?.href ? inGroup : null;
   const followers = context.getFollowersUri(config.handle);
@@ -353,9 +358,15 @@ export async function buildPostObject(
     // public: to Public, cc followers. Followers-only (published while her
     // profile was private): to followers, never Public, so servers keep it
     // off public timelines and won't let anyone boost it.
-    ...(post.visibility === "private"
+    ...(privateGroup
+      ? { tos: [privateGroup], ccs: replyAuthor && replyAuthor.href !== privateGroup.href ? [replyAuthor] : [] }
+      : post.visibility === "private"
       ? { tos: [followers], ccs: replyAuthor ? [replyAuthor] : [] }
-      : { tos: [PUBLIC_COLLECTION], ccs: [followers, ...(replyAuthor ? [replyAuthor] : []), ...(group ? [group] : [])] }),
+      : inGroup
+        ? // a group post is for the group: addressed to it (and whoever it
+          // answers), readable by anyone but kept out of her followers' feeds
+          { tos: [inGroup], ccs: [PUBLIC_COLLECTION, ...(replyAuthor && replyAuthor.href !== inGroup.href ? [replyAuthor] : [])] }
+        : { tos: [PUBLIC_COLLECTION], ccs: [followers, ...(replyAuthor ? [replyAuthor] : [])] }),
     published: safeInstant(post.published_at),
     // servers show "edited" and replace their copy when this moves forward
     updated: safeInstant(post.edited_at),
@@ -488,7 +499,9 @@ export async function buildPostObject(
  * reply author is a failure, because reaching them is the point of a reply.
  */
 export async function sendToAudience(context: FedifyRequestContext<unknown>, post: Post, activity: Activity) {
-  await context.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
+  // a group post goes to the group (which passes it to its members), not to her followers
+  const inGroup = Boolean(post.to_group) && (post.visibility !== "private" || post.to_group_private);
+  if (!inGroup) await context.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
   if (post.reply_to_actor) {
     const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
     const author = await context.lookupObject(post.reply_to_actor, { documentLoader });
@@ -497,7 +510,7 @@ export async function sendToAudience(context: FedifyRequestContext<unknown>, pos
   }
   // posted to a group she joined: the group gets it and passes it on.
   // Reaching it is the point, so an unreachable group is a failure too.
-  if (post.to_group && post.visibility !== "private" && post.to_group !== post.reply_to_actor) {
+  if (inGroup && post.to_group && post.to_group !== post.reply_to_actor) {
     const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
     const group = await context.lookupObject(post.to_group, { documentLoader });
     if (!isActor(group) || group.id == null) throw new Error(`group not found: ${post.to_group}`);
@@ -650,7 +663,8 @@ federation
   .setObjectDispatcher(APObject, "/posts/{id}", async (context, { id }) => {
     // a post written as one of her groups (ids start with "g", lib/groups)
     const groupPost = id.startsWith("g") ? getGroupPostByLocalId(id) : null;
-    if (groupPost) return groupPost.state === "shared" ? buildGroupNote(context, groupPost) : null;
+    // a members-only group's posts went to its members only: not served to anyone else
+    if (groupPost) return groupPost.state === "shared" && !isMembersOnly(getGroup(groupPost.group_id)) ? buildGroupNote(context, groupPost) : null;
     const post = await getPost(id);
     if (!post || post.kind === "story" || post.published_at == null) return null;
     return buildPostObject(context, post);
@@ -875,6 +889,11 @@ federation
     // Content edits overwrite the stored copy of the same object.
     const object = await update.getObject(await signed(context));
     if (object == null || update.actorId == null || isBlocked(update.actorId.href)) return;
+    // a group she joined changed who can read it (members only or anyone)
+    if (object instanceof Group && object.id?.href === update.actorId.href) {
+      noteGroupPrivacy(object.id.href, groupIsMembersOnly(object));
+      return;
+    }
     const objectJson = JSON.stringify(await object.toJsonLd());
     if (!bylineHolds(objectJson, object.id?.href, update.actorId.href)) return;
     // an edit of a post shared in one of her groups refreshes the group page
