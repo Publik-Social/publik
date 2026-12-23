@@ -10,7 +10,7 @@ import { ProfilePodcast } from "@/components/profile-podcast";
 import { myProfileHeader } from "@/lib/my-profile";
 import { defaultVisibility } from "@/lib/privacy";
 import { Lock } from "lucide-react";
-import { listArticleDrafts } from "@/lib/articles";
+import { countArticleDrafts } from "@/lib/articles";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
@@ -306,7 +306,7 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-lg:hidden">
-              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={listArticleDrafts().length} me={profile} groups={joinedGroups()} />
+              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} />
             </section>
 
             {ownTabs.length > 0 && <FilterTabs items={ownTabs} />}

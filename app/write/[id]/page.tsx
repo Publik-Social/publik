@@ -3,7 +3,7 @@ import { ArticleEditor } from "@/components/article-editor";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
-import { getArticle } from "@/lib/articles";
+import { countArticleDrafts, getArticle } from "@/lib/articles";
 import { emailChoice } from "@/lib/email/choice";
 import { scheduleFor } from "@/lib/schedule";
 import { defaultVisibility } from "@/lib/privacy";
@@ -33,6 +33,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
       }}
       defaultAudience={article.published_at ? article.visibility : (schedule?.visibility ?? defaultVisibility())}
       email={article.published_at ? null : emailChoice()}
+      drafts={article.published_at ? 0 : countArticleDrafts()}
       schedule={schedule && { at: schedule.publish_at, email: schedule.email, problem: schedule.problem }}
     />
   );

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { FileText, HeartHandshake, Mail, Mic, Users } from "lucide-react";
 import { SideShell, type SideItem } from "@/components/side-shell";
-import { listArticleDrafts } from "@/lib/articles";
+import { countArticleDrafts } from "@/lib/articles";
 import { managed, type Feature } from "@/lib/features";
 import { listSchedules } from "@/lib/schedule";
 
@@ -15,7 +15,7 @@ const PAGES: Record<Feature, Pick<SideItem, "href" | "label" | "icon">> = {
 
 function essays(): SideItem {
   const planned = listSchedules().size;
-  const drafts = listArticleDrafts().length - planned;
+  const drafts = countArticleDrafts() - planned;
   const line = [drafts > 0 && `${drafts} ${drafts === 1 ? "draft" : "drafts"}`, planned > 0 && `${planned} planned`].filter(Boolean).join(", ");
   return { key: "essays", href: "/manage/essays", label: "Essays", line: line || "Drafts and planned essays", icon: FileText };
 }

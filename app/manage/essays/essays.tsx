@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { DraftList } from "@/components/draft-list";
 import { LocalTime } from "@/components/local-time";
-import { Empty, Row, Rows, Section } from "@/components/setting-parts";
+import { Row, Rows, Section } from "@/components/setting-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { listArticleDrafts, type ArticleRow } from "@/lib/articles";
-import { relative, requestClock } from "@/lib/relative";
+import { postTime, requestClock } from "@/lib/relative";
 import { listSchedules } from "@/lib/schedule";
 
 /** Drafts, then the ones with a date. Published essays are on her page. */
@@ -20,24 +21,7 @@ export function Essays() {
   );
   return (
     <>
-      <Section title="Drafts">
-        {drafts.length === 0 ? (
-          <Empty>
-            No drafts.{" "}
-            <Link href="/write" className="font-medium text-highlight hover:underline">
-              Write an essay
-            </Link>
-          </Empty>
-        ) : (
-          <Rows>
-            {drafts.map((d) => (
-              <Row key={d.id} title={d.title || "Untitled"} help={`Changed ${ago(relative(d.edited_at ?? d.created_at, now))}`}>
-                {open(d)}
-              </Row>
-            ))}
-          </Rows>
-        )}
-      </Section>
+      <DraftList list={drafts.map((d) => ({ id: d.id, title: d.title || "Untitled", when: `Changed ${changed(d.edited_at ?? d.created_at, now)}` }))} />
       {planned.length > 0 && (
         <Section title="Planned">
           <Rows>
@@ -68,4 +52,8 @@ export function Essays() {
   );
 }
 
-const ago = (when: string) => (when === "just now" ? when : `${when} ago`);
+/** "just now", "3 h ago", or the date when it's older than a month */
+function changed(iso: string, now: number): string {
+  const when = postTime(iso, now);
+  return /^\d+ (min|h|d)$/.test(when) ? `${when} ago` : when;
+}
