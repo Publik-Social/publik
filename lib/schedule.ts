@@ -8,14 +8,21 @@ import { getArticle, publishArticle, type ArticleError } from "@/lib/articles";
 import { deliver } from "@/lib/deliver";
 import { emailOn } from "@/lib/email/config";
 import { addMailing } from "@/lib/email/mailings";
-import type { Visibility } from "@/lib/privacy";
+import type { EssayAudience, Visibility } from "@/lib/privacy";
 
-export type Schedule = { post_id: string; publish_at: string; visibility: Visibility; email: boolean; problem: string | null };
+export type Schedule = { post_id: string; publish_at: string; audience: EssayAudience; email: boolean; problem: string | null };
 
 const YEAR_MS = 366 * 24 * 60 * 60_000;
 
 function toSchedule(row: Record<string, unknown> | undefined): Schedule | null {
-  return row ? ({ ...row, email: row.email === 1 } as Schedule) : null;
+  if (!row) return null;
+  return {
+    post_id: String(row.post_id),
+    publish_at: String(row.publish_at),
+    audience: row.supporters === 1 ? "supporters" : (row.visibility as Visibility),
+    email: row.email === 1,
+    problem: (row.problem as string | null) ?? null,
+  };
 }
 
 export function scheduleFor(postId: string): Schedule | null {
@@ -34,11 +41,11 @@ export function parsePublishAt(raw: string, now = Date.now()): Date | null {
   return Number.isFinite(ms) && ms > now && ms < now + YEAR_MS ? at : null;
 }
 
-export function setSchedule(postId: string, at: Date, visibility: Visibility, email: boolean): void {
+export function setSchedule(postId: string, at: Date, audience: EssayAudience, email: boolean): void {
   db.prepare(
-    `INSERT INTO article_schedule (post_id, publish_at, visibility, email) VALUES (?, ?, ?, ?)
-     ON CONFLICT(post_id) DO UPDATE SET publish_at = excluded.publish_at, visibility = excluded.visibility, email = excluded.email, problem = NULL`,
-  ).run(postId, at.toISOString(), visibility, email ? 1 : 0);
+    `INSERT INTO article_schedule (post_id, publish_at, visibility, supporters, email) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(post_id) DO UPDATE SET publish_at = excluded.publish_at, visibility = excluded.visibility, supporters = excluded.supporters, email = excluded.email, problem = NULL`,
+  ).run(postId, at.toISOString(), audience === "private" ? "private" : "public", audience === "supporters" ? 1 : 0, email ? 1 : 0);
 }
 
 export function clearSchedule(postId: string): void {
@@ -51,13 +58,13 @@ export function clearSchedule(postId: string): void {
  */
 export function publishWithEmail(
   postId: string,
-  visibility: Visibility | undefined,
+  audience: EssayAudience | undefined,
   /** when the email goes; null = no email */
   emailAt: Date | null,
 ): { ok: true; slug: string } | { ok: false; error: ArticleError } {
   db.exec("BEGIN IMMEDIATE");
   try {
-    const result = publishArticle(postId, new Date(), visibility);
+    const result = publishArticle(postId, new Date(), audience);
     if (result.ok) {
       clearSchedule(postId);
       const article = getArticle(postId);
@@ -79,7 +86,7 @@ export async function publishDue(): Promise<number> {
   let published = 0;
   for (const row of due) {
     const s = toSchedule(row)!;
-    const result = publishWithEmail(s.post_id, s.visibility, s.email ? new Date() : null);
+    const result = publishWithEmail(s.post_id, s.audience, s.email ? new Date() : null);
     if (!result.ok) {
       if (result.error === "not-found") clearSchedule(s.post_id);
       else db.prepare("UPDATE article_schedule SET problem = ? WHERE post_id = ?").run(result.error, s.post_id);

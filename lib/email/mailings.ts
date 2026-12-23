@@ -14,6 +14,7 @@ import { emailOn, replyTo, siteOrigin } from "@/lib/email/config";
 import { essayLetter, withLeaveLink, type Letter } from "@/lib/email/letter";
 import { sendEssays, type OutgoingEmail, type SendResult } from "@/lib/email/lettermint";
 import { countReaders } from "@/lib/email/readers";
+import { supportingReaders } from "@/lib/support/reading";
 import { countSent, leftThisMonth } from "@/lib/email/usage";
 
 /** publishing now leaves this long to stop the email */
@@ -105,13 +106,18 @@ function start(m: { id: string; post_id: string }): void {
   if (!emailOn()) return hold(m.id, "off");
   const left = leftThisMonth();
   if (left != null && countReaders().confirmed > left) return hold(m.id, "limit");
-  const letter = essayLetter(article);
+  // what goes in an email can't be taken back: the whole essay only to those known to be supporters now
+  const paid = article.rest_html != null;
+  const letter = essayLetter(article, !paid);
+  const supporting = paid ? supportingReaders() : [];
   db.exec("BEGIN IMMEDIATE");
   try {
     db.prepare("INSERT OR IGNORE INTO email_deliveries (mailing_id, reader_id) SELECT ?, id FROM email_readers WHERE state = 'confirmed'").run(m.id);
+    const whole = db.prepare("UPDATE email_deliveries SET whole = 1 WHERE mailing_id = ? AND reader_id = ?");
+    for (const id of supporting) whole.run(m.id, id);
     db.prepare("UPDATE email_mailings SET state = 'sending', title = ?, content_json = ? WHERE id = ?").run(
       article.title,
-      JSON.stringify({ ...letter, replyTo: replyTo() }),
+      JSON.stringify({ ...letter, replyTo: replyTo(), ...(paid && { whole: essayLetter(article, true) }) } satisfies Content),
       m.id,
     );
     db.exec("COMMIT");
@@ -121,13 +127,15 @@ function start(m: { id: string; post_id: string }): void {
   }
 }
 
-type Due = { reader_id: string; email: string; leave_token: string; tried_at: string | null };
+type Due = { reader_id: string; email: string; leave_token: string; tried_at: string | null; whole: number };
+/** An essay for supporters goes out as two emails: its opening, and all of it. */
+type Content = Letter & { replyTo: string | null; whole?: Letter };
 
 const setDelivery = (mailingId: string, readerId: string, state: "sent" | "failed") =>
   db.prepare("UPDATE email_deliveries SET state = ? WHERE mailing_id = ? AND reader_id = ?").run(state, mailingId, readerId);
 
 /** Send what's left of one mailing. Stops at the first problem that isn't about a single address. */
-async function push(id: string, tries: number, content: Letter & { replyTo: string | null }): Promise<void> {
+async function push(id: string, tries: number, content: Content): Promise<void> {
   // someone who left while it was going out is skipped
   db.prepare(
     "DELETE FROM email_deliveries WHERE mailing_id = ? AND state = 'queued' AND reader_id NOT IN (SELECT id FROM email_readers WHERE state = 'confirmed')",
@@ -135,18 +143,20 @@ async function push(id: string, tries: number, content: Letter & { replyTo: stri
   // tried long ago and never answered: it may have arrived, so it isn't sent again
   db.prepare("UPDATE email_deliveries SET state = 'failed' WHERE mailing_id = ? AND state = 'queued' AND tried_at < ?").run(id, iso(Date.now() - KEY_SAFE_MS));
 
-  const size = Math.max(1, Math.min(BATCH_MAX, Math.floor(BATCH_BYTES / (Buffer.byteLength(content.html) + Buffer.byteLength(content.text) + 2000))));
+  const largest = content.whole ?? content;
+  const size = Math.max(1, Math.min(BATCH_MAX, Math.floor(BATCH_BYTES / (Buffer.byteLength(largest.html) + Buffer.byteLength(largest.text) + 2000))));
   const next = db.prepare(
-    `SELECT d.reader_id, r.email, r.leave_token, d.tried_at FROM email_deliveries d JOIN email_readers r ON r.id = d.reader_id
+    `SELECT d.reader_id, r.email, r.leave_token, d.tried_at, d.whole FROM email_deliveries d JOIN email_readers r ON r.id = d.reader_id
      WHERE d.mailing_id = ? AND d.state = 'queued' ORDER BY d.reader_id LIMIT ?`,
   );
   const compose = (r: Due): OutgoingEmail => {
     const page = `${siteOrigin()}/email/unsubscribe/${r.leave_token}`;
+    const letter = r.whole === 1 && content.whole ? content.whole : content;
     return {
       to: r.email,
-      subject: content.subject,
-      html: withLeaveLink(content.html, page),
-      text: withLeaveLink(content.text, page),
+      subject: letter.subject,
+      html: withLeaveLink(letter.html, page),
+      text: withLeaveLink(letter.text, page),
       replyTo: content.replyTo,
       headers: {
         "List-Unsubscribe": `<${siteOrigin()}/api/email/unsubscribe/${r.leave_token}>`,

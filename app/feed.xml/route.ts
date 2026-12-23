@@ -1,9 +1,10 @@
 /**
  * RSS 2.0 for her articles: /feed.xml. Feed readers and newsletter tools
- * get the full article (content:encoded) with absolute image addresses.
+ * get the full article (content:encoded) with absolute image addresses, or
+ * the opening of one that is for supporters.
  * Only public articles; followers-only ones never appear.
  */
-import { absoluteArticleHtml, listPublicArticles, textFromHtml } from "@/lib/articles";
+import { listPublicArticles, outsideHtml, textFromHtml } from "@/lib/articles";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 
@@ -43,7 +44,7 @@ export async function GET() {
       <dc:creator>${xml(profile.name)}</dc:creator>
       <pubDate>${new Date(a.published_at!).toUTCString()}</pubDate>
       <description>${xml(description)}</description>
-      <content:encoded>${cdata(cover + subtitle + absoluteArticleHtml(a.content_html, origin))}</content:encoded>
+      <content:encoded>${cdata(cover + subtitle + outsideHtml(a, origin))}</content:encoded>
     </item>`;
   });
 

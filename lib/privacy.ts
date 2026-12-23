@@ -10,6 +10,9 @@ import { getSetting, setSetting } from "@/lib/settings";
 /** posts.visibility: 'public' or 'private' (= followers only, Mastodon's term). */
 export type Visibility = "public" | "private";
 
+/** An essay can also be for supporters: everyone sees its opening, and only they read on. */
+export type EssayAudience = Visibility | "supporters";
+
 /** Her default audience for new posts. Unset means followers only. */
 export const AUDIENCE_KEY = "default_audience";
 
@@ -25,6 +28,10 @@ export function setDefaultVisibility(visibility: Visibility): void {
 /** A form value as a Visibility, or undefined when it is anything else. */
 export function parseVisibility(value: unknown): Visibility | undefined {
   return value === "public" || value === "private" ? value : undefined;
+}
+
+export function parseEssayAudience(value: unknown): EssayAudience | undefined {
+  return value === "supporters" ? value : parseVisibility(value);
 }
 
 /** The audience of a post being published now: her choice for this post, else the default. */

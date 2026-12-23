@@ -47,6 +47,8 @@ export type Post = {
   reply_to_handle: string | null;
   /** 'private' = followers only (published while her profile was private) */
   visibility: Visibility;
+  /** an essay whose rest is for supporters: body and media hold only its opening */
+  supporters: boolean;
   /** an article written in Publik (edited in /write), not a link-out */
   full_article: boolean;
   /** a published full article's address: /a/{slug} */
@@ -135,10 +137,12 @@ export function getPost(id: string): Post | null {
 }
 
 function withMedia(row: Record<string, unknown>): Post {
+  const rest = (row.rest_html as string | null) ?? null;
   const media = db
     .prepare("SELECT id, position, media_type, mime, path, alt_text, width, height, original FROM media WHERE post_id = ? ORDER BY position")
     .all(row.id as string) as unknown as MediaRow[];
-  const plain: MediaRow[] = media.map((m) => ({
+  // pictures further down an essay for supporters stay out, like its words
+  const plain: MediaRow[] = media.filter((m) => m.id === row.cover_media_id || !rest?.includes(`/api/media/${m.id}"`)).map((m) => ({
     id: String(m.id),
     position: Number(m.position),
     media_type: String(m.media_type),
@@ -169,11 +173,12 @@ function withMedia(row: Record<string, unknown>): Post {
     to_group_handle: (row.to_group_handle as string | null) ?? null,
     to_group_private: row.to_group_private === "1" || row.to_group_private === 1,
     visibility: row.visibility === "private" ? "private" : "public",
+    supporters: rest != null,
     full_article: row.kind === "article" && row.content_html != null,
     slug: (row.slug as string | null) ?? null,
     subtitle: (row.subtitle as string | null) ?? null,
     cover: plain.find((m) => m.id === row.cover_media_id) ?? null,
-    reading_minutes: readingMinutesOfText(String(row.body ?? "")),
+    reading_minutes: readingMinutesOfText(`${row.body ?? ""} ${(rest ?? "").replace(/<[^>]+>/g, " ")}`),
     media: plain,
     story_style: row.kind === "story" ? parseStoryStyle(row.story_style) : null,
     language: normalizeLanguage(row.language),

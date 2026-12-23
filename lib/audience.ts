@@ -10,6 +10,7 @@
  */
 import { db } from "@/db/client";
 import { isArchived, publishArchived } from "@/lib/archive";
+import { setEssayAudience } from "@/lib/articles";
 import { deliver, deliverUpdate, sendDelete } from "@/lib/deliver";
 import { cancelMailing, moveMailing } from "@/lib/email/mailings";
 import { getPost, type Post } from "@/lib/posts";
@@ -56,10 +57,14 @@ export async function setAudience(id: string, to: Audience): Promise<void> {
 
 async function change(id: string, to: Audience): Promise<void> {
   const before = getPost(id);
-  if (!before?.published_at || before.visibility === to) return;
+  if (!before?.published_at || (before.visibility === to && !before.supporters)) return;
   const sent = sentToFollowers(id);
   if (to === "public") {
-    db.prepare("UPDATE posts SET visibility = 'public' WHERE id = ?").run(id);
+    if (before.supporters) {
+      setEssayAudience(id, "public");
+      // the text grew: other servers only take a newer copy
+      db.prepare("UPDATE posts SET edited_at = ? WHERE id = ?").run(new Date().toISOString(), id);
+    } else db.prepare("UPDATE posts SET visibility = 'public' WHERE id = ?").run(id);
     if (sent) await deliverUpdate(id);
     return;
   }
@@ -72,6 +77,8 @@ async function change(id: string, to: Audience): Promise<void> {
       `UPDATE posts SET archived_at = ?, created_at = published_at, published_at = NULL, pinned_at = NULL, delivery_state = 'ok', visibility = 'private'
        WHERE id = ?`,
     ).run(new Date().toISOString(), id);
+  } else if (before.supporters) {
+    setEssayAudience(id, "private");
   } else {
     db.prepare("UPDATE posts SET visibility = 'private' WHERE id = ?").run(id);
   }

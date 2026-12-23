@@ -51,7 +51,7 @@ import { getProfile } from "@/lib/profile";
 import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
 import { getDirectSent, keepIfKnown, markDirectDelivery, type DirectSent } from "@/lib/direct";
-import { absoluteArticleHtml, getArticle } from "@/lib/articles";
+import { getArticle, outsideHtml } from "@/lib/articles";
 import { type Context as FedifyContext, type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
@@ -447,7 +447,7 @@ export async function buildPostObject(
     // the whole article, readable in apps that render it (Misskey, Akkoma,
     // WordPress…); Mastodon shows the title, the subtitle and a link card
     // for url, built from the reading page's Open Graph tags
-    const html = absoluteArticleHtml(article?.content_html ?? "", origin);
+    const html = article ? outsideHtml(article, origin) : "";
     if (post.visibility === "private") {
       const alts = inlineAlts(html);
       return new Note({

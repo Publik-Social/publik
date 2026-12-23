@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS posts (
   -- full articles written in Publik (a link-out article only has url)
   subtitle      TEXT,
   content_html  TEXT,
+  -- an essay for supporters: what comes after the opening (lib/supporters-line.ts)
+  rest_html     TEXT,
   slug          TEXT,
   cover_media_id TEXT,
   -- set while she keeps it pinned to her profile (lib/pins.ts)
@@ -288,6 +290,8 @@ CREATE TABLE IF NOT EXISTS email_deliveries (
   reader_id    TEXT NOT NULL,
   state        TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'sent', 'failed')),
   tried_at     TEXT,
+  -- a supporter: gets the whole essay, where others get its opening
+  whole        INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (mailing_id, reader_id)
 );
 
@@ -327,12 +331,28 @@ CREATE TABLE IF NOT EXISTS support_payments (
   paid_at          TEXT
 );
 
+-- supporters reading in a browser (lib/support/reading.ts). A link goes to
+-- their email and works once; it becomes a session, kept as a cookie there.
+CREATE TABLE IF NOT EXISTS reading_links (
+  token_hash   TEXT PRIMARY KEY,
+  email        TEXT NOT NULL,
+  slug         TEXT,
+  expires_at   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reading_sessions (
+  token_hash   TEXT PRIMARY KEY,
+  email        TEXT NOT NULL,
+  expires_at   TEXT NOT NULL
+);
+
 -- essays waiting for their day and time (lib/schedule.ts); the essay itself is still a draft
 CREATE TABLE IF NOT EXISTS article_schedule (
   post_id      TEXT PRIMARY KEY,
   publish_at   TEXT NOT NULL,
   visibility   TEXT NOT NULL CHECK (visibility IN ('public', 'private')),
   email        INTEGER NOT NULL DEFAULT 0,
+  -- the rest after the line is for supporters (visibility is 'public' then)
+  supporters   INTEGER NOT NULL DEFAULT 0,
   problem      TEXT
 );
 
@@ -417,7 +437,7 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
 }
 {
   const postCols = (db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).map((c) => c.name);
-  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at", "to_group", "to_group_handle", "to_group_private"];
+  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at", "to_group", "to_group_handle", "to_group_private", "rest_html"];
   for (const col of added) {
     if (!postCols.includes(col)) db.exec(`ALTER TABLE posts ADD COLUMN ${col} TEXT`);
   }
@@ -548,6 +568,13 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_media_types'").get
     if (json !== row.media_json || kind !== row.kind) update.run(json, kind, row.id);
   }
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_media_types', '1')").run();
+}
+
+// (2026-12-23) essays for supporters: planned ones, and who gets the whole one by email
+for (const [table, col] of [["article_schedule", "supporters"], ["email_deliveries", "whole"]]) {
+  if (!(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+  }
 }
 
 // (2026-12-22) podcast episodes: a new kind of post, and audio files

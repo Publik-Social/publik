@@ -5,6 +5,7 @@
  * them, with their old date and without sending them to anyone, or delete them.
  */
 import { db } from "@/db/client";
+import { reopenEssay } from "@/lib/articles";
 import { deletePostRows, getPost, type Post } from "@/lib/posts";
 import type { Visibility } from "@/lib/privacy";
 
@@ -34,7 +35,12 @@ function together(id: string): string[] {
 /** On her page with its old date. Nothing goes to followers, as with everything she brought (lib/importing). */
 export function publishArchived(ids: string[], visibility: Visibility): void {
   const publish = db.prepare("UPDATE posts SET published_at = created_at, archived_at = NULL, quiet = 1, visibility = ? WHERE id = ? AND archived_at IS NOT NULL");
-  for (const id of ids) for (const each of together(id)) publish.run(visibility, each);
+  for (const id of ids)
+    for (const each of together(id)) {
+      // the text first: a line in it must never go out with what comes after
+      reopenEssay(each, visibility);
+      publish.run(visibility, each);
+    }
 }
 
 export function deleteArchived(ids: string[]): void {
