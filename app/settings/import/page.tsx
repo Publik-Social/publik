@@ -7,9 +7,10 @@ import { Message, Row, Rows, Section, rowHelp, rowTitle } from "@/components/set
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { getImport, importResult, pastImports, runningImport, type ImportRow, type MastodonSummary, type Source, type EssaySummary } from "@/lib/importing/imports";
+import { getImport, importResult, pastImports, runningImport, type ImportRow, type InstagramSummary, type MastodonSummary, type Source, type EssaySummary } from "@/lib/importing/imports";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
-import { formatBytes, storageEnv, storageUsed } from "@/lib/storage";
+import { thatFit } from "@/lib/importing/instagram";
+import { formatBytes, roomLeft, storageEnv, storageUsed } from "@/lib/storage";
 import { cancelImportAction, startImportAction } from "./actions";
 
 export const metadata = { title: "Import" };
@@ -20,7 +21,7 @@ const month = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const lead = "text-[15px] leading-relaxed text-ink-2";
 
-/** Settings > Import: bring work from Substack, Ghost or Mastodon. The steps and rules are in lib/importing/imports. */
+/** Settings > Import: bring work from Substack, Ghost, Mastodon or Instagram. The steps and rules are in lib/importing/imports. */
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ id?: string; error?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
   const { id, error } = await searchParams;
@@ -31,8 +32,9 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   return <Start undone={current?.state === "undone"} />;
 }
 
-const NAMES: Record<Source, string> = { substack: "Substack", ghost: "Ghost", mastodon: "Mastodon" };
-const thing = (source: Source) => (source === "mastodon" ? "post" : "essay");
+const NAMES: Record<Source, string> = { substack: "Substack", ghost: "Ghost", mastodon: "Mastodon", instagram: "Instagram" };
+const isPosts = (source: Source) => source === "mastodon" || source === "instagram";
+const thing = (source: Source) => (isPosts(source) ? "post" : "essay");
 
 function Service({ from, what, steps, file, note }: { from: Source; what: string; steps: string[]; file: string; note: string }) {
   return (
@@ -84,6 +86,17 @@ function Start({ undone }: { undone: boolean }) {
           file="Mastodon archive"
           note="Direct messages, boosts, polls and replies to other people are left out."
           steps={["In Mastodon, open Preferences, then Import and export.", "Choose Request your archive. Mastodon emails you when the file is ready to download.", "Pick that file here. You don’t need to open it first."]}
+        />
+        <Service
+          from="instagram"
+          what="Posts and reels, with their words"
+          file="Instagram export"
+          note="Stories, archived posts, comments and messages are left out."
+          steps={[
+            "In Instagram, open Settings, then Accounts Center, then Your information and permissions, then Export your information.",
+            "Create an export to your device. Change three things: All time as the date range, JSON as the format, and Higher as the media quality.",
+            "Instagram emails you when it’s ready. Pick the file here without opening it. If there are several, pick them all at once.",
+          ]}
         />
       </div>
       <Section title="Your followers">
@@ -158,6 +171,23 @@ function MastodonCounts({ s, room }: { s: MastodonSummary; room: string }) {
   );
 }
 
+function InstagramCounts({ s, room, fit }: { s: InstagramSummary; room: string; fit: number }) {
+  const leftOut = joined([
+    s.missing && `${n(s.missing, "post")} whose pictures aren’t in the file`,
+    s.stories && n(s.stories, "story", "stories"),
+    s.archived && n(s.archived, "archived post"),
+  ]);
+  return (
+    <>
+      <Count title="Posts and reels" help={fit < s.sizes.length ? "The newest ones, with their original dates" : "Go on your page, with their original dates"} count={fit} />
+      <Count title="Don’t fit" help="The oldest ones. They are left out, unless you make room first" count={s.sizes.length - fit} />
+      <Count title="Pictures and clips" help={`They take up ${formatBytes(s.bytes)}${room}`} count={s.pictures} />
+      <Count title="Already here" help="From an earlier import. They won’t be added again" count={s.here} />
+      {leftOut && <Row title="Left out" help={leftOut} />}
+    </>
+  );
+}
+
 function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
   const s = row.summary;
   const limit = storageEnv.limit;
@@ -165,22 +195,39 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
   const room = left == null ? "" : `. You have ${formatBytes(left)} left`;
   const months = s.first && s.last ? (month(s.first) === month(s.last) ? ` from ${month(s.first)}` : ` from ${month(s.first)} to ${month(s.last)}`) : "";
   const one = thing(row.source);
+  // counted now, not when the file was read: she may have made room since
+  const fit = row.source === "instagram" ? thatFit(row.summary.sizes, roomLeft()).length : row.total;
   return (
     <SettingsShell current="import" heading="Check your import" back="/settings/import">
       <p className={lead}>
-        {row.total ? `We found ${n(row.total, s.here ? `new ${one}` : one)}${months}. Nothing has been added yet.` : "Everything in this file is already in your Publik."}
+        {row.total ? `We found ${n(row.total, s.here ? `new ${one}` : one)}${months}. Nothing has been added yet.` : !s.here ? "There is nothing to import in this file." : "Everything in this file is already in your Publik."}
       </p>
       {badSite && <Message bad>Nothing answers at that address. Check it, and that your Ghost site is up.</Message>}
       {row.source === "mastodon" && left != null && row.summary.bytes > left && (
         <Message bad>There isn&rsquo;t room for all the pictures. The posts come anyway, but the last pictures will be missing. Make room under Storage first if you want them all.</Message>
       )}
-      <div className="divide-y border-y">{row.source === "mastodon" ? <MastodonCounts s={row.summary} room={room} /> : <EssayCounts s={row.summary} room={room} />}</div>
-      {row.total > 0 ? (
+      {row.source === "instagram" && row.summary.missing > 0 && (
+        <Message bad>
+          The pictures of {n(row.summary.missing, "post")} aren&rsquo;t here. If Instagram gave you several files, go back and pick them all at once.
+        </Message>
+      )}
+      {fit < row.total && (
+        <Message bad>
+          {fit > 0 ? `There’s room for the newest ${n(fit, "post")} of ${row.total.toLocaleString("en-GB")}.` : "There isn’t room for these posts."} To bring them all, make room under{" "}
+          <Link href="/settings/plan" className="underline underline-offset-4">
+            Storage
+          </Link>{" "}
+          first, then come back here. The file waits for a day.
+        </Message>
+      )}
+      <div className="divide-y border-y">{row.source === "instagram" ? <InstagramCounts s={row.summary} room={room} fit={fit} /> : row.source === "mastodon" ? <MastodonCounts s={row.summary} room={room} /> : <EssayCounts s={row.summary} room={room} />}</div>
+      {fit > 0 ? (
         <ImportOptions
           start={startImportAction.bind(null, row.id)}
           cancel={cancelImportAction.bind(null, row.id)}
-          label={row.source === "mastodon" ? "Import posts" : `Import ${n(row.total, one)}`}
-          askAudience={row.source === "mastodon" ? row.summary.posts + row.summary.hidden > 0 : row.summary.published > 0}
+          label={row.source === "mastodon" ? "Import posts" : row.source === "instagram" ? `Import ${n(fit, one)}` : `Import ${n(row.total, one)}`}
+          askAudience={row.source === "instagram" ? true : row.source === "mastodon" ? row.summary.posts + row.summary.hidden > 0 : row.summary.published > 0}
+          audience={row.source !== "instagram" ? "public" : row.summary.closed == null ? null : row.summary.closed ? "private" : "public"}
           was={NAMES[row.source]}
           things={`${one}s`}
           hidden={row.source === "mastodon" ? row.summary.hidden : 0}
@@ -194,7 +241,7 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
           <button className={buttonVariants({ variant: "secondary" })}>Back</button>
         </form>
       )}
-      {row.total > 0 && (
+      {fit > 0 && (
         <p className="text-xs text-muted-foreground">Your followers won&rsquo;t get anything in their feeds, and nothing is emailed. You can undo the whole import afterwards.</p>
       )}
     </SettingsShell>
@@ -209,7 +256,7 @@ function Running({ row }: { row: ImportRow }) {
       <p className={lead}>Your {thing(row.source)}s and their pictures are on their way. You can close this page, it goes on without you.</p>
       <div>
         <p className="flex justify-between text-sm" role="status">
-          <span>{row.source === "mastodon" ? "Posts" : "Essays"}</span>
+          <span>{isPosts(row.source) ? "Posts" : "Essays"}</span>
           <span className="tabular-nums">
             {row.done.toLocaleString("en-GB")} of {row.total.toLocaleString("en-GB")}
           </span>
@@ -244,7 +291,12 @@ function Done({ row }: { row: ImportRow }) {
   return (
     <SettingsShell current="import" heading={failed ? "The import stopped" : `Your ${thing(row.source)}s are here`} back="/settings/import">
       {failed && <Message bad>Something went wrong before everything arrived. Import the same file again to add the rest: what&rsquo;s here already won&rsquo;t come twice.</Message>}
-      {row.skipped.length > 0 && (
+      {row.source === "instagram" && row.skipped.length > 0 && (
+        <Message bad>
+          {n(row.skipped.length, "post")} from {joined([...new Set(row.skipped.map(month))])} couldn&rsquo;t be added: {row.skipped.length === 1 ? "its pictures" : "their pictures"} can&rsquo;t be used here.
+        </Message>
+      )}
+      {row.source !== "instagram" && row.skipped.length > 0 && (
         <Message bad>
           {n(row.skipped.length, "essay")} {row.skipped.length === 1 ? "was" : "were"} too long to add: {row.skipped.join(", ")}.
         </Message>
@@ -266,7 +318,7 @@ function Done({ row }: { row: ImportRow }) {
       )}
       {where.length > 0 && (
         <div className="flex flex-wrap items-start gap-2">
-          <Link href={!result.published ? "/manage/essays" : row.source === "mastodon" ? "/" : "/?kind=article"} className={buttonVariants()}>
+          <Link href={!result.published ? "/manage/essays" : isPosts(row.source) ? "/" : "/?kind=article"} className={buttonVariants()}>
             {result.published ? "See your page" : "See your drafts"}
           </Link>
           {result.published > 0 && result.drafts > 0 && (

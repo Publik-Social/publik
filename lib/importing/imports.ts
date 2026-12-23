@@ -22,17 +22,18 @@ import { normalizeLanguage } from "@/lib/language-list";
 import { uploadMedia } from "@/lib/media";
 import { deletePostRows, importPost } from "@/lib/posts";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
-import { largestImport } from "@/lib/storage";
-import { gunzipTo, isGzip } from "@/lib/importing/archive";
+import { largestImport, roomLeft } from "@/lib/storage";
+import { gunzipTo, isGzip, type Archive } from "@/lib/importing/archive";
 import { cleanSite, ghostLink, NotGhost, readGhost, wholePicture, type GhostEssay } from "@/lib/importing/ghost";
 import { convertEssay, esc } from "@/lib/importing/essay-html";
 import { GHOST } from "@/lib/importing/ghost-html";
-import { NotMastodon, readMastodon, type MastodonMedia } from "@/lib/importing/mastodon";
-import { fetchPicture, keepPicture, type PictureResult } from "@/lib/importing/pictures";
+import { InstagramPages, NotInstagram, readInstagram, thatFit } from "@/lib/importing/instagram";
+import { NotMastodon, readMastodon } from "@/lib/importing/mastodon";
+import { fetchPicture, imageType, keepPicture, type PictureResult } from "@/lib/importing/pictures";
 import { NotSubstack, readSubstack, substackLink, type SubstackEssay } from "@/lib/importing/substack";
 import { convertSubstackHtml } from "@/lib/importing/substack-html";
 
-const SOURCES = ["substack", "ghost", "mastodon"] as const;
+const SOURCES = ["substack", "ghost", "mastodon", "instagram"] as const;
 export type Source = (typeof SOURCES)[number];
 export const isSource = (value: unknown): value is Source => SOURCES.includes(value as Source);
 export type ImportState = "checked" | "running" | "done" | "failed" | "undone";
@@ -71,11 +72,22 @@ export type MastodonSummary = Found & {
   bytes: number;
 };
 
+export type InstagramSummary = Found & {
+  bytes: number;
+  /** date and size of each post, to tell how many fit */
+  sizes: { date: string; bytes: number }[];
+  stories: number;
+  archived: number;
+  missing: number;
+  closed: boolean | null;
+};
+
 export type Options = { visibility: Visibility; language: string | null; host: string | null; hidden: boolean };
 
 export type ImportRow = {
   id: string;
   state: ImportState;
+  /** where it waits; several files have a "/" between them */
   file: string | null;
   options: Options | null;
   total: number;
@@ -84,12 +96,16 @@ export type ImportRow = {
   finished_at: string | null;
   /** titles of what was too long to save */
   skipped: string[];
-} & ({ source: "substack" | "ghost"; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary });
+} & ({ source: "substack" | "ghost"; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary } | { source: "instagram"; summary: InstagramSummary });
 
 /** where files wait: beside the database, like the other temporary files there */
 export const DATA_DIR = path.dirname(UPLOAD_DIR);
 const WAITING = /^\.bring-[0-9a-f]{16}\.(zip|tar)$/;
 export const waitingFile = (kind: "zip" | "tar" = "zip") => path.join(DATA_DIR, `.bring-${randomBytes(8).toString("hex")}.${kind}`);
+/** a file that waits for the others it came with */
+export const isWaitingFile = (name: string) => WAITING.test(name);
+const paths = (file: string) => file.split("/").map((name) => path.join(DATA_DIR, path.basename(name)));
+const removeAll = (files: string[]) => Promise.all(files.map((f) => rm(f, { force: true })));
 const FORGET_MS = 24 * 60 * 60 * 1000;
 const MAX_TRIES = 3;
 const MEDIA_MAX = 50 * 1024 * 1024; // as large as an upload may be (lib/media)
@@ -123,11 +139,11 @@ const HERE = db.prepare("SELECT i.post_id FROM import_items i JOIN posts p ON p.
 const isHere = (source: Source, key: string) => HERE.get(source, key) != null;
 
 async function forget(row: ImportRow): Promise<void> {
-  if (row.file) await rm(path.join(DATA_DIR, path.basename(row.file)), { force: true });
+  if (row.file) await removeAll(paths(row.file));
   db.prepare("DELETE FROM imports WHERE id = ? AND state = 'checked'").run(row.id);
 }
 
-type Checked = { summary: EssaySummary | MastodonSummary; total: number };
+type Checked = { summary: EssaySummary | MastodonSummary | InstagramSummary; total: number };
 
 function span(dates: (string | null)[]): Pick<Found, "first" | "last"> {
   const known = dates.filter((d): d is string => d != null).sort();
@@ -180,11 +196,30 @@ async function checkMastodon(file: string): Promise<Checked | null> {
   };
 }
 
-export type CheckError = `not-${Source}` | "nothing";
+async function checkInstagram(files: string[]): Promise<Checked | null> {
+  const { posts, left, closed } = await readInstagram(files);
+  if (posts.length === 0 && !left.missing) return null;
+  const fresh = posts.filter((p) => !isHere("instagram", p.key));
+  return {
+    total: fresh.length,
+    summary: {
+      here: posts.length - fresh.length,
+      pictures: fresh.reduce((n, p) => n + p.media.filter(Boolean).length, 0),
+      bytes: fresh.reduce((n, p) => n + p.bytes, 0),
+      sizes: fresh.map(({ date, bytes }) => ({ date, bytes })),
+      closed,
+      ...left,
+      ...span(fresh.map((p) => p.date)),
+    },
+  };
+}
 
-/** Read a file that just arrived and remember what's in it. The file is deleted when it isn't usable. */
-export async function checkImport(source: Source, file: string): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
+export type CheckError = "instagram-pages" | `not-${Source}` | "nothing";
+
+/** Read what just arrived and remember what's in it. Only Instagram sends more than one file. They are deleted when they aren't usable. */
+export async function checkImport(source: Source, files: string[]): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
   let found: Checked | null;
+  let [file] = files;
   try {
     // older Mastodon servers pack everything as one stream: unpacked once, it can be read a file at a time
     if (source === "mastodon" && (await isGzip(file))) {
@@ -192,21 +227,23 @@ export async function checkImport(source: Source, file: string): Promise<{ ok: t
       file = waitingFile("tar");
       await gunzipTo(packed, file, largestImport());
       await rm(packed, { force: true });
+      files = [file];
     }
-    found = await (source === "mastodon" ? checkMastodon(file) : checkEssays(source, file));
+    found = await (source === "instagram" ? checkInstagram(files) : source === "mastodon" ? checkMastodon(file) : checkEssays(source, file));
   } catch (error) {
-    if (!(error instanceof NotSubstack || error instanceof NotGhost || error instanceof NotMastodon)) console.error("[import] couldn't read the file:", error);
-    await rm(file, { force: true });
+    await removeAll(files);
+    if (error instanceof InstagramPages) return { ok: false, error: "instagram-pages" };
+    if (!(error instanceof NotSubstack || error instanceof NotInstagram || error instanceof NotGhost || error instanceof NotMastodon)) console.error("[import] couldn't read the file:", error);
     return { ok: false, error: `not-${source}` };
   }
   if (!found) {
-    await rm(file, { force: true });
+    await removeAll(files);
     return { ok: false, error: "nothing" };
   }
   // one waiting file at a time: a new one takes its place
   for (const old of db.prepare("SELECT * FROM imports WHERE state = 'checked'").all() as Record<string, unknown>[]) await forget(toRow(old)!);
   const id = randomBytes(8).toString("hex");
-  db.prepare("INSERT INTO imports (id, source, state, file, summary_json, total) VALUES (?, ?, 'checked', ?, ?, ?)").run(id, source, path.basename(file), JSON.stringify(found.summary), found.total);
+  db.prepare("INSERT INTO imports (id, source, state, file, summary_json, total) VALUES (?, ?, 'checked', ?, ?, ?)").run(id, source, files.map((f) => path.basename(f)).join("/"), JSON.stringify(found.summary), found.total);
   return { ok: true, id };
 }
 
@@ -240,18 +277,20 @@ async function run(id: string): Promise<void> {
     const row = getImport(id);
     if (row?.state !== "running" || !row.file || !row.options) return;
     const tries = db.prepare("UPDATE imports SET tries = tries + 1 WHERE id = ? RETURNING tries").get(id) as { tries: number };
-    const file = path.join(DATA_DIR, path.basename(row.file));
+    const files = paths(row.file);
+    const [file] = files;
     try {
-      if (row.source === "mastodon") await addMastodon(row, row.options, file);
+      if (row.source === "instagram") await addInstagram(row, row.options, files);
+      else if (row.source === "mastodon") await addMastodon(row, row.options, file);
       else await addEssays(row.source, row, row.options, file);
       db.prepare("UPDATE imports SET state = 'done', file = NULL, finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(id);
-      await rm(file, { force: true });
+      await removeAll(files);
     } catch (error) {
       console.error("[import] stopped:", error);
       // the clock tries again; after that, what arrived can be kept or undone
       if (tries.tries >= MAX_TRIES) {
         db.prepare("UPDATE imports SET state = 'failed', file = NULL, finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(id);
-        await rm(file, { force: true });
+        await removeAll(files);
       }
     }
   } finally {
@@ -268,7 +307,7 @@ export async function resumeImports(now = Date.now()): Promise<void> {
     if (now - Date.parse(row.created_at) > FORGET_MS) await forget(row);
   }
   // a file whose upload stopped halfway belongs to no import
-  const known = new Set((db.prepare("SELECT file FROM imports WHERE file IS NOT NULL").all() as { file: string }[]).map((r) => r.file));
+  const known = new Set((db.prepare("SELECT file FROM imports WHERE file IS NOT NULL").all() as { file: string }[]).flatMap((r) => r.file.split("/")));
   for (const name of await readdir(DATA_DIR)) {
     if (!WAITING.test(name) || known.has(name)) continue;
     const file = path.join(DATA_DIR, name);
@@ -401,27 +440,28 @@ async function addEssays(source: "substack" | "ghost", row: ImportRow, options: 
   }
 }
 
+/** Keeps a picture or clip that came along in the file. Null when it can't be used, or there's no room. */
+async function keepFile(archive: Archive, name: string): Promise<{ id: string; clip: boolean } | null> {
+  try {
+    const data = await archive.read(name, MEDIA_MAX);
+    // Instagram leaves out some endings, so a file without one is looked into
+    const ending = /\.(mp4|m4v|webm|mov)$/i.exec(name)?.[1].toLowerCase() ?? (/\.\w{3,4}$/.test(name) || imageType(data) ? null : "mp4");
+    if (!ending) {
+      const kept = await keepPicture(data);
+      return "id" in kept ? { id: kept.id, clip: false } : null;
+    }
+    const type = ending === "webm" ? "video/webm" : ending === "mov" ? "video/quicktime" : "video/mp4";
+    const saved = await uploadMedia(new File([new Uint8Array(data)], "clip", { type }));
+    return "id" in saved ? { id: saved.id, clip: true } : null;
+  } catch {
+    return null;
+  }
+}
+
 async function addMastodon(row: ImportRow, options: Options, file: string): Promise<void> {
   const { archive, posts } = await readMastodon(file);
   const todo = posts.filter((p) => !isHere("mastodon", p.key) && (options.hidden || !p.hidden));
   db.prepare("UPDATE imports SET done = MAX(0, total - ?) WHERE id = ?").run(todo.length, row.id);
-
-  const keep = async (m: MastodonMedia): Promise<string | null> => {
-    if (!m.name) return null;
-    try {
-      const data = await archive.read(m.name, MEDIA_MAX);
-      const clip = /\.(mp4|m4v|webm|mov)$/i.exec(m.name)?.[1].toLowerCase();
-      if (!clip) {
-        const kept = await keepPicture(data);
-        return "id" in kept ? kept.id : null;
-      }
-      const type = clip === "webm" ? "video/webm" : clip === "mov" ? "video/quicktime" : "video/mp4";
-      const saved = await uploadMedia(new File([new Uint8Array(data)], "clip", { type }));
-      return "id" in saved ? saved.id : null;
-    } catch {
-      return null;
-    }
-  };
 
   for (const p of todo) {
     if (getImport(row.id)?.state !== "running") return;
@@ -434,7 +474,7 @@ async function addMastodon(row: ImportRow, options: Options, file: string): Prom
         lost++; // no sound in posts here
         continue;
       }
-      const id = await keep(m);
+      const id = m.name ? (await keepFile(archive, m.name))?.id : null;
       if (!id) missed++;
       else {
         media.push({ id, alt_text: m.alt, width: m.width, height: m.height });
@@ -454,6 +494,47 @@ async function addMastodon(row: ImportRow, options: Options, file: string): Prom
     }
     db.prepare("UPDATE imports SET done = done + 1 WHERE id = ?").run(row.id);
     await new Promise((resolve) => setImmediate(resolve)); // let the page answer visitors meanwhile
+  }
+}
+
+async function addInstagram(row: ImportRow, options: Options, files: string[]): Promise<void> {
+  const { archive, posts } = await readInstagram(files);
+  const fresh = posts.filter((p) => !isHere("instagram", p.key));
+  // counted before anything is added: posts whose pictures don't fit stay out whole
+  const added = Number((db.prepare("SELECT COUNT(*) AS n FROM import_items WHERE import_id = ? AND key NOT LIKE '%/%'").get(row.id) as { n: number }).n);
+  const todo = thatFit(fresh, roomLeft()).slice(added ? -Math.max(1, row.total - added) : 0);
+  db.prepare("UPDATE imports SET total = ?, done = ? WHERE id = ?").run(added + todo.length, added, row.id);
+
+  for (const p of todo) {
+    if (getImport(row.id)?.state !== "running") return;
+    const kept = [];
+    for (const name of p.media) kept.push(name ? await keepFile(archive, name) : null);
+    const media = kept.filter((m) => m != null);
+    if (media.length) {
+      // a clip is a post of its own here: one among pictures follows them, as a thread
+      const photos = media.filter((m) => !m.clip);
+      const parts = [...(photos.length ? [photos] : []), ...media.filter((m) => m.clip).map((m) => [m])];
+      let first: string | null = null;
+      for (const [i, part] of parts.entries()) {
+        const id: string = importPost(
+          {
+            kind: part[0].clip ? "video" : "photo",
+            body: i === 0 ? p.body : "",
+            publishedAt: p.date,
+            visibility: options.visibility,
+            language: options.language,
+            follows: first,
+            media: part.map((m) => ({ id: m.id, alt_text: null, width: null, height: null })),
+          },
+          (postId) => {
+            db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, missed, lost) VALUES ('instagram', ?, ?, ?, ?, 0)").run(i === 0 ? p.key : `${p.key}/${i + 1}`, row.id, postId, i === 0 ? kept.length - media.length : 0);
+          },
+        );
+        first ??= id;
+      }
+    } else db.prepare("UPDATE imports SET skipped_json = json_insert(skipped_json, '$[#]', ?) WHERE id = ?").run(p.date, row.id);
+    db.prepare("UPDATE imports SET done = done + 1 WHERE id = ?").run(row.id);
+    await new Promise((resolve) => setImmediate(resolve));
   }
 }
 

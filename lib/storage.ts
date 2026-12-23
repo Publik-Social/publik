@@ -61,6 +61,11 @@ function freeForUploads(): number {
   }
 }
 
+/** How many bytes of uploads still fit. */
+export function roomLeft(): number {
+  return Math.max(0, Math.min((storageEnv.limit ?? Infinity) - storageUsed().total, freeForUploads()));
+}
+
 /** Whether a new upload of this many bytes still fits. */
 export function hasRoomFor(bytes: number): boolean {
   const limit = storageEnv.limit;
