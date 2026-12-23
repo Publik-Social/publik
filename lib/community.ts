@@ -15,6 +15,7 @@ import { hostedBy } from "@/lib/email/config";
 import { isPaused, setPaused } from "@/lib/paused";
 import { planLimits, savePlanLimits } from "@/lib/plan";
 import { getSetting, setSetting } from "@/lib/settings";
+import { hostSteps } from "@/lib/host-steps";
 
 /** /settings/community leads here too */
 export const COMMUNITY_PAGE = "/settings/features#creator";
@@ -22,7 +23,7 @@ export const COMMUNITY_PAGE = "/settings/features#creator";
 export const COMMUNITY_URL = "community_url";
 
 const HOUR = 60 * 60_000;
-const state = ((globalThis as { __publikCommunity?: { next: number } }).__publikCommunity ??= { next: 0 });
+const state = ((globalThis as { __publikCommunity?: { next: number; steps?: string } }).__publikCommunity ??= { next: 0 });
 
 /** Whether they're on Creator. The last answer from the host counts until there's a new one. */
 export const hasCommunity = (): boolean => !hostedBy() || getSetting("community") === "1";
@@ -47,7 +48,8 @@ export async function checkCommunity(): Promise<boolean> {
   try {
     const res = await fetch(process.env.PLAN_API ?? `https://${host}/api/plan`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}` },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: hostSteps(),
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });
@@ -69,9 +71,12 @@ export async function checkCommunity(): Promise<boolean> {
   }
 }
 
-/** Once an hour, and every minute while paused, from lib/clock.ts. */
+/** Once an hour, every minute while paused, and once more right after setup or the first post, from lib/clock.ts. */
 export async function checkCommunityHourly(at = Date.now()): Promise<void> {
-  if (!hostedBy() || (at < state.next && !isPaused())) return;
+  if (!hostedBy()) return;
+  const steps = hostSteps();
+  if (at < state.next && !isPaused() && steps === state.steps) return;
   state.next = at + HOUR;
+  state.steps = steps;
   await checkCommunity();
 }
