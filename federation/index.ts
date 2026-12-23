@@ -676,7 +676,10 @@ federation
     if (!post || post.visibility !== "private") return true;
     const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
     const owner = await context.getSignedKeyOwner({ documentLoader }).catch(() => null);
-    return isFollower(owner?.id?.href);
+    const viewer = owner?.id?.href;
+    // written in a members-only group: for the group and whoever it answers, not her followers
+    if (post.to_group_private) return viewer != null && (viewer === post.to_group || viewer === post.reply_to_actor);
+    return isFollower(viewer);
   });
 
 /* ------------------------------------------------------------------ *
