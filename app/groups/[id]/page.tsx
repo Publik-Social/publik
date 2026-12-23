@@ -26,15 +26,12 @@ import {
 import { writeAsGroupAction } from "@/app/groups/actions";
 import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
 import { JoinBox, type JoinProblem } from "@/app/groups/join-box";
-import { hostedBy } from "@/lib/email/config";
+import { IssueView } from "@/app/groups/issue";
+import { issuesByPost } from "@/lib/group-issues";
+import { trialLink } from "@/app/groups/trial";
 
 const JOIN_PROBLEMS: JoinProblem[] = ["server", "unsupported", "expired", "denied", "failed"];
 
-/** Hosted copies (and publik.social, with PUBLIK_TRIAL_URL) offer a quiet way to try Publik in the join sheet. */
-function trialLink(): string | null {
-  const host = hostedBy();
-  return host ? `https://${host}/start` : process.env.PUBLIK_TRIAL_URL || null;
-}
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -70,6 +67,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
   // a members-only group shows visitors who it is and how to join, nothing more
   const hidden = members && !authed;
   const threads = hidden ? [] : listThreads(group.id);
+  const issues = hidden ? new Map() : issuesByPost(group.id);
   const activity = groupActivity(group.id, now);
   const fresh = conversationsThisMonth(group.id, now);
   const tally = [fresh > 0 ? `${fresh} ${fresh === 1 ? "conversation" : "conversations"} this month` : null, activity]
@@ -188,6 +186,13 @@ export default async function GroupPage({ params, searchParams }: Params) {
               </p>
             ) : (
               threads.map((t) => {
+                const issue = issues.get(t.id);
+                if (issue)
+                  return (
+                    <article key={t.id} id={t.id} className="border-t py-5">
+                      <IssueView group={group} issue={issue} card />
+                    </article>
+                  );
                 const replies = t.replies > 0 ? listReplies(group.id, t.object_uri) : [];
                 const fromHost = t.local_id != null;
                 return (

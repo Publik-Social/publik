@@ -11,6 +11,7 @@ import { ManageShell } from "@/components/manage-shell";
 import { OffNote } from "@/components/off-note";
 import { Empty, Message, Rows, Section, rowHelp, rowTitle } from "@/components/setting-parts";
 import { InstantChoice, InstantSwitch, SaveForm } from "@/components/setting-controls";
+import { weeklyIssueOn } from "@/lib/group-issues";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -195,6 +196,12 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             help="You read a new member’s first post before it’s shared. People you let in yourself skip this."
             initial={group.review_first_post === 1}
             save={groupRuleAction.bind(null, group.id, "review_first_post")}
+          />
+          <InstantSwitch
+            title="Weekly issue"
+            help="On Mondays the group sends members last week’s best conversations and one quote, like a small magazine. Quiet weeks are skipped."
+            initial={weeklyIssueOn(group)}
+            save={groupRuleAction.bind(null, group.id, "weekly_issue")}
           />
         </Rows>
       </Section>
