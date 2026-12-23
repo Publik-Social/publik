@@ -189,6 +189,7 @@ export function appActivity(items: ActivityItem[]): Activity[] {
   const out: Activity[] = [];
   const folded = new Map<string, Activity>();
   for (const i of items) {
+    if (i.reason === "move") continue; // the app doesn't know this row yet
     const person = appPerson(i.actor_uri, i.actor_name, i.actor_handle, i.actor_avatar, states.get(i.actor_uri));
     const reaction = i.reason === "like" || i.reason === "boost";
     const key = `${i.reason}:${i.read_at == null}:${i.post?.id ?? i.object_uri ?? i.id}`;

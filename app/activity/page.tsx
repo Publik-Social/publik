@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import { redirect } from "next/navigation";
-import { Bell, UserPlus, Users } from "lucide-react";
+import { Bell, MoveRight, UserPlus, Users } from "lucide-react";
 import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons";
 import { answerFollowRequestAction } from "@/app/actions";
 import { memberAction } from "@/app/groups/actions";
@@ -39,6 +39,7 @@ const REASON: Record<ActivityReason, { icon: React.ComponentType<{ className?: s
   boost: { icon: RepostMark },
   like: { icon: LikeMark },
   follow: { icon: UserPlus },
+  move: { icon: MoveRight },
 };
 
 /**
@@ -54,6 +55,7 @@ const REACTIONS: ActivityReason[] = ["like", "boost"];
 type Row =
   | { type: "talk"; item: ActivityItem }
   | { type: "follow"; item: ActivityItem }
+  | { type: "move"; item: ActivityItem }
   | { type: "reaction"; reason: "like" | "boost"; items: ActivityItem[] };
 
 /** Reactions to the same post (same reason) collapse into the first row that has them. */
@@ -70,7 +72,7 @@ function rowsOf(items: ActivityItem[]): Row[] {
         byKey.set(key, fresh);
         rows.push(fresh);
       }
-    } else if (item.reason === "follow") rows.push({ type: "follow", item });
+    } else if (item.reason === "follow" || item.reason === "move") rows.push({ type: item.reason, item });
     else rows.push({ type: "talk", item });
   }
   return rows;
@@ -209,6 +211,8 @@ function ActivitySection({ label, rows, now, back }: { label: string | null; row
       {rows.map((row) =>
         row.type === "talk" ? (
           <TalkRow key={row.item.id} item={row.item} now={now} />
+        ) : row.type === "move" ? (
+          <MoveRow key={row.item.id} item={row.item} now={now} state={back.get(row.item.actor_uri) ?? "none"} />
         ) : row.type === "follow" ? (
           <FollowRow key={row.item.id} item={row.item} now={now} back={back.get(row.item.actor_uri) ?? "none"} />
         ) : (
@@ -459,6 +463,28 @@ function FollowRow({ item, now, back }: { item: ActivityItem; now: number; back:
         {item.actor_handle && <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>}
       </div>
       <ProfileFollowButton actorUri={item.actor_uri} initial={back} locked={false} small followLabel="Follow back" />
+    </article>
+  );
+}
+
+/** Someone she follows has a new address, and she follows them there (lib/moves). */
+function MoveRow({ item, now, state }: { item: ActivityItem; now: number; state: FollowState }) {
+  const isNew = item.read_at == null;
+  return (
+    <article className={`${rowClass(isNew)} items-center`}>
+      <ReasonAvatar item={item} reason="move" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] leading-5">
+          <Who item={item} /> <span className="text-muted-foreground">moved to a new address</span>
+          <Time at={item.occurred_at} now={now} isNew={isNew} />
+        </p>
+        <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>
+        {state !== "none" && (
+          <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+            {state === "pending" ? "You've asked to follow them there. They approve followers themselves." : "You follow them there now, so you won't miss anything."}
+          </p>
+        )}
+      </div>
     </article>
   );
 }

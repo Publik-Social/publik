@@ -23,6 +23,7 @@ import {
   LanguageString,
   Like,
   Mention,
+  Move,
   Note,
   Object as APObject,
   Person,
@@ -62,6 +63,7 @@ import {
 } from "@/lib/social";
 import { bylineHolds } from "@/lib/authorship";
 import { localPostIdOf } from "@/lib/activity";
+import { handleMove } from "@/lib/moves";
 import { isBlocked } from "@/lib/muted";
 import { fetchActorCards } from "@/lib/actor-cards";
 import { backfillFollowed } from "@/lib/follow-backfill";
@@ -780,6 +782,11 @@ federation
     removeFollowing(reject.actorId.href);
     revalidatePath("/following");
     revalidatePath("/");
+  })
+  .on(Move, async (_context, move) => {
+    // someone she follows has a new address. An account can only move itself.
+    if (move.actorId == null || move.targetId == null || move.objectId?.href !== move.actorId.href) return;
+    await handleMove(move.actorId.href, move.targetId.href);
   })
   .on(Create, async (context, create) => {
     if (create.actorId == null || isBlocked(create.actorId.href)) return;
