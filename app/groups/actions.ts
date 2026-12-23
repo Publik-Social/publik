@@ -249,3 +249,12 @@ export async function joinFromAppAction(groupId: string, address: string): Promi
   const url = await subscribeUrl(address, groupHandle(groupId).replace(/^@/, ""));
   return url ? { url } : { error: "unreachable" };
 }
+
+/** Leave a group on another server (her Groups tab): unfollowing it is leaving. */
+export async function leaveGroupAction(form: FormData) {
+  await gate();
+  const { unfollowHandle } = await import("@/lib/follow");
+  await unfollowHandle(String(form.get("actor_uri") ?? ""));
+  revalidatePath("/");
+  redirect("/?kind=groups");
+}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AudienceToggle } from "@/components/audience-toggle";
-import { PostToPicker, type PostToGroup } from "@/components/post-to-picker";
+import { GroupAudience, PostToPicker, postLabel, type PostToGroup } from "@/components/post-to-picker";
 import { LanguagePicker } from "@/components/language-picker";
 import type { Visibility } from "@/lib/privacy";
 import { EssayIcon, MediaIcon } from "@/components/icons";
@@ -145,6 +145,7 @@ export function QuickNote({
           </span>
         )}
       </div>
+      {open && <GroupAudience group={groups.find((g) => g.actorUri === toGroup)} className="mt-2" />}
       {open && (
         <div className="mt-2 flex items-center justify-between border-t pt-2.5">
           <span className="flex items-center gap-2">
@@ -167,8 +168,8 @@ export function QuickNote({
             <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
             {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
             <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
-            <Button type="submit" disabled={length === 0}>
-              Post
+            <Button type="submit" disabled={length === 0} className="max-w-[14rem]">
+              <span className="truncate">{postLabel(groups, toGroup)}</span>
             </Button>
           </div>
         </div>

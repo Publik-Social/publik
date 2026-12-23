@@ -52,7 +52,8 @@ export function sectionFor(kind: string | undefined, counts: Record<string, numb
 /** For the sections she turns on: whether they show. Null for the ones that only depend on posts. */
 function featureShows(kind: string, counts: Record<string, number>, owner: boolean): boolean | null {
   if (kind === "episode") return podcastOn() && (owner || (counts.episode ?? 0) > 0);
-  if (kind === "groups") return groupsOn() && listGroups().length > 0;
+  // she always has the tab: her groups, the groups she's in on other servers, and joining one
+  if (kind === "groups") return owner || (groupsOn() && listGroups().length > 0);
   return null;
 }
 

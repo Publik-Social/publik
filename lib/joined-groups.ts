@@ -70,3 +70,20 @@ export function groupOfPost(objectUri: string): JoinedGroup | null {
   }
   return null;
 }
+
+/** A group she's in or asked to join, for her Groups tab. */
+export type Membership = JoinedGroup & { waiting: boolean };
+
+export function myMemberships(): Membership[] {
+  return (
+    db
+      .prepare("SELECT actor_uri, handle, name, group_private, state FROM following WHERE actor_type = 'Group' ORDER BY state = 'pending', name")
+      .all() as { actor_uri: string; handle: string | null; name: string | null; group_private: number; state: string }[]
+  ).map((r) => ({
+    actorUri: r.actor_uri,
+    handle: r.handle ?? r.actor_uri,
+    name: r.name,
+    private: Number(r.group_private) === 1,
+    waiting: r.state !== "accepted",
+  }));
+}
