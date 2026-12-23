@@ -45,6 +45,7 @@ import { federation } from "@/federation";
 import { config } from "@/lib/config";
 import { deleteMedia } from "@/lib/media";
 import { stripHtml } from "@/lib/text";
+import { dueWeek, isQuiet, issueForPost, issueHtml, issueText, makeIssue, markQuiet, setIssuePost, weeklyIssueOn } from "@/lib/group-issues";
 import { avatarFromActor, mediaFromJson } from "@/lib/threading";
 import {
   closedGroupAt,
@@ -166,13 +167,15 @@ export function groupFollowerCount(groupId: string): number {
 
 /** A post the owner writes as the group (welcome post, rules, announcements). */
 export function buildGroupNote(ctx: Ctx, post: GroupPost): Note {
-  const members = isMembersOnly(getGroup(post.group_id));
+  const group = getGroup(post.group_id);
+  const members = isMembersOnly(group);
+  const issue = post.local_id && group ? issueForPost(post.id) : null;
   return new Note({
     id: new URL(post.object_uri),
     attribution: ctx.getActorUri(post.group_id),
     audience: ctx.getActorUri(post.group_id),
     ...(members ? { to: ctx.getFollowersUri(post.group_id) } : { to: PUBLIC_COLLECTION, cc: ctx.getFollowersUri(post.group_id) }),
-    content: post.content ? paragraphs(post.content) : undefined,
+    content: issue && group ? issueHtml(group, issue) : post.content ? paragraphs(post.content) : undefined,
     ...when(post.published_at),
     url: new URL(`/groups/${post.group_id}#${post.id}`, ctx.canonicalOrigin),
   });
@@ -406,7 +409,30 @@ export function groupOutboxItems(ctx: Ctx, groupId: string): (Announce | Create)
 }
 
 /** Publish a post as the group and send it to every member. */
-export async function publishGroupNote(ctx: Ctx, groupId: string, body: string): Promise<GroupPost> {
+/**
+ * Monday's weekly issues (lib/group-issues.ts), from the minute clock: for
+ * each group that wants them, last week's issue goes out as a group post.
+ */
+export async function sendWeeklyIssues(now = Date.now()): Promise<void> {
+  for (const group of listGroups()) {
+    if (!weeklyIssueOn(group)) continue;
+    const weekOf = dueWeek(group.id, now);
+    if (!weekOf || isQuiet(group.id, weekOf)) continue;
+    const issue = makeIssue(group.id, weekOf);
+    if (!issue) {
+      markQuiet(group.id, weekOf);
+      continue;
+    }
+    try {
+      await publishGroupNote(groupContext(), group.id, issueText(group, issue), (post) => setIssuePost(group.id, issue.number, post.id));
+      revalidatePath(`/groups/${group.id}`);
+    } catch (error) {
+      console.error("[groups] weekly issue delivery failed:", error);
+    }
+  }
+}
+
+export async function publishGroupNote(ctx: Ctx, groupId: string, body: string, beforeSend?: (post: GroupPost) => void): Promise<GroupPost> {
   const localId = newGroupLocalId();
   const objectUri = ctx.getObjectUri(APObject, { id: localId }).href;
   const { post } = insertGroupPost({
@@ -419,6 +445,7 @@ export async function publishGroupNote(ctx: Ctx, groupId: string, body: string):
     content: body,
     state: "shared",
   });
+  beforeSend?.(post);
   const note = buildGroupNote(ctx, post);
   const members = isMembersOnly(getGroup(groupId));
   await ctx.sendActivity(
