@@ -6,7 +6,7 @@ import { EpisodePost } from "@/components/episode-post";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PostAdmin } from "@/components/post-admin";
 import { VideoThumb } from "@/components/video-thumb";
-import { relative } from "@/lib/relative";
+import { postTime } from "@/lib/relative";
 import { episodePath, type Post } from "@/lib/posts";
 import { ownEpisode } from "@/lib/episode-view";
 import { config } from "@/lib/config";
@@ -39,7 +39,7 @@ export function PostCard({
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-5">
           <span className="truncate text-[15px] font-semibold text-foreground">{name}</span>
           <span className="text-[13.5px] text-muted-foreground">
-            {relative(post.published_at ?? post.created_at, now)}
+            {postTime(post.published_at ?? post.created_at, now)}
           </span>
           {post.edited_at && (
             <span

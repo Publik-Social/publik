@@ -7,7 +7,7 @@ import { Message, Row, Rows, Section, rowHelp, rowTitle } from "@/components/set
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { getImport, importResult, pastImports, runningImport, type ImportRow } from "@/lib/importing/imports";
+import { getImport, importResult, pastImports, runningImport, type ImportRow, type MastodonSummary, type Source, type SubstackSummary } from "@/lib/importing/imports";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { formatBytes, storageEnv, storageUsed } from "@/lib/storage";
 import { cancelImportAction, startImportAction } from "./actions";
@@ -20,7 +20,7 @@ const month = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const lead = "text-[15px] leading-relaxed text-ink-2";
 
-/** Settings > Import: bring essays from Substack. The steps and rules are in lib/importing/imports. */
+/** Settings > Import: bring work from Substack or Mastodon. The steps and rules are in lib/importing/imports. */
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
   const { id } = await searchParams;
@@ -31,35 +31,59 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   return <Start undone={current?.state === "undone"} />;
 }
 
+const NAMES: Record<Source, string> = { substack: "Substack", mastodon: "Mastodon" };
+const thing = (source: Source) => (source === "substack" ? "essay" : "post");
+
+function Service({ from, what, steps, file, note }: { from: Source; what: string; steps: string[]; file: string; note: string }) {
+  return (
+    <details name="service" className="group">
+      <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-6 py-3.5">
+        <span>
+          <span className={rowTitle}>{NAMES[from]}</span>
+          <span className={rowHelp}>{what}</span>
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" strokeWidth={1.6} />
+      </summary>
+      <ol className="grid max-w-[480px] list-decimal gap-2 pl-5 text-sm text-ink-2 marker:text-muted-foreground">
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <div className="pt-4 pb-5">
+        <ChooseFile from={from} name={file} />
+        <p className="mt-3 max-w-[440px] text-xs text-muted-foreground">{note}</p>
+      </div>
+    </details>
+  );
+}
+
 function Start({ undone }: { undone: boolean }) {
   const past = pastImports();
   return (
     <SettingsShell current="import">
       {undone && <Message>The import is undone. What it added is gone from your Publik.</Message>}
       <p className={lead}>Bring what you&rsquo;ve made elsewhere. It goes on your page with its original dates, and nothing is sent to your followers.</p>
-      <details open className="group border-y">
-        <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-6 py-3.5">
-          <span>
-            <span className={rowTitle}>Substack</span>
-            <span className={rowHelp}>Essays, drafts and their pictures</span>
-          </span>
-          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" strokeWidth={1.6} />
-        </summary>
-        <ol className="grid max-w-[480px] list-decimal gap-2 pl-5 text-sm text-ink-2 marker:text-muted-foreground">
-          <li>In Substack, open your dashboard, then Settings, then Import / Export.</li>
-          <li>Choose Create new export, and download the file when it&rsquo;s ready.</li>
-          <li>Pick that file here. You don&rsquo;t need to open it first.</li>
-        </ol>
-        <div className="pt-4 pb-5">
-          <ChooseFile />
-          <p className="mt-3 max-w-[440px] text-xs text-muted-foreground">Keep your Substack up until the import is done: the pictures are copied from there.</p>
-        </div>
-      </details>
+      <div className="divide-y border-y">
+        <Service
+          from="substack"
+          what="Essays, drafts and their pictures"
+          file="Substack export"
+          note="Keep your Substack up until the import is done: the pictures are copied from there."
+          steps={["In Substack, open your dashboard, then Settings, then Import / Export.", "Choose Create new export, and download the file when it’s ready.", "Pick that file here. You don’t need to open it first."]}
+        />
+        <Service
+          from="mastodon"
+          what="Posts, pictures and clips"
+          file="Mastodon archive"
+          note="Direct messages, boosts, polls and replies to other people are left out."
+          steps={["In Mastodon, open Preferences, then Import and export.", "Choose Request your archive. Mastodon emails you when the file is ready to download.", "Pick that file here. You don’t need to open it first."]}
+        />
+      </div>
       {past.length > 0 && (
         <Section title="Earlier imports">
           <Rows>
             {past.map((p) => (
-              <Row key={p.id} title="Substack" help={p.finished_at ? day(p.finished_at) : undefined}>
+              <Row key={p.id} title={NAMES[p.source]} help={p.finished_at ? day(p.finished_at) : undefined}>
                 <Link href={`/settings/import?id=${p.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   Open
                 </Link>
@@ -82,38 +106,68 @@ function Count({ title, help, count }: { title: string; help: string; count: num
   );
 }
 
+const joined = (parts: (string | 0)[]) => new Intl.ListFormat("en-GB").format(parts.filter((part): part is string => !!part));
+
+function SubstackCounts({ s, room }: { s: SubstackSummary; room: string }) {
+  const leftOut = joined([s.podcasts && n(s.podcasts, "podcast episode"), s.threads && n(s.threads, "thread"), s.pages && n(s.pages, "page"), s.empty && n(s.empty, "empty post")]);
+  return (
+    <>
+      <Count title="Published essays" help="Go on your page, with their original dates" count={s.published} />
+      <Count title="Essays for free subscribers" help="Only your followers can read them" count={s.subscribers} />
+      <Count title="Essays for paying readers" help="Saved as drafts, so they don’t become public" count={s.paying} />
+      <Count title="Drafts" help="Saved as drafts" count={s.drafts} />
+      <Count title="Pictures" help={`Copied to your Publik${room}`} count={s.pictures} />
+      <Count title="Already here" help="From an earlier import. They won’t be added again" count={s.here} />
+      {leftOut && <Row title="Left out" help={leftOut} />}
+    </>
+  );
+}
+
+function MastodonCounts({ s, room }: { s: MastodonSummary; room: string }) {
+  const leftOut = joined([
+    s.boosts && n(s.boosts, "boost"),
+    s.replies && n(s.replies, "reply", "replies"),
+    s.polls && n(s.polls, "poll"),
+    s.messages && n(s.messages, "direct message"),
+  ]);
+  return (
+    <>
+      <Count title="Public posts" help="Go on your page, with their original dates" count={s.posts} />
+      <Count title="Posts for followers" help="Only your followers can read them here too" count={s.followers} />
+      <Count title="Pictures and clips" help={`They take up ${formatBytes(s.bytes)}${room}`} count={s.pictures} />
+      <Count title="Pictures behind a warning" help="Left out, unless you choose otherwise below" count={s.hidden} />
+      <Count title="Already here" help="From an earlier import. They won’t be added again" count={s.here} />
+      {leftOut && <Row title="Left out" help={leftOut} />}
+    </>
+  );
+}
+
 function Check({ row }: { row: ImportRow }) {
   const s = row.summary;
   const limit = storageEnv.limit;
-  const room = limit == null ? null : Math.max(0, limit - storageUsed().total);
+  const left = limit == null ? null : Math.max(0, limit - storageUsed().total);
+  const room = left == null ? "" : `. You have ${formatBytes(left)} left`;
   const months = s.first && s.last ? (month(s.first) === month(s.last) ? ` from ${month(s.first)}` : ` from ${month(s.first)} to ${month(s.last)}`) : "";
-  const leftOut = [
-    s.podcasts && n(s.podcasts, "podcast episode"),
-    s.threads && n(s.threads, "thread"),
-    s.pages && n(s.pages, "page"),
-    s.empty && n(s.empty, "empty post"),
-  ].filter((part): part is string => !!part);
+  const one = thing(row.source);
   return (
     <SettingsShell current="import" heading="Check your import" back="/settings/import">
       <p className={lead}>
-        {row.total ? `We found ${n(row.total, s.here ? "new essay" : "essay")}${months}. Nothing has been added yet.` : "Everything in this file is already in your Publik."}
+        {row.total ? `We found ${n(row.total, s.here ? `new ${one}` : one)}${months}. Nothing has been added yet.` : "Everything in this file is already in your Publik."}
       </p>
-      <div className="divide-y border-y">
-        <Count title="Published essays" help="Go on your page, with their original dates" count={s.published} />
-        <Count title="Essays for free subscribers" help="Only your followers can read them" count={s.subscribers} />
-        <Count title="Essays for paying readers" help="Saved as drafts, so they don’t become public" count={s.paying} />
-        <Count title="Drafts" help="Saved as drafts" count={s.drafts} />
-        <Count title="Pictures" help={`Copied to your Publik${room == null ? "" : `. You have ${formatBytes(room)} left`}`} count={s.pictures} />
-        <Count title="Already here" help="From an earlier import. They won’t be added again" count={s.here} />
-        {leftOut.length > 0 && <Row title="Left out" help={new Intl.ListFormat("en-GB").format(leftOut)} />}
-      </div>
+      {row.source === "mastodon" && left != null && row.summary.bytes > left && (
+        <Message bad>There isn&rsquo;t room for all the pictures. The posts come anyway, but the last pictures will be missing. Make room under Storage first if you want them all.</Message>
+      )}
+      <div className="divide-y border-y">{row.source === "substack" ? <SubstackCounts s={row.summary} room={room} /> : <MastodonCounts s={row.summary} room={room} />}</div>
       {row.total > 0 ? (
         <ImportOptions
           start={startImportAction.bind(null, row.id)}
           cancel={cancelImportAction.bind(null, row.id)}
-          label={`Import ${n(row.total, "essay")}`}
-          askAudience={s.published > 0}
-          host={s.host}
+          label={row.source === "substack" ? `Import ${n(row.total, one)}` : "Import posts"}
+          askAudience={row.source === "substack" ? row.summary.published > 0 : row.summary.posts + row.summary.hidden > 0}
+          was={NAMES[row.source]}
+          things={`${one}s`}
+          hidden={row.source === "mastodon" ? row.summary.hidden : 0}
+          host={row.source === "substack" ? row.summary.host : null}
           language={defaultPostLanguage()}
           mine={readLanguages()}
         />
@@ -134,15 +188,15 @@ function Running({ row }: { row: ImportRow }) {
   return (
     <SettingsShell current="import" heading="Importing" back="/settings">
       <KeepLooking />
-      <p className={lead}>Your essays and their pictures are on their way. You can close this page, it goes on without you.</p>
+      <p className={lead}>Your {thing(row.source)}s and their pictures are on their way. You can close this page, it goes on without you.</p>
       <div>
         <p className="flex justify-between text-sm" role="status">
-          <span>Essays</span>
+          <span>{row.source === "substack" ? "Essays" : "Posts"}</span>
           <span className="tabular-nums">
             {row.done.toLocaleString("en-GB")} of {row.total.toLocaleString("en-GB")}
           </span>
         </p>
-        <div role="progressbar" aria-label="Essays imported" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted">
+        <div role="progressbar" aria-label="Imported so far" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-highlight transition-[width]" style={{ width: `${share}%` }} />
         </div>
       </div>
@@ -165,12 +219,12 @@ function Done({ row }: { row: ImportRow }) {
   const missed = result.gaps.reduce((sum, g) => sum + g.missed, 0);
   const lost = result.gaps.reduce((sum, g) => sum + g.lost, 0);
   const where = [
-    result.published && `${n(result.published, "essay")} ${result.published === 1 ? "is" : "are"} on your page`,
-    result.drafts && `${result.published ? result.drafts.toLocaleString("en-GB") : n(result.drafts, "essay")} ${result.drafts === 1 ? "is" : "are"} in your drafts`,
+    result.published && `${n(result.published, thing(row.source))} ${result.published === 1 ? "is" : "are"} on your page`,
+    result.drafts && `${result.published ? result.drafts.toLocaleString("en-GB") : n(result.drafts, thing(row.source))} ${result.drafts === 1 ? "is" : "are"} in your drafts`,
   ].filter(Boolean);
   const failed = row.state === "failed";
   return (
-    <SettingsShell current="import" heading={failed ? "The import stopped" : "Your essays are here"} back="/settings/import">
+    <SettingsShell current="import" heading={failed ? "The import stopped" : `Your ${thing(row.source)}s are here`} back="/settings/import">
       {failed && <Message bad>Something went wrong before everything arrived. Import the same file again to add the rest: what&rsquo;s here already won&rsquo;t come twice.</Message>}
       {row.skipped.length > 0 && (
         <Message bad>
@@ -181,7 +235,7 @@ function Done({ row }: { row: ImportRow }) {
       {(missed > 0 || lost > 0) && (
         <details className="rounded-lg bg-muted px-3.5 py-3 text-sm">
           <summary className="cursor-pointer">
-            {[missed && `${n(missed, "picture")} couldn’t be fetched`, lost && `${n(lost, "poll, player or file", "polls, players or files")} ${lost === 1 ? "was" : "were"} left out`].filter(Boolean).join(", and ")}. <span className="underline underline-offset-4">See which essays</span>
+            {[missed && `${n(missed, "picture")} couldn’t be fetched`, lost && `${n(lost, "sound, poll or file", "sounds, polls or files")} ${lost === 1 ? "was" : "were"} left out`].filter(Boolean).join(", and ")}. <span className="underline underline-offset-4">See which {thing(row.source)}s</span>
           </summary>
           <ul className="mt-3 grid gap-2">
             {result.gaps.map((g) => (
@@ -194,7 +248,7 @@ function Done({ row }: { row: ImportRow }) {
       )}
       {where.length > 0 && (
         <div className="flex flex-wrap items-start gap-2">
-          <Link href={result.published ? "/?kind=article" : "/write"} className={buttonVariants()}>
+          <Link href={!result.published ? "/write" : row.source === "substack" ? "/?kind=article" : "/"} className={buttonVariants()}>
             {result.published ? "See your page" : "See your drafts"}
           </Link>
           {result.published > 0 && result.drafts > 0 && (

@@ -5,7 +5,7 @@ import { PostAdmin } from "@/components/post-admin";
 import { VideoThumb } from "@/components/video-thumb";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { postUrl } from "@/components/post-card";
-import { relative } from "@/lib/relative";
+import { postTime } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
 import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
 import { TagLine } from "@/components/tag-line";
@@ -27,7 +27,7 @@ import { episodePath, type Post } from "@/lib/posts";
 export function ArchiveItem({ post, now, admin, lead = false, pinned = false }: { post: Post; now: number; admin: boolean; lead?: boolean; /** in the pinned block at the top: says so */ pinned?: boolean }) {
   const reactions = reactionsFor(post.id);
   const href = post.full_article && post.slug ? `/a/${post.slug}` : (episodePath(post) ?? `/posts/${post.id}`);
-  const when = relative(post.published_at ?? post.created_at, now);
+  const when = postTime(post.published_at ?? post.created_at, now);
 
   const kicker =
     post.full_article ? `Essay · ${post.reading_minutes} min`
