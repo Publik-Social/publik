@@ -563,6 +563,19 @@ function allowInCheck(table: "posts" | "media", from: string, to: string): void 
   for (const { sql } of indexes) db.exec(sql);
 }
 
+/** All-or-nothing: a post never changes without its media, or the reverse. */
+export function transaction<T>(fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
 }

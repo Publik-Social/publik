@@ -74,7 +74,7 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
               Download
             </a>
           </Row>
-          <Row title="Import" help="Bring your essays from Substack.">
+          <Row title="Import" help="Bring your work from Substack or Mastodon.">
             <Link href="/settings/import" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Import
             </Link>

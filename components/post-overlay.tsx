@@ -7,7 +7,7 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { OverlayShell } from "@/components/overlay-shell";
 import { MediaViewer, type ViewerMedia } from "@/components/media-viewer";
 import type { Post } from "@/lib/posts";
-import { relative } from "@/lib/relative";
+import { postTime } from "@/lib/relative";
 import { NOTE_CLASS } from "@/lib/short-note";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
@@ -44,7 +44,7 @@ export function PostOverlay({
       <MediaViewer
         items={media}
         author={author}
-        time={relative(post.published_at ?? post.created_at, now)}
+        time={postTime(post.published_at ?? post.created_at, now)}
         caption={post.body || null}
         link={post.kind === "story" ? null : { href: `/posts/${post.id}`, label: "Open full page" }}
         meta={
@@ -70,7 +70,7 @@ export function PostOverlay({
             <span className="truncate">{author.handle}</span>
           </span>
           <span className="text-muted-foreground/60">·</span>
-          <span>{relative(post.published_at ?? post.created_at, now)}</span>
+          <span>{postTime(post.published_at ?? post.created_at, now)}</span>
           {post.kind === "story" && post.expires_at && (
             <span>gone in {Math.max(0, Math.round((new Date(post.expires_at).getTime() - now) / 60_000))}m</span>
           )}

@@ -17,41 +17,61 @@ import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { db, UPLOAD_DIR } from "@/db/client";
 import { importArticle, slugify, uniqueSlug } from "@/lib/articles";
+import type { Kind } from "@/lib/formats";
 import { normalizeLanguage } from "@/lib/language-list";
-import { deletePostRows } from "@/lib/posts";
+import { uploadMedia } from "@/lib/media";
+import { deletePostRows, importPost } from "@/lib/posts";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
-import { fetchPicture } from "@/lib/importing/pictures";
+import { largestImport } from "@/lib/storage";
+import { gunzipTo, isGzip } from "@/lib/importing/archive";
+import { NotMastodon, readMastodon, type MastodonMedia } from "@/lib/importing/mastodon";
+import { fetchPicture, keepPicture } from "@/lib/importing/pictures";
 import { NotSubstack, readSubstack, substackLink, type SubstackEssay } from "@/lib/importing/substack";
 import { convertSubstackHtml } from "@/lib/importing/substack-html";
 
-export type Source = "substack";
+export type Source = "substack" | "mastodon";
+export const isSource = (value: unknown): value is Source => value === "substack" || value === "mastodon";
 export type ImportState = "checked" | "running" | "done" | "failed" | "undone";
 
-export type Summary = {
+type Found = {
+  /** already here from an earlier import */
+  here: number;
+  pictures: number;
+  first: string | null;
+  last: string | null;
+};
+
+export type SubstackSummary = Found & {
   published: number;
   subscribers: number;
   paying: number;
   drafts: number;
-  /** already here from an earlier import */
-  here: number;
-  pictures: number;
   podcasts: number;
   threads: number;
   pages: number;
   empty: number;
-  first: string | null;
-  last: string | null;
   host: string | null;
 };
 
-export type Options = { visibility: Visibility; language: string | null; host: string | null };
+export type MastodonSummary = Found & {
+  posts: number;
+  followers: number;
+  /** pictures behind a warning: left out unless she asks for them */
+  hidden: number;
+  boosts: number;
+  replies: number;
+  polls: number;
+  messages: number;
+  /** what the pictures and clips take up */
+  bytes: number;
+};
+
+export type Options = { visibility: Visibility; language: string | null; host: string | null; hidden: boolean };
 
 export type ImportRow = {
   id: string;
-  source: Source;
   state: ImportState;
   file: string | null;
-  summary: Summary;
   options: Options | null;
   total: number;
   done: number;
@@ -59,14 +79,15 @@ export type ImportRow = {
   finished_at: string | null;
   /** titles of what was too long to save */
   skipped: string[];
-};
+} & ({ source: "substack"; summary: SubstackSummary } | { source: "mastodon"; summary: MastodonSummary });
 
 /** where files wait: beside the database, like the other temporary files there */
 export const DATA_DIR = path.dirname(UPLOAD_DIR);
-const WAITING = /^\.bring-[0-9a-f]{16}\.zip$/;
-export const waitingFile = () => path.join(DATA_DIR, `.bring-${randomBytes(8).toString("hex")}.zip`);
+const WAITING = /^\.bring-[0-9a-f]{16}\.(zip|tar)$/;
+export const waitingFile = (kind: "zip" | "tar" = "zip") => path.join(DATA_DIR, `.bring-${randomBytes(8).toString("hex")}.${kind}`);
 const FORGET_MS = 24 * 60 * 60 * 1000;
 const MAX_TRIES = 3;
+const MEDIA_MAX = 50 * 1024 * 1024; // as large as an upload may be (lib/media)
 
 function toRow(row: Record<string, unknown> | undefined): ImportRow | null {
   if (!row) return null;
@@ -75,14 +96,14 @@ function toRow(row: Record<string, unknown> | undefined): ImportRow | null {
     source: row.source as Source,
     state: row.state as ImportState,
     file: (row.file as string | null) ?? null,
-    summary: JSON.parse(String(row.summary_json)) as Summary,
+    summary: JSON.parse(String(row.summary_json)),
     options: row.options_json ? (JSON.parse(String(row.options_json)) as Options) : null,
     total: Number(row.total),
     done: Number(row.done),
     created_at: String(row.created_at),
     finished_at: (row.finished_at as string | null) ?? null,
     skipped: JSON.parse(String(row.skipped_json)) as string[],
-  };
+  } as ImportRow;
 }
 
 export const getImport = (id: string): ImportRow | null => toRow(db.prepare("SELECT * FROM imports WHERE id = ?").get(id) as Record<string, unknown> | undefined);
@@ -101,40 +122,83 @@ async function forget(row: ImportRow): Promise<void> {
   db.prepare("DELETE FROM imports WHERE id = ? AND state = 'checked'").run(row.id);
 }
 
+type Checked = { summary: SubstackSummary | MastodonSummary; total: number };
+
+function span(dates: (string | null)[]): Pick<Found, "first" | "last"> {
+  const known = dates.filter((d): d is string => d != null).sort();
+  return { first: known[0] ?? null, last: known.at(-1) ?? null };
+}
+
+async function checkSubstack(file: string): Promise<Checked | null> {
+  const { essays, left, host } = await readSubstack(file);
+  if (essays.length === 0) return null;
+  const fresh = essays.filter((e) => !isHere("substack", e.key));
+  const count = (who: SubstackEssay["who"]) => fresh.filter((e) => e.who === who).length;
+  return {
+    total: fresh.length,
+    summary: {
+      published: count("public"),
+      subscribers: count("subscribers"),
+      paying: count("paying"),
+      drafts: count("draft"),
+      here: essays.length - fresh.length,
+      pictures: fresh.reduce((n, e) => n + e.pictures.length, 0),
+      ...left,
+      ...span(fresh.map((e) => e.date)),
+      host,
+    },
+  };
+}
+
+async function checkMastodon(file: string): Promise<Checked | null> {
+  const { archive, posts, left } = await readMastodon(file);
+  if (posts.length === 0) return null;
+  const fresh = posts.filter((p) => !isHere("mastodon", p.key));
+  const shown = fresh.filter((p) => !p.hidden);
+  const sizes = new Map(archive.files.map((f) => [f.name, f.size]));
+  const media = shown.flatMap((p) => p.media);
+  return {
+    total: fresh.length,
+    summary: {
+      posts: shown.filter((p) => p.open).length,
+      followers: shown.filter((p) => !p.open).length,
+      hidden: fresh.length - shown.length,
+      here: posts.length - fresh.length,
+      pictures: media.length,
+      bytes: media.reduce((n, m) => n + ((m.name && sizes.get(m.name)) || 0), 0),
+      ...left,
+      ...span(fresh.map((p) => p.date)),
+    },
+  };
+}
+
+export type CheckError = "not-substack" | "not-mastodon" | "nothing";
+
 /** Read a file that just arrived and remember what's in it. The file is deleted when it isn't usable. */
-export async function checkImport(file: string): Promise<{ ok: true; id: string } | { ok: false; error: "not-substack" | "nothing" }> {
-  let found;
+export async function checkImport(source: Source, file: string): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
+  let found: Checked | null;
   try {
-    found = await readSubstack(file);
+    // older Mastodon servers pack everything as one stream: unpacked once, it can be read a file at a time
+    if (source === "mastodon" && (await isGzip(file))) {
+      const packed = file;
+      file = waitingFile("tar");
+      await gunzipTo(packed, file, largestImport());
+      await rm(packed, { force: true });
+    }
+    found = await (source === "mastodon" ? checkMastodon(file) : checkSubstack(file));
   } catch (error) {
-    if (!(error instanceof NotSubstack)) console.error("[import] couldn't read the file:", error);
+    if (!(error instanceof NotSubstack || error instanceof NotMastodon)) console.error("[import] couldn't read the file:", error);
     await rm(file, { force: true });
-    return { ok: false, error: "not-substack" };
+    return { ok: false, error: source === "mastodon" ? "not-mastodon" : "not-substack" };
   }
-  const { essays, left, host } = found;
-  if (essays.length === 0) {
+  if (!found) {
     await rm(file, { force: true });
     return { ok: false, error: "nothing" };
   }
-  const fresh = essays.filter((e) => !isHere("substack", e.key));
-  const count = (who: SubstackEssay["who"]) => fresh.filter((e) => e.who === who).length;
-  const dates = fresh.map((e) => e.date).filter((d): d is string => d != null).sort();
-  const summary: Summary = {
-    published: count("public"),
-    subscribers: count("subscribers"),
-    paying: count("paying"),
-    drafts: count("draft"),
-    here: essays.length - fresh.length,
-    pictures: fresh.reduce((n, e) => n + e.pictures.length, 0),
-    ...left,
-    first: dates[0] ?? null,
-    last: dates.at(-1) ?? null,
-    host,
-  };
   // one waiting file at a time: a new one takes its place
   for (const old of db.prepare("SELECT * FROM imports WHERE state = 'checked'").all() as Record<string, unknown>[]) await forget(toRow(old)!);
   const id = randomBytes(8).toString("hex");
-  db.prepare("INSERT INTO imports (id, source, state, file, summary_json, total) VALUES (?, 'substack', 'checked', ?, ?, ?)").run(id, path.basename(file), JSON.stringify(summary), fresh.length);
+  db.prepare("INSERT INTO imports (id, source, state, file, summary_json, total) VALUES (?, ?, 'checked', ?, ?, ?)").run(id, source, path.basename(file), JSON.stringify(found.summary), found.total);
   return { ok: true, id };
 }
 
@@ -170,7 +234,8 @@ async function run(id: string): Promise<void> {
     const tries = db.prepare("UPDATE imports SET tries = tries + 1 WHERE id = ? RETURNING tries").get(id) as { tries: number };
     const file = path.join(DATA_DIR, path.basename(row.file));
     try {
-      await addSubstack(row, row.options, file);
+      if (row.source === "mastodon") await addMastodon(row, row.options, file);
+      else await addSubstack(row, row.options, file);
       db.prepare("UPDATE imports SET state = 'done', file = NULL, finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(id);
       await rm(file, { force: true });
     } catch (error) {
@@ -278,6 +343,62 @@ async function addSubstack(row: ImportRow, options: Options, file: string): Prom
   }
 }
 
+async function addMastodon(row: ImportRow, options: Options, file: string): Promise<void> {
+  const { archive, posts } = await readMastodon(file);
+  const todo = posts.filter((p) => !isHere("mastodon", p.key) && (options.hidden || !p.hidden));
+  db.prepare("UPDATE imports SET done = MAX(0, total - ?) WHERE id = ?").run(todo.length, row.id);
+
+  const keep = async (m: MastodonMedia): Promise<string | null> => {
+    if (!m.name) return null;
+    try {
+      const data = await archive.read(m.name, MEDIA_MAX);
+      const clip = /\.(mp4|m4v|webm|mov)$/i.exec(m.name)?.[1].toLowerCase();
+      if (!clip) {
+        const kept = await keepPicture(data);
+        return "id" in kept ? kept.id : null;
+      }
+      const type = clip === "webm" ? "video/webm" : clip === "mov" ? "video/quicktime" : "video/mp4";
+      const saved = await uploadMedia(new File([new Uint8Array(data)], "clip", { type }));
+      return "id" in saved ? saved.id : null;
+    } catch {
+      return null;
+    }
+  };
+
+  for (const p of todo) {
+    if (getImport(row.id)?.state !== "running") return;
+    const media = [];
+    let missed = 0;
+    let lost = 0;
+    let clips = 0;
+    for (const m of p.media) {
+      if (m.type.startsWith("audio/")) {
+        lost++; // no sound in posts here
+        continue;
+      }
+      const id = await keep(m);
+      if (!id) missed++;
+      else {
+        media.push({ id, alt_text: m.alt, width: m.width, height: m.height });
+        if (/\.(mp4|m4v|webm|mov)$/i.test(m.name ?? "")) clips++;
+      }
+    }
+    const before = p.follows ? (HERE.get("mastodon", p.follows) as { post_id: string } | undefined) : undefined;
+    // with neither words nor pictures left there is nothing to show
+    if (p.body || media.length) {
+      const kind: Kind = media.length === 0 ? "note" : clips ? "video" : "photo";
+      importPost(
+        { kind, body: p.body, publishedAt: p.date, visibility: p.open ? options.visibility : "private", language: normalizeLanguage(p.language) ?? options.language, follows: before?.post_id ?? null, media },
+        (id) => {
+          db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, missed, lost) VALUES ('mastodon', ?, ?, ?, ?, ?)").run(p.key, row.id, id, missed, lost);
+        },
+      );
+    }
+    db.prepare("UPDATE imports SET done = done + 1 WHERE id = ?").run(row.id);
+    await new Promise((resolve) => setImmediate(resolve)); // let the page answer visitors meanwhile
+  }
+}
+
 export type Result = {
   published: number;
   drafts: number;
@@ -289,21 +410,21 @@ export type Result = {
 export function importResult(id: string): Result {
   const rows = db
     .prepare(
-      `SELECT p.id, p.title, p.slug, p.published_at, i.missed, i.lost FROM import_items i JOIN posts p ON p.id = i.post_id
+      `SELECT p.id, p.kind, p.title, p.body, p.slug, p.published_at, i.missed, i.lost FROM import_items i JOIN posts p ON p.id = i.post_id
        WHERE i.import_id = ? ORDER BY COALESCE(p.published_at, p.created_at) DESC`,
     )
-    .all(id) as { id: string; title: string; slug: string | null; published_at: string | null; missed: number; lost: number }[];
+    .all(id) as { id: string; kind: string; title: string | null; body: string; slug: string | null; published_at: string | null; missed: number; lost: number }[];
   return {
     published: rows.filter((r) => r.published_at).length,
     drafts: rows.filter((r) => !r.published_at).length,
     gaps: rows
       .filter((r) => r.missed || r.lost)
-      .map((r) => ({ id: r.id, title: r.title, missed: Number(r.missed), lost: Number(r.lost), href: r.published_at && r.slug ? `/a/${r.slug}` : `/write/${r.id}` })),
+      .map((r) => ({ id: r.id, title: r.title ?? (r.body.replace(/\s+/g, " ").slice(0, 80) || "A post without words"), missed: Number(r.missed), lost: Number(r.lost), href: r.kind !== "article" ? `/posts/${r.id}` : r.published_at && r.slug ? `/a/${r.slug}` : `/write/${r.id}` })),
   };
 }
 
 /** Take back everything an import added. A draft she has published since stays: that was her doing. */
-export function undoImport(id: string): boolean {
+export async function undoImport(id: string): Promise<boolean> {
   const row = getImport(id);
   if (!row || (row.state !== "done" && row.state !== "failed")) return false;
   const items = db.prepare("SELECT i.post_id, i.draft, p.published_at FROM import_items i JOIN posts p ON p.id = i.post_id WHERE i.import_id = ?").all(id) as {
@@ -315,6 +436,7 @@ export function undoImport(id: string): boolean {
     if (item.draft && item.published_at) continue;
     deletePostRows(item.post_id);
     db.prepare("DELETE FROM import_items WHERE post_id = ?").run(item.post_id);
+    await new Promise((resolve) => setImmediate(resolve)); // thousands of posts take a while
   }
   db.prepare("UPDATE imports SET state = 'undone' WHERE id = ?").run(id);
   return true;

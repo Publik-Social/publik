@@ -10,7 +10,7 @@ const pages = (): SideItem[] => [
   hostedBy()
     ? { key: "plan", href: "/settings/plan", label: "Plan and storage", line: "What you pay for and how much fits", icon: HardDrive }
     : { key: "plan", href: "/settings/plan", label: "Storage", line: "How much your uploads take up", icon: HardDrive },
-  { key: "import", href: "/settings/import", label: "Import", line: "Bring your essays from Substack", icon: FolderInput },
+  { key: "import", href: "/settings/import", label: "Import", line: "Bring your work from Substack or Mastodon", icon: FolderInput },
   { key: "account", href: "/settings/account", label: "Account", line: "Password, your data, log out", icon: KeyRound },
 ];
 

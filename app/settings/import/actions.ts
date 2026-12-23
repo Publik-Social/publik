@@ -17,6 +17,7 @@ export async function startImportAction(id: string, form: FormData) {
     visibility: parseVisibility(form.get("audience")) ?? "private",
     language: typeof language === "string" ? language : null,
     host: cleanHost(String(form.get("host") ?? "")),
+    hidden: form.get("hidden") === "on",
   });
   redirect(`/settings/import?id=${id}`);
 }
@@ -29,7 +30,7 @@ export async function cancelImportAction(id: string) {
 
 export async function undoImportAction(id: string) {
   await gate();
-  undoImport(id);
+  await undoImport(id);
   revalidatePath("/");
   redirect(`/settings/import?id=${id}`);
 }

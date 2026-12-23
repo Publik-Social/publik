@@ -2,7 +2,7 @@
 import { normalizeLanguage } from "@/lib/language-list";
 import { defaultPostLanguage, rememberPostLanguage } from "@/lib/languages";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
-import { db, newId, UPLOAD_DIR } from "@/db/client";
+import { db, newId, transaction, UPLOAD_DIR } from "@/db/client";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import type { Kind } from "@/lib/formats";
@@ -234,6 +234,37 @@ export function createPost(input: NewPost, publish = true): string {
       "UPDATE media SET post_id = ?, position = ?, alt_text = COALESCE(?, alt_text), width = COALESCE(?, width), height = COALESCE(?, height) WHERE id = ? AND post_id IS NULL",
     ).run(id, i + 1, m.alt_text ?? null, m.width ?? null, m.height ?? null, m.id);
   }
+  return id;
+}
+
+/**
+ * A post from another service (lib/importing), with the date it had there.
+ * It is only saved: nothing goes to followers.
+ */
+export function importPost(
+  post: {
+    kind: "note" | "photo" | "video";
+    body: string;
+    publishedAt: string;
+    visibility: Visibility;
+    language: string | null;
+    /** the post of hers it continues, when that one came along too */
+    follows: string | null;
+    media: { id: string; alt_text: string | null; width: number | null; height: number | null }[];
+  },
+  /** saved together with the post, or not at all */
+  alongside: (id: string) => void,
+): string {
+  const id = newId();
+  transaction(() => {
+    db.prepare(
+      `INSERT INTO posts (id, kind, body, published_at, created_at, visibility, language, in_reply_to, reply_to_handle)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, post.kind, post.body, post.publishedAt, post.publishedAt, post.visibility, post.language, post.follows ? `/posts/${post.follows}` : null, post.follows ? "an earlier post" : null);
+    const attach = db.prepare("UPDATE media SET post_id = ?, position = ?, alt_text = ?, width = ?, height = ? WHERE id = ? AND post_id IS NULL");
+    for (const [i, m] of post.media.entries()) attach.run(id, i + 1, m.alt_text, m.width, m.height, m.id);
+    alongside(id);
+  });
   return id;
 }
 

@@ -14,7 +14,7 @@
 import sanitizeHtml from "sanitize-html";
 import { linkSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { db, newId, UPLOAD_DIR } from "@/db/client";
+import { db, newId, transaction, UPLOAD_DIR } from "@/db/client";
 import { newMediaId } from "@/lib/media-id";
 import { defaultPostLanguage } from "@/lib/languages";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
@@ -195,19 +195,6 @@ function attachMedia(articleId: string, html: string, coverId: string | null) {
   db.prepare("UPDATE media SET position = -position WHERE post_id = ?").run(articleId);
   const attach = db.prepare("UPDATE media SET post_id = ?, position = ? WHERE id = ? AND (post_id IS NULL OR post_id = ?)");
   used.forEach((id, i) => attach.run(articleId, i + 1, id, articleId));
-}
-
-/** All-or-nothing: an article row never changes without its media, or the reverse. */
-function transaction<T>(fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const result = fn();
-    db.exec("COMMIT");
-    return result;
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
 }
 
 /** A new draft (unpublished). Returns its id. */
