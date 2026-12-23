@@ -143,7 +143,10 @@ charging them.
 Groups and support are free when you run Publik yourself. Hosting Publik for
 others can make them an add-on: with `PUBLIK_HOSTED_BY` set to your domain, a
 copy asks `https://<domain>/api/plan` with its own `PLAN_KEY` whether its owner
-has it.
+has it. When the answer says `"paused": true`, because the plan has ended, the
+copy hides itself: visitors and other servers are told to try later, and the
+owner can still sign in, download everything and start again. Nothing is
+deleted.
 
 ### Forgot your password?
 

@@ -20,6 +20,7 @@ import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { listSupporters } from "@/lib/support/supporters";
 import { COMMUNITY_URL } from "@/lib/community";
+import { PAUSED_KEY } from "@/lib/paused";
 import { MOLLIE_KEY } from "@/lib/support/config";
 import { tarStream, type TarSource } from "@/lib/tar";
 
@@ -184,7 +185,7 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
       DELETE FROM sessions;
       DELETE FROM known_devices;
       DELETE FROM article_schedule;
-      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}');
+      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
     `);
     // a username set on the server (ACTOR_HANDLE, as on hosted copies) isn't in

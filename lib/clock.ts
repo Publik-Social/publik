@@ -2,7 +2,8 @@
  * What Publik does on its own every minute: publish scheduled essays, send
  * essay emails that are due, forget unconfirmed addresses, and once an hour
  * ask Mollie about payments it hasn't told us about, and the host (if any)
- * whether the owner has Community. On Mondays groups send their weekly issue.
+ * whether the owner has Community. A paused copy publishes and sends nothing
+ * until it is back. On Mondays groups send their weekly issue.
  *
  * The timer starts in instrumentation.ts and calls POST /api/clock on this
  * same server, so the work runs like any request, with the federation and
@@ -12,6 +13,7 @@
 import { checkCommunityHourly } from "@/lib/community";
 import { dropUnconfirmed } from "@/lib/email/readers";
 import { sendDueMailings } from "@/lib/email/mailings";
+import { isPaused } from "@/lib/paused";
 import { publishDue } from "@/lib/schedule";
 import { checkSupport } from "@/lib/support/supporters";
 import { sendWeeklyIssues } from "@/federation/groups";
@@ -23,11 +25,15 @@ export async function tick(): Promise<{ published: number }> {
   if (state.running) return { published: 0 };
   state.running = true;
   try {
+    await checkCommunityHourly();
+    if (isPaused()) {
+      await checkSupport();
+      return { published: 0 };
+    }
     const published = await publishDue();
     await sendDueMailings();
     dropUnconfirmed();
     await checkSupport();
-    await checkCommunityHourly();
     await sendWeeklyIssues();
     return { published };
   } finally {

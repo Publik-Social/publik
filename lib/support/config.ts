@@ -9,6 +9,7 @@
  */
 import { hasCommunity } from "@/lib/community";
 import { emailConnected, siteOrigin } from "@/lib/email/config";
+import { isPaused } from "@/lib/paused";
 import { getSetting, setSetting } from "@/lib/settings";
 
 export const MOLLIE_KEY = "mollie_key";
@@ -82,7 +83,7 @@ export function supportReady(): boolean {
 }
 
 /** Open to visitors: real payments only. With a test key only she sees the page. */
-export const supportOpen = () => supportReady() && supportMode() === "live";
+export const supportOpen = () => supportReady() && supportMode() === "live" && !isPaused();
 
 export const priceCents = (monthly: number, period: Period) => monthly * 100 * (period === "year" ? YEAR_MONTHS : 1);
 

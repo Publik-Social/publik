@@ -52,6 +52,7 @@ import { setGroupsOn } from "@/lib/groups";
 import { hasCommunity } from "@/lib/community";
 import { saveSupportSettings, supportOffered, supportSettings } from "@/lib/support/config";
 import { cleanEmail } from "@/lib/email/address";
+import { isPaused } from "@/lib/paused";
 import { emailConnected, setEmailOn, setReplyTo } from "@/lib/email/config";
 import { confirmReader, leave, removeReader, requestSignup, type SignupResult } from "@/lib/email/readers";
 
@@ -71,7 +72,7 @@ export async function loginAction(formData: FormData) {
   const next = safeNext(String(formData.get("next") ?? ""));
   if (!ok) redirect(`/login?error=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
   clearFailedLogins(ip, device);
-  redirect(next ?? "/");
+  redirect(isPaused() ? "/paused" : (next ?? "/"));
 }
 
 /** First-run setup (/setup): name, handle and password, then straight in. */
