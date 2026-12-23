@@ -1,27 +1,10 @@
 import { signRequest } from "@fedify/fedify";
 import { authedRequest } from "@/lib/auth";
 import { config } from "@/lib/config";
+import { mayFetch } from "@/lib/remote-follow";
 import { isKnownStoryMedia } from "@/lib/remote-stories";
 
 export const runtime = "nodejs";
-
-/** localhost / private ranges are refused unless two-instance testing is on */
-function isPrivateHost(hostname: string): boolean {
-  if (process.env.PUBLIK_ALLOW_PRIVATE_ADDRESS === "1") return false;
-  const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  return (
-    h === "localhost" ||
-    h.endsWith(".localhost") ||
-    h === "::1" ||
-    /^127\./.test(h) ||
-    /^10\./.test(h) ||
-    /^192\.168\./.test(h) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
-    /^169\.254\./.test(h) ||
-    /^(fc|fd)[0-9a-f]{2}:/.test(h) ||
-    h === "0.0.0.0"
-  );
-}
 
 /**
  * GET /api/story-media?u=<remote url> — a followed Publik person's story
@@ -38,7 +21,7 @@ export async function GET(request: Request) {
   } catch {
     return new Response("Not found", { status: 404 });
   }
-  if (!/^https?:$/.test(target.protocol) || isPrivateHost(target.hostname) || !isKnownStoryMedia(target.href)) {
+  if (!/^https?:$/.test(target.protocol) || !isKnownStoryMedia(target.href) || !(await mayFetch(target.href))) {
     return new Response("Not found", { status: 404 });
   }
 

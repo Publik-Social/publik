@@ -1,6 +1,6 @@
 /**
  * Subscribe/unsubscribe logic, shared by the /following form (server action)
- * and the diagnostic route (api/follow) so both exercise the same path.
+ * and the app's API.
  */
 import { Follow, Group, Undo, isActor } from "@fedify/vocab";
 import { groupIsMembersOnly } from "@/lib/joined-groups";

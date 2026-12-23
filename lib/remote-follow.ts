@@ -87,6 +87,14 @@ export async function publicHttpsUrl(raw: string, deps: RemoteFollowDeps = defau
   return url;
 }
 
+/**
+ * Whether her server may fetch an address that came from someone else.
+ * PUBLIK_ALLOW_PRIVATE_ADDRESS=1 lifts it, for testing two copies on one computer.
+ */
+export async function mayFetch(raw: string): Promise<boolean> {
+  return process.env.PUBLIK_ALLOW_PRIVATE_ADDRESS === "1" || (await publicHttpsUrl(raw)) != null;
+}
+
 export async function readSmallJson(res: Response): Promise<unknown> {
   const len = Number(res.headers.get("content-length") ?? 0);
   if (len > MAX_BYTES) return null;
