@@ -15,7 +15,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { db, UPLOAD_DIR } from "@/db/client";
-import { config } from "@/lib/config";
+import { config, HANDLE_KEY } from "@/lib/config";
 import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { listSupporters } from "@/lib/support/supporters";
@@ -186,8 +186,11 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
       DELETE FROM article_schedule;
       DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}');
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
-      VACUUM;
     `);
+    // a username set on the server (ACTOR_HANDLE, as on hosted copies) isn't in
+    // the settings; without it the new Publik would come up as @me with new keys
+    scrub.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(HANDLE_KEY, config.handle);
+    scrub.exec("VACUUM");
     scrub.close();
 
     async function* sources(): AsyncGenerator<TarSource> {
