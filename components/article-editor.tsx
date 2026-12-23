@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { EditorContent, Extension, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -25,8 +25,9 @@ import {
   Underline,
   Undo2,
   X,
+  Files,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { AudienceToggle } from "@/components/audience-toggle";
 import type { Visibility } from "@/lib/privacy";
 import {
@@ -101,7 +102,7 @@ export function ArticleEditor({
   me,
   email = null,
   schedule: initialSchedule = null,
-  children,
+  drafts = 0,
 }: {
   initial: ArticleEditorInitial;
   /** her address and name/avatar, for the running head */
@@ -113,8 +114,8 @@ export function ArticleEditor({
   email?: EmailChoice | null;
   /** the day and time this draft is set to publish */
   schedule?: { at: string; email: boolean; problem: string | null } | null;
-  /** shown under the top bar (the drafts list on /write) */
-  children?: ReactNode;
+  /** how many drafts she has: the way to them, in the top bar */
+  drafts?: number;
 }) {
   const router = useRouter();
   const [id, setId] = useState(initial.id);
@@ -402,16 +403,31 @@ export function ArticleEditor({
                 </Button>
               </>
             ) : (
-              <Button
-                variant={schedule ? "secondary" : "default"}
-                disabled={!title.trim() || !html || coverBusy}
-                onClick={() => {
-                  setPublishError(null);
-                  setConfirming(true);
-                }}
-              >
-                {schedule ? <ScheduledLabel at={schedule.at} /> : "Publish"}
-              </Button>
+              <>
+                {drafts > 0 && (
+                  <Link
+                    href="/manage/essays"
+                    title="Drafts"
+                    onClick={() => void (id && dirty && saveDraft())}
+                    className={buttonVariants({ variant: "ghost", className: "max-sm:w-[38px] max-sm:px-0" })}
+                  >
+                    {/* on a phone the words would push the save status away */}
+                    <Files aria-hidden className="sm:hidden" strokeWidth={1.6} />
+                    <span className="max-sm:sr-only">Drafts</span>
+                    <span className="text-muted-foreground tabular-nums max-sm:sr-only">{drafts}</span>
+                  </Link>
+                )}
+                <Button
+                  variant={schedule ? "secondary" : "default"}
+                  disabled={!title.trim() || !html || coverBusy}
+                  onClick={() => {
+                    setPublishError(null);
+                    setConfirming(true);
+                  }}
+                >
+                  {schedule ? <ScheduledLabel at={schedule.at} /> : "Publish"}
+                </Button>
+              </>
             )}
           </span>
         }
@@ -459,8 +475,6 @@ export function ArticleEditor({
           </div>
         </div>
       )}
-
-      {children}
 
       {/* Laid out like the published essay (app/a/[slug]): kicker, title and
           subtitle on the frame over the byline's ink rule, the cover at frame

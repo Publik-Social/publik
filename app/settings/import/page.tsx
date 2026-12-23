@@ -248,11 +248,11 @@ function Done({ row }: { row: ImportRow }) {
       )}
       {where.length > 0 && (
         <div className="flex flex-wrap items-start gap-2">
-          <Link href={!result.published ? "/write" : row.source === "substack" ? "/?kind=article" : "/"} className={buttonVariants()}>
+          <Link href={!result.published ? "/manage/essays" : row.source === "substack" ? "/?kind=article" : "/"} className={buttonVariants()}>
             {result.published ? "See your page" : "See your drafts"}
           </Link>
           {result.published > 0 && result.drafts > 0 && (
-            <Link href="/write" className={buttonVariants({ variant: "secondary" })}>
+            <Link href="/manage/essays" className={buttonVariants({ variant: "secondary" })}>
               See your drafts
             </Link>
           )}

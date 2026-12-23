@@ -45,7 +45,7 @@ import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
 import { createArticleDraft, getArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
-import { clearSchedule, parsePublishAt, publishWithEmail, setSchedule } from "@/lib/schedule";
+import { clearSchedule, parsePublishAt, publishWithEmail, scheduleFor, setSchedule } from "@/lib/schedule";
 import { cancelMailing, moveMailing, retryMailing, UNDO_MS } from "@/lib/email/mailings";
 import { featureStates, type Feature } from "@/lib/features";
 import { setGroupsOn } from "@/lib/groups";
@@ -686,6 +686,17 @@ export async function replyAction(
 
 export type ArticleSave = { id?: string | null; title: string; subtitle: string; html: string; coverId: string | null };
 type ArticleFail = { ok: false; error: ArticleError | "published" };
+
+/** Delete drafts for good (Manage > Essays). Anything published or planned since the page was opened stays. */
+export async function deleteDraftsAction(ids: string[]): Promise<void> {
+  await gate();
+  if (!Array.isArray(ids)) return;
+  for (const id of ids) {
+    const draft = getArticle(String(id));
+    if (draft && draft.published_at == null && !scheduleFor(draft.id)) deletePostRows(draft.id);
+  }
+  revalidatePath("/", "layout");
+}
 
 /** Create or update a draft. A published article is changed with updateArticleAction. */
 export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: true; id: string } | ArticleFail> {

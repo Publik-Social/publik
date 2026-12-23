@@ -390,15 +390,20 @@ export function getArticleBySlug(slug: string): ArticleRow | null {
   );
 }
 
-/** Her unpublished articles, newest edit first (the /write drafts list). */
+/** Her unpublished articles, last changed first (Manage > Essays). */
 export function listArticleDrafts(): ArticleRow[] {
   return (
     db
-      .prepare("SELECT * FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL ORDER BY created_at DESC")
+      .prepare("SELECT * FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL ORDER BY COALESCE(edited_at, created_at) DESC")
       .all() as Record<string, unknown>[]
   )
     .map(toArticle)
     .filter((a): a is ArticleRow => a != null);
+}
+
+/** How many essays wait unpublished, planned ones included. */
+export function countArticleDrafts(): number {
+  return Number((db.prepare("SELECT COUNT(*) AS n FROM posts WHERE kind = 'article' AND content_html IS NOT NULL AND published_at IS NULL").get() as { n: number }).n);
 }
 
 /** Her published public articles, newest first (RSS). Followers-only ones never leave. */
