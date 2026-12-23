@@ -26,6 +26,7 @@ import { priceCents, supportMode, supportReady, supportSettings, webhookUrl, typ
 import { endedLetter, failedLetter, receiptLetter, thanksLetter } from "@/lib/support/letters";
 import { broughtAt, checkMoved } from "@/lib/support/moved";
 import * as mollie from "@/lib/support/mollie";
+import { mayVisit } from "@/lib/visitor-limit";
 import { cancelAtPeriodEnd, endOf, stripeMode } from "@/lib/support/stripe";
 
 export type SupporterState = "pending" | "active" | "cancelled" | "ended";
@@ -135,15 +136,7 @@ async function mail(s: Supporter, letter: Letter, key: string): Promise<void> {
 
 /* ---- starting ---- */
 
-const PER_IP = 10;
-const TOTAL = 200;
-const hits: { ip: string; at: number }[] = ((globalThis as { __publikSupportHits?: { ip: string; at: number }[] }).__publikSupportHits ??= []);
-function allowed(ip: string): boolean {
-  while (hits.length && hits[0].at < Date.now() - HOUR) hits.shift();
-  if (hits.length >= TOTAL || hits.filter((h) => h.ip === ip).length >= PER_IP) return false;
-  hits.push({ ip, at: Date.now() });
-  return true;
-}
+const LIMITS = { visitor: 10, hour: 200, day: 1000 };
 
 export type StartResult = { url: string } | { error: "address" | "amount" | "wait" | "off" | "failed" };
 
@@ -155,7 +148,7 @@ export async function startSupport(rawEmail: string, monthly: number, period: Pe
   const email = cleanEmail(rawEmail);
   if (!email) return { error: "address" };
   if (!settings.amounts.includes(monthly) || (period !== "month" && !(period === "year" && settings.yearly))) return { error: "amount" };
-  if (!allowed(ip)) return { error: "wait" };
+  if (!mayVisit("support", ip, LIMITS)) return { error: "wait" };
 
   const token = randomBytes(24).toString("base64url");
   const cents = priceCents(monthly, period);

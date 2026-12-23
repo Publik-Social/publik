@@ -7,10 +7,12 @@ import { createHmac, randomBytes } from "node:crypto";
 import { db, newId } from "@/db/client";
 import { cleanEmail } from "@/lib/email/address";
 import { emailOn } from "@/lib/email/config";
+import { getsEmail } from "@/lib/email/domain";
 import { confirmLetter } from "@/lib/email/letter";
 import { sendOne } from "@/lib/email/lettermint";
 import { countSent } from "@/lib/email/usage";
 import { getSetting, setSetting } from "@/lib/settings";
+import { mayVisit } from "@/lib/visitor-limit";
 
 export type ReaderState = "pending" | "confirmed" | "unsubscribed" | "bounced" | "complained";
 export type Reader = { id: string; email: string; confirmed_at: string | null };
@@ -18,27 +20,16 @@ export type Reader = { id: string; email: string; confirmed_at: string | null };
 const token = () => randomBytes(24).toString("base64url");
 const now = () => new Date().toISOString();
 
-/** an address gets at most one confirmation email in this time */
+/** an address gets at most one confirmation email in this time, and each next wait is about twice as long */
 const RESEND_MS = 15 * 60_000;
 /** unconfirmed addresses are deleted after this */
 const PENDING_MS = 7 * 24 * 60 * 60_000;
 
-/* Sign-ups per visitor and in total, in memory like lib/login-limit: enough
-   to stop a bot from using the form to send email to strangers. */
-const HOUR = 60 * 60_000;
-const PER_IP = 5;
-const TOTAL = 100;
-const hits: { ip: string; at: number }[] = ((globalThis as { __publikSignups?: { ip: string; at: number }[] }).__publikSignups ??= []);
+/* Enough to stop a bot from using the form to send email to strangers, or from
+   using up the month's emails, which her essays need. */
+const LIMITS = { visitor: 5, hour: 100, day: 300 };
 
-function allowed(ip: string): boolean {
-  const cutoff = Date.now() - HOUR;
-  while (hits.length && hits[0].at < cutoff) hits.shift();
-  if (hits.length >= TOTAL || hits.filter((h) => h.ip === ip).length >= PER_IP) return false;
-  hits.push({ ip, at: Date.now() });
-  return true;
-}
-
-export type SignupResult = "sent" | "address" | "wait" | "off" | "failed";
+export type SignupResult = "sent" | "address" | "nomail" | "wait" | "off" | "failed";
 
 /**
  * Ask for essays by email. "sent" is also the answer when the address is
@@ -48,13 +39,18 @@ export async function requestSignup(raw: string, ip: string): Promise<SignupResu
   if (!emailOn()) return "off";
   const email = cleanEmail(raw);
   if (!email) return "address";
-  if (!allowed(ip)) return "wait";
+  if (!mayVisit("essays", ip, LIMITS)) return "wait";
+  // asked before looking her list up, so nothing comes between that and adding them
+  if (!db.prepare("SELECT 1 FROM email_readers WHERE email = ?").get(email) && !(await getsEmail(email))) return "nomail";
 
-  const existing = db.prepare("SELECT id, state, confirm_sent_at FROM email_readers WHERE email = ?").get(email) as
-    | { id: string; state: ReaderState; confirm_sent_at: string | null }
+  const existing = db.prepare("SELECT id, state, confirm_sent_at, created_at FROM email_readers WHERE email = ?").get(email) as
+    | { id: string; state: ReaderState; confirm_sent_at: string | null; created_at: string }
     | undefined;
   if (existing?.state === "confirmed" || existing?.state === "complained") return "sent";
-  if (existing?.confirm_sent_at && Date.now() - Date.parse(existing.confirm_sent_at) < RESEND_MS) return "sent";
+  if (existing?.confirm_sent_at) {
+    const last = Date.parse(existing.confirm_sent_at);
+    if (Date.now() - last < Math.max(RESEND_MS, last - Date.parse(existing.created_at))) return "sent";
+  }
 
   const confirm = token();
   const id = existing?.id ?? newId() + newId();

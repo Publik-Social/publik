@@ -72,6 +72,7 @@ import { isPaused } from "@/lib/paused";
 import { emailConnected, emailOnServer, forgetEmailKey, saveEmailKey, saveWebhookSecret, setEmailOn, setReplyTo } from "@/lib/email/config";
 import { testLetter } from "@/lib/email/letter";
 import { sendWith } from "@/lib/email/lettermint";
+import { mayLookUp } from "@/lib/visitor-limit";
 import { confirmReader, leave, removeReader, requestSignup, undoList } from "@/lib/email/readers";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
@@ -980,7 +981,7 @@ export type FollowAnswer =
   | { kind: "app"; url: string; host: string; publik: boolean }
   | { kind: "email" }
   | { kind: "either"; host: string }
-  | { kind: "error"; error: "address" | "name" | "unreachable" | "noemail" | "wait" | "failed"; host?: string };
+  | { kind: "error"; error: "address" | "nomail" | "name" | "unreachable" | "noemail" | "wait" | "failed"; host?: string };
 
 export async function followFromAction(typed: string, trap: string, way?: "social" | "email"): Promise<FollowAnswer> {
   // a field people never see; only bots fill it in
@@ -989,13 +990,15 @@ export async function followFromAction(typed: string, trap: string, way?: "socia
   const { publikFollowUrl, readVisitor, subscribeUrl } = await import("@/lib/remote-follow");
   const { emailOn } = await import("@/lib/email/config");
   const mail = emailOn();
+  const ip = clientIp(await headers());
+  if (way !== "email" && !mayLookUp(ip)) return { kind: "error", error: "wait" };
   const read = way === "email" ? ({ kind: "email", host: "" } as const) : await readVisitor(typed);
   if (read.kind === "bad") return { kind: "error", error: "address" };
   if (read.kind === "name") return { kind: "error", error: "name", host: read.host };
   if (read.kind === "either" && mail && !way) return { kind: "either", host: read.host };
   if (read.kind === "email") {
     if (!mail) return { kind: "error", error: "noemail" };
-    const sent = await requestSignup(typed, clientIp(await headers()));
+    const sent = await requestSignup(typed, ip);
     return sent === "sent" ? { kind: "email" } : { kind: "error", error: sent === "off" ? "noemail" : sent };
   }
   const me = config.displayHandle.replace(/^@/, "");

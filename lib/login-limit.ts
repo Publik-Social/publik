@@ -56,7 +56,12 @@ export function clearFailedLogins(ip: string, device?: string | null): void {
   store.hits = store.hits.filter((h) => h.key !== key);
 }
 
-/** The client's address behind Render's proxy: the first X-Forwarded-For entry. */
+/**
+ * The client's address. Caddy (hosted copies) puts it first in X-Forwarded-For
+ * and drops what the visitor sent there. Render only adds to the header, so
+ * there the address its own front door saw comes first.
+ */
 export function clientIp(headers: Headers): string {
-  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "local";
+  const seen = process.env.RENDER ? headers.get("cf-connecting-ip")?.trim() : null;
+  return seen || headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "local";
 }
