@@ -4,8 +4,10 @@ import { AppHeader } from "@/components/app-header";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { SupportForm } from "@/components/support-form";
 import { isAuthed } from "@/lib/auth";
+import { hasSupporterEssays } from "@/lib/articles";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
+import { essayForSupporters } from "@/lib/support/reading";
 import { priceCents, supportMode, supportOpen, supportReady, supportSettings } from "@/lib/support/config";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** /support: pick an amount, then pay at Mollie. With a test key only she can see it. */
-export default async function SupportPage() {
+export default async function SupportPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const authed = await isAuthed();
   if (!(supportOpen() || (authed && supportReady()))) notFound();
   const profile = getProfile();
+  const essay = essayForSupporters((await searchParams).from);
   const { text, amounts, yearly, seller } = supportSettings();
   const first = profile.name.split(/\s+/)[0];
   return (
@@ -36,9 +39,21 @@ export default async function SupportPage() {
         <p className="mt-4 font-serif text-[19px] leading-[1.45] whitespace-pre-line text-ink-2">
           {text || `Your support helps ${first} keep writing.`}
         </p>
+        {hasSupporterEssays() && (
+          <p className="mt-3 text-[15px] leading-[1.5] text-ink-2">
+            {essay ? (
+              <>
+                You can read on in <span className="font-medium text-foreground">{essay.title}</span> as soon as you&rsquo;ve paid, and in every other essay.
+              </>
+            ) : (
+              "Any amount opens every essay here."
+            )}
+          </p>
+        )}
         <SupportForm
           options={amounts.map((n) => ({ monthly: n, month: priceCents(n, "month"), year: priceCents(n, "year") }))}
           yearly={yearly}
+          from={essay?.slug ?? null}
         />
         <p className="mt-5 text-[13px] leading-[1.55] text-muted-foreground">
           Already supporting? The link in every receipt shows your support, and lets you cancel it.

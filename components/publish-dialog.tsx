@@ -7,7 +7,7 @@ import { SwitchRow } from "@/components/switch-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { EmailChoice } from "@/lib/email/choice";
-import type { Visibility } from "@/lib/privacy";
+import type { EssayAudience } from "@/lib/privacy";
 
 export type PublishChoice = {
   /** ISO time to publish at; null = now */
@@ -32,6 +32,7 @@ function tomorrowMorning(): Date {
 export function PublishDialog({
   audience,
   onAudience,
+  supporters,
   email,
   schedule,
   busy,
@@ -40,8 +41,10 @@ export function PublishDialog({
   onPublish,
   onUnschedule,
 }: {
-  audience: Visibility;
-  onAudience: (next: Visibility) => void;
+  audience: EssayAudience;
+  onAudience: (next: EssayAudience) => void;
+  /** whether an essay can be for supporters: "test" = only she can pay so far */
+  supporters: "live" | "test" | null;
   /** null = essays by email is off */
   email: EmailChoice | null;
   schedule: { at: string; email: boolean } | null;
@@ -55,9 +58,10 @@ export function PublishDialog({
   const [when, setWhen] = useState(() => fieldValue(schedule ? new Date(schedule.at) : tomorrowMorning()));
   const [wantsEmail, setWantsEmail] = useState(schedule ? schedule.email : true);
 
-  const forEveryone = audience === "public";
+  const paid = audience === "supporters";
+  const followersOnly = audience === "private";
   const enough = email != null && (email.left == null || email.left >= email.readers);
-  const canEmail = email != null && email.readers > 0 && forEveryone;
+  const canEmail = email != null && email.readers > 0 && !followersOnly;
   const sending = canEmail && wantsEmail && (later || enough);
   const at = new Date(when);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ");
@@ -73,15 +77,25 @@ export function PublishDialog({
       >
         <h2 className="font-serif text-[30px] leading-none tracking-[-0.022em]">{schedule ? "Scheduled" : "Publish"}</h2>
 
-        <Choice
-          label="Who sees it"
-          value={audience === "public" ? "public" : "private"}
-          options={[
-            { value: "private", label: "Followers" },
-            { value: "public", label: "Everyone" },
-          ]}
-          onChange={(v) => onAudience(v as Visibility)}
-        />
+        <div className="grid gap-2">
+          <Choice
+            label="Who sees it"
+            value={audience}
+            options={[
+              { value: "private", label: "Followers" },
+              { value: "public", label: "Everyone" },
+              ...(supporters || paid ? [{ value: "supporters", label: "Supporters" }] : []),
+            ]}
+            onChange={(v) => onAudience(v as EssayAudience)}
+          />
+          {paid && (
+            <p className="text-[13px] leading-relaxed text-muted-foreground">
+              Supporters read all of it. Everyone else gets the opening, down to the line in the essay. Close this to move the line.
+              {supporters === "test" && " Support is in test mode, so for now nobody else can pay to read on."}
+              {supporters === null && " Support is off, so nobody new can pay to read on."}
+            </p>
+          )}
+        </div>
 
         <div className="grid gap-2">
           <Choice
@@ -120,13 +134,13 @@ export function PublishDialog({
             description={
               email.readers === 0
                 ? "Nobody has signed up for your essays by email yet."
-                : !forEveryone
-                  ? "Only essays for everyone can go by email, since a forwarded email can’t be taken back."
+                : followersOnly
+                  ? "Essays for followers only can’t go by email, since a forwarded email can’t be taken back."
                   : !enough
                     ? `You have ${email.left} emails left this month.${later ? " If that’s still so when it publishes, the email waits." : " You can still publish."}`
-                    : later
-                      ? "It goes out when the essay is published."
-                      : "It waits 10 minutes, so you can still stop it. After that it can’t be taken back."
+                    : `${paid ? split(email) : ""}${
+                        later ? "It goes out when the essay is published." : "It waits 10 minutes, so you can still stop it. After that it can’t be taken back."
+                      }`
             }
           />
         )}
@@ -160,6 +174,15 @@ export function PublishDialog({
   );
 }
 
+/** Who gets which email of an essay for supporters. */
+function split({ readers, supporters }: EmailChoice): string {
+  const n = (count: number) => count.toLocaleString("en-GB");
+  if (supporters === 0) return "They get the opening and a link. ";
+  if (supporters === readers) return "All of them are supporters, so they get the whole essay. ";
+  const others = readers - supporters;
+  return `${n(supporters)} ${supporters === 1 ? "supporter gets" : "supporters get"} the whole essay. ${n(others)} ${others === 1 ? "other gets" : "others get"} the opening and a link. `;
+}
+
 /** One question with its answers side by side. */
 function Choice({
   label,
@@ -173,7 +196,7 @@ function Choice({
   onChange: (value: string) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center justify-between gap-4">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <span className="text-sm font-medium">{label}</span>
       <span className="flex gap-0.5 rounded-lg bg-muted p-1">
         {options.map((o) => (

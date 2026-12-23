@@ -48,6 +48,7 @@ export function ArchiveItem({ post, now, admin, lead = false, pinned = false }: 
           </span>
         )}
         {kicker}
+        {post.supporters && <span className="text-muted-foreground">Supporters</span>}
         {post.visibility === "private" && (
           <span className="flex items-center gap-1 text-muted-foreground" title="Followers only">
             <Lock className="size-3" strokeWidth={2} aria-label="Followers only" />

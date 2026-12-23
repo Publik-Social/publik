@@ -21,7 +21,7 @@ const ERRORS = {
 const euros = (cents: number) => `€${(cents / 100).toLocaleString("en-GB")}`;
 
 /** An amount, month or year, an email address, then on to Mollie. */
-export function SupportForm({ options, yearly }: { options: Option[]; yearly: boolean }) {
+export function SupportForm({ options, yearly, from = null }: { options: Option[]; yearly: boolean; /** the essay they came from, to go back to */ from?: string | null }) {
   const [monthly, setMonthly] = useState((options.find((o) => o.monthly === 5) ?? options[Math.floor((options.length - 1) / 2)]).monthly);
   const [period, setPeriod] = useState<Period>("month");
   const [email, setEmail] = useState("");
@@ -40,7 +40,7 @@ export function SupportForm({ options, yearly }: { options: Option[]; yearly: bo
         if (!email.trim()) return setError("empty");
         setError(null);
         start(async () => {
-          const result = await startSupportAction(email, chosen.monthly, period, trap).catch(() => ({ error: "failed" as const }));
+          const result = await startSupportAction(email, chosen.monthly, period, trap, from).catch(() => ({ error: "failed" as const }));
           if ("url" in result) {
             setLeaving(true);
             window.location.assign(result.url);

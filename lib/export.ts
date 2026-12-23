@@ -15,6 +15,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { db, UPLOAD_DIR } from "@/db/client";
+import { textFromHtml } from "@/lib/articles";
 import { config, HANDLE_KEY } from "@/lib/config";
 import { EMAIL_KEY, EMAIL_SECRET } from "@/lib/email/config";
 import { listReaders } from "@/lib/email/readers";
@@ -34,6 +35,7 @@ type PostRow = {
   subtitle: string | null;
   body: string;
   content_html: string | null;
+  rest_html: string | null;
   url: string | null;
   slug: string | null;
   visibility: string;
@@ -85,7 +87,7 @@ function readableFiles(root: string): TarSource[] {
   const files = uploadFiles();
   const posts = db
     .prepare(
-      `SELECT id, kind, title, subtitle, body, content_html, url, slug, visibility, published_at, archived_at, edited_at, in_reply_to, created_at
+      `SELECT id, kind, title, subtitle, body, content_html, rest_html, url, slug, visibility, published_at, archived_at, edited_at, in_reply_to, created_at
        FROM posts ORDER BY COALESCE(published_at, created_at)`,
     )
     .all() as PostRow[];
@@ -108,9 +110,9 @@ function readableFiles(root: string): TarSource[] {
         kind: p.kind,
         title: p.title,
         subtitle: p.subtitle,
-        text: p.body,
+        text: p.rest_html ? `${p.body}\n\n${textFromHtml(p.rest_html)}` : p.body,
         link: p.url,
-        audience: p.visibility,
+        audience: p.rest_html ? "supporters" : p.visibility,
         published: p.published_at,
         // hers alone: its date is when it was first posted
         ...(p.archived_at && { archived: true, date: p.created_at }),
@@ -126,7 +128,7 @@ function readableFiles(root: string): TarSource[] {
   for (const p of posts) {
     if (!p.content_html) continue;
     // essay pictures point at /api/media/{id}; point them at the downloaded files instead
-    const html = p.content_html.replace(/\/api\/media\/([A-Za-z0-9_-]+)/g, (whole, id: string) =>
+    const html = (p.content_html + (p.rest_html ?? "")).replace(/\/api\/media\/([A-Za-z0-9_-]+)/g, (whole, id: string) =>
       files.get(id) ? `../../uploads/${files.get(id)}` : whole,
     );
     const day = (p.published_at ?? p.created_at).slice(0, 10);
@@ -188,6 +190,8 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
     scrub.exec(`
       DELETE FROM sessions;
       DELETE FROM known_devices;
+      DELETE FROM reading_links;
+      DELETE FROM reading_sessions;
       DELETE FROM article_schedule;
       DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${EMAIL_KEY}', '${EMAIL_SECRET}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
       DELETE FROM imports WHERE state = 'checked';

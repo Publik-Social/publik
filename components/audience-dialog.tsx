@@ -11,6 +11,7 @@ import type { Reactions } from "@/lib/reactions";
 export function AudienceDialog({ post, reactions, onClose }: { post: Post; reactions: Reactions; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const who = post.supporters ? "supporters" : post.visibility;
   const [failed, setFailed] = useState(false);
   const [pending, begin] = useTransition();
   useEffect(() => {
@@ -29,9 +30,9 @@ export function AudienceDialog({ post, reactions, onClose }: { post: Post; react
     >
       <AudienceChoice
         title="Who can see this post?"
-        posts={[{ who: post.visibility, reactions }]}
-        options={["public", "private", "me"]}
-        start={post.visibility}
+        posts={[{ who, reactions }]}
+        options={post.supporters ? ["supporters", "public", "private", "me"] : ["public", "private", "me"]}
+        start={who}
         yes="Change"
         busy="Changing…"
         pending={pending}

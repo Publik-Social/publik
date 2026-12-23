@@ -6,10 +6,10 @@
  * No pixel, no rewritten links: nothing tells her or us who opened it.
  */
 import sanitizeHtml from "sanitize-html";
-import { absoluteArticleHtml, readingMinutes, textFromHtml, type ArticleRow } from "@/lib/articles";
+import { absoluteArticleHtml, readingMinutes, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
 import { replyTo, siteHost, siteOrigin } from "@/lib/email/config";
 import { getProfile } from "@/lib/profile";
-import { supportOpen } from "@/lib/support/config";
+import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 
 export type Letter = { subject: string; html: string; text: string };
 
@@ -122,12 +122,32 @@ const kicker = (text: string) =>
 const title = (text: string) =>
   `<h1 class="title" style="margin:0;font-family:${SERIF};font-size:40px;font-weight:400;line-height:1.08;letter-spacing:-0.025em;color:${C.ink};">${esc(text)}</h1>`;
 
-/** An essay. The unsubscribe address is filled in per reader (withLeaveLink). */
-export function essayLetter(article: ArticleRow): Letter {
+/** Under the opening, for readers who don't support her yet. */
+function restNote(name: string, url: string): { html: string; text: string } {
+  const first = name.split(/\s+/)[0];
+  const how = supportOpen()
+    ? `Support ${first} from ${euros(supportSettings().amounts[0] * 100)} a month and read this and every other essay. Already a supporter? Sign in on the page.`
+    : "Already a supporter? Sign in on the page.";
+  return {
+    html: `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:8px 0 22px;"><tr><td bgcolor="${C.soft}" style="background:${C.soft};border-radius:18px;padding:22px 24px;">
+<p style="margin:0 0 8px;font-family:${SERIF};font-size:24px;line-height:1.2;letter-spacing:-0.01em;color:${C.ink};">The rest is for supporters.</p>
+<p style="margin:0 0 16px;font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink2};">${esc(how)}</p>
+${button("Read on", url)}
+</td></tr></table>`,
+    text: `The rest is for supporters. ${how}\n\nRead on: ${url}`,
+  };
+}
+
+const button = (label: string, url: string) =>
+  `<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.ink}" style="background:${C.ink};border-radius:12px;"><a href="${esc(url)}" style="display:inline-block;padding:0 24px;font-family:${SANS};font-size:16px;font-weight:500;line-height:46px;color:${C.paper};text-decoration:none;">${esc(label)}</a></td></tr></table>`;
+
+/** An essay: all of it, or its opening when it's for supporters and `whole` is false. The unsubscribe address is filled in per reader (withLeaveLink). */
+export function essayLetter(article: ArticleRow, whole: boolean): Letter {
   const origin = siteOrigin();
   const url = `${origin}/a/${article.slug}`;
   const name = getProfile().name;
-  const body = absoluteArticleHtml(article.content_html, origin);
+  const body = absoluteArticleHtml(whole ? wholeHtml(article) : article.content_html, origin);
+  const rest = !whole && article.rest_html != null ? restNote(name, `${url}#rest`) : null;
   const plain = textFromHtml(body);
   const replies = replyTo() ? "Reply to this email to answer." : "Replies to this address aren’t read.";
   const support = supportOpen() ? { label: `Support ${name}`, url: `${origin}/support` } : null;
@@ -136,15 +156,15 @@ export function essayLetter(article: ArticleRow): Letter {
   const html = shell({
     title: article.title,
     preview: article.subtitle ?? plain.slice(0, 140),
-    body: `${kicker(`Essay · ${readingMinutes(article.content_html)} min · <a href="${esc(url)}" style="color:${C.blue};text-decoration:underline;">Read on the web</a>`)}
+    body: `${kicker(`Essay · ${readingMinutes(wholeHtml(article))} min · <a href="${esc(url)}" style="color:${C.blue};text-decoration:underline;">Read on the web</a>`)}
 ${title(article.title)}
 ${article.subtitle ? `<p style="margin:14px 0 0;font-family:${SERIF};font-size:20px;line-height:1.4;color:${C.ink2};">${esc(article.subtitle)}</p>` : ""}
 <div style="margin:22px 0 26px;border-top:1px solid ${C.ink};font-size:0;line-height:0;">&nbsp;</div>
 ${article.cover_media_id ? `<img src="${esc(`${origin}/api/media/${article.cover_media_id}`)}" width="${WIDTH}" alt="" style="${STYLES.img}margin:0 0 28px;">` : ""}
-${styledBody(body)}`,
+${styledBody(body)}${rest?.html ?? ""}`,
     footer: `${esc(why)} ${replies}<br>${support ? `<a href="${esc(support.url)}" style="color:${C.muted};text-decoration:underline;">${esc(support.label)}</a> · ` : ""}<a href="${LEAVE}" style="color:${C.muted};text-decoration:underline;">Unsubscribe</a>`,
   });
-  const text = [article.title, article.subtitle, `Read on the web: ${url}`, plain, `—\n${why} ${replies}${support ? `\n${support.label}: ${support.url}` : ""}\nUnsubscribe: ${LEAVE}`]
+  const text = [article.title, article.subtitle, `Read on the web: ${url}`, plain, rest?.text, `—\n${why} ${replies}${support ? `\n${support.label}: ${support.url}` : ""}\nUnsubscribe: ${LEAVE}`]
     .filter(Boolean)
     .join("\n\n");
   return { subject: article.title, html, text };

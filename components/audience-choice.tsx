@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import type { Audience } from "@/lib/audience";
 import type { Reactions } from "@/lib/reactions";
 
-export type Seen = { who: Audience; reactions: Reactions };
+/** an essay can also be for supporters; that is chosen in the editor, where its line is */
+type Who = Audience | "supporters";
+export type Seen = { who: Who; reactions: Reactions };
 
-const NAMES: Record<Audience, string> = { public: "Everyone", private: "Only your followers", me: "Only you" };
-const WIDE: Record<Audience, number> = { public: 2, private: 1, me: 0 };
+const NAMES: Record<Who, string> = { public: "Everyone", supporters: "Supporters, and the opening for everyone", private: "Only your followers", me: "Only you" };
+const WIDE: Record<Who, number> = { public: 3, supporters: 2, private: 1, me: 0 };
 
 const some = (n: number, one: string, more: string) => (n > 0 ? [`${n.toLocaleString("en-GB")} ${n === 1 ? one : more}`] : []);
 
@@ -20,13 +22,14 @@ function list(posts: Seen[]): string {
 }
 
 /** What the change does, said before it is made. */
-function Effect({ posts, to }: { posts: Seen[]; to: Audience }) {
+function Effect({ posts, to }: { posts: Seen[]; to: Who }) {
   const fewer = posts.filter((p) => WIDE[to] < WIDE[p.who]);
   const more = posts.length - fewer.length - posts.filter((p) => p.who === to).length;
   const one = posts.length === 1;
   const lost = list(fewer);
   if (fewer.length === 0) {
     if (more === 0) return null;
+    if (posts.some((p) => p.who === "supporters")) return <p>Anyone can read all of it, here and in other apps. Likes and replies stay.</p>;
     return <p>{one ? "It appears" : "They appear"} on your page for anyone to see. Nothing is sent to your followers again, and likes and replies stay.</p>;
   }
   return (
@@ -58,15 +61,15 @@ export function AudienceChoice({
 }: {
   title: string;
   posts: Seen[];
-  options: Audience[];
-  start: Audience;
+  options: Who[];
+  start: Who;
   yes: string;
   busy: string;
   pending: boolean;
   onYes: (who: Audience) => void;
   onNo: () => void;
 }) {
-  const [who, setWho] = useState<Audience>(start);
+  const [who, setWho] = useState<Who>(start);
   const same = posts.every((p) => p.who === who);
   return (
     <fieldset disabled={pending}>
@@ -88,7 +91,7 @@ export function AudienceChoice({
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={pending || same} onClick={() => onYes(who)}>
+        <Button type="button" size="sm" disabled={pending || same} onClick={() => who !== "supporters" && onYes(who)}>
           {pending ? busy : yes}
         </Button>
         <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={onNo}>

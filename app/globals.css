@@ -444,6 +444,13 @@ body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(
 .article-body pre code { background: none; padding: 0; font-size: 1em; }
 .article-body hr { border: 0; text-align: center; margin: 2.2em 0; }
 .article-body hr::after { content: "* * *"; letter-spacing: 0.5em; color: var(--muted-foreground); }
+/* where the opening of an essay for supporters ends: she sees it in the editor and on the page */
+.article-body hr[data-supporters] { display: flex; justify-content: center; height: auto; margin: 1.8em 0; background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat; font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; line-height: 1; overflow: visible; }
+.article-body hr[data-supporters]::after { content: "The rest is for supporters"; letter-spacing: 0; color: var(--foreground); background: linear-gradient(var(--muted), var(--muted)); border-radius: 12px; padding: 10px 14px; box-shadow: -16px 0 var(--background), 16px 0 var(--background); }
+.article-body.tiptap hr[data-supporters] { cursor: grab; }
+.article-body.tiptap hr[data-supporters].ProseMirror-selectednode::after { outline: 2px solid var(--highlight); outline-offset: 2px; }
+/* the opening fades out over its last lines */
+.article-body.opening { -webkit-mask-image: linear-gradient(to top, transparent, #000 5.5em); mask-image: linear-gradient(to top, transparent, #000 5.5em); }
 .article-body img { display: block; max-width: 100%; height: auto; border-radius: var(--r-media); margin-left: auto; margin-right: auto; }
 /* captions in Geist, not italic: the dek and pull quotes carry the serif */
 .article-body figcaption { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); margin-top: 10px; font-feature-settings: normal; }
@@ -508,7 +515,7 @@ body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(
 @media (min-width: 1024px) {
   .article-body.reading blockquote[data-pull] { margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2); }
 }
-.article-body.reading > p:last-child::after {
+.article-body.reading:not(.cut) > p:last-child::after {
   content: "";
   display: inline-block;
   width: 0.5em;

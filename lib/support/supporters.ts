@@ -117,7 +117,7 @@ function allowed(ip: string): boolean {
 export type StartResult = { url: string } | { error: "address" | "amount" | "wait" | "off" | "failed" };
 
 /** Make the first payment at Mollie and return the address to pay at. */
-export async function startSupport(rawEmail: string, monthly: number, period: Period, ip: string): Promise<StartResult> {
+export async function startSupport(rawEmail: string, monthly: number, period: Period, ip: string, /** the essay they want to read on in */ read: string | null = null): Promise<StartResult> {
   const mode = supportMode();
   if (!mode || !supportReady()) return { error: "off" };
   const settings = supportSettings();
@@ -134,7 +134,7 @@ export async function startSupport(rawEmail: string, monthly: number, period: Pe
       customerId: customer.id,
       cents,
       description: `Support for ${getProfile().name}`,
-      redirectUrl: `${siteOrigin()}/support/${token}`,
+      redirectUrl: `${siteOrigin()}/support/${token}${read ? `?read=${encodeURIComponent(read)}` : ""}`,
     });
     const url = payment._links.checkout?.href;
     if (!url) throw new Error("Mollie returned no checkout link");

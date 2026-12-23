@@ -1,6 +1,7 @@
 /** The emails a supporter gets. Each one names the seller and links to the page where they can cancel. */
+import { hasSupporterEssays } from "@/lib/articles";
 import { noteLetter, type Letter } from "@/lib/email/letter";
-import { siteOrigin } from "@/lib/email/config";
+import { siteHost, siteOrigin } from "@/lib/email/config";
 import { getProfile } from "@/lib/profile";
 import { euros, supportSettings } from "@/lib/support/config";
 import type { Supporter } from "@/lib/support/supporters";
@@ -21,6 +22,7 @@ export function thanksLetter(s: Supporter, paymentId: string, paidAt: string): L
     paragraphs: [
       `You now support ${name} with ${price(s)}. We received your first payment of ${euros(s.amount_cents)} on ${day(paidAt)}.`,
       `The next payment is on ${day(s.paid_until!)}, and then every ${s.period} until you cancel. You can cancel any time, and get your money back if you change your mind within 14 days.`,
+      ...(hasSupporterEssays() ? [`Every essay on ${siteHost()} is open to you. If one asks who you are, sign in with this email address.`] : []),
     ],
     button: { label: "See or cancel your support", url: manageUrl(s) },
     small: `Keep this email: the button is your private way in.\n${seller()}\nPayment ${paymentId}`,

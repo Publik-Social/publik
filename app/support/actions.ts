@@ -28,11 +28,15 @@ import {
   markRefunded,
   retryRefund,
   startSupport,
+  supporterByToken,
   stopEveryone,
   withdrawSupport,
   type EndResult,
   type StartResult,
 } from "@/lib/support/supporters";
+import { essayForSupporters, mayAsk, sendReadingLink, spendReadingLink, startReading, stopReading, supports } from "@/lib/support/reading";
+import { cleanEmail } from "@/lib/email/address";
+import { after } from "next/server";
 
 const PAGE = "/manage/support";
 
@@ -44,12 +48,51 @@ async function gate() {
 
 /* ---- for readers: no sign-in. startSupport limits tries; the token in the link is theirs alone ---- */
 
-export async function startSupportAction(email: string, monthly: number, period: Period, trap: string): Promise<StartResult> {
+export async function startSupportAction(email: string, monthly: number, period: Period, trap: string, from: string | null = null): Promise<StartResult> {
   // a field people never see; only bots fill it in
   if (trap) return { error: "failed" };
   // with a test key the page is only for her
   if (!supportOpen() && !(await isAuthed())) return { error: "off" };
-  return startSupport(String(email).slice(0, 300), Number(monthly), period, clientIp(await headers()));
+  return startSupport(String(email).slice(0, 300), Number(monthly), period, clientIp(await headers()), essayForSupporters(from)?.slug ?? null);
+}
+
+/** "Already a supporter?" under an essay. The answer is the same for every address. */
+export async function askReadingLinkAction(email: string, slug: string, trap: string): Promise<"ok" | "address" | "wait"> {
+  if (trap) return "ok";
+  const address = cleanEmail(String(email).slice(0, 300));
+  if (!address) return "address";
+  const ip = clientIp(await headers());
+  if (!mayAsk(ip)) return "wait";
+  // sending takes longer than not sending: do either once they have their answer
+  after(() => sendReadingLink(address, String(slug), ip).catch((error) => console.error("[support] reading link:", error)));
+  return "ok";
+}
+
+/** The link from that email. Returns where to go, or null when it no longer works. */
+export async function openByLinkAction(token: string): Promise<string | null> {
+  const link = spendReadingLink(String(token));
+  if (!link) return null;
+  await startReading(link.email);
+  return link.slug ? `/a/${link.slug}#rest` : "/?kind=article";
+}
+
+/** From their own support page, which only they have the address of. */
+export async function openByReceiptAction(token: string, slug: string | null): Promise<string | null> {
+  const s = supporterByToken(String(token));
+  if (!s || (s.state !== "active" && s.state !== "cancelled") || !supports(s.email)) return null;
+  await startReading(s.email);
+  const essay = essayForSupporters(slug);
+  return essay ? `/a/${essay.slug}?thanks=1#rest` : "/?kind=article";
+}
+
+export async function readHereAction(formData: FormData) {
+  const to = await openByReceiptAction(String(formData.get("token") ?? ""), null);
+  if (to) redirect(to);
+}
+
+export async function stopReadingAction(formData: FormData) {
+  await stopReading();
+  redirect(`/a/${encodeURIComponent(String(formData.get("slug") ?? ""))}`);
 }
 
 export async function endSupportAction(token: string, how: "cancel" | "withdraw"): Promise<EndResult> {
