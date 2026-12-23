@@ -4,7 +4,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Copy, MailCheck, Rss } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { remoteFollowAction, requestEssaysAction } from "@/app/actions";
+import { buttonVariants } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/input";
+
+/** Where a visitor without an address gets one. */
+const OWN_PUBLIK = "https://publik.social/start";
 
 /**
  * The visitor follow box (issue #6, redrawn in design round 3). Publik is
@@ -148,7 +152,7 @@ export function FollowCta({
               setAddress(e.target.value);
               setError(null);
             }}
-            placeholder="Your address, e.g. you@mastodon.social"
+            placeholder="e.g. you@you.publik.social"
             aria-invalid={error === "address" || error === "empty" || undefined}
             aria-describedby={error ? "follow-error" : undefined}
             className={`${fieldClass} h-[46px] px-3.5 sm:flex-1`}
@@ -163,16 +167,16 @@ export function FollowCta({
         </form>
         {!error && (
           <p className="mt-2.5 text-[13.5px] leading-[1.45] text-ink-2">
-            Use your own address, the one you log in with. Your app opens so you can follow there.
+            Use your own address, from Publik, Mastodon or an app like them. That app opens so you can follow there.
             {approves && <> {first ?? "This site"} approves new readers, so it shows as requested until then.</>}
           </p>
         )}
         {error && (
           <p id="follow-error" role="alert" className="mt-2.5 text-[13.5px] leading-[1.45] text-ink-2">
             {error === "empty" ? (
-              <>Type your own address first, the one you log in with, like you@mastodon.social. We&rsquo;ll send you to your app to say yes.</>
+              <>Type your own address first, like you@you.publik.social or you@mastodon.social. We&rsquo;ll send you to your app to say yes.</>
             ) : error === "address" ? (
-              <>That doesn&rsquo;t look like an address. It&rsquo;s the one you log in with, like you@mastodon.social.</>
+              <>That doesn&rsquo;t look like an address. It looks like you@you.publik.social or you@mastodon.social.</>
             ) : (
               <>
                 Your app didn&rsquo;t answer. Copy <b className="font-semibold">{handle}</b> and search for it there instead.
@@ -192,6 +196,12 @@ export function FollowCta({
             RSS
           </a>
         </p>
+        <div className="mt-[18px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-2xl bg-muted py-3 pr-3 pl-4">
+          <p className="text-[14.5px] leading-[1.4] text-ink-2">Want a page like this one?</p>
+          <a href={OWN_PUBLIK} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline" })}>
+            Set up your own Publik
+          </a>
+        </div>
       </div>
       <p className="col-span-full mt-[22px] border-t pt-[13px] pb-[15px] text-[13px] leading-[1.5] text-muted-foreground">
         <b className="font-semibold text-ink-2">The fine print.</b>{" "}
