@@ -202,7 +202,7 @@ export function FollowCta({
           </>
         ) : (
           <>
-            {domain ?? "This site"} speaks the open standard behind Mastodon, Threads and others, so you can follow from any of
+            {domain ?? "This site"} speaks the open standard behind Mastodon, Pixelfed and others, so you can follow from any of
             them. Nobody here sees your password, and you can unfollow from wherever you followed.
           </>
         )}
