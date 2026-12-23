@@ -3,10 +3,11 @@
  * discriminator, `media` rows for photo/video attachments. SQLite in v1 —
  * the DDL is kept portable so managed Postgres is a migration, not a redesign.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { kindForMedia, mediaFromJson } from "../lib/attachments";
+import { videoSize } from "../lib/video-size";
 
 /** Everything she owns on disk sits in one folder: the database and, beside
  * it, her uploads. On a host that folder is the persistent disk (DB_PATH). */
@@ -564,6 +565,27 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_audio'").get()) {
     if (media.some((m) => m.type === "audio")) update.run(JSON.stringify(media), kindForMedia(media, row.kind), row.id);
   }
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_audio', '1')").run();
+}
+
+// (2026-12-23) clips from an import were saved without their size, so upright ones sat in wide tiles
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_video_sizes'").get()) {
+  const rows = db.prepare("SELECT id FROM media WHERE media_type = 'video' AND width IS NULL AND path LIKE '/api/media/%'").all() as { id: string }[];
+  if (rows.length > 0) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(UPLOAD_DIR);
+    } catch {
+      // no uploads folder: nothing to measure
+    }
+    const files = new Map(names.map((name) => [name.slice(0, name.lastIndexOf(".")), name]));
+    const update = db.prepare("UPDATE media SET width = ?, height = ? WHERE id = ?");
+    for (const { id } of rows) {
+      const name = files.get(id);
+      const size = name ? videoSize(path.join(UPLOAD_DIR, name)) : null;
+      if (size) update.run(size.width, size.height, id);
+    }
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_video_sizes', '1')").run();
 }
 
 db.exec("COMMIT");

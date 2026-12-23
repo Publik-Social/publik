@@ -2,10 +2,13 @@
  * Reading a post's attachments out of its stored JSON. Kept free of other
  * imports so lib/social can use it without pulling in federation.
  */
-export type ExtractedMedia = { url: string; type: "image" | "video" | "audio"; mime: string; alt: string };
+export type ExtractedMedia = { url: string; type: "image" | "video" | "audio"; mime: string; alt: string; width?: number; height?: number };
 
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)(\?|#|$)/i;
 const AUDIO_EXT = /\.(mp3|m4a|ogg|oga|opus|wav|flac|aac)(\?|#|$)/i;
+
+/** A width or height the other server named, when it is one. */
+const sizeOf = (v: unknown) => (typeof v === "number" && v > 0 ? Math.round(v) : undefined);
 
 type Candidate = { href: string; mime: string };
 
@@ -54,7 +57,7 @@ export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
     // compacted JSON-LD writes a single attachment as an object, not a list
     const attachments = Array.isArray(obj.attachment) ? obj.attachment : obj.attachment ? [obj.attachment] : [];
     const out: ExtractedMedia[] = [];
-    for (const a of attachments as { type?: unknown; url?: unknown; href?: unknown; mediaType?: unknown; name?: unknown }[]) {
+    for (const a of attachments as { type?: unknown; url?: unknown; href?: unknown; mediaType?: unknown; name?: unknown; width?: unknown; height?: unknown }[]) {
       if (!a || typeof a !== "object") continue;
       const attType = typeof a.type === "string" ? a.type : "";
       // profile-style fields and links to pages are not media
@@ -71,6 +74,9 @@ export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
         type: pick.type,
         mime: pick.mime || { video: "video/mp4", audio: "audio/mpeg", image: "image/*" }[pick.type],
         alt: typeof a.name === "string" ? a.name : "",
+        // most servers name a clip's size, which says whether it is upright
+        width: sizeOf(a.width),
+        height: sizeOf(a.height),
       });
     }
     return out;

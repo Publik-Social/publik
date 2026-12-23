@@ -19,6 +19,7 @@ import { episodeKicker, EpisodePost } from "@/components/episode-post";
 import { plainTrack, remoteEpisode } from "@/lib/episode-remote";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
+import { CLIP_GRIDS, isPortrait, videoFrame } from "@/lib/media-shape";
 import { findVideoLink } from "@/lib/video-links";
 import { ArchiveColumns } from "@/components/archive-columns";
 import { TagLine } from "@/components/tag-line";
@@ -495,7 +496,7 @@ function Row({
             ))}
           {item.kind === "video" ? (
             <div
-              className="group relative mt-3 aspect-video w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted"
+              className={`group relative mt-3 w-full cursor-zoom-in overflow-hidden rounded-(--r-media) bg-muted ${videoFrame(media.find((m) => m.type === "video"))}`}
               onClick={() => media.length > 0 && onOpenMedia(media, Math.max(0, media.findIndex((m) => m.type === "video")), item)}
             >
               {/* the clip and its preview arrive as separate attachments, in any order — never put the clip in an <img> */}
@@ -998,14 +999,14 @@ function MediaTiles({
     const at = media.findIndex((m) => m.type === (video ? "video" : "image"));
     return at < 0 ? [] : [{ item, media, at }];
   });
-  return (
-    <div className={`grid gap-1 overflow-hidden rounded-(--r-media) ${video ? "grid-cols-2" : "grid-cols-3"}`} role="group" aria-label={video ? "Video grid" : "Photo grid"}>
-      {cells.map(({ item, media, at }) => (
+  const grid = (shown: typeof cells, columns: string, tile: string, label: string) => (
+    <div key={label} className={`grid gap-1 overflow-hidden rounded-(--r-media) ${columns}`} role="group" aria-label={label}>
+      {shown.map(({ item, media, at }) => (
         <button
           key={item.id}
           type="button"
           onClick={() => onOpenMedia(media, at, item)}
-          className={`group relative overflow-hidden bg-muted ${video ? "aspect-video" : "aspect-[4/5]"}`}
+          className={`group relative overflow-hidden bg-muted ${tile}`}
           aria-label={item.warning ? `Content warning: ${item.warning}. Show ${video ? "video" : "photo"}` : video ? "Play video" : media.length > 1 ? `Open post with ${media.length} images` : "Open photo"}
         >
           {video ? (
@@ -1045,6 +1046,15 @@ function MediaTiles({
           )}
         </button>
       ))}
+    </div>
+  );
+  if (!video) return grid(cells, "grid-cols-3", "aspect-[4/5]", "Photos");
+  return (
+    <div className="flex flex-col gap-6">
+      {CLIP_GRIDS.map(({ upright, grid: columns, tile }) => {
+        const shown = cells.filter(({ media, at }) => isPortrait(media[at]) === upright);
+        return shown.length > 0 && grid(shown, columns, tile, upright ? "Upright videos" : "Videos");
+      })}
     </div>
   );
 }
