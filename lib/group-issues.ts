@@ -8,11 +8,12 @@
  *
  * Quiet weeks get no issue. The host can switch issues off in Manage.
  */
-import { db } from "@/db/client";
+import { db, setUpTables } from "@/db/client";
 import { config } from "@/lib/config";
 import { getGroup, type Group, type GroupPost } from "@/lib/groups";
 
-db.exec(`
+setUpTables(() => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS group_issues (
   group_id    TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
   number      INTEGER NOT NULL,
@@ -25,10 +26,9 @@ CREATE TABLE IF NOT EXISTS group_issues (
   UNIQUE (group_id, week_of)
 );
 `);
-{
   const cols = db.prepare("PRAGMA table_info(groups)").all() as { name: string }[];
   if (!cols.some((c) => c.name === "weekly_issue")) db.exec("ALTER TABLE groups ADD COLUMN weekly_issue INTEGER NOT NULL DEFAULT 1");
-}
+});
 
 export type IssuePick = {
   /** the conversation's group post id (its anchor on the group page) */

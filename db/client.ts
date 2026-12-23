@@ -28,8 +28,11 @@ globalThis.__publikDb = db;
 
 // several processes open the same file (next build's page-data workers,
 // a build next to the running server): wait for a lock instead of failing
-// at once with "database is locked"
-db.exec("PRAGMA busy_timeout = 5000");
+// at once with "database is locked". A running server waits 5 seconds at most,
+// because it answers nobody meanwhile; setting up may queue behind many others
+const WAIT = "PRAGMA busy_timeout = 5000";
+const WAIT_TO_SET_UP = "PRAGMA busy_timeout = 60000";
+db.exec(WAIT_TO_SET_UP);
 db.exec("PRAGMA journal_mode = WAL");
 db.exec("PRAGMA foreign_keys = ON");
 
@@ -429,6 +432,7 @@ CREATE TABLE IF NOT EXISTS listener_questions (
 // build opens a new database from several processes at once, and two of them
 // could both see a column missing and both add it ("duplicate column name").
 // A failure stops the start-up, and SQLite undoes the half-done step.
+// Tables that live with their feature do the same through setUpTables, below.
 // Foreign keys are off meanwhile (that can't be switched inside a transaction),
 // so rebuilding posts doesn't take their photos along.
 db.exec("PRAGMA foreign_keys = OFF");
@@ -644,6 +648,7 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_publik_videos'").g
 
 db.exec("COMMIT");
 db.exec("PRAGMA foreign_keys = ON");
+db.exec(WAIT);
 
 /**
  * Let a table's CHECK accept one more value. SQLite can't change a CHECK in
@@ -673,6 +678,21 @@ export function transaction<T>(fn: () => T): T {
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  }
+}
+
+/**
+ * For a feature that keeps its own tables (lib/groups.ts): makes them, and
+ * adds what's missing, in one locked step. Never change a table when a file
+ * loads without this. next build loads every file in dozens of processes at
+ * once, and two of them would add the same column.
+ */
+export function setUpTables(fn: () => void): void {
+  db.exec(WAIT_TO_SET_UP);
+  try {
+    transaction(fn);
+  } finally {
+    db.exec(WAIT);
   }
 }
 
