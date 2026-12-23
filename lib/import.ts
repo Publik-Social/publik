@@ -17,6 +17,9 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { db, UPLOAD_DIR } from "@/db/client";
+import { HANDLE_KEY } from "@/lib/config";
+import { getSetting, setSetting } from "@/lib/settings";
+import { validHandle } from "@/lib/setup";
 import { listTar } from "@/lib/tar";
 
 const DATA_DIR = path.dirname(UPLOAD_DIR);
@@ -89,6 +92,13 @@ export async function importArchive(archive: string): Promise<ImportResult> {
     mergeDatabase(copy);
   } finally {
     await rm(copy, { force: true });
+  }
+
+  // downloads made before 2026-12-23 leave out a username that was set on the
+  // server, but their folder is named after it: "publik-sam-2026-12-20"
+  if (!getSetting(HANDLE_KEY)) {
+    const handle = database.name.split("/")[0].match(/^publik-(.+)-\d{4}-\d{2}-\d{2}$/)?.[1];
+    if (handle && validHandle(handle)) setSetting(HANDLE_KEY, handle);
   }
 
   await mkdir(UPLOAD_DIR, { recursive: true });
