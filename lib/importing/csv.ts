@@ -1,5 +1,5 @@
-/** Rows of a CSV file as objects, keyed by the header row. Quoted cells may hold commas, quotes and line breaks. */
-export function parseCsv(text: string): Record<string, string>[] {
+/** Rows of a CSV file. Quoted cells may hold commas, quotes and line breaks. */
+export function csvRows(text: string, comma = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -18,13 +18,18 @@ export function parseCsv(text: string): Record<string, string>[] {
       else if (src[i + 1] === '"') cell += src[++i];
       else quoted = false;
     } else if (c === '"' && cell === "") quoted = true;
-    else if (c === ",") {
+    else if (c === comma) {
       row.push(cell);
       cell = "";
     } else if (c === "\n") endRow();
     else if (c !== "\r") cell += c;
   }
   if (cell !== "" || row.length) endRow();
-  const [header = [], ...rest] = rows;
+  return rows;
+}
+
+/** The rows as objects, keyed by the header row. */
+export function parseCsv(text: string): Record<string, string>[] {
+  const [header = [], ...rest] = csvRows(text);
   return rest.map((r) => Object.fromEntries(header.map((name, i) => [name.trim(), r[i] ?? ""])));
 }

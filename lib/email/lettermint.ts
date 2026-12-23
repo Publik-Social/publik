@@ -22,15 +22,15 @@ export type SendResult =
   | { ok: false; why: "refused" | "conflict" | "later" | "setup" | "limit"; detail: string };
 
 /** Anna Loverus <anna@letters.example>, with nothing in the name that could break the header */
-function sender(): string {
+function sender(from = emailEnv.from): string {
   const name = getProfile().name.replace(/[\u0000-\u001f"<>\\]/g, "").trim();
-  return name ? `"${name}" <${emailEnv.from}>` : String(emailEnv.from);
+  return name ? `"${name}" <${from}>` : String(from);
 }
 
-function payload(mail: OutgoingEmail, route: string | null) {
+function payload(mail: OutgoingEmail, route: string | null, from?: string) {
   return {
     ...(route && { route }),
-    from: sender(),
+    from: sender(from),
     to: [mail.to],
     ...(mail.replyTo && { reply_to: [mail.replyTo] }),
     subject: mail.subject.slice(0, 990),
@@ -70,4 +70,9 @@ export function sendEssays(mails: OutgoingEmail[]): Promise<SendResult> {
 /** One email that isn't an essay (the sign-up confirmation), on the project's default route. */
 export function sendOne(mail: OutgoingEmail): Promise<SendResult> {
   return post("/send", payload(mail, null), { "Idempotency-Key": mail.key });
+}
+
+/** A first email with a key and sender that aren't saved yet: it only works when both are right. */
+export function sendWith(token: string, from: string, mail: OutgoingEmail): Promise<SendResult> {
+  return post("/send", payload(mail, null, from), { "Idempotency-Key": mail.key, "x-lettermint-token": token });
 }

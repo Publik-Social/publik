@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Lock, Users } from "lucide-react";
 import { replyAudience, type AudienceGroup } from "@/lib/group-audience";
 import { replyAction, sendDirectAction } from "@/app/actions";
+import { AddPhotos, PhotoRows, useMessagePhotos } from "@/components/message-photos";
 import { buttonVariants } from "@/components/ui/button";
 import { fieldShellClass } from "@/components/ui/input";
 
@@ -26,12 +27,15 @@ export function ReplyBox({
   showAudience = true,
   group = null,
   writer = null,
+  photos: takesPhotos = false,
 }: {
   /** the post came through a group she's in: the reply goes back through it, and the box says who sees it */
   group?: AudienceGroup | null;
   /** in a group: who wrote the post, to answer them alone instead (a direct message) */
   writer?: { uri: string; name: string } | null;
   objectUri: string;
+  /** a direct message can carry photos */
+  photos?: boolean;
   /** the person (actor address) a direct message goes to */
   directTo?: string;
   /** who is being answered, e.g. "@kevin@cyberplace.social" */
@@ -46,18 +50,21 @@ export function ReplyBox({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const photos = useMessagePhotos();
   const left = MAX - text.length;
+  const empty = !text.trim() && photos.list.length === 0;
   const [onlyWriter, setOnlyWriter] = useState(false);
   const inGroup = group != null && !onlyWriter;
   const to = onlyWriter && writer ? writer.uri : directTo;
 
   const send = () => {
-    if (!text.trim() || left < 0 || pending) return;
+    if (empty || !photos.ready || left < 0 || pending) return;
     setError(null);
     startTransition(async () => {
-      const r = await (to ? sendDirectAction(to, text) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
+      const r = await (to ? sendDirectAction(to, text, photos.sending()) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
       if (r.ok) {
         setText("");
+        photos.clear();
         onDone({ delivered: Boolean(r.delivered) });
       } else {
         setError(
@@ -69,6 +76,8 @@ export function ReplyBox({
                 ? "You've muted or blocked them. Undo that in Settings first."
                 : r.error === "unreachable"
                   ? "Their app doesn't take private messages from here."
+                  : r.error === "photos"
+                    ? "Those photos aren't here any more. Add them again."
               : "Couldn't send — try again.",
         );
       }
@@ -112,12 +121,14 @@ export function ReplyBox({
             e.preventDefault();
             send();
           }
-          if (e.key === "Escape" && !text) onDone({ delivered: true });
+          if (e.key === "Escape" && empty) onDone({ delivered: true });
         }}
         className="block field-sizing-content max-h-48 min-h-[3.25rem] w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16.5px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
       />
+      {takesPhotos && <PhotoRows photos={photos} disabled={pending} />}
       <div className="flex items-center justify-end gap-2.5 px-2 pb-2">
-        {error && <span className="mr-auto px-1.5 text-[13px] font-medium text-destructive">{error}</span>}
+        {takesPhotos && <AddPhotos photos={photos} disabled={pending} />}
+        {(error ?? photos.problem) && <span role="alert" className="mr-auto px-1.5 text-[13px] font-medium text-destructive">{error ?? photos.problem}</span>}
         {!error && group && writer && (
           <button type="button" onClick={() => setOnlyWriter((v) => !v)} className="mr-auto px-1.5 text-left text-[13px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
             {onlyWriter ? `Reply in ${group.name || "the group"} instead` : `Reply to ${writer.name} only instead`}
@@ -129,10 +140,10 @@ export function ReplyBox({
         <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
         <button
           type="submit"
-          disabled={pending || !text.trim() || left < 0}
+          disabled={pending || empty || !photos.ready || left < 0}
           className={buttonVariants({ size: "sm" })}
         >
-          {pending ? "Sending…" : inGroup ? "Reply in group" : submitLabel}
+          {pending ? "Sending…" : photos.uploading ? "Uploading…" : inGroup ? "Reply in group" : submitLabel}
         </button>
       </div>
     </form>

@@ -130,7 +130,7 @@ export function essayLetter(article: ArticleRow): Letter {
   const plain = textFromHtml(body);
   const replies = replyTo() ? "Reply to this email to answer." : "Replies to this address aren’t read.";
   const support = supportOpen() ? { label: `Support ${name}`, url: `${origin}/support` } : null;
-  const why = `You get this because you signed up for ${name}’s essays at ${siteHost()}.`;
+  const why = `You get this because you subscribe to ${name}’s essays from ${siteHost()}.`;
 
   const html = shell({
     title: article.title,
@@ -185,5 +185,16 @@ export function confirmLetter(confirmToken: string): Letter {
     paragraphs: [`Someone, hopefully you, asked for ${name}’s new essays at this address. Confirm and they’ll come here as they’re published.`],
     button: { label: "Yes, send me new essays", url: `${siteOrigin()}/email/confirm/${confirmToken}` },
     small: "If it wasn’t you, ignore this email. You won’t get another.",
+  });
+}
+
+/** Sent when she connects Lettermint in Settings, to show that it works. */
+export function testLetter(): Letter {
+  return noteLetter({
+    subject: "Your Publik can send email",
+    kicker: "Essays by email",
+    title: "It works.",
+    paragraphs: ["This email came from your Publik, through your own Lettermint account. Your essays will reach readers the same way."],
+    button: { label: "See your sign-up page", url: `${siteOrigin()}/subscribe` },
   });
 }

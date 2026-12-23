@@ -14,7 +14,6 @@ import { listGroups } from "@/lib/groups";
 import { getShow, listEpisodes } from "@/lib/podcast";
 import { supportMode, supportOffered } from "@/lib/support/config";
 import { countActive, listSupporters } from "@/lib/support/supporters";
-import { REPO_URL } from "@/lib/version";
 
 export const metadata = { title: "Features" };
 export const dynamic = "force-dynamic";
@@ -78,22 +77,15 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             about={
               connected || host
                 ? "Readers can get your new essays in their inbox."
-                : "Readers can get your new essays in their inbox. This needs an email service, which you connect on your server."
+                : "Readers can get your new essays in their inbox. You need an account with an email service, Lettermint."
             }
+            setUp={host ? undefined : "/settings/features/email"}
             state={states.email}
             status={`${count(readers, "reader", "readers")}. You choose for each essay.`}
             offStatus={readers > 0 ? `Off. New essays aren’t emailed. Your ${count(readers, "reader stays", "readers stay")} on the list.` : "Readers can get your new essays in their inbox."}
             manage={connected && (states.email === "on" || readers > 0) ? "/manage/email" : undefined}
             ask={readers > 0 ? { title: "Stop sending essays by email?", text: `New essays won’t be emailed, including any waiting to go out. Your ${count(readers, "reader stays", "readers stay")} on the list.` } : undefined}
-            aside={
-              host ? (
-                <span className={tag}>Soon</span>
-              ) : (
-                <a href={`${REPO_URL}#essays-by-email`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  How to
-                </a>
-              )
-            }
+            aside={<span className={tag}>Soon</span>}
           />
         </Rows>
       </Section>

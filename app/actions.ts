@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { joinedGroup } from "@/lib/joined-groups";
 import { parseStoryStyle } from "@/lib/story-style";
 import { Add, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
@@ -37,8 +38,19 @@ import { signIn, signOut, isAuthed, knownDevice, startSession, changePassword, s
 import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
-import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect } from "@/federation";
-import { acceptDirect, deleteDirectRequest, getDirectSent, markConversationRead, prepareDirectTo } from "@/lib/direct";
+import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect, tellDirectDeleted } from "@/federation";
+import {
+  acceptDirect,
+  deleteConversation,
+  deleteDirectReceived,
+  deleteDirectRequest,
+  deleteDirectSent,
+  getDirectSent,
+  listDirectSentTo,
+  markConversationRead,
+  prepareDirectTo,
+  type DirectPhoto,
+} from "@/lib/direct";
 import { sendProfileUpdate } from "@/lib/profile-update";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
 import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
@@ -54,8 +66,10 @@ import { hasCommunity } from "@/lib/community";
 import { saveSupportSettings, supportOffered, supportSettings } from "@/lib/support/config";
 import { cleanEmail } from "@/lib/email/address";
 import { isPaused } from "@/lib/paused";
-import { emailConnected, setEmailOn, setReplyTo } from "@/lib/email/config";
-import { confirmReader, leave, removeReader, requestSignup, type SignupResult } from "@/lib/email/readers";
+import { emailConnected, emailOnServer, forgetEmailKey, saveEmailKey, saveWebhookSecret, setEmailOn, setReplyTo } from "@/lib/email/config";
+import { testLetter } from "@/lib/email/letter";
+import { sendWith } from "@/lib/email/lettermint";
+import { confirmReader, leave, removeReader, requestSignup, undoList, type SignupResult } from "@/lib/email/readers";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -555,15 +569,65 @@ export async function markInboxReadAction() {
 export async function sendDirectAction(
   actorUri: string,
   body: string,
+  photos: DirectPhoto[] = [],
 ): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
   await gate();
   if (!actorUriOk(actorUri) || typeof body !== "string") return { ok: false, error: "unknown-person" };
-  const prepared = prepareDirectTo(actorUri, body);
+  const prepared = prepareDirectTo(actorUri, body, directPhotos(photos));
   if (!prepared.ok) return prepared;
   const state = await deliverDirect(prepared.id);
   markConversationRead(actorUri);
   revalidatePath("/inbox");
   return { ok: true, delivered: state === "ok" };
+}
+
+/** What the browser says about the photos it uploaded, checked. */
+function directPhotos(value: unknown): DirectPhoto[] {
+  const size = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n > 0 && n < 20000 ? n : null);
+  return (Array.isArray(value) ? value : []).map((p) => ({
+    id: String(p?.id ?? ""),
+    alt: typeof p?.alt === "string" ? p.alt : null,
+    width: size(p?.width),
+    height: size(p?.height),
+  }));
+}
+
+type DeleteDirectResult = { ok: boolean; error?: "unreachable" };
+
+/**
+ * Delete one message. Hers is deleted at the other end too; when their
+ * server can't be reached it stays, unless she says `hereOnly`. Theirs is
+ * only deleted here.
+ */
+export async function deleteDirectAction(from: "me" | "them", id: string, hereOnly = false): Promise<DeleteDirectResult> {
+  await gate();
+  if (from === "them") {
+    deleteDirectReceived(String(id));
+  } else {
+    const message = getDirectSent(String(id));
+    if (message) {
+      const told = await tellDirectDeleted([message]);
+      // one that was never delivered has nothing to delete over there
+      if (!told && !hereOnly && message.delivery_state !== "failed") return { ok: false, error: "unreachable" };
+      deleteDirectSent(message);
+    }
+  }
+  revalidatePath("/inbox");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/** Delete a conversation: her messages at both ends, theirs only here. */
+export async function deleteConversationAction(actorUri: string, hereOnly = false): Promise<DeleteDirectResult> {
+  await gate();
+  if (!actorUriOk(actorUri)) return { ok: false };
+  const sent = listDirectSentTo(actorUri);
+  const told = await tellDirectDeleted(sent);
+  if (!told && !hereOnly && sent.some((m) => m.delivery_state !== "failed")) return { ok: false, error: "unreachable" };
+  deleteConversation(actorUri, sent);
+  revalidatePath("/inbox");
+  revalidatePath("/");
+  return { ok: true };
 }
 
 /**
@@ -754,6 +818,58 @@ export async function removeEmailReaderAction(formData: FormData) {
   await gate();
   removeReader(String(formData.get("id") ?? ""));
   revalidatePath("/manage/email");
+}
+
+/** Undo right after bringing a list (Manage > Essays by email > Import readers). */
+export async function undoReaderListAction(at: string): Promise<boolean> {
+  await gate();
+  undoList(String(at));
+  revalidatePath("/manage/email");
+  return true;
+}
+
+export type ConnectResult = "ok" | "key" | "from" | "to" | "refused" | "unreachable";
+
+/** Settings > Features > Essays by email, on her own server: kept only if a first email goes through. */
+export async function connectEmailAction(formData: FormData): Promise<ConnectResult> {
+  await gate();
+  if (emailOnServer()) return "refused";
+  const key = String(formData.get("key") ?? "").trim();
+  const from = cleanEmail(String(formData.get("from") ?? ""));
+  const to = cleanEmail(String(formData.get("to") ?? ""));
+  if (!/^[\x21-\x7e]{8,300}$/.test(key)) return "key";
+  if (!from) return "from";
+  if (!to) return "to";
+  const result = await sendWith(key, from, { to, key: `test:${randomUUID()}`, ...testLetter() });
+  if (!result.ok) {
+    console.error("[email] test not sent:", result.detail);
+    return result.why === "setup" ? "key" : result.why === "later" ? "unreachable" : "refused";
+  }
+  const first = !emailConnected();
+  saveEmailKey(key, from);
+  // she came here to turn it on
+  if (first) setEmailOn(true);
+  revalidatePath("/", "layout");
+  return "ok";
+}
+
+export async function saveWebhookSecretAction(formData: FormData): Promise<boolean> {
+  await gate();
+  const secret = String(formData.get("secret") ?? "").trim();
+  if (emailOnServer() || !/^whsec_[\x21-\x7e]{4,200}$/.test(secret)) return false;
+  saveWebhookSecret(secret);
+  revalidatePath("/settings/features/email");
+  return true;
+}
+
+export async function disconnectEmailAction() {
+  await gate();
+  if (!emailOnServer()) {
+    forgetEmailKey();
+    setEmailOn(false);
+  }
+  revalidatePath("/", "layout");
+  redirect("/settings/features/email");
 }
 
 /* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */

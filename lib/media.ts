@@ -4,7 +4,7 @@
  * volume/S3 backend lands. Alt text is attached at publish time.
  */
 import { mkdir, unlink, writeFile } from "node:fs/promises";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { db, UPLOAD_DIR } from "@/db/client";
 import { newMediaId } from "@/lib/media-id";
@@ -99,12 +99,13 @@ export function findMedia(id: string): { row: { mime: string; path: string }; fi
   return { row, file };
 }
 
-/** False for a file in a followers-only or unpublished post. Files in no post (her portrait, covers) are open. */
+/** False for a file in a direct message, or in a followers-only or unpublished post. Files in no post (her portrait, covers) are open. */
 export function inOpenPost(id: string): boolean {
   const post = db
-    .prepare("SELECT p.visibility, p.published_at FROM media m JOIN posts p ON p.id = m.post_id WHERE m.id = ?")
-    .get(id) as { visibility: string; published_at: string | null } | undefined;
-  return !post || (post.visibility !== "private" && post.published_at != null);
+    .prepare("SELECT m.direct_id, m.post_id, p.visibility, p.published_at FROM media m LEFT JOIN posts p ON p.id = m.post_id WHERE m.id = ?")
+    .get(id) as { direct_id: string | null; post_id: string | null; visibility: string; published_at: string | null } | undefined;
+  if (post?.direct_id) return false;
+  return !post?.post_id || (post.visibility !== "private" && post.published_at != null);
 }
 
 export function deleteMedia(id: string): boolean {
@@ -114,12 +115,28 @@ export function deleteMedia(id: string): boolean {
   const found = findMedia(id);
   if (!found) return false;
   // only detachable if not yet attached to a published post
-  const attached = db.prepare("SELECT post_id FROM media WHERE id = ?").get(id) as { post_id: string | null };
-  if (attached.post_id != null) return false;
+  const attached = db.prepare("SELECT post_id, direct_id FROM media WHERE id = ?").get(id) as { post_id: string | null; direct_id: string | null };
+  if (attached.post_id != null || attached.direct_id != null) return false;
   dropOriginal(id);
   void unlink(found.file).catch(() => {});
   db.prepare("DELETE FROM media WHERE id = ?").run(id);
   return true;
+}
+
+/** Delete the photos of a direct message, files and all (lib/direct). */
+export function deleteDirectMedia(messageId: string): void {
+  const photos = db.prepare("SELECT id FROM media WHERE direct_id = ?").all(messageId) as { id: string }[];
+  for (const { id } of photos) {
+    const found = findMedia(id);
+    if (found) {
+      try {
+        unlinkSync(found.file);
+      } catch {
+        // already gone
+      }
+    }
+  }
+  db.prepare("DELETE FROM media WHERE direct_id = ?").run(messageId);
 }
 
 export function uploadDirForDebug(): string {

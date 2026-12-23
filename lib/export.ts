@@ -6,8 +6,8 @@
  *   readable/   the same posts as plain files, usable without Publik
  *
  * The database is copied with VACUUM INTO (a plain file copy can miss recent
- * writes in WAL mode), and the copy leaves out sign-in sessions
- * and her Mollie key.
+ * writes in WAL mode), and the copy leaves out sign-in sessions and her
+ * Mollie and Lettermint keys.
  */
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -16,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { db, UPLOAD_DIR } from "@/db/client";
 import { config, HANDLE_KEY } from "@/lib/config";
+import { EMAIL_KEY, EMAIL_SECRET } from "@/lib/email/config";
 import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { listSupporters } from "@/lib/support/supporters";
@@ -185,7 +186,7 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
       DELETE FROM sessions;
       DELETE FROM known_devices;
       DELETE FROM article_schedule;
-      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
+      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${EMAIL_KEY}', '${EMAIL_SECRET}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
       DELETE FROM imports WHERE state = 'checked';
       UPDATE imports SET state = 'failed', file = NULL WHERE state = 'running';
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');

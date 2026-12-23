@@ -220,7 +220,9 @@ const SIGNUP_ERRORS: Record<string, string> = {
 };
 
 /** Essays by email: an address, then a confirmation email (lib/email/readers.ts). */
-function EmailSignup({ inputRef, first }: { inputRef: React.RefObject<HTMLInputElement | null>; first?: string }) {
+export function EmailSignup({ inputRef, first }: { inputRef?: React.RefObject<HTMLInputElement | null>; first?: string }) {
+  const own = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? own;
   const [email, setEmail] = useState("");
   const [trap, setTrap] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -248,7 +250,7 @@ function EmailSignup({ inputRef, first }: { inputRef: React.RefObject<HTMLInputE
         const typed = email.trim();
         if (!typed) {
           setError("empty");
-          inputRef.current?.focus();
+          input.current?.focus();
           return;
         }
         setError(null);
@@ -263,7 +265,7 @@ function EmailSignup({ inputRef, first }: { inputRef: React.RefObject<HTMLInputE
         Your email address
       </label>
       <input
-        ref={inputRef}
+        ref={input}
         id="follow-email"
         type="email"
         autoComplete="email"
