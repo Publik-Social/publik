@@ -2,7 +2,7 @@
 
 import { createContext, Fragment, useContext, useState, useTransition } from "react";
 import Link from "next/link";
-import { Ban, EyeOff, Layers, Pin, Play, UserMinus, UserPlus, VolumeX } from "lucide-react";
+import { Ban, EyeOff, Layers, Lock, Pin, Play, UserMinus, UserPlus, Users, VolumeX } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -162,6 +162,38 @@ function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fres
 /** Set for a Publik person's page: posts stand in columns like their own site, without avatar or name on each. */
 const AsPage = createContext(false);
 
+/** A group she's in, as the feed shows it. */
+export type FeedGroup = { actorUri: string; name: string | null; handle: string; private: boolean };
+/** The groups she's in, by actor address: their posts carry "In Alpha testers". */
+const Groups = createContext<Map<string, FeedGroup>>(new Map());
+/** The group a whole thread is in (its first post came through it), for its replies' reply box. */
+const ThreadVia = createContext<FeedGroup | null>(null);
+
+/** The group that passed this row on: it boosted it, or (members-only) sent it as its own copy. */
+function groupOfRow(item: DirectRow, groups: Map<string, FeedGroup>): FeedGroup | null {
+  if (groups.size === 0) return null;
+  const direct = groups.get(item.actor_uri);
+  if (direct && (item.activity_type === "Announce" || item.activity_type === "Create")) return direct;
+  for (const p of item.reposters ?? []) {
+    const g = groups.get(p.uri);
+    if (g) return g;
+  }
+  return null;
+}
+
+/**
+ * A members-only group's copy starts "Lea wrote:" (federation/groups.ts
+ * buildCopyNote): show Lea as the writer, and the post without that line.
+ */
+function unwrapCopy(item: DirectRow, group: FeedGroup | null): DirectRow | null {
+  if (!group?.private || item.activity_type !== "Create" || item.actor_uri !== group.actorUri) return null;
+  const m = /^(.{1,80}?) wrote:\s*\n+/.exec(item.content ?? "");
+  if (!m) return null;
+  return { ...item, actor_name: m[1], actor_handle: null, actor_avatar: null, content: (item.content ?? "").slice(m[0].length) };
+}
+
+const groupName = (g: FeedGroup) => g.name || g.handle;
+
 /** The archive's line over a post (components/archive-item): the kind and the time, then whose post it is when reposted. */
 function PageMeta({ item, reposted, now }: { item: DirectRow; reposted: boolean; now: number }) {
   const kind = item.article ? "Essay" : item.kind === "photo" ? "Photo" : item.kind === "video" ? "Video" : item.episode ? episodeKicker(item.episode.number, item.episode.seconds) : item.kind === "episode" ? "Audio" : "Note";
@@ -233,8 +265,14 @@ function Row({
   boosted: Set<string>;
   onOpenMedia: (items: ExtractedMedia[], index: number, item: DirectRow) => void;
 }) {
-  const reposter = repostLine(row.item);
-  const item = authorOf(row.item);
+  const groups = useContext(Groups);
+  const threadVia = useContext(ThreadVia);
+  const via = groupOfRow(row.item, groups);
+  const copy = unwrapCopy(row.item, via);
+  const reposter = via ? null : repostLine(row.item);
+  const item = copy ?? authorOf(row.item);
+  /** where a reply to this goes: its group, or the group its thread is in */
+  const replyVia = via ?? threadVia;
   const media: ExtractedMedia[] = (() => {
     try {
       return item.media_json ? JSON.parse(item.media_json) : [];
@@ -299,7 +337,7 @@ function Row({
     });
   const followState = people.stateOf(item.actor_uri);
   const personItems: MenuItem[] =
-    people.enabled && !item.mine && /^https?:\/\//.test(item.actor_uri)
+    people.enabled && !item.mine && !copy && /^https?:\/\//.test(item.actor_uri)
       ? [
           followState === "none"
             ? {
@@ -337,6 +375,19 @@ function Row({
           <Pin className="size-3.5" strokeWidth={1.6} />
           Pinned
         </span>
+      ) : via ? (
+        <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px]">
+          <Link
+            href={profileHref(via.handle, via.actorUri) ?? via.actorUri}
+            className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] tracking-[0.08em] text-highlight uppercase hover:underline"
+          >
+            {via.private ? <Lock className="size-3 shrink-0" strokeWidth={2} /> : <Users className="size-3.5 shrink-0" strokeWidth={1.8} />}
+            <span className="truncate">
+              In {groupName(via)}
+              {via.private ? " \u00b7 members only" : ""}
+            </span>
+          </Link>
+        </span>
       ) : reposter ? (
         <span className="mb-1.5 flex w-full items-center gap-1.5 pl-[54px] text-[13px] text-muted-foreground">
           <RepostMark className="size-3.5" strokeWidth={1.6} />
@@ -355,7 +406,7 @@ function Row({
       )}
       {!asPage && (() => {
         const avatar = <ActorAvatar src={item.actor_avatar} name={item.actor_name} handle={item.actor_handle} size={40} />;
-        const href = item.mine ? null : profileHref(item.actor_handle, item.actor_uri);
+        const href = item.mine || copy ? null : profileHref(item.actor_handle, item.actor_uri);
         return href ? (
           <Link href={href} aria-label={`${displayName(item)}'s profile`} className="h-fit shrink-0" style={{ borderRadius: "var(--av-r)" }}>
             {avatar}
@@ -484,6 +535,8 @@ function Row({
           <ReplyBox
             objectUri={objectUri}
             handle={item.activity_type === "Announce" ? null : item.actor_handle}
+            group={replyVia}
+            writer={replyVia && !copy && item.actor_uri !== replyVia.actorUri && /^https?:\/\//.test(item.actor_uri) ? { uri: item.actor_uri, name: firstName(item) } : null}
             onDone={({ delivered }) => {
               setReplying(false);
               setNotice(delivered ? null : "Reply saved to your profile, but their server didn't answer. Retry from there.");
@@ -571,7 +624,10 @@ function ThreadGroup({
   // replies sit one step in, under the first post's text column (less on phones)
   const indent = "pl-7 sm:pl-[54px]";
   const inset = <div aria-hidden className="ml-7 border-t sm:ml-[54px]" />;
+  const groups = useContext(Groups);
+  const via = groupOfRow(group[0].item, groups);
   return (
+    <ThreadVia.Provider value={via}>
     <div>
       {shown.map((row, i) => {
         const prev = shown[i - 1];
@@ -612,6 +668,7 @@ function ThreadGroup({
         );
       })}
     </div>
+    </ThreadVia.Provider>
   );
 }
 
@@ -637,7 +694,10 @@ export function Stream({
   empty = { title: "Nothing new yet", text: "Nothing from the people you follow yet." },
   showFilters = true,
   endline = null,
+  groups: joined = [],
 }: {
+  /** groups she's in: their posts say "In Alpha testers", and replies go back through them */
+  groups?: FeedGroup[];
   rows: StreamRow[];
   filter?: string;
   admin?: boolean;
@@ -679,6 +739,7 @@ export function Stream({
     index: number;
     item: DirectRow;
   } | null>(null);
+  const groupMap = new Map(joined.map((g) => [g.actorUri, g]));
   const likedSet = new Set(liked);
   const boostedSet = new Set(boosted);
   const [states, setStates] = useState<Map<string, FollowState>>(
@@ -726,6 +787,7 @@ export function Stream({
 
   return (
     <People.Provider value={peopleValue}>
+    <Groups.Provider value={groupMap}>
     <section className="flex flex-col gap-3" aria-label={label}>
       {showFilters && (
       <div className="flex items-center gap-2">
@@ -832,6 +894,7 @@ export function Stream({
         <LightboxFor lightbox={lightbox} now={now} onClose={() => setLightbox(null)} />
       )}
     </section>
+    </Groups.Provider>
     </People.Provider>
   );
 }

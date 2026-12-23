@@ -220,6 +220,7 @@ export default async function Home({
             )}
 
             <Stream
+              groups={joinedGroups()}
               now={now}
               rows={streamRows}
               filter={streamFilter}
