@@ -72,7 +72,7 @@ import { isPaused } from "@/lib/paused";
 import { emailConnected, emailOnServer, forgetEmailKey, saveEmailKey, saveWebhookSecret, setEmailOn, setReplyTo } from "@/lib/email/config";
 import { testLetter } from "@/lib/email/letter";
 import { sendWith } from "@/lib/email/lettermint";
-import { confirmReader, leave, removeReader, requestSignup, undoList, type SignupResult } from "@/lib/email/readers";
+import { confirmReader, leave, removeReader, requestSignup, undoList } from "@/lib/email/readers";
 
 /** Sessions gate every write. Actions redirect to /login when not signed in. */
 async function gate() {
@@ -914,12 +914,6 @@ export async function disconnectEmailAction() {
 
 /* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */
 
-export async function requestEssaysAction(email: string, trap: string): Promise<SignupResult> {
-  // a field people never see; only bots fill it in
-  if (trap) return "sent";
-  return requestSignup(String(email).slice(0, 300), clientIp(await headers()));
-}
-
 export async function confirmEssaysAction(token: string): Promise<boolean> {
   return confirmReader(String(token));
 }
@@ -977,14 +971,37 @@ export async function toggleFollowAction(
 }
 
 /**
- * A visitor's "Follow" in the follow box: find their own app's follow page
- * for her address (lib/remote-follow). Open to everyone, like the page.
+ * A visitor's "Follow" in the follow box, whatever they typed: their own
+ * app's follow page for her address, or the sign-up for essays by email.
+ * `way` is their answer when it could be either. Open to everyone, like the
+ * page.
  */
-export async function remoteFollowAction(address: string): Promise<{ url: string } | { error: "address" | "unreachable" }> {
-  const { parseAddress, subscribeUrl } = await import("@/lib/remote-follow");
-  if (typeof address !== "string" || address.length > 320 || !parseAddress(address)) return { error: "address" };
-  const url = await subscribeUrl(address, config.displayHandle.replace(/^@/, ""));
-  return url ? { url } : { error: "unreachable" };
+export type FollowAnswer =
+  | { kind: "app"; url: string; host: string; publik: boolean }
+  | { kind: "email" }
+  | { kind: "either"; host: string }
+  | { kind: "error"; error: "address" | "name" | "unreachable" | "noemail" | "wait" | "failed"; host?: string };
+
+export async function followFromAction(typed: string, trap: string, way?: "social" | "email"): Promise<FollowAnswer> {
+  // a field people never see; only bots fill it in
+  if (trap) return { kind: "email" };
+  if (typeof typed !== "string" || !typed.trim() || typed.length > 300) return { kind: "error", error: "address" };
+  const { publikFollowUrl, readVisitor, subscribeUrl } = await import("@/lib/remote-follow");
+  const { emailOn } = await import("@/lib/email/config");
+  const mail = emailOn();
+  const read = way === "email" ? ({ kind: "email", host: "" } as const) : await readVisitor(typed);
+  if (read.kind === "bad") return { kind: "error", error: "address" };
+  if (read.kind === "name") return { kind: "error", error: "name", host: read.host };
+  if (read.kind === "either" && mail && !way) return { kind: "either", host: read.host };
+  if (read.kind === "email") {
+    if (!mail) return { kind: "error", error: "noemail" };
+    const sent = await requestSignup(typed, clientIp(await headers()));
+    return sent === "sent" ? { kind: "email" } : { kind: "error", error: sent === "off" ? "noemail" : sent };
+  }
+  const me = config.displayHandle.replace(/^@/, "");
+  const address = read.kind === "social" ? read.address : typed.trim();
+  const url = address ? await subscribeUrl(address, me) : publikFollowUrl(read.host, me);
+  return url ? { kind: "app", url, host: read.host, publik: read.publik } : { kind: "error", error: "unreachable", host: read.host };
 }
 
 /** The people behind someone's readers / following count, for the sheet on their profile. */

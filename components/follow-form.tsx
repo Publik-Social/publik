@@ -27,7 +27,7 @@ function SubmitButton() {
  * and shows its own pending state while the lookup + signed Follow run.
  */
 const ERRORS: Record<string, string> = {
-  invalid: "That isn’t an address. Addresses look like @name@mastodon.social; a link to their profile or their own site works too.",
+  invalid: "That isn’t an address. Addresses look like @lea@lea.publik.social or @lea@mastodon.social; a link to their profile or their own site works too.",
   lookup: "Couldn’t find anyone there. Check the spelling, or paste a link to their profile.",
   unreachable: "Their server didn’t answer. Try again in a moment.",
 };
@@ -60,7 +60,7 @@ export function FollowForm({ shortcut = false, error }: { shortcut?: boolean; er
         <input
           ref={input}
           name="handle"
-          placeholder="Follow someone by their address, like @name@mastodon.social"
+          placeholder="Follow someone: @lea@lea.publik.social"
           aria-describedby={message ? "follow-error" : undefined}
           aria-label="Address or profile link to follow"
           autoComplete="off"
