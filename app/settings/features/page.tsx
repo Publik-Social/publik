@@ -41,8 +41,8 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   const readers = countReaders().confirmed;
   const connected = emailConnected();
   const mode = supportMode();
-  const payers = mode ? countActive(mode) : 0;
-  const supporters = mode ? listSupporters(mode).length : 0;
+  const payers = countActive();
+  const supporters = listSupporters().length;
   const canSupport = supportOffered() && community && connected;
   const goOn = payers > 0 ? ` ${payers === 1 ? "One person still pays" : `${payers} people still pay`} until they cancel.` : "";
 
@@ -151,7 +151,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
               }
               offStatus={`Off. Nobody new can support you.${goOn}`}
               setUp={canSupport ? "/manage/support" : undefined}
-              manage={mode ? "/manage/support" : undefined}
+              manage={mode || supporters > 0 ? "/manage/support" : undefined}
               closed={!canSupport && mode != null}
               ask={payers > 0 ? { title: "Stop taking new support?", text: `The Support button leaves your page.${goOn} To end their payments, use “Stop all payments” under Manage.` } : undefined}
             />

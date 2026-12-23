@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connectMollieAction, disconnectMollieAction, refundAction, stopEveryoneAction } from "@/app/support/actions";
 import { ManageShell } from "@/components/manage-shell";
 import { OffNote } from "@/components/off-note";
-import { Card, Message, Section, rowHelp, rowTitle } from "@/components/setting-parts";
+import { Card, Message, Row, Section, rowHelp, rowTitle } from "@/components/setting-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,8 +11,9 @@ import { isAuthed } from "@/lib/auth";
 import { COMMUNITY_PAGE, hasCommunity } from "@/lib/community";
 import { emailConnected } from "@/lib/email/config";
 import { getSetting } from "@/lib/settings";
-import { SELLER_MAX, TEXT_MAX, euros, supportMode, supportOffered, supportSettings } from "@/lib/support/config";
+import { SELLER_MAX, TEXT_MAX, euros, money, supportMode, supportOffered, supportSettings } from "@/lib/support/config";
 import { day, price } from "@/lib/support/letters";
+import { broughtAt } from "@/lib/support/moved";
 import { listSupporters, type Supporter } from "@/lib/support/supporters";
 import { RegisterGuide } from "./register-guide";
 import { SupportSettingsForm } from "./support-form";
@@ -35,9 +36,9 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
   if (!supportOffered()) notFound();
 
   const community = hasCommunity();
-  const current = supportMode();
   // whoever has supporters keeps this page, to see them and stop their payments
-  const hasSupporters = current != null && listSupporters(current).length > 0;
+  const supporters = listSupporters();
+  const hasSupporters = supporters.length > 0;
   if (!community && !hasSupporters) {
     return (
       <ManageShell current="support">
@@ -72,12 +73,12 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
   }
 
   const mode = supportMode();
-  const supporters = mode ? listSupporters(mode) : [];
   const active = supporters.filter((s) => s.state === "active").length;
   const settings = supportSettings();
   // set up once, so its switch is in Settings > Features
   const ready = settings.seller !== "";
   const canOpen = community && email && supportOffered();
+  const brought = broughtAt() != null;
   const keyError = error ? KEY_ERRORS[error] : undefined;
 
   return (
@@ -142,6 +143,19 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
         </div>
       </Section>
 
+      {community && email && (
+        <Section title="Coming from Substack?" id="substack">
+          <Row
+            title={brought ? "Readers from Substack" : "Bring readers who already pay"}
+            help={brought ? "Who came along, what’s left to do, and how to undo it." : "Readers who pay for your Substack by card can go on without doing anything."}
+          >
+            <Link href="/manage/support/substack" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {brought ? "Open" : "See how"}
+            </Link>
+          </Row>
+        </Section>
+      )}
+
       {mode && (
         <Section title="Your support page" id="page">
           <SupportSettingsForm key={JSON.stringify(settings)} settings={settings} done={ready} canOpen={canOpen} limits={{ text: TEXT_MAX, seller: SELLER_MAX }} error={error} />
@@ -176,7 +190,10 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
 
 function Supporters({ supporters, email, saved, error }: { supporters: Supporter[]; email: boolean; saved?: string; error?: string }) {
   const active = supporters.filter((s) => s.state === "active");
-  const monthly = active.reduce((sum, s) => sum + (s.period === "year" ? s.amount_cents / 12 : s.amount_cents), 0);
+  const monthly = new Map<string, number>();
+  for (const s of active) if (s.amount_cents) monthly.set(s.currency, (monthly.get(s.currency) ?? 0) + (s.period === "year" ? s.amount_cents / 12 : s.amount_cents));
+  const sum = [...monthly].map(([currency, cents]) => money(Math.round(cents / 100) * 100, currency)).join(" and ");
+  const where = [supporters.some((s) => s.source === "mollie") && "Mollie", supporters.some((s) => s.source === "stripe") && "Stripe"].filter(Boolean).join(" and ") || "Mollie";
   const shown = supporters.filter((s) => s.state !== "ended" || s.refund_owed);
   const ended = supporters.length - shown.length;
   return (
@@ -186,14 +203,14 @@ function Supporters({ supporters, email, saved, error }: { supporters: Supporter
           {active.length} {active.length === 1 ? "supporter" : "supporters"}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {active.length > 0 ? `About ${euros(Math.round(monthly / 100) * 100)} a month before Mollie’s fees. ` : ""}
-          Only you see this. Payments and payouts are in Mollie.
+          {sum ? `About ${sum} a month before ${where === "Mollie and Stripe" ? "their" : `${where}’s`} fees. ` : ""}
+          Only you see this. Payments and payouts are in {where}.
           {ended > 0 && ` ${ended} earlier ${ended === 1 ? "supporter has" : "supporters have"} left.`}
         </p>
       </div>
       {saved === "stopped" && <Message>All payments are stopped{email ? ", and everyone got an email." : ". No emails went out, so tell the people below yourself."}</Message>}
       {saved === "refund" && <Message>Done. Nothing more to pay back there.</Message>}
-      {error === "stop" && <Message bad>Some payments couldn&rsquo;t be stopped. Try again in a few minutes, or stop them in Mollie.</Message>}
+      {error === "stop" && <Message bad>Some payments couldn&rsquo;t be stopped. Try again in a few minutes, or stop them in {where}.</Message>}
       {error === "refund" && <Message bad>Mollie didn&rsquo;t make the refund. Often the balance there is too low. Add money or pay it back yourself.</Message>}
       {shown.length > 0 && (
         <ul className="mt-1 max-h-[420px] divide-y overflow-y-auto rounded-(--r-media) border px-4">
@@ -204,11 +221,13 @@ function Supporters({ supporters, email, saved, error }: { supporters: Supporter
                 <span className={`block text-xs ${s.refund_owed || s.warned_at ? "text-destructive" : "text-muted-foreground"}`}>
                   {s.refund_owed
                     ? `Withdrew: pay back ${euros(s.amount_cents)} within 14 days`
+                    : s.source === "apple" || s.source === "gift"
+                      ? `From Substack, ${s.source === "gift" ? "for free" : "not by card"} · reads until ${day(s.paid_until!)}`
                     : s.state === "cancelled"
                       ? `${price(s)} · cancelled, paid until ${day(s.paid_until!)}`
                       : s.warned_at
                         ? `${price(s)} · last payment didn’t go through`
-                        : `${price(s)} · since ${day(s.started_at!)}`}
+                        : `${price(s)} · since ${day(s.started_at!)}${s.source === "stripe" ? " · from Substack" : ""}`}
                 </span>
               </span>
               {s.refund_owed === 1 && (

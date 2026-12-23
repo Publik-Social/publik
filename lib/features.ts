@@ -50,10 +50,11 @@ export function managed(): { key: Feature; line: string; count: number }[] {
     out.push({ key: "email", line: off("email", n(readers, "reader", "readers")), count: 0 });
   }
   const mode = supportMode();
-  if (mode && (supportOffered() || listSupporters(mode).length > 0)) {
-    const active = countActive(mode);
+  const known = listSupporters().length > 0;
+  if (known || (mode && supportOffered())) {
+    const active = countActive();
     // people go on paying while support is closed to new ones
-    out.push({ key: "support", line: active ? n(active, "supporter", "supporters") : states.support === "on" ? "No supporters yet" : states.support === "off" ? "Off" : "Not finished", count: 0 });
+    out.push({ key: "support", line: active ? n(active, "supporter", "supporters") : known && !mode ? "From Substack" : states.support === "on" ? "No supporters yet" : states.support === "off" ? "Off" : "Not finished", count: 0 });
   }
   return out;
 }

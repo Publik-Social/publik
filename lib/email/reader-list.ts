@@ -89,19 +89,17 @@ export function readList(text: string): ReaderList | null {
 }
 
 /** Substack's zip has the list beside posts.csv, as "email_list.<name>.csv"; Ghost's has members.csv. The lists under posts/ say who opened what. */
-async function fromZip(file: string): Promise<ReaderList | null> {
+async function* zipLists(file: string): AsyncGenerator<string> {
   const entries = (await listZip(file)).filter(
     (e) => !e.name.startsWith("__MACOSX/") && !/(^|\/)(\._|posts\/)/.test(e.name) && /(^|\/)(email_list|email-list|subscribers?|members)[^/]*\.csv$/i.test(e.name),
   );
   for (const entry of entries) {
-    const list = readList((await readZipEntry(file, entry, LIST_MAX)).toString("utf8"));
-    if (list) return list;
+    yield (await readZipEntry(file, entry, LIST_MAX)).toString("utf8");
   }
-  return null;
 }
 
-/** Throws NoList when the file has no list of addresses in it. */
-export async function readListFile(file: string): Promise<ReaderList> {
+/** The text of every list in a file: the file itself, or those in a .zip. Throws NoList when it can't be read. */
+export async function* listTexts(file: string): AsyncGenerator<string> {
   const handle = await open(file, "r");
   const start = Buffer.alloc(2);
   try {
@@ -109,10 +107,9 @@ export async function readListFile(file: string): Promise<ReaderList> {
   } finally {
     await handle.close();
   }
-  let list: ReaderList | null = null;
   if (start.toString("latin1") === "PK") {
     try {
-      list = await fromZip(file);
+      yield* zipLists(file);
     } catch {
       throw new NoList("damaged zip");
     }
@@ -120,8 +117,14 @@ export async function readListFile(file: string): Promise<ReaderList> {
     if ((await stat(file)).size > LIST_MAX) throw new NoList("too large for a list");
     const data = await readFile(file);
     // Excel's "Unicode text" is UTF-16
-    list = readList(new TextDecoder(data[0] === 0xff && data[1] === 0xfe ? "utf-16le" : "utf-8").decode(data));
+    yield new TextDecoder(data[0] === 0xff && data[1] === 0xfe ? "utf-16le" : "utf-8").decode(data);
   }
+}
+
+/** Throws NoList when the file has no list of addresses in it. */
+export async function readListFile(file: string): Promise<ReaderList> {
+  let list: ReaderList | null = null;
+  for await (const text of listTexts(file)) if ((list = readList(text))) break;
   if (!list || (!list.people.length && !list.stopped)) throw new NoList("no addresses");
   return list;
 }

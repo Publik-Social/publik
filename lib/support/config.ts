@@ -96,6 +96,19 @@ export function ownSupport(): { support: boolean; supportNote?: string } {
 
 export const priceCents = (monthly: number, period: Period) => monthly * 100 * (period === "year" ? YEAR_MONTHS : 1);
 
+/** currencies without a smaller part, at Stripe */
+const WHOLE = new Set("bif clp djf gnf jpy kmf krw mga pyg rwf vnd vuv xaf xof xpf".split(" "));
+
+/** "4.50", for a spreadsheet */
+export const plainAmount = (cents: number, currency: string) => (WHOLE.has(currency) ? String(cents) : (cents / 100).toFixed(2));
+
+/** An amount in any currency: readers who came from Substack pay in hers. */
+export function money(cents: number, currency = "eur"): string {
+  if (currency === "eur") return euros(cents);
+  const amount = WHOLE.has(currency) ? cents : cents / 100;
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency, ...(Number.isInteger(amount) && { minimumFractionDigits: 0, maximumFractionDigits: 0 }) }).format(amount);
+}
+
 /** "€5", "€4.50" */
 export const euros = (cents: number) => `€${cents % 100 === 0 ? (cents / 100).toLocaleString("en-GB") : (cents / 100).toFixed(2)}`;
 

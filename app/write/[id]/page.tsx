@@ -7,7 +7,7 @@ import { audienceOf, countArticleDrafts, draftHtml, getArticle } from "@/lib/art
 import { emailChoice } from "@/lib/email/choice";
 import { scheduleFor } from "@/lib/schedule";
 import { defaultVisibility } from "@/lib/privacy";
-import { supportMode, supportReady } from "@/lib/support/config";
+import { essaysForSupporters } from "@/lib/support/supporters";
 import { hasSupportersLine } from "@/lib/supporters-line";
 
 export const metadata = { title: "Write" };
@@ -19,7 +19,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
   const article = getArticle(id);
   if (!article) notFound();
   const schedule = article.published_at ? null : scheduleFor(article.id);
-  const supporters = supportReady() ? supportMode() : null;
+  const supporters = essaysForSupporters();
   return (
     <ArticleEditor
       handle={config.displayHandle}

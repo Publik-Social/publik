@@ -141,6 +141,12 @@ publish, and put the line where the opening ends. Everyone gets the opening, on
 your site, by email, in RSS and on other servers; supporters read on, with a
 sign-in link by email.
 
+Coming from Substack? Readers who pay there by card pay into your own Stripe
+account, and *Manage → Support → Coming from Substack?* brings them along: they
+read on and go on paying, and Substack's 10% can be removed. Publik uses Stripe
+only for those payments. Readers who pay in Substack's iPhone app can't be
+moved by anyone; they can read until their time ends.
+
 You're the seller, so VAT and bookkeeping are yours. Mollie needs to reach
 `https://your-domain/api/support/webhook`; nothing to set up there. Before you
 delete a Publik with supporters, use *Stop all payments*, or Mollie goes on
@@ -150,6 +156,7 @@ charging them.
 |---|---|
 | `SUPPORT` | `off` closes support to anyone new, for hosting Publik for others. Readers who already pay can still cancel. |
 | `MOLLIE_API_BASE` | Another address for Mollie's API, for testing. |
+| `STRIPE_API_BASE` | The same for Stripe. |
 
 Groups and support are free when you run Publik yourself. Hosting Publik for
 others can make them an add-on: with `PUBLIK_HOSTED_BY` set to your domain, a

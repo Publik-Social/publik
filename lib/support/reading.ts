@@ -15,6 +15,7 @@ import { sendOne } from "@/lib/email/lettermint";
 import { countSent } from "@/lib/email/usage";
 import { getProfile } from "@/lib/profile";
 import { supportMode } from "@/lib/support/config";
+import { stripeMode } from "@/lib/support/stripe";
 
 const COOKIE = "publik_reader";
 const MINUTE = 60_000;
@@ -30,15 +31,15 @@ const now = () => later(0);
  * Who may read: anyone whose support runs, and anyone who cancelled, until
  * what they paid for is over. Test payments count while she is testing.
  */
-const MAY_READ = `(s.mode = 'live' OR s.mode = ?) AND (s.state = 'active' OR (s.state = 'cancelled' AND s.paid_until > ?))`;
+const MAY_READ = `(s.mode = 'live' OR s.mode = CASE s.source WHEN 'mollie' THEN ? ELSE ? END) AND (s.state = 'active' OR (s.state = 'cancelled' AND s.paid_until > ?))`;
 
-export const supports = (email: string): boolean => db.prepare(`SELECT 1 FROM supporters s WHERE s.email = ? AND ${MAY_READ} LIMIT 1`).get(email, supportMode(), now()) != null;
+export const supports = (email: string): boolean => db.prepare(`SELECT 1 FROM supporters s WHERE s.email = ? AND ${MAY_READ} LIMIT 1`).get(email, supportMode(), stripeMode(), now()) != null;
 
 /** Email readers who are supporters: they get the whole essay. */
 export function supportingReaders(): string[] {
   const rows = db
     .prepare(`SELECT r.id FROM email_readers r WHERE r.state = 'confirmed' AND EXISTS (SELECT 1 FROM supporters s WHERE s.email = r.email AND ${MAY_READ})`)
-    .all(supportMode(), now()) as { id: string }[];
+    .all(supportMode(), stripeMode(), now()) as { id: string }[];
   return rows.map((r) => r.id);
 }
 

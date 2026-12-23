@@ -23,7 +23,7 @@ import {
 import { MollieError, profileFor, repeatingMethods } from "@/lib/support/mollie";
 import {
   cancelSupport,
-  countActive,
+  countAtMollie,
   keyKnowsSupporters,
   markRefunded,
   retryRefund,
@@ -35,6 +35,8 @@ import {
   type StartResult,
 } from "@/lib/support/supporters";
 import { essayForSupporters, mayAsk, sendReadingLink, spendReadingLink, startReading, stopReading, supports } from "@/lib/support/reading";
+import { cardPageFor } from "@/lib/support/moved";
+import { siteOrigin } from "@/lib/email/config";
 import { cleanEmail } from "@/lib/email/address";
 import { after } from "next/server";
 
@@ -90,6 +92,15 @@ export async function readHereAction(formData: FormData) {
   if (to) redirect(to);
 }
 
+/** To Stripe, where someone who came from Substack changes the card they pay with. */
+export async function changeCardAction(formData: FormData) {
+  const token = String(formData.get("token") ?? "");
+  const s = supporterByToken(token);
+  if (!s) redirect("/");
+  const back = `${siteOrigin()}/support/${s.token}`;
+  redirect((await cardPageFor(s, back)) ?? `/support/${s.token}?card=failed`);
+}
+
 export async function stopReadingAction(formData: FormData) {
   await stopReading();
   redirect(`/a/${encodeURIComponent(String(formData.get("slug") ?? ""))}`);
@@ -116,7 +127,7 @@ export async function connectMollieAction(formData: FormData) {
     const profile = await profileFor(key);
     if (mode === "live" && profile.status !== "verified") problem = "unverified";
     // the live supporters would be out of reach
-    else if (mode === "test" && supportMode() === "live" && countActive("live") > 0) problem = "active";
+    else if (mode === "test" && supportMode() === "live" && countAtMollie("live") > 0) problem = "active";
     else if ((await repeatingMethods(key)) === 0) problem = "methods";
     else if (!(await keyKnowsSupporters(key, mode))) problem = "other-account";
     else {
@@ -134,7 +145,7 @@ export async function disconnectMollieAction() {
   await gate();
   const mode = supportMode();
   // without the key nobody could cancel here, and Mollie would go on charging them
-  if (mode === "live" && countActive(mode) > 0) redirect(`${PAGE}?error=active#mollie`);
+  if (mode === "live" && countAtMollie(mode) > 0) redirect(`${PAGE}?error=active#mollie`);
   setSetting(MOLLIE_KEY, "");
   revalidatePath("/");
   redirect(PAGE);

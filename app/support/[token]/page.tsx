@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { readHereAction } from "@/app/support/actions";
+import { changeCardAction, readHereAction } from "@/app/support/actions";
 import { AppHeader } from "@/components/app-header";
 import { ReadingDoor } from "@/components/reading-door";
 import { SupportEnd } from "@/components/support-end";
@@ -10,7 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { hasSupporterEssays } from "@/lib/articles";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
-import { euros, supportSettings } from "@/lib/support/config";
+import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 import { day, price } from "@/lib/support/letters";
 import { essayForSupporters, supports } from "@/lib/support/reading";
 import { firstPaymentStatus, refreshPending, regretUntil, supporterByToken } from "@/lib/support/supporters";
@@ -20,9 +20,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your support", robots: { index: false }, referrer: "no-referrer" };
 
 /** /support/<token>: where Mollie sends them back to, and where every receipt links. */
-export default async function SupporterPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ read?: string }> }) {
+export default async function SupporterPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ read?: string; card?: string }> }) {
   const { token } = await params;
-  const { read } = await searchParams;
+  const { read, card } = await searchParams;
   const found = supporterByToken(token);
   if (!found) notFound();
   const s = await refreshPending(found);
@@ -34,13 +34,20 @@ export default async function SupporterPage({ params, searchParams }: { params: 
   // back from paying, on their way to an essay
   const essay = s.state === "active" && reads ? essayForSupporters(read) : null;
 
+  // paid in Substack's iPhone app, or read there for free: nothing here to cancel
+  const guest = s.source === "apple" || s.source === "gift";
+  const seller = supportSettings().seller;
   const copy =
-    s.state === "pending"
+    guest
+      ? s.state === "cancelled"
+        ? { title: "Welcome.", text: `You can read every essay by ${profile.name} here until ${day(s.paid_until!)}, just as on Substack.${supportOpen() ? ` To go on after that, support ${first} here.` : ""}` }
+        : { title: "Your time is up.", text: `Your subscription from Substack has ended. Thank you for reading ${first}.` }
+      : s.state === "pending"
       ? status === "failed"
         ? { title: "Nothing was charged.", text: "The payment wasn’t finished. You can try again whenever you like." }
         : { title: "One moment…", text: "We’re waiting for Mollie to confirm your payment. With some banks this takes a while. You’ll get an email when it’s through, so you can close this page." }
       : s.state === "active"
-        ? { title: "Thank you.", text: `You support ${first} with ${price(s)}. The next payment is on ${day(s.paid_until!)}.` }
+        ? { title: "Thank you.", text: `${s.source === "stripe" ? "Your subscription from Substack goes on here. " : ""}You support ${first} with ${price(s)}. The next payment is on ${day(s.paid_until!)}.` }
         : s.refund_owed
           ? { title: "Your support has ended.", text: `Nothing more will be charged. ${first} will pay back ${euros(s.amount_cents)} within 14 days.` }
           : {
@@ -70,6 +77,27 @@ export default async function SupporterPage({ params, searchParams }: { params: 
               </form>
             )
           )}
+          {s.source === "stripe" && s.warned_at && s.state === "active" && (
+            <p className="text-[14.5px] font-medium text-destructive">The last payment didn&rsquo;t go through. Check your card below.</p>
+          )}
+          {s.source === "stripe" && s.state === "active" && (
+            <form action={changeCardAction}>
+              <input type="hidden" name="token" value={s.token} />
+              <button type="submit" className={buttonVariants({ variant: "secondary" })}>
+                Change card
+              </button>
+              {card === "failed" && (
+                <p role="alert" className="mt-2 text-[13.5px] font-medium text-destructive">
+                  That didn&rsquo;t work. Try again in a few minutes.
+                </p>
+              )}
+            </form>
+          )}
+          {guest && supportOpen() && (
+            <Link href="/support" className={buttonVariants({ variant: "secondary" })}>
+              Support {first}
+            </Link>
+          )}
           {s.state === "pending" && status === "open" && <SupportWaiting />}
           {s.state === "pending" && status === "failed" && (
             <Link href="/support" className={buttonVariants({ className: "mt-2" })}>
@@ -82,7 +110,7 @@ export default async function SupporterPage({ params, searchParams }: { params: 
           <Link href="/" className="mt-2 text-[14px] font-medium underline underline-offset-4">
             Go to {first}&rsquo;s page
           </Link>
-          <p className="mt-3 w-full border-t pt-3 text-[12.5px] leading-[1.5] whitespace-pre-line text-muted-foreground">{supportSettings().seller}</p>
+          {seller && <p className="mt-3 w-full border-t pt-3 text-[12.5px] leading-[1.5] whitespace-pre-line text-muted-foreground">{seller}</p>}
         </div>
       </main>
     </>

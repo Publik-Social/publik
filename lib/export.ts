@@ -20,10 +20,11 @@ import { config, HANDLE_KEY } from "@/lib/config";
 import { EMAIL_KEY, EMAIL_SECRET } from "@/lib/email/config";
 import { listReaders } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
-import { listSupporters } from "@/lib/support/supporters";
+import { listLive } from "@/lib/support/supporters";
 import { COMMUNITY_URL } from "@/lib/community";
 import { PAUSED_KEY } from "@/lib/paused";
-import { MOLLIE_KEY } from "@/lib/support/config";
+import { MOLLIE_KEY, plainAmount } from "@/lib/support/config";
+import { MOVE_SETTINGS } from "@/lib/support/moved";
 import { tarStream, type TarSource } from "@/lib/tar";
 
 const DATA_DIR = path.dirname(UPLOAD_DIR);
@@ -157,13 +158,13 @@ function readableFiles(root: string): TarSource[] {
       data: Buffer.from("email,subscribed\n" + emailReaders.map((r) => `${csv(r.email)},${r.confirmed_at ?? ""}\n`).join("")),
     });
   }
-  const supporters = listSupporters("live");
+  const supporters = listLive();
   if (supporters.length) {
     out.push({
       name: `${root}/readable/supporters.csv`,
       data: Buffer.from(
-        "email,euros,every,state,since,paid until\n" +
-          supporters.map((p) => `${csv(p.email)},${(p.amount_cents / 100).toFixed(2)},${p.period},${p.state},${p.started_at ?? ""},${p.paid_until ?? ""}\n`).join(""),
+        "email,amount,currency,every,state,since,paid until,from\n" +
+          supporters.map((p) => `${csv(p.email)},${p.amount_cents ? plainAmount(p.amount_cents, p.currency) : ""},${p.currency},${p.period},${p.state},${p.started_at ?? ""},${p.paid_until ?? ""},${p.source}\n`).join(""),
       ),
     });
   }
@@ -193,7 +194,7 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
       DELETE FROM reading_links;
       DELETE FROM reading_sessions;
       DELETE FROM article_schedule;
-      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', '${EMAIL_KEY}', '${EMAIL_SECRET}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
+      DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', ${MOVE_SETTINGS.map((name) => `'${name}'`).join(", ")}, '${EMAIL_KEY}', '${EMAIL_SECRET}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
       DELETE FROM imports WHERE state = 'checked';
       UPDATE imports SET state = 'failed', file = NULL WHERE state = 'running';
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');

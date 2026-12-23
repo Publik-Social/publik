@@ -121,7 +121,7 @@ export function ArticleEditor({
   /** how many drafts she has: the way to them, in the top bar */
   drafts?: number;
   /** whether an essay can be for supporters: "test" = only she can pay so far, null = support is off */
-  supporters?: "live" | "test" | null;
+  supporters?: "live" | "test" | "moved" | null;
 }) {
   const router = useRouter();
   const [id, setId] = useState(initial.id);

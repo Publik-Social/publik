@@ -44,7 +44,7 @@ export function PublishDialog({
   audience: EssayAudience;
   onAudience: (next: EssayAudience) => void;
   /** whether an essay can be for supporters: "test" = only she can pay so far */
-  supporters: "live" | "test" | null;
+  supporters: "live" | "test" | "moved" | null;
   /** null = essays by email is off */
   email: EmailChoice | null;
   schedule: { at: string; email: boolean } | null;
@@ -92,6 +92,7 @@ export function PublishDialog({
             <p className="text-[13px] leading-relaxed text-muted-foreground">
               Supporters read all of it. Everyone else gets the opening, down to the line in the essay. Close this to move the line.
               {supporters === "test" && " Support is in test mode, so for now nobody else can pay to read on."}
+              {supporters === "moved" && " Your supporters are those who came from Substack. Set up Support to take new ones."}
               {supporters === null && " Support is off, so nobody new can pay to read on."}
             </p>
           )}
