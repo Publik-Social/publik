@@ -24,13 +24,17 @@ import { deletePostRows, importPost } from "@/lib/posts";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { largestImport } from "@/lib/storage";
 import { gunzipTo, isGzip } from "@/lib/importing/archive";
+import { cleanSite, ghostLink, NotGhost, readGhost, wholePicture, type GhostEssay } from "@/lib/importing/ghost";
+import { convertEssay, esc } from "@/lib/importing/essay-html";
+import { GHOST } from "@/lib/importing/ghost-html";
 import { NotMastodon, readMastodon, type MastodonMedia } from "@/lib/importing/mastodon";
-import { fetchPicture, keepPicture } from "@/lib/importing/pictures";
+import { fetchPicture, keepPicture, type PictureResult } from "@/lib/importing/pictures";
 import { NotSubstack, readSubstack, substackLink, type SubstackEssay } from "@/lib/importing/substack";
 import { convertSubstackHtml } from "@/lib/importing/substack-html";
 
-export type Source = "substack" | "mastodon";
-export const isSource = (value: unknown): value is Source => value === "substack" || value === "mastodon";
+const SOURCES = ["substack", "ghost", "mastodon"] as const;
+export type Source = (typeof SOURCES)[number];
+export const isSource = (value: unknown): value is Source => SOURCES.includes(value as Source);
 export type ImportState = "checked" | "running" | "done" | "failed" | "undone";
 
 type Found = {
@@ -41,13 +45,14 @@ type Found = {
   last: string | null;
 };
 
-export type SubstackSummary = Found & {
+export type EssaySummary = Found & {
   published: number;
   subscribers: number;
   paying: number;
   drafts: number;
-  podcasts: number;
-  threads: number;
+  /** only Substack has these */
+  podcasts?: number;
+  threads?: number;
   pages: number;
   empty: number;
   host: string | null;
@@ -79,7 +84,7 @@ export type ImportRow = {
   finished_at: string | null;
   /** titles of what was too long to save */
   skipped: string[];
-} & ({ source: "substack"; summary: SubstackSummary } | { source: "mastodon"; summary: MastodonSummary });
+} & ({ source: "substack" | "ghost"; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary });
 
 /** where files wait: beside the database, like the other temporary files there */
 export const DATA_DIR = path.dirname(UPLOAD_DIR);
@@ -122,17 +127,20 @@ async function forget(row: ImportRow): Promise<void> {
   db.prepare("DELETE FROM imports WHERE id = ? AND state = 'checked'").run(row.id);
 }
 
-type Checked = { summary: SubstackSummary | MastodonSummary; total: number };
+type Checked = { summary: EssaySummary | MastodonSummary; total: number };
 
 function span(dates: (string | null)[]): Pick<Found, "first" | "last"> {
   const known = dates.filter((d): d is string => d != null).sort();
   return { first: known[0] ?? null, last: known.at(-1) ?? null };
 }
 
-async function checkSubstack(file: string): Promise<Checked | null> {
-  const { essays, left, host } = await readSubstack(file);
+/** A Ghost essay's cover is apart from its text; a Substack essay's is its first picture. */
+const picturesOf = (e: SubstackEssay | GhostEssay): string[] => [...new Set("cover" in e && e.cover ? [e.cover, ...e.pictures] : e.pictures)];
+
+async function checkEssays(source: "substack" | "ghost", file: string): Promise<Checked | null> {
+  const { essays, left, host } = source === "ghost" ? { ...(await readGhost(file)), host: null } : await readSubstack(file);
   if (essays.length === 0) return null;
-  const fresh = essays.filter((e) => !isHere("substack", e.key));
+  const fresh = essays.filter((e) => !isHere(source, e.key));
   const count = (who: SubstackEssay["who"]) => fresh.filter((e) => e.who === who).length;
   return {
     total: fresh.length,
@@ -142,7 +150,7 @@ async function checkSubstack(file: string): Promise<Checked | null> {
       paying: count("paying"),
       drafts: count("draft"),
       here: essays.length - fresh.length,
-      pictures: fresh.reduce((n, e) => n + e.pictures.length, 0),
+      pictures: fresh.reduce((n, e) => n + picturesOf(e).length, 0),
       ...left,
       ...span(fresh.map((e) => e.date)),
       host,
@@ -172,7 +180,7 @@ async function checkMastodon(file: string): Promise<Checked | null> {
   };
 }
 
-export type CheckError = "not-substack" | "not-mastodon" | "nothing";
+export type CheckError = `not-${Source}` | "nothing";
 
 /** Read a file that just arrived and remember what's in it. The file is deleted when it isn't usable. */
 export async function checkImport(source: Source, file: string): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
@@ -185,11 +193,11 @@ export async function checkImport(source: Source, file: string): Promise<{ ok: t
       await gunzipTo(packed, file, largestImport());
       await rm(packed, { force: true });
     }
-    found = await (source === "mastodon" ? checkMastodon(file) : checkSubstack(file));
+    found = await (source === "mastodon" ? checkMastodon(file) : checkEssays(source, file));
   } catch (error) {
-    if (!(error instanceof NotSubstack || error instanceof NotMastodon)) console.error("[import] couldn't read the file:", error);
+    if (!(error instanceof NotSubstack || error instanceof NotGhost || error instanceof NotMastodon)) console.error("[import] couldn't read the file:", error);
     await rm(file, { force: true });
-    return { ok: false, error: source === "mastodon" ? "not-mastodon" : "not-substack" };
+    return { ok: false, error: `not-${source}` };
   }
   if (!found) {
     await rm(file, { force: true });
@@ -235,7 +243,7 @@ async function run(id: string): Promise<void> {
     const file = path.join(DATA_DIR, path.basename(row.file));
     try {
       if (row.source === "mastodon") await addMastodon(row, row.options, file);
-      else await addSubstack(row, row.options, file);
+      else await addEssays(row.source, row, row.options, file);
       db.prepare("UPDATE imports SET state = 'done', file = NULL, finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(id);
       await rm(file, { force: true });
     } catch (error) {
@@ -277,9 +285,62 @@ async function some<T>(list: T[], atOnce: number, fn: (item: T) => Promise<void>
   }));
 }
 
-async function addSubstack(row: ImportRow, options: Options, file: string): Promise<void> {
-  const { essays } = await readSubstack(file);
-  const todo = essays.filter((e) => !isHere("substack", e.key)).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+/** How each service's essays are read, their pictures fetched and their words made. */
+type EssaySource = {
+  essays: (SubstackEssay | GhostEssay)[];
+  picture: (src: string) => Promise<PictureResult>;
+  /** the essay on her old site that a link goes to */
+  linked: (href: string) => string | null;
+  make: (e: SubstackEssay | GhostEssay, hooks: { picture: (src: string) => string | null; link: (href: string) => string | null }) => { html: string; cover: string | null; lost: number };
+};
+
+const mediaId = (address: string) => address.replace("/api/media/", "");
+
+async function openSubstack(file: string, options: Options): Promise<EssaySource> {
+  return {
+    essays: (await readSubstack(file)).essays,
+    picture: (src) => fetchPicture(src),
+    linked: (href) => {
+      const to = substackLink(href);
+      return to && options.host && to.host === options.host ? to.name : null;
+    },
+    make: (e, hooks) => {
+      const made = convertSubstackHtml(e.html, hooks);
+      if (!made.cover) return { ...made, cover: null };
+      // an essay that is only a picture keeps it as its text, not as its cover
+      return made.html.trim() ? { ...made, cover: mediaId(made.cover.address) } : { ...made, html: made.cover.figure, cover: null };
+    },
+  };
+}
+
+async function openGhost(file: string, options: Options): Promise<EssaySource> {
+  const site = cleanSite(options.host ?? "");
+  const ghost = await readGhost(file, site ?? undefined);
+  return {
+    essays: ghost.essays,
+    picture: async (src) => {
+      const packed = ghost.picture(src);
+      return packed ? packed().then(keepPicture).catch(() => ({ problem: "gone" as const })) : fetchPicture(src, "anywhere");
+    },
+    linked: (href) => (site ? ghostLink(href, site) : null),
+    make: (e, hooks) => {
+      // sign-up and account links only worked on the old site
+      const link = (href: string) => (/#\/(portal|share|search)\b/.test(href) ? "" : hooks.link(href));
+      const picture = (src: string) => hooks.picture(wholePicture(src));
+      const made = convertEssay(e.html, { picture, link }, GHOST);
+      const { cover, coverCaption, hidden } = e as GhostEssay;
+      const own = cover ? hooks.picture(cover) : null;
+      const lost = made.lost + hidden;
+      if (own && !made.html.trim()) return { html: `<figure><img src="${own}" alt="">${coverCaption ? `<figcaption>${esc(coverCaption)}</figcaption>` : ""}</figure>`, cover: null, lost };
+      // covers have no words under them here, and those often name the photographer
+      return { html: made.html + (own && coverCaption ? `<p><em>${esc(coverCaption)}</em></p>` : ""), cover: own ? mediaId(own) : null, lost };
+    },
+  };
+}
+
+async function addEssays(source: "substack" | "ghost", row: ImportRow, options: Options, file: string): Promise<void> {
+  const from = await (source === "ghost" ? openGhost : openSubstack)(file, options);
+  const todo = from.essays.filter((e) => !isHere(source, e.key)).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
 
   // after a restart: count from what's already here
   db.prepare("UPDATE imports SET done = MAX(0, total - ?), skipped_json = '[]' WHERE id = ?").run(todo.length, row.id);
@@ -287,7 +348,7 @@ async function addSubstack(row: ImportRow, options: Options, file: string): Prom
   // every essay's address first, so an essay can link to a later one
   const addresses = new Map<string, string>();
   const taken = new Set<string>();
-  for (const r of db.prepare("SELECT i.old_name, p.slug FROM import_items i JOIN posts p ON p.id = i.post_id WHERE i.source = 'substack' AND i.old_name IS NOT NULL AND p.slug IS NOT NULL").all() as { old_name: string; slug: string }[]) {
+  for (const r of db.prepare("SELECT i.old_name, p.slug FROM import_items i JOIN posts p ON p.id = i.post_id WHERE i.source = ? AND i.old_name IS NOT NULL AND p.slug IS NOT NULL").all(source) as { old_name: string; slug: string }[]) {
     addresses.set(r.old_name, r.slug);
   }
   for (const e of todo) {
@@ -298,8 +359,7 @@ async function addSubstack(row: ImportRow, options: Options, file: string): Prom
     addresses.set(e.name, slug);
   }
   const link = (href: string): string | null => {
-    const to = substackLink(href);
-    const slug = to && options.host && to.host === options.host ? addresses.get(to.name) : undefined;
+    const slug = addresses.get(from.linked(href) ?? "");
     return slug ? `/a/${slug}` : null;
   };
 
@@ -308,21 +368,19 @@ async function addSubstack(row: ImportRow, options: Options, file: string): Prom
     if (getImport(row.id)?.state !== "running") return;
     const own = new Map<string, string>();
     let missed = 0;
-    await some(e.pictures, 4, async (src) => {
-      const result = await fetchPicture(src);
+    await some(picturesOf(e), 4, async (src) => {
+      const result = await from.picture(src);
       if ("id" in result) own.set(src, result.id);
       else missed++;
     });
-    const made = convertSubstackHtml(e.html, { picture: (src) => (own.has(src) ? `/api/media/${own.get(src)}` : null), link });
-    // an essay that is only a picture keeps it as its text, not as its cover
-    const onlyCover = made.cover != null && !made.html.trim();
+    const made = from.make(e, { picture: (src) => (own.has(src) ? `/api/media/${own.get(src)}` : null), link });
     const save = (open: boolean) =>
       importArticle(
         {
           title: e.title,
           subtitle: e.subtitle,
-          html: onlyCover ? made.cover!.figure : made.html,
-          coverId: onlyCover ? null : (made.cover?.address.replace("/api/media/", "") ?? null),
+          html: made.html,
+          coverId: made.cover,
           slug: open ? (addresses.get(e.name) ?? null) : null,
           publishedAt: open ? e.date : null,
           writtenAt: e.date,
@@ -330,8 +388,8 @@ async function addSubstack(row: ImportRow, options: Options, file: string): Prom
           language: options.language,
         },
         (id) => {
-          db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, old_name, draft, missed, lost) VALUES ('substack', ?, ?, ?, ?, ?, ?, ?)").run(
-            e.key, row.id, id, e.name, open ? 0 : 1, missed, made.lost,
+          db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, old_name, draft, missed, lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
+            source, e.key, row.id, id, e.name, open ? 0 : 1, missed, made.lost,
           );
         },
       );

@@ -8,9 +8,11 @@ import { Row, rowHelp, rowTitle } from "@/components/setting-parts";
 import { Ask } from "@/components/setting-controls";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { Source } from "@/lib/importing/imports";
 
 const ERRORS: Record<string, string> = {
   "not-substack": "That isn’t a Substack export. Pick the .zip file you downloaded from Substack, without opening it first.",
+  "not-ghost": "That isn’t a Ghost export. Pick the file you downloaded from Ghost, without opening it first.",
   "not-mastodon": "That isn’t a Mastodon archive. Pick the file you downloaded from Mastodon, without opening it first.",
   nothing: "There is nothing to import in that file.",
   "too-large": "That file is too large: there isn’t room for it on the server.",
@@ -18,8 +20,14 @@ const ERRORS: Record<string, string> = {
   login: "You’re signed out. Log in and try again.",
 };
 
+const ACCEPT: Record<Source, string> = {
+  substack: ".zip,application/zip",
+  ghost: ".zip,.json,application/zip,application/json",
+  mastodon: ".zip,.gz,.tgz,application/zip,application/gzip",
+};
+
 /** Sends the file itself as the request body, so a large one isn't held in memory. */
-export function ChooseFile({ from, name }: { from: "substack" | "mastodon"; name: string }) {
+export function ChooseFile({ from, name }: { from: Source; name: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +61,7 @@ export function ChooseFile({ from, name }: { from: "substack" | "mastodon"; name
         <input
           ref={input}
           type="file"
-          accept={from === "mastodon" ? ".zip,.gz,.tgz,application/zip,application/gzip" : ".zip,application/zip"}
+          accept={ACCEPT[from]}
           aria-label={name}
           disabled={waiting}
           className="absolute inset-0 cursor-pointer opacity-0"
@@ -78,6 +86,7 @@ export function ImportOptions({
   things,
   hidden,
   host,
+  site,
   language,
   mine,
 }: {
@@ -93,6 +102,8 @@ export function ImportOptions({
   hidden: number;
   /** the Substack's address, when its essays link to each other */
   host: string | null;
+  /** ask where the Ghost site is; "needed" when its pictures are fetched from there */
+  site?: "needed" | "helps";
   language: string | null;
   mine: string[];
 }) {
@@ -132,6 +143,15 @@ export function ImportOptions({
           <input type="hidden" name="language" value={written ?? ""} />
           <LanguagePicker value={written} onChange={setWritten} mine={mine} />
         </Row>
+        {site && (
+          <div className="py-3.5">
+            <label htmlFor="import-site" className={rowTitle}>
+              Your Ghost site&rsquo;s address
+            </label>
+            <span className={rowHelp}>{site === "needed" ? "The pictures are copied from there, and links between your essays will point to the copies here" : "Links between your essays will point to the copies here"}</span>
+            <Input id="import-site" name="host" required={site === "needed"} placeholder="maja.ghost.io" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="mt-2.5 max-w-[320px]" />
+          </div>
+        )}
         {host && (
           <div className="py-3.5">
             <label htmlFor="import-host" className={rowTitle}>

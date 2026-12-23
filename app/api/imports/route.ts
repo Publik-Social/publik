@@ -9,8 +9,8 @@ import { largestImport } from "@/lib/storage";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Substack's download is words and lists; Mastodon's has every picture and clip in it
-const MAX_BYTES = { substack: 1024 ** 3, mastodon: 4 * 1024 ** 3 };
+// Substack's download is words and lists; Ghost's and Mastodon's can have every picture and clip in it
+const MAX_BYTES = { substack: 1024 ** 3, ghost: 4 * 1024 ** 3, mastodon: 4 * 1024 ** 3 };
 
 class TooLarge extends Error {}
 
