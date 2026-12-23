@@ -2,11 +2,13 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import { redirect } from "next/navigation";
-import { Bell, MoveRight, UserPlus, Users } from "lucide-react";
+import { Bell, Megaphone, MoveRight, UserPlus, Users } from "lucide-react";
 import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons";
 import { answerFollowRequestAction } from "@/app/actions";
 import { memberAction } from "@/app/groups/actions";
 import { listFollowRequests, type FollowRequest } from "@/lib/follow-requests";
+import { finishReminderAction } from "@/app/settings/import/tell/actions";
+import { reminderDue } from "@/lib/telling";
 import { listGroupsWaiting } from "@/lib/waiting";
 import type { Group, GroupMember, GroupPost } from "@/lib/groups";
 import { AppHeader } from "@/components/app-header";
@@ -103,6 +105,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const all = listActivity();
   const requests = listFollowRequests();
   const groupsWaiting = listGroupsWaiting();
+  const reminder = reminderDue();
   const groupsCount = groupsWaiting.reduce((n, w) => n + w.joins.length + w.posts.length, 0);
   const unreadItems = all.filter((i) => i.read_at == null).length;
   const items = all.filter((i) =>
@@ -133,6 +136,22 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                 ...(followsCount > 0 ? [{ href: "/activity?show=follows", label: "New followers", active: show === "follows" }] : []),
               ]}
             />
+          )}
+
+          {reminder && (
+            <section className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-(--r-panel) bg-card p-4 ring-1 ring-border sm:px-5" aria-label="Your reminder">
+              <Megaphone aria-hidden className="size-4 shrink-0 text-highlight" strokeWidth={1.5} />
+              <div className="min-w-0 flex-1 basis-52">
+                <p className="text-[14.5px] font-semibold">{reminder.title}</p>
+                <p className="text-[13.5px] text-muted-foreground">{reminder.help}</p>
+              </div>
+              <form action={finishReminderAction.bind(null, reminder.step)} className="flex gap-2">
+                <button className={buttonVariants({ variant: "secondary", size: "sm" })}>Done</button>
+                <Link href="/settings/import/tell" className={buttonVariants({ size: "sm" })}>
+                  Open
+                </Link>
+              </form>
+            </section>
           )}
 
           {requests.length > 0 && (
@@ -182,7 +201,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          {all.length === 0 && requests.length === 0 && groupsCount === 0 ? (
+          {all.length === 0 && requests.length === 0 && groupsCount === 0 && !reminder ? (
             <div className="flex flex-col items-center rounded-(--r-panel) bg-card px-6 py-16 text-center ring-1 ring-border">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Bell className="size-5" />

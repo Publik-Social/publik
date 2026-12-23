@@ -6,6 +6,7 @@
  */
 import { db } from "@/db/client";
 import { countFollowRequests } from "@/lib/follow-requests";
+import { reminderDue } from "@/lib/telling";
 import { countGroupsWaiting } from "@/lib/waiting";
 import { tagsActor } from "@/lib/addressing";
 import { warningOf } from "@/lib/sensitive";
@@ -167,15 +168,17 @@ export function listActivity(): ActivityItem[] {
 
 /**
  * `requests` = follow requests waiting for her, `groups` = join requests and
- * first posts waiting in her groups; both count until answered, not until seen.
+ * first posts waiting in her groups, `reminders` = one she asked for (lib/telling);
+ * they count until answered, not until seen.
  */
-export type ActivityCounts = Record<ActivityReason, number> & { requests: number; groups: number; total: number };
+export type ActivityCounts = Record<ActivityReason, number> & { requests: number; groups: number; reminders: number; total: number };
 
 /** Unread Activity, by reason — drives the header badge and the feed strip. */
 export function unreadActivityCounts(): ActivityCounts {
   const requests = countFollowRequests();
   const groups = countGroupsWaiting();
-  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, move: 0, requests, groups, total: requests + groups };
+  const reminders = reminderDue() ? 1 : 0;
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, move: 0, requests, groups, reminders, total: requests + groups + reminders };
   for (const item of listActivity()) {
     if (item.read_at != null) continue;
     counts[item.reason]++;
@@ -195,10 +198,10 @@ export function markActivityRead(): number {
 }
 
 /**
- * The badge in the iPhone app: without what waits in groups and people who
+ * The badge in the iPhone app: without what waits in groups, reminders and people who
  * moved, because the app doesn't show those yet and its badge would never clear.
  */
 export function appActivityCount(): number {
   const counts = unreadActivityCounts();
-  return counts.total - counts.groups - counts.move;
+  return counts.total - counts.groups - counts.reminders - counts.move;
 }
