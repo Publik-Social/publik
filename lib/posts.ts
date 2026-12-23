@@ -264,7 +264,7 @@ export function importPost(
       `INSERT INTO posts (id, kind, body, published_at, archived_at, created_at, visibility, language, in_reply_to, reply_to_handle)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(id, post.kind, post.body, post.archived ? null : post.publishedAt, post.archived ? new Date().toISOString() : null, post.publishedAt, post.archived ? "private" : post.visibility, post.language, post.follows ? `/posts/${post.follows}` : null, post.follows ? "an earlier post" : null);
-    const attach = db.prepare("UPDATE media SET post_id = ?, position = ?, alt_text = ?, width = ?, height = ? WHERE id = ? AND post_id IS NULL");
+    const attach = db.prepare("UPDATE media SET post_id = ?, position = ?, alt_text = ?, width = COALESCE(?, width), height = COALESCE(?, height) WHERE id = ? AND post_id IS NULL");
     for (const [i, m] of post.media.entries()) attach.run(id, i + 1, m.alt_text, m.width, m.height, m.id);
     alongside(id);
   });

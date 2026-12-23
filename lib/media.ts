@@ -12,6 +12,7 @@ import { dropOriginal } from "@/lib/photo-original";
 import { getSetting, setSetting, profileMediaIds } from "@/lib/settings";
 import { sweepOrphanMedia } from "@/lib/media-sweep";
 import { hasRoomFor } from "@/lib/storage";
+import { videoSize } from "@/lib/video-size";
 
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB raw upload cap
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB clip cap (no server transcoding — brief §5)
@@ -51,10 +52,13 @@ export async function uploadMedia(file: File): Promise<{ id: string } | { error:
   const id = newMediaId();
   const ext = EXT[file.type];
   await mkdir(UPLOAD_DIR, { recursive: true });
-  await writeFile(path.join(UPLOAD_DIR, `${id}.${ext}`), Buffer.from(await file.arrayBuffer()));
+  const saved = path.join(UPLOAD_DIR, `${id}.${ext}`);
+  await writeFile(saved, Buffer.from(await file.arrayBuffer()));
+  // the composer sends a clip's size along when it publishes; an import can't
+  const size = isVideo ? videoSize(saved) : null;
   db.prepare(
-    "INSERT INTO media (id, media_type, mime, path) VALUES (?, ?, ?, ?)",
-  ).run(id, isVideo ? "video" : "image", file.type, `/api/media/${id}`);
+    "INSERT INTO media (id, media_type, mime, path, width, height) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, isVideo ? "video" : "image", file.type, `/api/media/${id}`, size?.width ?? null, size?.height ?? null);
   maybeSweepOrphans();
   return { id };
 }
