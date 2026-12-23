@@ -14,7 +14,7 @@ import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
 import { likePost, unlikePost } from "@/lib/likes";
 import { boostPost, unboostPost } from "@/lib/boosts";
-import { editPost, updateActivityFor } from "@/lib/edit";
+import { editPost } from "@/lib/edit";
 import { prepareReply } from "@/lib/reply";
 import {
   getStarterPack,
@@ -29,7 +29,9 @@ import {
 import { followHandle, unfollowHandle } from "@/lib/follow";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
-import { deliver, sendDelete } from "@/lib/deliver";
+import { deliver, deliverUpdate, sendDelete } from "@/lib/deliver";
+import { renewPostId } from "@/lib/renew";
+import { parseAudience, setAudience, type Audience } from "@/lib/audience";
 import { createEpisode, getShow, setPodcastOn, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
 import { formatTime } from "@/lib/time-code";
 import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
@@ -39,7 +41,7 @@ import { signIn, signOut, isAuthed, knownDevice, startSession, changePassword, s
 import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
-import { federation, buildPostObject, sendToAudience, followReplyDeps, deliverDirect, tellDirectDeleted } from "@/federation";
+import { federation, followReplyDeps, deliverDirect, tellDirectDeleted } from "@/federation";
 import {
   acceptDirect,
   deleteConversation,
@@ -58,7 +60,7 @@ import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/pr
 import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
-import { createArticleDraft, getArticle, renewArticleId, updateArticle, type ArticleError } from "@/lib/articles";
+import { createArticleDraft, getArticle, updateArticle, type ArticleError } from "@/lib/articles";
 import { clearSchedule, parsePublishAt, publishWithEmail, scheduleFor, setSchedule } from "@/lib/schedule";
 import { cancelMailing, moveMailing, retryMailing, UNDO_MS } from "@/lib/email/mailings";
 import { featureStates, type Feature } from "@/lib/features";
@@ -748,6 +750,27 @@ export async function publishArchivedAction(ids: string[], visibility: Visibilit
   revalidatePath("/", "layout");
 }
 
+/**
+ * Who can see posts that are out: everyone, her followers, or only her.
+ * A post shown to fewer people gets a new id (lib/audience.ts), so the page
+ * asking for it must not be redrawn here: it refreshes itself.
+ */
+export async function setAudienceAction(ids: string[], to: Audience): Promise<{ ok: boolean }> {
+  await gate();
+  const audience = parseAudience(to);
+  if (!Array.isArray(ids) || !audience) return { ok: false };
+  let ok = true;
+  for (const id of ids) {
+    try {
+      await setAudience(String(id), audience);
+    } catch (error) {
+      console.error("[audience] change failed:", error);
+      ok = false;
+    }
+  }
+  return { ok };
+}
+
 export async function deleteArchivedAction(ids: string[]): Promise<void> {
   await gate();
   if (!Array.isArray(ids)) return;
@@ -924,7 +947,7 @@ export async function updateArticleAction(
   if (before && existing.visibility === "public" && audience === "private") {
     // no longer for everyone: an email that hasn't left stays home
     cancelMailing(input.id);
-    const id = renewArticleId(input.id);
+    const id = renewPostId(input.id);
     moveMailing(input.id, id);
     await sendDelete(before);
     // no revalidatePath: it would redraw the editor she is on, whose id is gone
@@ -935,25 +958,6 @@ export async function updateArticleAction(
   revalidatePath(`/posts/${input.id}`);
   if (existing.slug) revalidatePath(`/a/${existing.slug}`);
   return { ok: true, id: input.id, slug: existing.slug, delivered };
-}
-
-/** An Update with the post's current object, to the same audience. */
-async function deliverUpdate(postId: string): Promise<boolean> {
-  const post = getPost(postId);
-  if (!post || post.published_at == null) return false;
-  try {
-    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
-    const object = await buildPostObject(ctx, post);
-    await sendToAudience(
-      ctx,
-      post,
-      updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle), object.ccIds),
-    );
-    return true;
-  } catch (error) {
-    console.error("[article] update delivery failed:", error);
-    return false;
-  }
 }
 
 /** Follow / unfollow from a profile page; returns the new state instead of redirecting. */

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArchiveList } from "@/components/archive-list";
 import { ManageShell } from "@/components/manage-shell";
+import { PostList } from "@/components/post-list";
 import { Empty } from "@/components/setting-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { countArchived, listArchived } from "@/lib/archive";
 import { isAuthed } from "@/lib/auth";
+import { postLine } from "@/lib/post-line";
 import { defaultVisibility } from "@/lib/privacy";
 
 export const metadata = { title: "Archive" };
@@ -24,17 +25,7 @@ export default async function ManageArchivePage({ searchParams }: { searchParams
       {posts.length === 0 ? (
         <Empty>Nothing in your archive.</Empty>
       ) : (
-        <ArchiveList
-          audience={defaultVisibility()}
-          list={posts.map((p) => ({
-            id: p.id,
-            words: p.body.replace(/\s+/g, " ").slice(0, 160),
-            when: new Date(p.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
-            picture: p.media.find((m) => m.media_type === "image")?.path ?? null,
-            clip: p.media.find((m) => m.media_type === "video")?.path ?? null,
-            pictures: p.media.length,
-          }))}
-        />
+        <PostList archive start={defaultVisibility()} list={posts.map(postLine)} />
       )}
       {posts.length < total && (
         <Link href={`/manage/archive?show=${show + PAGE}`} scroll={false} className={buttonVariants({ variant: "secondary", className: "w-fit" })}>

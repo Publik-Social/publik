@@ -33,7 +33,7 @@ function together(id: string): string[] {
 
 /** On her page with its old date. Nothing goes to followers, as with everything she brought (lib/importing). */
 export function publishArchived(ids: string[], visibility: Visibility): void {
-  const publish = db.prepare("UPDATE posts SET published_at = created_at, archived_at = NULL, visibility = ? WHERE id = ? AND archived_at IS NOT NULL");
+  const publish = db.prepare("UPDATE posts SET published_at = created_at, archived_at = NULL, quiet = 1, visibility = ? WHERE id = ? AND archived_at IS NOT NULL");
   for (const id of ids) for (const each of together(id)) publish.run(visibility, each);
 }
 

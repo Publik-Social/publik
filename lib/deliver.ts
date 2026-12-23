@@ -72,3 +72,22 @@ export async function sendDelete(post: Post) {
     console.error("delete delivery failed (continuing with local delete):", error);
   }
 }
+
+/** An Update with the post's current object, to the same audience. */
+export async function deliverUpdate(postId: string): Promise<boolean> {
+  const post = getPost(postId);
+  if (!post || post.published_at == null) return false;
+  try {
+    const ctx = federation.createContext(new Request(config.origin + "/"), undefined);
+    const object = await buildPostObject(ctx, post);
+    await sendToAudience(
+      ctx,
+      post,
+      updateActivityFor(object, post.edited_at, ctx.getActorUri(config.handle), ctx.getFollowersUri(config.handle), object.ccIds),
+    );
+    return true;
+  } catch (error) {
+    console.error("[update] delivery failed:", error);
+    return false;
+  }
+}
