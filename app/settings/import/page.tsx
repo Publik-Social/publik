@@ -96,7 +96,7 @@ function Start({ undone }: { undone: boolean }) {
           steps={[
             "In Instagram, open Settings, then Accounts Center, then Your information and permissions, then Export your information.",
             "Create an export to your device. Change three things: All time as the date range, JSON as the format, and Higher as the media quality.",
-            "Instagram emails you when it’s ready. Pick the file here without opening it. If there are several, pick them all at once.",
+            "Instagram emails you when it’s ready. Pick the .zip here; if there are several, pick them all at once. If your Mac has opened one into a folder, right-click the folder and choose Compress first.",
           ]}
         />
       </div>
