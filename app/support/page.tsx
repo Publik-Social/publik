@@ -40,6 +40,9 @@ export default async function SupportPage() {
           options={amounts.map((n) => ({ monthly: n, month: priceCents(n, "month"), year: priceCents(n, "year") }))}
           yearly={yearly}
         />
+        <p className="mt-5 text-[13px] leading-[1.55] text-muted-foreground">
+          Already supporting? The link in every receipt shows your support, and lets you cancel it.
+        </p>
         <div className="mt-8 border-t pt-4 text-[13px] leading-[1.55] text-muted-foreground">
           <p>
             It renews by itself until you cancel, which you can do any time from the link in every receipt. Change your mind

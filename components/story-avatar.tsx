@@ -36,6 +36,7 @@ export function StoryAvatar({
   extra,
   aside,
   support = false,
+  supportNote,
   banner,
   remote = false,
 }: {
@@ -56,18 +57,20 @@ export function StoryAvatar({
   following?: React.ReactNode;
   /** the public page's colophon line between the rules ("4 essays · 3 notes · since 2026"), shown instead of stats */
   tally?: string;
-  /** the public view: no story badge or settings cog; a Follow button that jumps to the follow box */
+  /** the public view: no story badge or settings cog; under the bio, a Follow button that jumps to the follow box */
   visitor?: boolean;
   /** someone else's profile (signed in): no story badge or cog, the name isn't a link */
   person?: boolean;
-  /** top right, in place of the cog or the visitor's Follow (Follow on someone's profile) */
+  /** top right (Follow on someone's profile) */
   action?: React.ReactNode;
   /** under the bio: their links, joined date */
   extra?: React.ReactNode;
   /** at the right end of the counts line ("Visit mira.se") */
   aside?: React.ReactNode;
-  /** visitors can pay to support her: a Support button beside Follow */
+  /** she takes paid support: a Support button under the bio, after the visitor's Follow */
   support?: boolean;
+  /** beside her own Support button: who else sees it */
+  supportNote?: string;
   /** the wide header image (Settings), a rounded band above the masthead */
   banner?: string | null;
   /** remote images: don't leak her page URL to their server */
@@ -101,6 +104,7 @@ export function StoryAvatar({
   const avatarPhone = <ActorAvatar src={avatarSrc} name={name} handle={handle} size={84} />;
   const watch = () => setOpen(firstUnseen === -1 ? 0 : firstUnseen);
   const domain = handle.split("@").filter(Boolean).pop() ?? handle;
+  const first = name.split(/\s+/)[0];
 
   return (
     <div>
@@ -143,14 +147,14 @@ export function StoryAvatar({
           </Link>
           )}
         </div>
-        <div className={`min-w-0 ${person ? "sm:pr-64" : "sm:pr-28"}`}>
+        <div className={`min-w-0 ${person ? "sm:pr-64" : ""}`}>
           {tagline && <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">{tagline}</p>}
           {person ? (
             <h1 className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] break-words sm:text-[58px]">{name}</h1>
           ) : (
             <Link
               href={visitor ? "/" : "/profile"}
-              className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] hover:underline hover:decoration-1 hover:underline-offset-[6px] sm:text-[58px] sm:whitespace-nowrap"
+              className="mt-2 block font-display text-[42px] leading-[0.95] tracking-[-0.022em] hover:underline hover:decoration-1 break-words hover:underline-offset-[6px] sm:text-[58px]"
             >
               {name}
             </Link>
@@ -168,20 +172,22 @@ export function StoryAvatar({
           </p>
         )}
         {extra && <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">{extra}</div>}
-        {action ? (
-          <div className="absolute top-0 right-0 max-sm:static max-sm:col-span-2 max-sm:w-fit">{action}</div>
-        ) : visitor ? (
-          <div className="absolute top-0 right-0 flex gap-2 max-sm:static max-sm:col-span-2 max-sm:w-fit">
+        {action && <div className="absolute top-0 right-0 max-sm:static max-sm:col-span-2 max-sm:w-fit">{action}</div>}
+        {(visitor || support) && (
+          <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:col-start-2 sm:mt-1">
+            {visitor && (
+              <a href="#follow" className={buttonVariants({ className: "max-sm:h-11" })}>
+                Follow
+              </a>
+            )}
             {support && (
-              <Link href="/support" className={buttonVariants({ variant: "secondary" })}>
-                Support
+              <Link href="/support" aria-label={`Support ${name}`} className={buttonVariants({ variant: "secondary", className: "max-sm:h-11" })}>
+                {first.length > 14 ? "Support" : `Support ${first}`}
               </Link>
             )}
-            <a href="#follow" className={buttonVariants()}>
-              Follow
-            </a>
+            {support && supportNote && <span className="ml-1.5 text-[13px] text-muted-foreground">{supportNote}</span>}
           </div>
-        ) : null}
+        )}
       </div>
       {/* nothing to count (no public posts, no stories): no empty pair of rules */}
       {(tally || stats || live || aside) && (
