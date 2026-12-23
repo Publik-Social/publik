@@ -42,6 +42,8 @@ export type Post = {
   /** a group she posted this to (its actor URI and @handle), or null */
   to_group: string | null;
   to_group_handle: string | null;
+  /** the group is members-only: the post went to the group alone, privately */
+  to_group_private: boolean;
   reply_to_handle: string | null;
   /** 'private' = followers only (published while her profile was private) */
   visibility: Visibility;
@@ -154,6 +156,7 @@ function withMedia(row: Record<string, unknown>): Post {
     reply_to_handle: (row.reply_to_handle as string | null) ?? null,
     to_group: (row.to_group as string | null) ?? null,
     to_group_handle: (row.to_group_handle as string | null) ?? null,
+    to_group_private: row.to_group_private === "1" || row.to_group_private === 1,
     visibility: row.visibility === "private" ? "private" : "public",
     full_article: row.kind === "article" && row.content_html != null,
     slug: (row.slug as string | null) ?? null,
@@ -190,7 +193,7 @@ export type NewPost = {
   media?: NewMediaRef[];
   replyTo?: { objectUri: string; actorUri: string; handle: string };
   /** a group she joined: the post goes to its members too */
-  toGroup?: { actorUri: string; handle: string } | null;
+  toGroup?: { actorUri: string; handle: string; private?: boolean } | null;
   /** her choice for this post; the default audience when absent */
   visibility?: Visibility;
   /** stories: how it looks */
@@ -205,8 +208,8 @@ export function createPost(input: NewPost, publish = true): string {
   const chosen = normalizeLanguage(input.language);
   if (chosen) rememberPostLanguage(chosen);
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language, to_group, to_group_handle)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language, to_group, to_group_handle, to_group_private)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -218,11 +221,12 @@ export function createPost(input: NewPost, publish = true): string {
     input.replyTo?.objectUri ?? null,
     input.replyTo?.actorUri ?? null,
     input.replyTo?.handle ?? null,
-    input.toGroup ? "public" : visibilityForNewPost(input.visibility),
+    input.toGroup ? (input.toGroup.private ? "private" : "public") : visibilityForNewPost(input.visibility),
     input.kind === "story" && input.storyStyle ? JSON.stringify(input.storyStyle) : null,
     chosen ?? defaultPostLanguage(),
     input.toGroup?.actorUri ?? null,
     input.toGroup?.handle ?? null,
+    input.toGroup?.private ? "1" : null,
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {

@@ -70,7 +70,9 @@ export async function prepareReply(objectUri: string, text: string, deps?: Reply
 
   // a thread in a group she joined: the reply goes back through the group,
   // so its members see it (and it is public, as group posts are)
-  const toGroup = visibility === "private" ? null : groupOfPost(objectUri);
+  // (a members-only group's thread: the reply goes to the group alone, privately)
+  const group = groupOfPost(objectUri);
+  const toGroup = group && (group.private || visibility !== "private") ? group : null;
   const postId = createPost({ kind: "note", body, visibility, replyTo: { objectUri, actorUri, handle }, toGroup });
   return { ok: true, postId, handle };
 }
