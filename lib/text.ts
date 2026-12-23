@@ -44,6 +44,17 @@ export function stripHtml(html: string): string {
  * starts every answer with the people it answers; to her that's noise.
  * Only her own handle is dropped, other people named stay.
  */
+/** Like withoutLeadingMention, for several addresses at once (hers and the groups a reply went through). */
+export function withoutLeadingMentions(text: string, handles: string[]): string {
+  let out = text;
+  for (let i = 0; i < 4; i++) {
+    const before = out;
+    for (const h of handles) out = withoutLeadingMention(out, h);
+    if (out === before) break;
+  }
+  return out;
+}
+
 export function withoutLeadingMention(text: string, handle: string): string {
   const me = handle.replace(/^@/, "").split("@")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(new RegExp(`^(\\s*@${me}(@[\\w.-]+)?\\b[,:]?\\s*)+`, "i"), "");
