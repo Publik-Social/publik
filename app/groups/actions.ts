@@ -67,7 +67,13 @@ export async function createGroupAction(form: FormData) {
   if (!name) redirect("/settings/features/group?error=name");
   const problem = groupIdProblem(id);
   if (problem) redirect(`/settings/features/group?error=${problem}`);
-  createGroup({ id, name, summary: field(form, "summary", SUMMARY_MAX), rules: field(form, "rules", RULES_MAX) });
+  createGroup({
+    id,
+    name,
+    summary: field(form, "summary", SUMMARY_MAX),
+    rules: field(form, "rules", RULES_MAX),
+    visibility: form.get("visibility") === "members" ? "members" : "public",
+  });
   revalidatePath("/");
   setGroupsOn(true);
   redirect("/?kind=groups&started=1");
@@ -114,7 +120,7 @@ export async function setGroupCoverAction(groupId: string, mediaId: string | nul
 }
 
 /** Who can join, who can post, and first posts: each saved as soon as it changes. */
-export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post", value: string | boolean): Promise<{ ok: boolean }> {
+export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post" | "visibility", value: string | boolean): Promise<{ ok: boolean }> {
   await gate();
   const group = getGroup(String(groupId));
   if (!group) return { ok: false };
@@ -122,11 +128,13 @@ export async function groupRuleAction(groupId: string, rule: "join_mode" | "post
   if (rule === "join_mode") next.join_mode = value === "approve" ? "approve" : "open";
   else if (rule === "post_mode") next.post_mode = value === "owner" ? "owner" : "members";
   else if (rule === "review_first_post") next.review_first_post = value === true;
+  else if (rule === "visibility") next.visibility = value === "members" ? "members" : "public";
   else return { ok: false };
   updateGroup(group.id, next);
-  // joining shows in the group's profile: other servers put a lock on it
-  if (rule === "join_mode") await sendProfileUpdate(group.id);
+  // joining and reading show in the group's profile: other servers put a lock on it
+  if (rule === "join_mode" || rule === "visibility") await sendProfileUpdate(group.id);
   revalidatePath(`/groups/${group.id}`);
+  if (rule === "visibility") revalidatePath(`/manage/groups/${group.id}`);
   return { ok: true };
 }
 

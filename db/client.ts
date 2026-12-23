@@ -377,7 +377,7 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
 }
 {
   const postCols = (db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).map((c) => c.name);
-  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at", "to_group", "to_group_handle"];
+  const added = ["edited_at", "in_reply_to", "reply_to_actor", "reply_to_handle", "subtitle", "content_html", "slug", "cover_media_id", "language", "pinned_at", "to_group", "to_group_handle", "to_group_private"];
   for (const col of added) {
     if (!postCols.includes(col)) db.exec(`ALTER TABLE posts ADD COLUMN ${col} TEXT`);
   }
@@ -387,6 +387,10 @@ if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).
 // what kind of account she follows (2026-12-22): 'Group' marks a group she joined
 if (!(db.prepare("PRAGMA table_info(following)").all() as { name: string }[]).some((c) => c.name === "actor_type")) {
   db.exec("ALTER TABLE following ADD COLUMN actor_type TEXT");
+}
+// a group she joined that only members can read: posts to it go privately
+if (!(db.prepare("PRAGMA table_info(following)").all() as { name: string }[]).some((c) => c.name === "group_private")) {
+  db.exec("ALTER TABLE following ADD COLUMN group_private INTEGER NOT NULL DEFAULT 0");
 }
 if (!(db.prepare("PRAGMA table_info(inbox_items)").all() as { name: string }[]).some((c) => c.name === "actor_avatar")) {
   db.exec("ALTER TABLE inbox_items ADD COLUMN actor_avatar TEXT");

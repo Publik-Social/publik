@@ -21,6 +21,7 @@ import {
   listReplies,
   listThreads,
   groupCover,
+  isMembersOnly,
 } from "@/lib/groups";
 import { writeAsGroupAction } from "@/app/groups/actions";
 import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
@@ -37,6 +38,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const cover = groupCover(group);
   return {
     title: group.name,
+    // members only: the page isn't for search engines
+    ...(isMembersOnly(group) && { robots: { index: false } }),
     description: group.summary || undefined,
     ...(cover && { openGraph: { title: group.name, description: group.summary || undefined, images: [new URL(cover.url, config.origin).href] } }),
   };
@@ -54,7 +57,10 @@ export default async function GroupPage({ params, searchParams }: Params) {
   const authed = await isAuthed();
   const owner = getProfile();
   const now = requestClock();
-  const threads = listThreads(group.id);
+  const members = isMembersOnly(group);
+  // a members-only group shows visitors who it is and how to join, nothing more
+  const hidden = members && !authed;
+  const threads = hidden ? [] : listThreads(group.id);
   const activity = groupActivity(group.id, now);
   const fresh = conversationsThisMonth(group.id, now);
   const tally = [fresh > 0 ? `${fresh} ${fresh === 1 ? "conversation" : "conversations"} this month` : null, activity]
@@ -104,7 +110,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
           {!authed && (
             <div id="join" className="scroll-mt-20">
               {groupsOn() ? (
-                <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve"} />
+                <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve" || members} membersOnly={members} />
               ) : (
                 <p className="rounded-(--r-media) bg-muted/60 px-4 py-3.5 text-[14.5px]">This group isn&rsquo;t taking new members right now. You can still read along.</p>
               )}
@@ -144,10 +150,22 @@ export default async function GroupPage({ params, searchParams }: Params) {
             </details>
           )}
 
+          {hidden ? (
+            <section aria-label="Members only" className="rounded-(--r-media) bg-muted/60 px-4 py-3.5">
+              <h2 className="text-sm font-semibold">Members only</h2>
+              <p className="mt-1 text-[14.5px] leading-[1.55]">
+                Only members can read the conversations here. Ask to join, and once you&rsquo;re let in, posts reach you in your own app.
+              </p>
+            </section>
+          ) : (
           <section aria-label="Conversations" className="flex flex-col">
             {threads.length === 0 ? (
               <p className="border-t py-10 text-center text-sm text-muted-foreground">
-                Nothing here yet. Members post by including <span className="font-mono">{handle}</span> in a public post.
+                {members ? (
+                  <>Nothing here yet. Members post by mentioning <span className="font-mono">{handle}</span> in a post for mentioned people only.</>
+                ) : (
+                  <>Nothing here yet. Members post by including <span className="font-mono">{handle}</span> in a public post.</>
+                )}
               </p>
             ) : (
               threads.map((t) => {
@@ -180,9 +198,12 @@ export default async function GroupPage({ params, searchParams }: Params) {
             )}
             {threads.length > 0 && <p className="border-t pt-4 text-center font-display text-[18px] text-muted-foreground" aria-hidden>◠</p>}
           </section>
+          )}
 
           <p className="text-[12.5px] text-muted-foreground">
-            Posts shared here are public. They stay on their authors&apos; own servers; the group passes them on to its members.
+            {members
+              ? "Members only: posts reach members as private copies from the group, like direct messages. Private, not encrypted."
+              : "Posts shared here are public. They stay on their authors\u2019 own servers; the group passes them on to its members."}
           </p>
         </div>
       </div>

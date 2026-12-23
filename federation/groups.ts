@@ -24,6 +24,9 @@ import {
   Endpoints,
   Follow,
   Image,
+  Document,
+  Video,
+  Audio,
   Group as APGroup,
   Mention,
   Note,
@@ -51,6 +54,8 @@ import {
   getGroupPost,
   getMember,
   groupCover,
+  getGroupPostById,
+  isMembersOnly,
   groupPostsForObject,
   insertGroupPost,
   listGroups,
@@ -122,7 +127,11 @@ export async function buildGroupActor(ctx: Ctx, group: Group): Promise<APGroup> 
     summary: `${paragraphs(group.summary)}${rules}` || undefined,
     url: new URL(`/groups/${group.id}`, ctx.canonicalOrigin),
     // "I approve each person": servers show a lock and send the Follow as a request
-    manuallyApprovesFollowers: group.join_mode === "approve",
+    manuallyApprovesFollowers: group.join_mode === "approve" || isMembersOnly(group),
+    // members only: kept out of directories and search. Publik also reads this
+    // as "send posts here privately" (a group that approves each person and
+    // isn't discoverable).
+    ...(isMembersOnly(group) && { discoverable: false, indexable: false }),
     inbox: ctx.getInboxUri(group.id),
     outbox: ctx.getOutboxUri(group.id),
     followers: ctx.getFollowersUri(group.id),
@@ -157,12 +166,12 @@ export function groupFollowerCount(groupId: string): number {
 
 /** A post the owner writes as the group (welcome post, rules, announcements). */
 export function buildGroupNote(ctx: Ctx, post: GroupPost): Note {
+  const members = isMembersOnly(getGroup(post.group_id));
   return new Note({
     id: new URL(post.object_uri),
     attribution: ctx.getActorUri(post.group_id),
     audience: ctx.getActorUri(post.group_id),
-    to: PUBLIC_COLLECTION,
-    cc: ctx.getFollowersUri(post.group_id),
+    ...(members ? { to: ctx.getFollowersUri(post.group_id) } : { to: PUBLIC_COLLECTION, cc: ctx.getFollowersUri(post.group_id) }),
     content: post.content ? paragraphs(post.content) : undefined,
     ...when(post.published_at),
     url: new URL(`/groups/${post.group_id}#${post.id}`, ctx.canonicalOrigin),
@@ -181,8 +190,87 @@ function announceIdFor(ctx: Ctx, post: GroupPost): URL {
   return new URL(`#announce/${post.id}`, ctx.getActorUri(post.group_id));
 }
 
+/* ---- members-only groups: private copies instead of boosts ---- *
+ * A private post can't be boosted, so the group sends each one again as
+ * its own post ("Lea wrote: …"), addressed to its members only. Replies
+ * are copied too, answering the copy of what they answer, so members can
+ * follow the whole conversation. Copies live at /users/{group}/copies/{id}.
+ */
+
+export function copyUriFor(ctx: Ctx, post: Pick<GroupPost, "group_id" | "id">): URL {
+  return new URL(`${ctx.getActorUri(post.group_id).href}/copies/${post.id}`);
+}
+
+/** The group post a copy address stands for, or null. */
+export function postOfCopy(ctx: Ctx, groupId: string, uri: string | null | undefined): GroupPost | null {
+  if (!uri) return null;
+  const prefix = `${ctx.getActorUri(groupId).href}/copies/`;
+  if (!uri.startsWith(prefix)) return null;
+  const post = getGroupPostById(uri.slice(prefix.length));
+  return post && post.group_id === groupId ? post : null;
+}
+
+function attachmentOf(m: { url: string; type: string; mime: string; alt: string }) {
+  const fields = { url: new URL(m.url), mediaType: m.mime.includes("*") ? undefined : m.mime, name: m.alt || undefined };
+  return m.type === "video" ? new Video(fields) : m.type === "audio" ? new Audio(fields) : m.type === "image" ? new Image(fields) : new Document(fields);
+}
+
+export function buildCopyNote(ctx: Ctx, post: GroupPost): Note {
+  const parent = post.in_reply_to ? getGroupPost(post.group_id, post.in_reply_to) : null;
+  const who = escapeHtml(post.actor_name || post.actor_handle || "Someone");
+  const title = post.title ? `<p><strong>${escapeHtml(post.title)}</strong></p>` : "";
+  let media: { url: string; type: string; mime: string; alt: string }[] = [];
+  try {
+    media = post.media_json ? JSON.parse(post.media_json) : [];
+  } catch {}
+  return new Note({
+    id: copyUriFor(ctx, post),
+    attribution: ctx.getActorUri(post.group_id),
+    audience: ctx.getActorUri(post.group_id),
+    to: ctx.getFollowersUri(post.group_id),
+    content: `<p><a href="${escapeHtml(post.actor_uri)}">${who}</a> wrote:</p>${title}${post.content ? paragraphs(post.content) : ""}`,
+    attachments: media.map(attachmentOf),
+    replyTarget: parent ? (parent.local_id ? new URL(parent.object_uri) : copyUriFor(ctx, parent)) : null,
+    ...when(post.published_at),
+  });
+}
+
+async function sendCopy(ctx: Ctx, post: GroupPost, kind: "create" | "update" | "delete"): Promise<void> {
+  const group = ctx.getActorUri(post.group_id);
+  const id = new URL(`#${kind}/${post.id}/${Date.now()}`, group);
+  const to = ctx.getFollowersUri(post.group_id);
+  const activity =
+    kind === "delete"
+      ? new Delete({ id, actor: group, to, object: new Tombstone({ id: copyUriFor(ctx, post) }) })
+      : kind === "update"
+        ? new Update({ id, actor: group, to, object: buildCopyNote(ctx, post) })
+        : new Create({ id, actor: group, to, object: buildCopyNote(ctx, post), ...when(new Date().toISOString()) });
+  if (kind === "create") setAnnounceId(post.id, copyUriFor(ctx, post).href);
+  await ctx.sendActivity({ identifier: post.group_id }, "followers", activity, { preferSharedInbox: true });
+}
+
+/** Tell someone, from the group, why their post wasn't shared (a direct message). */
+async function tellAuthor(ctx: Ctx, groupId: string, actor: Actor | null, actorUri: string, text: string): Promise<void> {
+  const group = ctx.getActorUri(groupId);
+  const handle = handleOf(actor, actorUri);
+  const note = new Note({
+    id: new URL(`#notice/${Date.now()}`, group),
+    attribution: group,
+    to: new URL(actorUri),
+    tags: [new Mention({ href: new URL(actorUri), name: handle })],
+    content: `<p><span class="h-card"><a href="${escapeHtml(actorUri)}" class="u-url mention">@<span>${escapeHtml(handle.split("@")[1] ?? "")}</span></a></span> ${escapeHtml(text)}</p>`,
+    ...when(new Date().toISOString()),
+  });
+  const recipient = actor?.id ? actor : await lookupActor(ctx, actorUri);
+  if (!recipient) return;
+  await ctx
+    .sendActivity({ identifier: groupId }, recipient, new Create({ id: new URL(`#notice-create/${Date.now()}`, group), actor: group, to: new URL(actorUri), object: note }))
+    .catch((e) => console.error("[groups] couldn't tell the author:", e));
+}
+
 /** Pass a post on to every member: a boost of the original, which stays on its author's server. */
 export async function shareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
+  if (isMembersOnly(getGroup(post.group_id))) return sendCopy(ctx, post, "create");
   const group = ctx.getActorUri(post.group_id);
   const id = announceIdFor(ctx, post);
   setAnnounceId(post.id, id.href);
@@ -236,6 +324,7 @@ async function announceActivity(ctx: Ctx, post: GroupPost, activity: Create | Up
 /** Take a post back out of members' feeds: undo the boost. Its author keeps it. */
 export async function unshareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
   if (!post.announce_id) return;
+  if (isMembersOnly(getGroup(post.group_id))) return sendCopy(ctx, post, "delete");
   const group = ctx.getActorUri(post.group_id);
   await ctx.sendActivity(
     { identifier: post.group_id },
@@ -292,6 +381,8 @@ export function closedGroupTombstone(ctx: Ctx, groupId: string): Tombstone | nul
  * group's own posts as Creates.
  */
 export function groupOutboxItems(ctx: Ctx, groupId: string): (Announce | Create)[] {
+  // a members-only group shows nothing to the world
+  if (isMembersOnly(getGroup(groupId))) return [];
   const group = ctx.getActorUri(groupId);
   return listThreads(groupId, 20).map((post) =>
     post.local_id
@@ -329,14 +420,14 @@ export async function publishGroupNote(ctx: Ctx, groupId: string, body: string):
     state: "shared",
   });
   const note = buildGroupNote(ctx, post);
+  const members = isMembersOnly(getGroup(groupId));
   await ctx.sendActivity(
     { identifier: groupId },
     "followers",
     new Create({
       id: new URL("#create", objectUri),
       actor: ctx.getActorUri(groupId),
-      to: PUBLIC_COLLECTION,
-      cc: ctx.getFollowersUri(groupId),
+      ...(members ? { to: ctx.getFollowersUri(groupId) } : { to: PUBLIC_COLLECTION, cc: ctx.getFollowersUri(groupId) }),
       object: note,
     }),
     { preferSharedInbox: true },
@@ -458,11 +549,23 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
   let took = false;
   for (const group of groups) {
     const groupUri = ctx.getActorUri(group.id).href;
-    const parentPost = parent ? getGroupPost(group.id, parent) : null;
+    const members = isMembersOnly(group);
+    // in a members-only group, members answer the group's copy of a post
+    const parentPost = parent ? (postOfCopy(ctx, group.id, parent) ?? getGroupPost(group.id, parent)) : null;
     const inThread = parentPost != null && parentPost.state === "shared";
     if (!addressees.has(groupUri) && !inThread && !namesGroupInText(object, group.id, groupUri)) continue;
-    // phase 1 groups are public: a private post stays private, never shared
-    if (!isPublic(addressees)) continue;
+    if (members) {
+      // a public post would be public anyway: the group won't share it, and says why
+      if (isPublic(addressees)) {
+        if (getMember(group.id, actorUri)?.state === "member" && !getGroupPost(group.id, object.id.href)) {
+          await tellAuthor(ctx, group.id, actor, actorUri, `${group.name} is for members only, so public posts aren't shared there. To post in it, write again and choose "Mentioned people only".`);
+        }
+        continue;
+      }
+    } else if (!isPublic(addressees)) {
+      // a public group: a private post stays private, never shared
+      continue;
+    }
     if (getGroupPost(group.id, object.id.href)) continue;
     // only an answer inside one of the group's own threads is a reply; an answer
     // to an outside post starts a new conversation and follows the group's rules
@@ -483,13 +586,14 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
       mediaJson: media.length > 0 ? JSON.stringify(media) : null,
       url: object.url instanceof URL ? object.url.href : object.id.href,
       // a reply to something the group never had still belongs to the group's front page
-      inReplyTo: inThread ? parent : null,
+      inReplyTo: inThread ? parentPost!.object_uri : null,
       state: decision === "wait" ? "waiting" : "shared",
       publishedAt: object.published?.toString() ?? null,
       createJson: JSON.stringify(await create.toJsonLd()),
     });
     took = true;
-    if (created && decision === "share" && !post.in_reply_to) await shareGroupPost(ctx, post);
+    // members-only groups copy replies too: nobody else can show them to members
+    if (created && decision === "share" && (!post.in_reply_to || members)) await shareGroupPost(ctx, post);
     revalidatePath(`/groups/${group.id}`);
   }
   return took;
@@ -525,8 +629,12 @@ export async function onGroupUpdate(ctx: Ctx, update: Update, object: APObject, 
       content: object.content ? stripGroupMention(stripHtml(object.content.toString()), row.group_id) : row.content,
       mediaJson: media.length > 0 ? JSON.stringify(media) : null,
     });
-    // forum apps only see the edit when the group passes it on
-    if (row.state === "shared" && !row.in_reply_to) await announceActivity(ctx, row, update, "update");
+    // forum apps only see the edit when the group passes it on; members of a
+    // members-only group get the copy changed
+    if (row.state === "shared" && isMembersOnly(getGroup(row.group_id))) {
+      const fresh = getGroupPostById(row.id);
+      if (fresh) await sendCopy(ctx, fresh, "update").catch((e) => console.error("group copy update failed:", e));
+    } else if (row.state === "shared" && !row.in_reply_to) await announceActivity(ctx, row, update, "update");
     revalidatePath(`/groups/${row.group_id}`);
   }
   return true;
@@ -576,7 +684,7 @@ export async function approvePost(ctx: Ctx, post: GroupPost): Promise<void> {
   if (post.state !== "waiting") return;
   setGroupPostState(post.id, "shared");
   trustMember(post.group_id, post.actor_uri);
-  if (!post.in_reply_to) await shareGroupPost(ctx, { ...post, state: "shared" });
+  if (!post.in_reply_to || isMembersOnly(getGroup(post.group_id))) await shareGroupPost(ctx, { ...post, state: "shared" });
 }
 
 export async function removePost(ctx: Ctx, post: GroupPost): Promise<void> {

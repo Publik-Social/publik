@@ -156,6 +156,20 @@ export default async function ManageGroupPage({ params, searchParams }: { params
       <Section title="Who can do what" id="rules">
         <Rows>
           <InstantChoice
+            title="Who can read"
+            help={{
+              public: "Anyone can read what\u2019s shared, on the web too. Posts reach members as boosts.",
+              members: "Only members. Posts reach them as private copies, like direct messages, and you let each person in. Private, not encrypted.",
+            }}
+            options={[
+              ["public", "Anyone"],
+              ["members", "Members only"],
+            ]}
+            initial={group.visibility}
+            save={groupRuleAction.bind(null, group.id, "visibility")}
+          />
+          {group.visibility !== "members" && (
+          <InstantChoice
             title="Joining"
             help={{ open: "Anyone who follows the group is a member.", approve: "You let each person in." }}
             options={[
@@ -165,6 +179,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             initial={group.join_mode}
             save={groupRuleAction.bind(null, group.id, "join_mode")}
           />
+          )}
           <InstantChoice
             title="Posting"
             help={{ members: "Every member can start a conversation.", owner: "Only you start conversations. Members can reply." }}

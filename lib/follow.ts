@@ -3,6 +3,7 @@
  * and the diagnostic route (api/follow) so both exercise the same path.
  */
 import { Follow, Group, Undo, isActor } from "@fedify/vocab";
+import { groupIsMembersOnly } from "@/lib/joined-groups";
 import { db, newId } from "@/db/client";
 import { config } from "@/lib/config";
 import { federation } from "@/federation";
@@ -78,19 +79,21 @@ export async function followHandle(raw: string): Promise<FollowResult> {
   }
 
   db.prepare(
-    `INSERT INTO following (actor_uri, handle, name, state, follow_activity, actor_type)
-     VALUES (?, ?, ?, 'pending', ?, ?)
+    `INSERT INTO following (actor_uri, handle, name, state, follow_activity, actor_type, group_private)
+     VALUES (?, ?, ?, 'pending', ?, ?, ?)
      ON CONFLICT(actor_uri) DO UPDATE SET
        handle = excluded.handle,
        name = excluded.name,
        follow_activity = excluded.follow_activity,
-       actor_type = excluded.actor_type`,
+       actor_type = excluded.actor_type,
+       group_private = excluded.group_private`,
   ).run(
     actor.id.href,
     remoteHandle,
     actor.name?.toString() ?? null,
     followId.href,
     actor instanceof Group ? "Group" : null,
+    actor instanceof Group && groupIsMembersOnly(actor) ? 1 : 0,
   );
   return { ok: true, handle: remoteHandle, actor: actor.id.href, state: "pending" };
 }

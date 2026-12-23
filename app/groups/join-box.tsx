@@ -9,7 +9,7 @@ import { joinFromAppAction } from "@/app/groups/actions";
  * address, their server's follow page opens with the group filled in.
  * Copying the group's address is the other door.
  */
-export function JoinBox({ groupId, name, handle, approve }: { groupId: string; name: string; handle: string; approve: boolean }) {
+export function JoinBox({ groupId, name, handle, approve, membersOnly = false }: { groupId: string; name: string; handle: string; approve: boolean; membersOnly?: boolean }) {
   const [address, setAddress] = useState("");
   const [error, setError] = useState<"address" | "unreachable" | null>(null);
   const [copied, setCopied] = useState(false);
@@ -28,8 +28,14 @@ export function JoinBox({ groupId, name, handle, approve }: { groupId: string; n
     <section aria-label={`Join ${name}`} className="rounded-(--r-panel) bg-warm p-5 sm:p-6">
       <h2 className="font-display text-[26px] leading-tight italic">Pull up a chair.</h2>
       <p className="mt-1 text-[14.5px] leading-[1.5] text-ink-2">
-        Join {name} free, from the app you already use: Publik, Mastodon and most others work. You can read along without joining.
-        {approve ? " The host lets each new member in." : ""}
+        {membersOnly ? (
+          <>Ask to join {name} free, from the app you already use: Publik, Mastodon and most others work. The host lets each new member in, and only members can read it.</>
+        ) : (
+          <>
+            Join {name} free, from the app you already use: Publik, Mastodon and most others work. You can read along without joining.
+            {approve ? " The host lets each new member in." : ""}
+          </>
+        )}
       </p>
       <form
         className="mt-4 flex gap-2 max-sm:flex-col"
@@ -79,7 +85,7 @@ export function JoinBox({ groupId, name, handle, approve }: { groupId: string; n
           {handle}
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>
-        , search for it in your app and follow it. To post, include the address in a public post. To leave, unfollow it there.
+        , search for it in your app and follow it. {membersOnly ? "To post, mention the address in a post for mentioned people only." : "To post, include the address in a public post."} To leave, unfollow it there.
       </p>
     </section>
   );
