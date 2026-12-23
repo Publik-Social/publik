@@ -131,7 +131,8 @@ export function convertEssay(html: string, hooks: ConvertHooks, service: Service
       return (words.trim() ? `<p>${words}</p>` : "") + pictures.join("");
     }
     const inner = name === "blockquote" || name === "li" ? blocks(node.children) : each(node.children);
-    if (!inner.trim()) return "";
+    // "one<em> </em>two": the space still keeps the words apart
+    if (!inner.trim()) return /^(strong|em|s|u|code|sub|sup)$/.test(name) ? inner : "";
     const start = name === "ol" && /^\d+$/.test(node.attribs.start ?? "") ? ` start="${node.attribs.start}"` : "";
     return `<${name}${start}>${inner}</${name}>`;
   }

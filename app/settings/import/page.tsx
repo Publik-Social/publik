@@ -7,7 +7,7 @@ import { Message, Row, Rows, Section, rowHelp, rowTitle } from "@/components/set
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { getImport, importResult, pastImports, runningImport, type ImportRow, type InstagramSummary, type MastodonSummary, type Source, type EssaySummary } from "@/lib/importing/imports";
+import { getImport, importResult, needsSite, pastImports, runningImport, type ImportRow, type InstagramSummary, type MastodonSummary, type Source, type EssaySummary } from "@/lib/importing/imports";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { thatFit } from "@/lib/importing/instagram";
 import { formatBytes, roomLeft, storageEnv, storageUsed } from "@/lib/storage";
@@ -77,8 +77,8 @@ function Start({ undone }: { undone: boolean }) {
           from="ghost"
           what="Essays, drafts and their pictures"
           file="Ghost export"
-          note="Keep your Ghost site up until the import is done: the pictures are copied from there. Tags, comments and members are left out."
-          steps={["In Ghost, open Settings, then Import/Export.", "Open the Export tab, choose All data, and download the export.", "Pick that file here. You don’t need to open it first."]}
+          note="Keep your Ghost site up until the import is done: pictures that aren’t in the file are copied from there. Tags, comments and members are left out."
+          steps={["In Ghost, open Settings, then Import/Export.", "Open the Export tab, choose All data, and download the export.", "Pick that file here. If your Mac has opened it into a folder, right-click the folder and choose Compress, then pick the .zip."]}
         />
         <Service
           from="mastodon"
@@ -202,7 +202,7 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
       <p className={lead}>
         {row.total ? `We found ${n(row.total, s.here ? `new ${one}` : one)}${months}. Nothing has been added yet.` : !s.here ? "There is nothing to import in this file." : "Everything in this file is already in your Publik."}
       </p>
-      {badSite && <Message bad>Nothing answers at that address. Check it, and that your Ghost site is up.</Message>}
+      {badSite && <Message bad>{row.source === "ghost" && !needsSite(row.summary) ? "That doesn’t look like a web address. Check it, or leave it empty." : "Nothing answers at that address. Check it, and that your Ghost site is up."}</Message>}
       {row.source === "mastodon" && left != null && row.summary.bytes > left && (
         <Message bad>There isn&rsquo;t room for all the pictures. The posts come anyway, but the last pictures will be missing. Make room under Storage first if you want them all.</Message>
       )}
@@ -231,8 +231,8 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
           was={NAMES[row.source]}
           things={`${one}s`}
           hidden={row.source === "mastodon" ? row.summary.hidden : 0}
-          host={row.source === "substack" ? row.summary.host : null}
-          site={row.source !== "ghost" ? undefined : row.summary.pictures > 0 ? "needed" : "helps"}
+          host={isPosts(row.source) ? null : (row.summary as EssaySummary).host}
+          site={row.source !== "ghost" ? undefined : needsSite(row.summary) ? "needed" : "helps"}
           language={defaultPostLanguage()}
           mine={readLanguages()}
         />

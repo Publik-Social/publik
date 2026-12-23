@@ -2,9 +2,9 @@
  * Reads Ghost's export (Settings, Import/Export): export.json inside a .zip,
  * or that file by itself, as older versions made it. It is a copy of Ghost's
  * database: only its posts are looked at, never the staff or settings that
- * are in there too. Pictures aren't in it, unless content/images was added
- * to the zip; their addresses begin with __GHOST_URL__, so we have to ask
- * her for the site's address.
+ * are in there too. A full export has the pictures as well, in
+ * content/images; others have only the words. Picture addresses begin with
+ * __GHOST_URL__, so without them we have to ask her for the site's address.
  */
 import { open } from "node:fs/promises";
 import { openArchive, type Archive } from "@/lib/importing/archive";
@@ -38,6 +38,10 @@ export type GhostEssay = {
 export type GhostFile = {
   essays: GhostEssay[];
   left: { pages: number; empty: number };
+  /** where the site seems to be: a guess for her to check */
+  site: string | null;
+  /** the ghost.io address, which works beside a domain of her own */
+  first: string | null;
   /** a picture that came along in the zip, by its address */
   picture: (src: string) => (() => Promise<Buffer>) | null;
 };
@@ -78,9 +82,10 @@ async function firstByte(file: string): Promise<string> {
   }
 }
 
-async function readData(file: string): Promise<{ data: Json; archive: Archive | null }> {
+async function readData(file: string): Promise<{ data: Json; archive: Archive | null; first: string | null }> {
   let archive: Archive | null = null;
   let source: string;
+  let first: string | null = null;
   if ((await firstByte(file)) === "{") {
     const handle = await open(file, "r");
     try {
@@ -96,11 +101,35 @@ async function readData(file: string): Promise<{ data: Json; archive: Archive | 
     const name = names.find((n) => /(^|\/)export\.json$/.test(n)) ?? names.find((n) => /ghost/i.test(n)) ?? names[0];
     if (!name) throw new Error("no .json");
     source = (await archive.read(name, JSON_MAX)).toString("utf8");
+    const about = name.replace(/[^/]*$/, "metadata.json");
+    if (archive.files.some((f) => f.name === about)) {
+      try {
+        first = cleanSite(text(object(JSON.parse((await archive.read(about, 1024 * 1024)).toString("utf8"))).url));
+      } catch {
+        // only a hint
+      }
+    }
   }
   const all = object(JSON.parse(source.replace(/^\uFEFF/, "")));
   const data = object((Array.isArray(all.db) ? object(all.db[0]) : all).data);
   if (!Array.isArray(data.posts)) throw new Error("no posts");
-  return { data, archive };
+  return { data, archive, first };
+}
+
+/** The address her essays use for each other: the one she knows, also when the export only says maja.ghost.io. */
+function ownAddress(posts: Json[]): string | null {
+  const names = new Set(posts.map((p) => text(p.slug)).filter(Boolean));
+  const seen = new Map<string, number>();
+  for (const post of posts) {
+    for (const [, href] of text(post.html).matchAll(/\shref="(https?:\/\/[^"]+)"/g)) {
+      if (!URL.canParse(href)) continue;
+      const url = new URL(href);
+      if (names.has(url.pathname.split("/").filter(Boolean).at(-1) ?? "")) seen.set(url.host, (seen.get(url.host) ?? 0) + 1);
+    }
+  }
+  const [most] = [...seen].sort((a, b) => b[1] - a[1]);
+  // a single link can be to someone else's essay with the same name
+  return most && most[1] > 1 ? cleanSite(most[0]) : null;
 }
 
 export async function readGhost(file: string, site = SOMEWHERE): Promise<GhostFile> {
@@ -110,20 +139,23 @@ export async function readGhost(file: string, site = SOMEWHERE): Promise<GhostFi
   } catch (error) {
     throw new NotGhost(String(error));
   }
-  const { data, archive } = read;
+  const { data, archive, first } = read;
   const files = new Map<string, string>();
   for (const f of archive?.files ?? []) {
     const at = inSite(`/${f.name}`);
-    if (at && !f.name.startsWith("__MACOSX/")) files.set(at, f.name);
+    // a Mac writes å as two characters in file names
+    if (at && !f.name.startsWith("__MACOSX/")) files.set(at.normalize("NFC"), f.name);
   }
   const meta = new Map(rows(data.posts_meta).map((m) => [String(m.post_id), m]));
 
   const out: GhostFile = {
     essays: [],
     left: { pages: 0, empty: 0 },
+    site: ownAddress(rows(data.posts)) ?? first,
+    first,
     picture: (src) => {
       const at = inSite(src);
-      const name = at && (files.get(at) ?? files.get(plainName(at)));
+      const name = at && (files.get(at.normalize("NFC")) ?? files.get(plainName(at).normalize("NFC")));
       return archive && name ? () => archive.read(name, HTML_MAX * 4) : null;
     },
   };

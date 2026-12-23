@@ -24,7 +24,7 @@ import { deletePostRows, importPost } from "@/lib/posts";
 import { visibilityForNewPost, type Visibility } from "@/lib/privacy";
 import { largestImport, roomLeft } from "@/lib/storage";
 import { gunzipTo, isGzip, type Archive } from "@/lib/importing/archive";
-import { cleanSite, ghostLink, NotGhost, readGhost, wholePicture, type GhostEssay } from "@/lib/importing/ghost";
+import { cleanSite, ghostLink, NotGhost, readGhost, SOMEWHERE, wholePicture, type GhostEssay, type GhostFile } from "@/lib/importing/ghost";
 import { convertEssay, esc } from "@/lib/importing/essay-html";
 import { GHOST } from "@/lib/importing/ghost-html";
 import { InstagramPages, NotInstagram, readInstagram, thatFit } from "@/lib/importing/instagram";
@@ -57,6 +57,9 @@ export type EssaySummary = Found & {
   pages: number;
   empty: number;
   host: string | null;
+  /** Ghost: pictures from her site that aren't in the file, and those that are */
+  apart?: number;
+  packed?: number;
 };
 
 export type MastodonSummary = Found & {
@@ -153,8 +156,17 @@ function span(dates: (string | null)[]): Pick<Found, "first" | "last"> {
 /** A Ghost essay's cover is apart from its text; a Substack essay's is its first picture. */
 const picturesOf = (e: SubstackEssay | GhostEssay): string[] => [...new Set("cover" in e && e.cover ? [e.cover, ...e.pictures] : e.pictures)];
 
+function whereabouts(ghost: GhostFile, pictures: string[]): { packed: number; apart: number } {
+  const packed = pictures.filter((src) => ghost.picture(src)).length;
+  return { packed, apart: pictures.filter((src) => src.startsWith(`https://${SOMEWHERE}/`) && !ghost.picture(src)).length };
+}
+
+/** Whether the old site has to be up: a few pictures missing from a full export are gone there too. */
+export const needsSite = ({ apart = 0, packed = 0 }: EssaySummary) => apart > packed;
+
 async function checkEssays(source: "substack" | "ghost", file: string): Promise<Checked | null> {
-  const { essays, left, host } = source === "ghost" ? { ...(await readGhost(file)), host: null } : await readSubstack(file);
+  const ghost = source === "ghost" ? await readGhost(file) : null;
+  const { essays, left, host } = ghost ? { ...ghost, host: ghost.site } : await readSubstack(file);
   if (essays.length === 0) return null;
   const fresh = essays.filter((e) => !isHere(source, e.key));
   const count = (who: SubstackEssay["who"]) => fresh.filter((e) => e.who === who).length;
@@ -170,6 +182,7 @@ async function checkEssays(source: "substack" | "ghost", file: string): Promise<
       ...left,
       ...span(fresh.map((e) => e.date)),
       host,
+      ...(ghost && whereabouts(ghost, fresh.flatMap(picturesOf))),
     },
   };
 }
@@ -361,7 +374,7 @@ async function openGhost(file: string, options: Options): Promise<EssaySource> {
       const packed = ghost.picture(src);
       return packed ? packed().then(keepPicture).catch(() => ({ problem: "gone" as const })) : fetchPicture(src, "anywhere");
     },
-    linked: (href) => (site ? ghostLink(href, site) : null),
+    linked: (href) => (site && ghostLink(href, site)) || (ghost.first && ghostLink(href, ghost.first)) || null,
     make: (e, hooks) => {
       // sign-up and account links only worked on the old site
       const link = (href: string) => (/#\/(portal|share|search)\b/.test(href) ? "" : hooks.link(href));

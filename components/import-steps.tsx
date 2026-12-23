@@ -12,7 +12,7 @@ import type { Source } from "@/lib/importing/imports";
 
 const ERRORS: Record<string, string> = {
   "not-substack": "That isn’t a Substack export. Pick the .zip file you downloaded from Substack, without opening it first.",
-  "not-ghost": "That isn’t a Ghost export. Pick the file you downloaded from Ghost, without opening it first.",
+  "not-ghost": "That isn’t a Ghost export. Pick the .zip you downloaded from Ghost. If it was opened into a folder, compress the folder first.",
   "not-instagram": "That isn’t an Instagram export with your posts in it. Pick the .zip you downloaded from Instagram. If it gave you several files, pick them all at once.",
   "instagram-pages": "That is the version of your Instagram export made for looking at. Ask Instagram for a new one, and choose JSON as the format.",
   "not-mastodon": "That isn’t a Mastodon archive. Pick the file you downloaded from Mastodon, without opening it first.",
@@ -115,7 +115,7 @@ export function ImportOptions({
   things: string;
   /** how many posts have their pictures behind a warning */
   hidden: number;
-  /** the Substack's address, when its essays link to each other */
+  /** the old site's address, as far as the file tells */
   host: string | null;
   /** ask where the Ghost site is; "needed" when its pictures are fetched from there */
   site?: "needed" | "helps";
@@ -164,10 +164,10 @@ export function ImportOptions({
               Your Ghost site&rsquo;s address
             </label>
             <span className={rowHelp}>{site === "needed" ? "The pictures are copied from there, and links between your essays will point to the copies here" : "Links between your essays will point to the copies here"}</span>
-            <Input id="import-site" name="host" required={site === "needed"} placeholder="maja.ghost.io" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="mt-2.5 max-w-[320px]" />
+            <Input id="import-site" name="host" defaultValue={host ?? ""} required={site === "needed"} placeholder="maja.ghost.io" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="mt-2.5 max-w-[320px]" />
           </div>
         )}
-        {host && (
+        {host && !site && (
           <div className="py-3.5">
             <label htmlFor="import-host" className={rowTitle}>
               Your Substack&rsquo;s address

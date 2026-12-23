@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/auth";
 import { cleanSite } from "@/lib/importing/ghost";
-import { cancelImport, cleanHost, getImport, startImport, undoImport } from "@/lib/importing/imports";
+import { cancelImport, cleanHost, getImport, needsSite, startImport, undoImport } from "@/lib/importing/imports";
 import { siteAnswers } from "@/lib/importing/pictures";
 import { parseVisibility } from "@/lib/privacy";
 
@@ -20,7 +20,8 @@ export async function startImportAction(id: string, form: FormData) {
   const ghost = row?.source === "ghost";
   const host = ghost ? cleanSite(typed) : cleanHost(typed);
   // a wrong address would leave every essay without its pictures
-  if (ghost && row.state === "checked" && (typed.trim() || row.summary.pictures) && !(host && (await siteAnswers(host)))) redirect(`/settings/import?id=${id}&error=site`);
+  const needed = ghost && needsSite(row.summary);
+  if (ghost && row.state === "checked" && (needed || typed.trim()) && !(host && (!needed || (await siteAnswers(host))))) redirect(`/settings/import?id=${id}&error=site`);
   startImport(id, {
     visibility: parseVisibility(form.get("audience")) ?? "private",
     language: typeof language === "string" ? language : null,
