@@ -21,6 +21,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { db } from "@/db/client";
 import { getRemoteProfile, mostlyPhotos } from "@/lib/remote-profile";
+import { tabOf } from "@/lib/media-shape";
 import { showSensitive } from "@/lib/sensitive";
 import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
@@ -114,11 +115,11 @@ export default async function PersonPage({
   const joined = joinedGroups();
   const asGroup = joined.find((g) => g.actorUri === p.actorUri);
   const groupPage = p.group || asGroup ? { actorUri: p.actorUri, name: p.name, handle: p.handle, private: asGroup?.private ?? false } : null;
-  const there = ["article", "episode", "photo", "video", "note"].filter((k) => [...ordered, ...older].some((r) => r.kind === k && r.activity_type === "Create"));
+  const there = ["article", "episode", "photo", "reel", "video", "note"].filter((k) => [...ordered, ...older].some((r) => tabOf(r) === k && r.activity_type === "Create"));
   if (groups.length > 0) there.push("groups");
   const filter = stream && (stream === "all" || there.includes(stream)) ? stream : opensOnPhotos ? "photo" : "all";
   const listed =
-    filter === "all" ? ordered : [...ordered, ...older].filter((r) => r.kind === filter).sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
+    filter === "all" ? ordered : [...ordered, ...older].filter((r) => tabOf(r) === filter).sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
   const { rows: streamRows, missing } = withAvatars(
     listed.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );
