@@ -26,12 +26,14 @@ export async function POST(request: Request) {
   if (!secret) return new Response("Not found", { status: 404 });
   const body = await request.text();
   if (!signed(request.headers.get("x-lettermint-signature"), body, secret)) return new Response("Bad signature", { status: 401 });
-  let event: { event?: unknown; data?: { recipient?: unknown } };
+  let event: { event?: unknown; test?: unknown; data?: { recipient?: unknown } };
   try {
     event = JSON.parse(body);
   } catch {
     return new Response("Bad request", { status: 400 });
   }
+  // Lettermint's "Send test event" can name a real reader
+  if (event.test === true) return Response.json({ ok: true });
   const what = EVENTS[String(event.event)];
   if (what && typeof event.data?.recipient === "string") markUndeliverable(event.data.recipient, what);
   return Response.json({ ok: true });

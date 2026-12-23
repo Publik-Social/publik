@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { essayEmailAction, removeEmailReaderAction } from "@/app/actions";
+import { CopyLink } from "@/components/copy-link";
 import { LocalTime } from "@/components/local-time";
 import { ManageShell } from "@/components/manage-shell";
 import { OffNote } from "@/components/off-note";
-import { Card, Empty, Message, Section } from "@/components/setting-parts";
+import { Card, Empty, Message, Row, Section } from "@/components/setting-parts";
 import { UsageMeter } from "@/components/usage-meter";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
-import { emailConnected, emailEnv, emailOn, hostedBy, replyTo } from "@/lib/email/config";
+import { emailConnected, emailEnv, emailOn, emailOnServer, hostedBy, replyTo, siteHost, siteOrigin } from "@/lib/email/config";
 import { listMailings, type Mailing } from "@/lib/email/mailings";
 import { countReaders, listReaders } from "@/lib/email/readers";
 import { earlierMonths, sentThisMonth } from "@/lib/email/usage";
-import { REPO_URL } from "@/lib/version";
 import { EmailForm } from "./email-form";
 
 export const metadata = { title: "Essays by email" };
@@ -49,12 +49,11 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
           ) : (
             <>
               <p className="text-sm text-ink-2">
-                Let people get your new essays in their inbox. This Publik isn&rsquo;t connected to an email service yet, which
-                is set up on the server.
+                Let people get your new essays in their inbox. Your Publik isn&rsquo;t connected to an email service yet.
               </p>
-              <a href={`${REPO_URL}#essays-by-email`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
-                How to connect it
-              </a>
+              <Link href="/settings/features/email" className={buttonVariants({ className: "mt-4" })}>
+                Set it up
+              </Link>
             </>
           )}
         </Card>
@@ -76,6 +75,20 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
           {saved === "1" && <Message>Saved.</Message>}
           {!emailOn() && <OffNote>Essays by email is off, so new essays aren’t emailed. Your readers stay on the list.</OffNote>}
         </div>
+      )}
+      {emailOn() && (
+        <Section title="Sign-up page">
+          <Row
+            title={
+              <Link href="/subscribe" className="break-all hover:underline">
+                {siteHost()}/subscribe
+              </Link>
+            }
+            help="Share this link anywhere. It works before you’ve published anything. Visitors can also sign up in the follow box at the bottom of your page."
+          >
+            <CopyLink link={`${siteOrigin()}/subscribe`} label="Copy link" />
+          </Row>
+        </Section>
       )}
       <Section title="Sent">
         <div className="pt-4">
@@ -126,9 +139,12 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
               counts.complained && `${counts.complained} marked it as spam`,
             ]
               .filter(Boolean)
-              .join(" · ") || "People sign up in the follow box on your page"}
+              .join(" · ") || "People sign up on your sign-up page, or in the follow box on your page"}
             {readers.length > 0 ? ". The list is yours: it’s in Download everything." : "."}
           </p>
+          <Link href="/manage/email/import" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
+            Import a list
+          </Link>
           {readers.length > 0 && (
             <details className="mt-3">
               <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Show addresses</summary>
@@ -152,6 +168,15 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
 
       <Section title="Details">
         <EmailForm key={replyTo() ?? ""} replyTo={replyTo() ?? ""} replyError={error === "reply"} />
+        {!emailOnServer() && (
+          <div className="pt-3">
+            <Row title="Email service" help={`Lettermint, sending from ${emailEnv.from}`}>
+              <Link href="/settings/features/email" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                Change
+              </Link>
+            </Row>
+          </div>
+        )}
       </Section>
     </ManageShell>
   );

@@ -3,13 +3,14 @@
  * type an address, then confirm from the email sent to it, so nobody can
  * sign someone else up. The list is hers and is in "Download everything".
  */
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { db, newId } from "@/db/client";
 import { cleanEmail } from "@/lib/email/address";
 import { emailOn } from "@/lib/email/config";
 import { confirmLetter } from "@/lib/email/letter";
 import { sendOne } from "@/lib/email/lettermint";
 import { countSent } from "@/lib/email/usage";
+import { getSetting, setSetting } from "@/lib/settings";
 
 export type ReaderState = "pending" | "confirmed" | "unsubscribed" | "bounced" | "complained";
 export type Reader = { id: string; email: string; confirmed_at: string | null };
@@ -87,10 +88,22 @@ export function confirmReader(confirmToken: string): boolean {
   return true;
 }
 
+/** A fingerprint of an address, made with a key only this Publik has: the address can't be read from it. */
+function fingerprint(email: string): string {
+  let key = getSetting("email_left_key");
+  if (!key) setSetting("email_left_key", (key = randomBytes(32).toString("hex")));
+  return createHmac("sha256", key).update(email).digest("base64url");
+}
+
+/** The address goes. Its fingerprint stays, so a list she brings later can't sign the person up again. */
 function forget(id: string): void {
-  db.prepare(
-    "UPDATE email_readers SET state = 'unsubscribed', email = NULL, confirm_token = NULL, left_at = ? WHERE id = ? AND state <> 'unsubscribed'",
-  ).run(now(), id);
+  const row = db.prepare("SELECT email FROM email_readers WHERE id = ? AND state <> 'unsubscribed'").get(id) as { email: string | null } | undefined;
+  if (!row) return;
+  db.prepare("UPDATE email_readers SET state = 'unsubscribed', email = NULL, left_hash = ?, confirm_token = NULL, left_at = ? WHERE id = ?").run(
+    row.email && fingerprint(row.email),
+    now(),
+    id,
+  );
 }
 
 export function readerByLeaveToken(leaveToken: string): { id: string; state: ReaderState } | null {
@@ -111,6 +124,49 @@ export function leave(leaveToken: string): boolean {
 /** She takes someone off the list in Settings. */
 export function removeReader(id: string): void {
   forget(id);
+}
+
+export type ListedReader = { email: string; since: string | null };
+export type ListCheck = { fresh: ListedReader[]; here: number; left: number };
+
+/** What bringing these people would do. `left`: they unsubscribed, bounced, marked it as spam, or she removed them. */
+export function checkList(people: ListedReader[]): ListCheck {
+  const known = new Map((db.prepare("SELECT email, state FROM email_readers WHERE email IS NOT NULL").all() as { email: string; state: ReaderState }[]).map((r) => [r.email, r.state]));
+  const gone = new Set((db.prepare("SELECT left_hash FROM email_readers WHERE left_hash IS NOT NULL").all() as { left_hash: string }[]).map((r) => r.left_hash));
+  const out: ListCheck = { fresh: [], here: 0, left: 0 };
+  for (const p of people) {
+    const state = known.get(p.email);
+    if (state === "confirmed") out.here++;
+    else if (state === "bounced" || state === "complained") out.left++;
+    else if (!state && gone.size > 0 && gone.has(fingerprint(p.email))) out.left++;
+    else out.fresh.push(p);
+  }
+  return out;
+}
+
+/** Adds people who signed up somewhere else. They aren't asked again. Returns when, to undo it with. */
+export function addList(people: ListedReader[]): { at: string; added: number } {
+  const at = now();
+  const { fresh } = checkList(people);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const add = db.prepare(
+      `INSERT INTO email_readers (id, email, state, leave_token, confirmed_at, imported_at) VALUES (?, ?, 'confirmed', ?, ?, ?)
+       ON CONFLICT(email) DO UPDATE SET state = 'confirmed', confirm_token = NULL, confirmed_at = excluded.confirmed_at, imported_at = excluded.imported_at
+       WHERE state = 'pending'`,
+    );
+    for (const p of fresh) add.run(newId() + newId(), p.email, token(), p.since ?? at, at);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  return { at, added: fresh.length };
+}
+
+/** Takes a list back out. People who left since stay as they are. */
+export function undoList(at: string): void {
+  db.prepare("DELETE FROM email_readers WHERE imported_at = ? AND state = 'confirmed'").run(at);
 }
 
 /** Bounces, complaints and unsubscribes that Lettermint reports. */
