@@ -1,5 +1,6 @@
 "use server";
 
+import { deleteArchived, publishArchived } from "@/lib/archive";
 import { randomUUID } from "node:crypto";
 import { joinedGroup } from "@/lib/joined-groups";
 import { parseStoryStyle } from "@/lib/story-style";
@@ -735,6 +736,22 @@ export async function deleteDraftsAction(ids: string[]): Promise<void> {
     const draft = getArticle(String(id));
     if (draft && draft.published_at == null && !scheduleFor(draft.id)) deletePostRows(draft.id);
   }
+  revalidatePath("/", "layout");
+}
+
+/** Put archived posts on her page (Manage > Archive), with their old dates. Nothing is sent to followers. */
+export async function publishArchivedAction(ids: string[], visibility: Visibility): Promise<void> {
+  await gate();
+  const audience = parseVisibility(visibility);
+  if (!Array.isArray(ids) || !audience) return;
+  publishArchived(ids.map(String), audience);
+  revalidatePath("/", "layout");
+}
+
+export async function deleteArchivedAction(ids: string[]): Promise<void> {
+  await gate();
+  if (!Array.isArray(ids)) return;
+  deleteArchived(ids.map(String));
   revalidatePath("/", "layout");
 }
 

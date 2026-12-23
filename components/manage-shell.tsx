@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { FileText, HeartHandshake, Mail, Mic, Users } from "lucide-react";
+import { Archive, FileText, HeartHandshake, Mail, Mic, Users } from "lucide-react";
 import { SideShell, type SideItem } from "@/components/side-shell";
+import { countArchived } from "@/lib/archive";
 import { countArticleDrafts } from "@/lib/articles";
 import { managed, type Feature } from "@/lib/features";
 import { listSchedules } from "@/lib/schedule";
@@ -21,12 +22,18 @@ function essays(): SideItem {
   return { key: "essays", href: "/manage/essays", label: "Essays", line: line || "Drafts and planned essays", icon: FileText };
 }
 
+/** listed while there is something in it */
+function archive(current: string): SideItem[] {
+  const n = countArchived();
+  return n || current === "archive" ? [{ key: "archive", href: "/manage/archive", label: "Archive", line: n ? `${n.toLocaleString("en-GB")} ${n === 1 ? "post" : "posts"} only you can see` : "Posts only you can see", icon: Archive }] : [];
+}
+
 /** the email list belongs with the essays it sends, so it comes right after them */
-const ORDER = ["essays", ...Object.keys(PAGES)];
+const ORDER = ["essays", ...Object.keys(PAGES), "archive"];
 
 /** Manage: where she runs what she has turned on. A feature is listed once there is something to run. */
-export function ManageShell(props: { current: "essays" | Feature; index?: boolean; heading?: string; back?: string; action?: ReactNode; children: ReactNode }) {
-  const items: SideItem[] = [essays(), ...managed().map(({ key, line, count }) => ({ key, line, count, ...PAGES[key] }))];
+export function ManageShell(props: { current: "essays" | "archive" | Feature; index?: boolean; heading?: string; back?: string; action?: ReactNode; children: ReactNode }) {
+  const items: SideItem[] = [essays(), ...managed().map(({ key, line, count }) => ({ key, line, count, ...PAGES[key] })), ...archive(props.current)];
   // the page being set up is in the list too, before it counts as running
   if (!items.some((i) => i.key === props.current)) items.push({ key: props.current, line: "Not finished", ...PAGES[props.current as Feature] });
   items.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));

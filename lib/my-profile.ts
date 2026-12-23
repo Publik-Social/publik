@@ -9,7 +9,7 @@ export function myProfileHeader(): Omit<ProfileHeaderProps, "action"> {
   const p = getProfile();
   const count = (sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
   const first = db
-    .prepare("SELECT MIN(COALESCE(published_at, created_at)) AS t FROM posts WHERE kind != 'story' AND to_group IS NULL")
+    .prepare("SELECT MIN(COALESCE(published_at, created_at)) AS t FROM posts WHERE kind != 'story' AND to_group IS NULL AND archived_at IS NULL")
     .get() as { t: string | null };
   return {
     name: p.name,

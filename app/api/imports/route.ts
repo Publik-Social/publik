@@ -22,6 +22,7 @@ class TooLarge extends Error {}
  *
  * Instagram can hand out several files. Each but the last is sent with
  * &more=1 and answered with its name; the last names the others in &with=.
+ * &archived=1 with the last: her archived posts too.
  */
 export async function POST(request: Request) {
   if (!(await authedRequest(request))) return Response.json({ error: "login" }, { status: 401 });
@@ -53,6 +54,6 @@ export async function POST(request: Request) {
   if (source === "instagram" && asked.get("more")) return Response.json({ part: path.basename(file) }, { status: 201 });
   const there = await Promise.all(before.map((f) => access(f).then(() => true, () => false)));
   if (there.includes(false)) return Response.json({ error: "stopped" }, { status: 400 });
-  const result = await checkImport(source, [...before, file]);
+  const result = await checkImport(source, [...before, file], source === "instagram" && asked.get("archived") === "1");
   return result.ok ? Response.json({ id: result.id }, { status: 201 }) : Response.json({ error: result.error }, { status: 400 });
 }

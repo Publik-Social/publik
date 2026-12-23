@@ -52,7 +52,7 @@ export function PostOverlay({
             <>Story · gone in {left === 0 ? "under an hour" : `${left} h`}</>
           ) : post.visibility === "private" ? (
             <span className="inline-flex items-center gap-1">
-              <Lock className="size-3" /> Followers only
+              <Lock className="size-3" /> {post.published_at ? "Followers only" : "Only you"}
             </span>
           ) : null
         }
