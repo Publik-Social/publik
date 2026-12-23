@@ -87,7 +87,7 @@ export async function publicHttpsUrl(raw: string, deps: RemoteFollowDeps = defau
   return url;
 }
 
-async function readSmallJson(res: Response): Promise<unknown> {
+export async function readSmallJson(res: Response): Promise<unknown> {
   const len = Number(res.headers.get("content-length") ?? 0);
   if (len > MAX_BYTES) return null;
   const text = await res.text();

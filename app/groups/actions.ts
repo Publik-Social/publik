@@ -228,6 +228,15 @@ export async function writeAsGroupAction(form: FormData) {
 }
 
 /** A visitor's "Join from your app": their own server's follow page, with the group filled in. */
+/** "Sign in with Mastodon": where to send the visitor to sign in on their own server. */
+export async function signInToJoinAction(groupId: string, server: string): Promise<{ url: string } | { error: "server" | "unsupported" | "unreachable" }> {
+  if (!getGroup(String(groupId))) return { error: "unreachable" };
+  const { beginJoin } = await import("@/lib/mastodon-join");
+  const res = await beginJoin(String(groupId), String(server ?? ""));
+  if ("url" in res) return res;
+  return { error: res.error === "server" ? "server" : "unsupported" };
+}
+
 export async function joinFromAppAction(groupId: string, address: string): Promise<{ url: string } | { error: "address" | "unreachable" }> {
   const { parseAddress, subscribeUrl } = await import("@/lib/remote-follow");
   if (!getGroup(groupId)) return { error: "unreachable" };

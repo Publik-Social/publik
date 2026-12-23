@@ -25,11 +25,20 @@ import {
 } from "@/lib/groups";
 import { writeAsGroupAction } from "@/app/groups/actions";
 import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
-import { JoinBox } from "@/app/groups/join-box";
+import { JoinBox, type JoinProblem } from "@/app/groups/join-box";
+import { hostedBy } from "@/lib/email/config";
+
+const JOIN_PROBLEMS: JoinProblem[] = ["server", "unsupported", "expired", "denied", "failed"];
+
+/** Hosted copies (and publik.social, with PUBLIK_TRIAL_URL) offer a quiet way to try Publik in the join sheet. */
+function trialLink(): string | null {
+  const host = hostedBy();
+  return host ? `https://${host}/start` : process.env.PUBLIK_TRIAL_URL || null;
+}
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?: string }> };
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?: string; joined?: string; join_error?: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const group = getGroup((await params).id);
@@ -53,7 +62,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function GroupPage({ params, searchParams }: Params) {
   const group = getGroup((await params).id);
   if (!group) notFound();
-  const { write } = await searchParams;
+  const { write, joined, join_error } = await searchParams;
   const authed = await isAuthed();
   const owner = getProfile();
   const now = requestClock();
@@ -110,7 +119,17 @@ export default async function GroupPage({ params, searchParams }: Params) {
           {!authed && (
             <div id="join" className="scroll-mt-20">
               {groupsOn() ? (
-                <JoinBox groupId={group.id} name={group.name} handle={handle} approve={group.join_mode === "approve" || members} membersOnly={members} />
+                <JoinBox
+                  groupId={group.id}
+                  name={group.name}
+                  handle={handle}
+                  approve={group.join_mode === "approve" || members}
+                  membersOnly={members}
+                  rules={group.rules}
+                  trial={trialLink()}
+                  outcome={joined === "joined" || joined === "requested" ? joined : null}
+                  problem={JOIN_PROBLEMS.includes(join_error as JoinProblem) ? (join_error as JoinProblem) : null}
+                />
               ) : (
                 <p className="rounded-(--r-media) bg-muted/60 px-4 py-3.5 text-[14.5px]">This group isn&rsquo;t taking new members right now. You can still read along.</p>
               )}
