@@ -480,6 +480,12 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
   db.exec("ALTER TABLE posts ADD COLUMN story_style TEXT");
 }
 
+// (2026-12-23) set on a post that is hers alone, such as one she had archived on Instagram (lib/archive.ts).
+// Such a post has no published_at, which everything open to others asks for.
+if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "archived_at")) {
+  db.exec("ALTER TABLE posts ADD COLUMN archived_at TEXT");
+}
+
 // (2026-12-23) readers she brought as a list, and which addresses an old list must not bring back
 {
   const cols = (db.prepare("PRAGMA table_info(email_readers)").all() as { name: string }[]).map((c) => c.name);

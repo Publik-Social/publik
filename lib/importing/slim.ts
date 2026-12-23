@@ -184,8 +184,8 @@ function uris(value: unknown, found: Set<string>): void {
   }
 }
 
-async function neededFromInstagram(entries: Entry[]): Promise<Entry[]> {
-  const posts = entries.filter((e) => INSTAGRAM_POSTS.test(`/${e.name}`) || INSTAGRAM_REELS.test(`/${e.name}`));
+async function neededFromInstagram(entries: Entry[], withArchived: boolean): Promise<Entry[]> {
+  const posts = entries.filter((e) => [INSTAGRAM_POSTS, INSTAGRAM_REELS, ...(withArchived ? [INSTAGRAM_ARCHIVED] : [])].some((list) => list.test(`/${e.name}`)));
   const wanted = new Set<string>();
   for (const e of posts) uris(JSON.parse(await readText(e)), wanted);
   const needed = entries.filter((e) => {
@@ -195,10 +195,16 @@ async function neededFromInstagram(entries: Entry[]): Promise<Entry[]> {
   });
   // her stories, email address and birthday stay out of it: a count and one yes or no are all that's told
   for (const e of entries) {
+    if (needed.includes(e)) continue;
     if (INSTAGRAM_STORIES.test(`/${e.name}`) || INSTAGRAM_ARCHIVED.test(`/${e.name}`)) {
       const data: unknown = JSON.parse(await readText(e));
       const found = Array.isArray(data) ? data : Object.values(data ?? {}).find(Array.isArray);
-      needed.push(rewritten(e, (found ?? []).map(() => ({}))));
+      // one that is among the posts as well is named, so it isn't taken for a public one
+      needed.push(rewritten(e, (found ?? []).map((item) => {
+        const own = new Set<string>();
+        uris((item as { media?: unknown[] } | null)?.media?.[0], own);
+        return INSTAGRAM_ARCHIVED.test(`/${e.name}`) && [...own].some((uri) => wanted.has(uri)) ? { media: [{ uri: [...own][0] }] } : {};
+      })));
     } else if (INSTAGRAM_ACCOUNT.test(`/${e.name}`)) {
       const closed = instagramClosed(await readText(e));
       if (closed) needed.push(rewritten(e, { "Private Account": { value: closed } }));
@@ -234,7 +240,7 @@ async function neededFromGhost(entries: Entry[]): Promise<Entry[]> {
  * is still more than a plain .zip can hold. Null when it can't be made smaller
  * here: then the files are sent as they are, and the server has its say.
  */
-export async function slim(from: "instagram" | "ghost", files: File[]): Promise<File[] | "instagram-pages" | "not-instagram" | null> {
+export async function slim(from: "instagram" | "ghost", files: File[], withArchived = false): Promise<File[] | "instagram-pages" | "not-instagram" | null> {
   try {
     const all: Entry[] = [];
     // each file's names get a folder of their own, so two files never overwrite each other
@@ -242,7 +248,7 @@ export async function slim(from: "instagram" | "ghost", files: File[]): Promise<
     if (from === "instagram" && !all.some((e) => INSTAGRAM_POSTS.test(e.name) || INSTAGRAM_REELS.test(e.name))) {
       return all.some((e) => INSTAGRAM_PAGES.test(e.name)) ? "instagram-pages" : "not-instagram";
     }
-    const needed = await (from === "instagram" ? neededFromInstagram : neededFromGhost)(all);
+    const needed = await (from === "instagram" ? neededFromInstagram(all, withArchived) : neededFromGhost(all));
     if (needed.length === 0) return null;
     const parts: Entry[][] = [[]];
     let size = 0;

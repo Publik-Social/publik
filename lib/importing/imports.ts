@@ -78,7 +78,9 @@ export type MastodonSummary = Found & {
 export type InstagramSummary = Found & {
   bytes: number;
   /** date and size of each post, to tell how many fit */
-  sizes: { date: string; bytes: number }[];
+  sizes: { date: string; bytes: number; archived?: boolean }[];
+  /** she asked for her archived posts too */
+  withArchived?: boolean;
   stories: number;
   archived: number;
   missing: number;
@@ -209,8 +211,8 @@ async function checkMastodon(file: string): Promise<Checked | null> {
   };
 }
 
-async function checkInstagram(files: string[]): Promise<Checked | null> {
-  const { posts, left, closed } = await readInstagram(files);
+async function checkInstagram(files: string[], withArchived: boolean): Promise<Checked | null> {
+  const { posts, left, closed } = await readInstagram(files, withArchived);
   if (posts.length === 0 && !left.missing) return null;
   const fresh = posts.filter((p) => !isHere("instagram", p.key));
   return {
@@ -219,7 +221,8 @@ async function checkInstagram(files: string[]): Promise<Checked | null> {
       here: posts.length - fresh.length,
       pictures: fresh.reduce((n, p) => n + p.media.filter(Boolean).length, 0),
       bytes: fresh.reduce((n, p) => n + p.bytes, 0),
-      sizes: fresh.map(({ date, bytes }) => ({ date, bytes })),
+      sizes: fresh.map(({ date, bytes, archived }) => ({ date, bytes, ...(archived && { archived }) })),
+      withArchived,
       closed,
       ...left,
       ...span(fresh.map((p) => p.date)),
@@ -230,7 +233,7 @@ async function checkInstagram(files: string[]): Promise<Checked | null> {
 export type CheckError = "instagram-pages" | `not-${Source}` | "nothing";
 
 /** Read what just arrived and remember what's in it. Only Instagram sends more than one file. They are deleted when they aren't usable. */
-export async function checkImport(source: Source, files: string[]): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
+export async function checkImport(source: Source, files: string[], withArchived = false): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
   let found: Checked | null;
   let [file] = files;
   try {
@@ -242,7 +245,7 @@ export async function checkImport(source: Source, files: string[]): Promise<{ ok
       await rm(packed, { force: true });
       files = [file];
     }
-    found = await (source === "instagram" ? checkInstagram(files) : source === "mastodon" ? checkMastodon(file) : checkEssays(source, file));
+    found = await (source === "instagram" ? checkInstagram(files, withArchived) : source === "mastodon" ? checkMastodon(file) : checkEssays(source, file));
   } catch (error) {
     await removeAll(files);
     if (error instanceof InstagramPages) return { ok: false, error: "instagram-pages" };
@@ -293,7 +296,7 @@ async function run(id: string): Promise<void> {
     const files = paths(row.file);
     const [file] = files;
     try {
-      if (row.source === "instagram") await addInstagram(row, row.options, files);
+      if (row.source === "instagram") await addInstagram(row, row.options, files, row.summary.withArchived);
       else if (row.source === "mastodon") await addMastodon(row, row.options, file);
       else await addEssays(row.source, row, row.options, file);
       db.prepare("UPDATE imports SET state = 'done', file = NULL, finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(id);
@@ -510,8 +513,8 @@ async function addMastodon(row: ImportRow, options: Options, file: string): Prom
   }
 }
 
-async function addInstagram(row: ImportRow, options: Options, files: string[]): Promise<void> {
-  const { archive, posts } = await readInstagram(files);
+async function addInstagram(row: ImportRow, options: Options, files: string[], withArchived = false): Promise<void> {
+  const { archive, posts } = await readInstagram(files, withArchived);
   const fresh = posts.filter((p) => !isHere("instagram", p.key));
   // counted before anything is added: posts whose pictures don't fit stay out whole
   const added = Number((db.prepare("SELECT COUNT(*) AS n FROM import_items WHERE import_id = ? AND key NOT LIKE '%/%'").get(row.id) as { n: number }).n);
@@ -535,12 +538,13 @@ async function addInstagram(row: ImportRow, options: Options, files: string[]): 
             body: i === 0 ? p.body : "",
             publishedAt: p.date,
             visibility: options.visibility,
+            archived: p.archived,
             language: options.language,
             follows: first,
             media: part.map((m) => ({ id: m.id, alt_text: null, width: null, height: null })),
           },
           (postId) => {
-            db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, missed, lost) VALUES ('instagram', ?, ?, ?, ?, 0)").run(i === 0 ? p.key : `${p.key}/${i + 1}`, row.id, postId, i === 0 ? kept.length - media.length : 0);
+            db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, draft, missed, lost) VALUES ('instagram', ?, ?, ?, ?, ?, 0)").run(i === 0 ? p.key : `${p.key}/${i + 1}`, row.id, postId, p.archived ? 1 : 0, i === 0 ? kept.length - media.length : 0);
           },
         );
         first ??= id;

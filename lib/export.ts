@@ -38,6 +38,7 @@ type PostRow = {
   slug: string | null;
   visibility: string;
   published_at: string | null;
+  archived_at: string | null;
   edited_at: string | null;
   in_reply_to: string | null;
   created_at: string;
@@ -84,7 +85,7 @@ function readableFiles(root: string): TarSource[] {
   const files = uploadFiles();
   const posts = db
     .prepare(
-      `SELECT id, kind, title, subtitle, body, content_html, url, slug, visibility, published_at, edited_at, in_reply_to, created_at
+      `SELECT id, kind, title, subtitle, body, content_html, url, slug, visibility, published_at, archived_at, edited_at, in_reply_to, created_at
        FROM posts ORDER BY COALESCE(published_at, created_at)`,
     )
     .all() as PostRow[];
@@ -111,6 +112,8 @@ function readableFiles(root: string): TarSource[] {
         link: p.url,
         audience: p.visibility,
         published: p.published_at,
+        // hers alone: its date is when it was first posted
+        ...(p.archived_at && { archived: true, date: p.created_at }),
         edited: p.edited_at,
         replyTo: p.in_reply_to,
         ...(episodes.has(p.id) && { episode: episodes.get(p.id) }),

@@ -39,20 +39,21 @@ export function ChooseFile({ from, name }: { from: Source; name: string }) {
   const [busy, setBusy] = useState(false);
   const [opening, open] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
 
   async function send(chosen: File[]) {
     setBusy(true);
     setError(null);
     try {
       // the import's own files are a small part of these exports: the rest stays on her computer
-      const smaller = from === "instagram" || from === "ghost" ? await slim(from, chosen) : null;
+      const smaller = from === "instagram" || from === "ghost" ? await slim(from, chosen, archived) : null;
       if (typeof smaller === "string") {
         setError(ERRORS[smaller]);
         setBusy(false);
         return;
       }
       const files = smaller ?? chosen;
-      const query = new URLSearchParams({ from });
+      const query = new URLSearchParams({ from, ...(archived && { archived: "1" }) });
       let res: Response;
       let result: { id?: string; part?: string; error?: string; room?: string };
       let left = files.length;
@@ -78,6 +79,15 @@ export function ChooseFile({ from, name }: { from: Source; name: string }) {
         <p role="alert" className="mb-3 rounded-lg bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
           {error}
         </p>
+      )}
+      {from === "instagram" && (
+        <label className="mb-4 flex max-w-[480px] cursor-pointer items-start gap-2.5">
+          <input type="checkbox" checked={archived} disabled={waiting} onChange={(e) => setArchived(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--action)]" />
+          <span>
+            <span className={rowTitle}>Include archived posts</span>
+            <span className={rowHelp}>Only you can see them here, under Manage. You can publish the ones you want afterwards</span>
+          </span>
+        </label>
       )}
       <label className={buttonVariants({ className: `relative cursor-pointer has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/35 ${waiting ? "pointer-events-none opacity-45" : ""}` })}>
         <span role="status">{waiting ? "Uploading and reading your file…" : "Choose file"}</span>

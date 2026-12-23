@@ -1,4 +1,5 @@
 import { findMedia, deleteMedia, inOpenPost } from "@/lib/media";
+import { inArchive } from "@/lib/archive";
 import { authedRequest } from "@/lib/auth";
 import { storyOfMedia } from "@/lib/stories";
 import { mayViewStoryMedia } from "@/lib/story-access";
@@ -26,8 +27,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // story media: her, or a follower's server while the story is live; never cached publicly
   const story = storyOfMedia(id);
   if (story && !(await mayViewStoryMedia(request, story))) return new Response("Not found", { status: 404 });
+  const archived = inArchive(id);
+  if (archived && !(await authedRequest(request))) return new Response("Not found", { status: 404 });
   // pictures in a followers-only or unpublished post stay out of shared caches
-  const cacheControl = story
+  const cacheControl = story || archived
     ? "private, no-store"
     : inOpenPost(id)
       ? "public, max-age=31536000, immutable"

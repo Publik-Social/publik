@@ -92,7 +92,7 @@ function Start({ undone }: { undone: boolean }) {
           from="instagram"
           what="Posts and reels, with their words"
           file="Instagram export"
-          note="Stories, archived posts, comments and messages are left out."
+          note="Stories, comments and messages are left out."
           steps={[
             "In Instagram, open Settings, then Accounts Center, then Your information and permissions, then Export your information.",
             "Create an export to your device. Change three things: All time as the date range, JSON as the format, and Higher as the media quality.",
@@ -181,15 +181,17 @@ function MastodonCounts({ s, room }: { s: MastodonSummary; room: string }) {
   );
 }
 
-function InstagramCounts({ s, room, fit }: { s: InstagramSummary; room: string; fit: number }) {
+function InstagramCounts({ s, room, fit, archived }: { s: InstagramSummary; room: string; /** how many there's room for */ fit: number; /** of those, the archived ones */ archived: number }) {
+  const all = s.sizes.filter((p) => p.archived).length;
   const leftOut = joined([
     s.missing && `${n(s.missing, "post")} whose pictures aren’t in the file`,
     s.stories && n(s.stories, "story", "stories"),
-    s.archived && n(s.archived, "archived post"),
+    s.archived && `${n(s.archived, "archived post")} (go back and tick “Include archived posts” to bring them)`,
   ]);
   return (
     <>
-      <Count title="Posts and reels" help={fit < s.sizes.length ? "The newest ones, with their original dates" : "Go on your page, with their original dates"} count={fit} />
+      <Count title="Posts and reels" help={fit - archived < s.sizes.length - all ? "The newest ones, with their original dates" : "Go on your page, with their original dates"} count={fit - archived} />
+      <Count title="Archived posts" help={`${archived < all ? "The newest ones. " : ""}Only you can see them, until you publish them`} count={archived} />
       <Count title="Don’t fit" help="The oldest ones. They are left out, unless you make room first" count={s.sizes.length - fit} />
       <Count title="Pictures and clips" help={`They take up ${formatBytes(s.bytes)}${room}`} count={s.pictures} />
       <Count title="Already here" help="From an earlier import. They won’t be added again" count={s.here} />
@@ -206,7 +208,9 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
   const months = s.first && s.last ? (month(s.first) === month(s.last) ? ` from ${month(s.first)}` : ` from ${month(s.first)} to ${month(s.last)}`) : "";
   const one = thing(row.source);
   // counted now, not when the file was read: she may have made room since
-  const fit = row.source === "instagram" ? thatFit(row.summary.sizes, roomLeft()).length : row.total;
+  const fits = row.source === "instagram" ? thatFit(row.summary.sizes, roomLeft()) : null;
+  const fit = fits ? fits.length : row.total;
+  const archived = fits?.filter((p) => p.archived).length ?? 0;
   return (
     <SettingsShell current="import" heading="Check your import" back="/settings/import">
       <p className={lead}>
@@ -230,13 +234,13 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
           first, then come back here. The file waits for a day.
         </Message>
       )}
-      <div className="divide-y border-y">{row.source === "instagram" ? <InstagramCounts s={row.summary} room={room} fit={fit} /> : row.source === "mastodon" ? <MastodonCounts s={row.summary} room={room} /> : <EssayCounts s={row.summary} room={room} />}</div>
+      <div className="divide-y border-y">{row.source === "instagram" ? <InstagramCounts s={row.summary} room={room} fit={fit} archived={archived} /> : row.source === "mastodon" ? <MastodonCounts s={row.summary} room={room} /> : <EssayCounts s={row.summary} room={room} />}</div>
       {fit > 0 ? (
         <ImportOptions
           start={startImportAction.bind(null, row.id)}
           cancel={cancelImportAction.bind(null, row.id)}
           label={row.source === "mastodon" ? "Import posts" : row.source === "instagram" ? `Import ${n(fit, one)}` : `Import ${n(row.total, one)}`}
-          askAudience={row.source === "instagram" ? true : row.source === "mastodon" ? row.summary.posts + row.summary.hidden > 0 : row.summary.published > 0}
+          askAudience={row.source === "instagram" ? fit > archived : row.source === "mastodon" ? row.summary.posts + row.summary.hidden > 0 : row.summary.published > 0}
           audience={row.source !== "instagram" ? "public" : row.summary.closed == null ? null : row.summary.closed ? "private" : "public"}
           was={NAMES[row.source]}
           things={`${one}s`}
@@ -295,8 +299,9 @@ function Done({ row }: { row: ImportRow }) {
   const lost = result.gaps.reduce((sum, g) => sum + g.lost, 0);
   const where = [
     result.published && `${n(result.published, thing(row.source))} ${result.published === 1 ? "is" : "are"} on your page`,
-    result.drafts && `${result.published ? result.drafts.toLocaleString("en-GB") : n(result.drafts, thing(row.source))} ${result.drafts === 1 ? "is" : "are"} in your drafts`,
+    result.drafts && `${result.published ? result.drafts.toLocaleString("en-GB") : n(result.drafts, thing(row.source))} ${result.drafts === 1 ? "is" : "are"} in your ${row.source === "instagram" ? "archive" : "drafts"}`,
   ].filter(Boolean);
+  const kept = row.source === "instagram" ? { href: "/manage/archive", label: "See your archive" } : { href: "/manage/essays", label: "See your drafts" };
   const failed = row.state === "failed";
   return (
     <SettingsShell current="import" heading={failed ? "The import stopped" : `Your ${thing(row.source)}s are here`} back="/settings/import">
@@ -328,12 +333,12 @@ function Done({ row }: { row: ImportRow }) {
       )}
       {where.length > 0 && (
         <div className="flex flex-wrap items-start gap-2">
-          <Link href={!result.published ? "/manage/essays" : isPosts(row.source) ? "/" : "/?kind=article"} className={buttonVariants()}>
-            {result.published ? "See your page" : "See your drafts"}
+          <Link href={!result.published ? kept.href : isPosts(row.source) ? "/" : "/?kind=article"} className={buttonVariants()}>
+            {result.published ? "See your page" : kept.label}
           </Link>
           {result.published > 0 && result.drafts > 0 && (
-            <Link href="/manage/essays" className={buttonVariants({ variant: "secondary" })}>
-              See your drafts
+            <Link href={kept.href} className={buttonVariants({ variant: "secondary" })}>
+              {kept.label}
             </Link>
           )}
           <UndoImport id={row.id} />

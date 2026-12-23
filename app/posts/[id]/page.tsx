@@ -99,7 +99,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             </span>
             {post.visibility === "private" && (
               <span className="flex items-center gap-1 text-muted-foreground">
-                <Lock className="size-3" strokeWidth={2} /> Followers only
+                <Lock className="size-3" strokeWidth={2} /> {post.published_at ? "Followers only" : "Only you"}
               </span>
             )}
             {post.kind === "story" && post.expires_at && (
@@ -174,12 +174,12 @@ export default async function PostPage({ params, searchParams }: { params: Promi
                 <time dateTime={at}>{relative(at, now)}</time>
               </span>
             </span>
-            <ShareButton url={url} title={shareTitle} className="max-sm:hidden" />
+            {post.published_at && <ShareButton url={url} title={shareTitle} className="max-sm:hidden" />}
           </div>
         </article>
 
         <footer className={`${measure} mt-10 px-(--gutter) sm:mt-12 sm:px-0`}>
-          <ReactionBar counts={counts} replies={replies.length} href={authed ? "/activity" : "#follow"} url={url} title={shareTitle} />
+          {post.published_at && <ReactionBar counts={counts} replies={replies.length} href={authed ? "/activity" : "#follow"} url={url} title={shareTitle} />}
           <ReplyList replies={replies} now={now} className="mt-11" />
           {!authed && (
             <div className="mt-11">

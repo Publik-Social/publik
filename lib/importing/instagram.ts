@@ -9,7 +9,8 @@
  *
  * Instagram doesn't describe the format; this follows what others who read
  * it have found. Messages, comments, likes and the rest are never opened.
- * Stories and archived posts are only counted: she had them out of sight.
+ * Stories are only counted, and so are archived posts unless she asks for
+ * them: she had them out of sight.
  */
 import { openArchive, type Archive } from "@/lib/importing/archive";
 import { INSTAGRAM_ACCOUNT, INSTAGRAM_ARCHIVED, INSTAGRAM_PAGES, INSTAGRAM_POSTS, INSTAGRAM_REELS, INSTAGRAM_STORIES, instagramClosed, isMacExtra, mediaPath } from "@/lib/importing/slim";
@@ -24,6 +25,8 @@ export type InstagramPost = {
   /** names of its files; null when a file isn't in the export */
   media: (string | null)[];
   bytes: number;
+  /** she had it out of sight: here it is hers alone */
+  archived: boolean;
 };
 
 export type InstagramFile = {
@@ -66,7 +69,7 @@ async function together(files: string[]): Promise<Archive> {
   };
 }
 
-export async function readInstagram(files: string[]): Promise<InstagramFile> {
+export async function readInstagram(files: string[], withArchived = false): Promise<InstagramFile> {
   let archive: Archive;
   try {
     archive = await together(files);
@@ -111,7 +114,12 @@ export async function readInstagram(files: string[]): Promise<InstagramFile> {
   const left = { stories: 0, archived: 0, missing: 0 };
   const posts = new Map<string, InstagramPost>();
   const seen = new Set<string>();
-  for (const entry of await entries(from)) {
+  const archived = await entries(named(INSTAGRAM_ARCHIVED));
+  // in both lists: archived counts, so nothing she hid comes out in the open
+  const hidden = new Set(archived.map((entry) => String(list(entry.media)[0]?.uri ?? "")).filter(Boolean));
+  const shown = (await entries(from)).filter((entry) => !hidden.has(String(list(entry.media)[0]?.uri ?? "")));
+  // her other posts come first, so their keys are the same with and without these
+  for (const [entry, isArchived] of [...shown.map((e) => [e, false] as const), ...(withArchived ? archived.map((e) => [e, true] as const) : [])]) {
     const media = list(entry.media);
     // one picture: the words and the time are with the picture; several: with the post
     const time = seconds(entry.creation_timestamp) ?? seconds(media[0]?.creation_timestamp);
@@ -133,11 +141,12 @@ export async function readInstagram(files: string[]): Promise<InstagramFile> {
       body: mended(entry.title) || mended(media[0].title),
       media: found.map((f) => f?.name ?? null),
       bytes: found.reduce((n, f) => n + (f?.size ?? 0), 0),
+      archived: isArchived,
     });
   }
   const count = async (pattern: RegExp) => (await entries(named(pattern)).catch(() => [])).length;
   left.stories = await count(INSTAGRAM_STORIES);
-  left.archived = await count(INSTAGRAM_ARCHIVED);
+  left.archived = withArchived ? 0 : archived.length;
 
   let closed: boolean | null = null;
   const about = named(INSTAGRAM_ACCOUNT)[0];
@@ -148,8 +157,14 @@ export async function readInstagram(files: string[]): Promise<InstagramFile> {
   return { archive, posts: [...posts.values()].sort((a, b) => a.date.localeCompare(b.date)), left, closed };
 }
 
-/** The newest posts whose pictures fit in `room` bytes; everything when there is room. */
-export function thatFit<T extends { bytes: number; date: string }>(posts: T[], room: number): T[] {
+/** The newest posts whose pictures fit in `room` bytes; everything when there is room. Archived ones get what the others leave. */
+export function thatFit<T extends { bytes: number; date: string; archived?: boolean }>(posts: T[], room: number): T[] {
+  const open = newest(posts.filter((p) => !p.archived), room);
+  const left = open.length < posts.filter((p) => !p.archived).length ? 0 : room - open.reduce((n, p) => n + p.bytes, 0);
+  return [...newest(posts.filter((p) => p.archived), left), ...open];
+}
+
+function newest<T extends { bytes: number; date: string }>(posts: T[], room: number): T[] {
   const kept: T[] = [];
   for (const p of [...posts].sort((a, b) => b.date.localeCompare(a.date))) {
     room -= p.bytes;
