@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
       { source: "/settings/email", destination: "/manage/email", permanent: false },
       { source: "/settings/support", destination: "/manage/support", permanent: false },
       { source: "/settings/community", destination: "/settings/features#community", permanent: false },
+      // the page to share for essays by email, until 2026-12-23
+      { source: "/subscribe", destination: "/follow", permanent: false },
       { source: "/podcast/replies", destination: "/manage/podcast/replies", permanent: false },
       { source: "/groups", destination: "/?kind=groups", permanent: false },
       { source: "/groups/:id/manage", destination: "/manage/groups/:id", permanent: false },

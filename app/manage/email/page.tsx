@@ -80,13 +80,13 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
         <Section title="Sign-up page">
           <Row
             title={
-              <Link href="/subscribe" className="break-all hover:underline">
-                {siteHost()}/subscribe
+              <Link href="/follow" className="break-all hover:underline">
+                {siteHost()}/follow
               </Link>
             }
             help="Share this link anywhere. It works before you’ve published anything. Visitors can also sign up in the follow box at the bottom of your page."
           >
-            <CopyLink link={`${siteOrigin()}/subscribe`} label="Copy link" />
+            <CopyLink link={`${siteOrigin()}/follow`} label="Copy link" />
           </Row>
         </Section>
       )}

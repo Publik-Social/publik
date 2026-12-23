@@ -197,6 +197,6 @@ export function testLetter(): Letter {
     kicker: "Essays by email",
     title: "It works.",
     paragraphs: ["This email came from your Publik, through your own Lettermint account. Your essays will reach readers the same way."],
-    button: { label: "See your sign-up page", url: `${siteOrigin()}/subscribe` },
+    button: { label: "See your sign-up page", url: `${siteOrigin()}/follow` },
   });
 }
