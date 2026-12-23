@@ -17,6 +17,7 @@ export function ChatComposer({ actorUri, handle, firstName, start = false, autoF
       directTo={actorUri}
       handle={handle}
       showAudience={false}
+      photos
       autoFocus={autoFocus}
       placeholder={`Write to ${firstName}`}
       submitLabel="Send"

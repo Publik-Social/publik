@@ -234,6 +234,8 @@ export function appConversation(c: Conversation) {
       summary: m.from === "them" ? m.summary : null,
       /** hers only: "pending" | "ok" | "failed" */
       state: m.from === "me" ? m.state : null,
+      /** theirs keep their full address, hers are paths here, like other media */
+      media: m.from === "me" ? m.media.map((p) => ({ id: p.id, type: "image", mime: p.mime, alt: p.alt_text, width: p.width, height: p.height, url: p.path })) : appMedia(m.media),
     })),
   };
 }

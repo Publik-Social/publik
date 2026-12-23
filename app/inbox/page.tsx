@@ -7,6 +7,9 @@ import { markInboxReadAction, retryDirectAction } from "@/app/actions";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { RequestActions } from "@/components/request-actions";
 import { ChatComposer } from "@/components/direct-reply";
+import { DeleteConversation, DeletableMessage } from "@/components/direct-delete";
+import { MessageMedia } from "@/components/message-media";
+import { SensitiveFold } from "@/components/sensitive-fold";
 import { NewMessage, type MessagePerson } from "@/components/new-message";
 import { buttonVariants } from "@/components/ui/button";
 import { MarkConversationRead } from "@/components/mark-conversation-read";
@@ -241,9 +244,17 @@ function StartPane({ start }: { start: Start }) {
   );
 }
 
+/** "Photo", "3 photos", "Video": what a message without words shows in the list. */
+function mediaLabel(media: ConversationMessage["media"]): string {
+  if (media.length === 0) return "";
+  const types = new Set(media.map((m) => ("type" in m ? m.type : "image")));
+  const word = types.size > 1 ? "attachment" : types.has("video") ? "video" : types.has("audio") ? "sound" : "photo";
+  return media.length > 1 ? `${media.length} ${word}s` : word[0].toUpperCase() + word.slice(1);
+}
+
 function preview(c: Conversation): string {
   const last = c.messages[c.messages.length - 1];
-  const text = last.body ? withoutLeadingMention(last.body, config.handle) : last.from === "them" && last.summary ? last.summary : "";
+  const text = withoutLeadingMention(last.body ?? "", config.handle) || (last.from === "them" && last.summary) || mediaLabel(last.media);
   return (last.from === "me" ? "You: " : "") + text.replace(/\s+/g, " ");
 }
 
@@ -296,7 +307,7 @@ function ConversationView({ c, now, request }: { c: Conversation; now: number; r
       className="flex flex-col overflow-hidden rounded-(--r-panel) bg-card ring-1 ring-border md:sticky md:top-20 md:h-[calc(100dvh-7rem)] md:min-h-[420px]"
     >
       <MarkConversationRead actorUri={c.actorUri} when={c.unread > 0} />
-      <header className="flex items-center gap-3 border-b px-4 py-3">
+      <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <Link href={request ? "/inbox?requests=1" : "/inbox"} aria-label={request ? "All requests" : "All conversations"} className="-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden">
           <ArrowLeft className="size-4" />
         </Link>
@@ -305,13 +316,14 @@ function ConversationView({ c, now, request }: { c: Conversation; now: number; r
           <p className="truncate text-[15px] font-semibold">{name}</p>
           {c.handle && <p className="truncate text-[13px] text-muted-foreground select-all">{c.handle}</p>}
         </div>
+        {!request && <DeleteConversation actorUri={c.actorUri} firstName={firstName} hasMine={c.messages.some((m) => m.from === "me")} />}
       </header>
 
       {/* column-reverse keeps the newest message in view without script */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
         <ol className="flex flex-col gap-4 px-4 py-5">
           {runsOf(c.messages).map((run) => (
-            <Run key={`${run[0].from}:${run[0].id}`} run={run} now={now} request={request} />
+            <Run key={`${run[0].from}:${run[0].id}`} run={run} now={now} request={request} name={name} />
           ))}
         </ol>
       </div>
@@ -327,13 +339,13 @@ function ConversationView({ c, now, request }: { c: Conversation; now: number; r
   );
 }
 
-function Run({ run, now, request }: { run: ConversationMessage[]; now: number; request: boolean }) {
+function Run({ run, now, request, name }: { run: ConversationMessage[]; now: number; request: boolean; name: string }) {
   const mine = run[0].from === "me";
   const end = run[run.length - 1];
   return (
     <li className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
       {run.map((m, i) => (
-        <Bubble key={m.id} m={m} first={i === 0} last={i === run.length - 1} />
+        <Bubble key={m.id} m={m} first={i === 0} last={i === run.length - 1} request={request} name={name} />
       ))}
       <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-muted-foreground">
         {end.from === "them" && end.others.length > 0 && <span className="break-all">Also to {end.others.join(", ")} ·</span>}
@@ -348,19 +360,48 @@ function Run({ run, now, request }: { run: ConversationMessage[]; now: number; r
   );
 }
 
-function Bubble({ m, first, last }: { m: ConversationMessage; first: boolean; last: boolean }) {
+function Bubble({ m, first, last, request, name }: { m: ConversationMessage; first: boolean; last: boolean; request: boolean; name: string }) {
   const mine = m.from === "me";
   const body = m.body ? (mine ? m.body : withoutLeadingMention(m.body, config.handle)) : "";
   // the corner nearest the speaker tightens on the last bubble of a run
   const shape = mine
     ? `rounded-[20px] ${last ? "rounded-br-md" : ""} ${first ? "" : "rounded-tr-md"}`
     : `rounded-[20px] ${last ? "rounded-bl-md" : ""} ${first ? "" : "rounded-tl-md"}`;
+  const summary = m.from === "them" ? m.summary : null;
+  // a stranger's pictures aren't loaded: that would show them she has looked
+  const waiting = request && m.media.length > 0 ? `${mediaLabel(m.media)}. Accept to see ${m.media.length > 1 ? "them" : "it"}.` : null;
+  const media = !waiting && m.media.length > 0 && (
+    <MessageMedia
+      items={
+        m.from === "me"
+          ? m.media.map((p) => ({ url: p.path, type: "image" as const, alt: p.alt_text, width: p.width, height: p.height }))
+          : m.media.map((x) => ({ url: x.url, type: x.type, alt: x.alt }))
+      }
+      author={mine ? "You" : name}
+      caption={body || null}
+    />
+  );
+  const content = (
+    <div className={`flex min-w-0 flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+      {m.from === "them" && m.warning && media ? <SensitiveFold warning={m.warning}>{media}</SensitiveFold> : media}
+      {(body || summary || waiting) && (
+        <div className={`${shape} px-4 py-2.5 ${mine ? "bg-tile" : "bg-muted"} ${m.from === "them" && m.unread ? "ring-2 ring-highlight/30" : ""}`}>
+          {summary && <p className="mb-1 text-[13px] font-medium text-muted-foreground">{summary}</p>}
+          {body && <p className="font-serif text-[17px] leading-[1.45] whitespace-pre-line break-words">{body}</p>}
+          {waiting && <p className="text-[13.5px] text-muted-foreground">{waiting}</p>}
+        </div>
+      )}
+    </div>
+  );
   return (
     <div className={`flex max-w-[85%] flex-col ${mine ? "items-end" : "items-start"} sm:max-w-[75%]`}>
-      <div className={`${shape} px-4 py-2.5 ${mine ? "bg-tile" : "bg-muted"} ${m.from === "them" && m.unread ? "ring-2 ring-highlight/30" : ""}`}>
-        {m.from === "them" && m.summary && <p className="mb-1 text-[13px] font-medium text-muted-foreground">{m.summary}</p>}
-        {body && <p className="font-serif text-[17px] leading-[1.45] whitespace-pre-line break-words">{body}</p>}
-      </div>
+      {request ? (
+        content
+      ) : (
+        <DeletableMessage id={m.id} from={m.from} firstName={name.split(/\s+/)[0]} delivered={m.from === "them" || m.state !== "failed"}>
+          {content}
+        </DeletableMessage>
+      )}
       {mine && m.state === "failed" && (
         <form action={retryDirectAction} className="mt-1 flex items-center gap-2 px-1 text-[13px] text-destructive">
           <input type="hidden" name="id" value={m.id} />
