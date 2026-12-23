@@ -136,6 +136,11 @@ register one.
 3. Paste the key in *Settings → Support*, fill in your business details and
    turn it on.
 
+Once support is on, an essay can be for supporters: choose *Supporters* when you
+publish, and put the line where the opening ends. Everyone gets the opening, on
+your site, by email, in RSS and on other servers; supporters read on, with a
+sign-in link by email.
+
 You're the seller, so VAT and bookkeeping are yours. Mollie needs to reach
 `https://your-domain/api/support/webhook`; nothing to set up there. Before you
 delete a Publik with supporters, use *Stop all payments*, or Mollie goes on

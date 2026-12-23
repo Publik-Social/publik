@@ -33,9 +33,12 @@ export async function GET(request: Request) {
   const reposts = everything
     ? listReposts({ since: hasMore ? nextCursor : null }).filter((r) => !cursor || r.at < cursor).map(appRepost)
     : [];
+  // the app has one Video list, reels included
+  const { reel = 0, ...counts } = countsByKind();
+  if (reel) counts.video = (counts.video ?? 0) + reel;
   return Response.json({
     profile: appProfile(),
-    counts: countsByKind(),
+    counts,
     // .map(serializePost) would leak the array index into the reactions param
     posts: posts.map((post) => serializePost(post)),
     /** first on Everything (lib/pins); the app leaves them out further down */

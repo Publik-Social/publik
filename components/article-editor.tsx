@@ -26,10 +26,12 @@ import {
   Undo2,
   X,
   Files,
+  UserRoundCheck,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { AudienceToggle } from "@/components/audience-toggle";
-import type { Visibility } from "@/lib/privacy";
+import { AudienceToggle, EssayAudienceToggle } from "@/components/audience-toggle";
+import type { EssayAudience } from "@/lib/privacy";
+import { drawLine, hasLine, SupportersLine } from "@/components/supporters-line";
 import {
   publishArticleAction,
   saveArticleDraftAction,
@@ -68,6 +70,7 @@ type Status =
 const ERRORS: Record<string, string> = {
   "no-title": "Add a title first.",
   "no-body": "Write something before publishing.",
+  "no-rest": "Nothing comes after the supporters’ line. Move it up in the essay, or pick Everyone.",
   "too-long": "This is longer than Publik can store in one article.",
   "bad-cover": "That cover image couldn't be used. Try another.",
   "not-found": "This article no longer exists.",
@@ -103,31 +106,34 @@ export function ArticleEditor({
   email = null,
   schedule: initialSchedule = null,
   drafts = 0,
+  supporters = null,
 }: {
   initial: ArticleEditorInitial;
   /** her address and name/avatar, for the running head */
   handle: string;
   me: Me;
   /** who the essay goes to unless she changes it; for a published one, who sees it now */
-  defaultAudience?: Visibility;
+  defaultAudience?: EssayAudience;
   /** essays by email: who would get it and what's left; null when it's off */
   email?: EmailChoice | null;
   /** the day and time this draft is set to publish */
   schedule?: { at: string; email: boolean; problem: string | null } | null;
   /** how many drafts she has: the way to them, in the top bar */
   drafts?: number;
+  /** whether an essay can be for supporters: "test" = only she can pay so far, null = support is off */
+  supporters?: "live" | "test" | null;
 }) {
   const router = useRouter();
   const [id, setId] = useState(initial.id);
   const [title, setTitle] = useState(initial.title);
-  const [audience, setAudience] = useState<Visibility>(defaultAudience);
+  const [audience, setAudience] = useState<EssayAudience>(defaultAudience);
   const [subtitle, setSubtitle] = useState(initial.subtitle);
   const [html, setHtml] = useState(initial.html);
   const [coverId, setCoverId] = useState(initial.coverId);
   const [coverBusy, setCoverBusy] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   // a published essay: who sees it as last saved, and the question before that changes
-  const [savedAudience, setSavedAudience] = useState<Visibility>(defaultAudience);
+  const [savedAudience, setSavedAudience] = useState<EssayAudience>(defaultAudience);
   const audienceChanged = initial.published && audience !== savedAudience;
   const [confirming, setConfirming] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -158,6 +164,7 @@ export function ArticleEditor({
       }),
       ArticleImage.configure({ inline: false }),
       PullQuote,
+      SupportersLine,
       Placeholder.configure({ placeholder: "Tell your story…" }),
     ],
     content: initial.html,
@@ -180,6 +187,12 @@ export function ArticleEditor({
       setHtml(editor.isEmpty ? "" : editor.getHTML());
     },
   });
+
+  /** For supporters: the essay needs a line where its opening ends. */
+  function chooseAudience(next: EssayAudience) {
+    setAudience(next);
+    if (next === "supporters" && editor && !hasLine(editor)) drawLine(editor, "opening");
+  }
 
   // images pasted or dropped into the text: upload, then insert
   const editorRef = useRef<Editor | null>(null);
@@ -387,14 +400,25 @@ export function ArticleEditor({
                 >
                   View
                 </Link>
-                <AudienceToggle
-                  value={audience}
-                  onChange={(next) => {
-                    setAudience(next);
-                    setConfirming(false);
-                  }}
-                  disabled={status.kind === "saving"}
-                />
+                {supporters || savedAudience === "supporters" || audience === "supporters" ? (
+                  <EssayAudienceToggle
+                    value={audience}
+                    onChange={(next) => {
+                      chooseAudience(next);
+                      setConfirming(false);
+                    }}
+                    disabled={status.kind === "saving"}
+                  />
+                ) : (
+                  <AudienceToggle
+                    value={audience}
+                    onChange={(next) => {
+                      setAudience(next);
+                      setConfirming(false);
+                    }}
+                    disabled={status.kind === "saving"}
+                  />
+                )}
                 <Button
                   disabled={(!dirty && !audienceChanged) || status.kind === "saving"}
                   onClick={() => (audienceChanged ? setConfirming(true) : void update())}
@@ -436,7 +460,8 @@ export function ArticleEditor({
       {confirming && !initial.published && (
         <PublishDialog
           audience={audience}
-          onAudience={setAudience}
+          onAudience={chooseAudience}
+          supporters={supporters}
           email={email}
           schedule={schedule}
           busy={publishing}
@@ -452,9 +477,15 @@ export function ArticleEditor({
           <div role="group" aria-label="Change who sees this essay" className="flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <p className="max-w-[620px] text-sm text-ink-2">
               <span className="block font-medium text-foreground">
-                {audience === "private" ? "Show this essay to followers only?" : "Show this essay to everyone?"}
+                {audience === "private"
+                  ? "Show this essay to followers only?"
+                  : audience === "supporters"
+                    ? "Keep the rest of this essay for supporters?"
+                    : "Show this essay to everyone?"}
               </span>
-              {audience === "private"
+              {audience === "supporters"
+                ? "Everyone sees the opening, down to the line in the essay. Other servers are asked to replace the copies they have. Emails already sent, copies people saved, and servers that ignore the request can't be taken back."
+                : audience === "private"
                 ? "It leaves your website and RSS, and other servers are asked to delete their copies. Your followers get a new one, without the likes, reposts and replies so far. Copies people saved, or servers that ignore the request, can't be taken back."
                 : "It appears on your website and in RSS, and anyone with the link can read it. Some apps, like Mastodon, still won't let followers repost the copy they already have."}
             </p>
@@ -469,7 +500,7 @@ export function ArticleEditor({
                 Cancel
               </Button>
               <Button autoFocus onClick={update}>
-                {audience === "private" ? "Followers only" : "Show everyone"}
+                {audience === "private" ? "Followers only" : audience === "supporters" ? "For supporters" : "Show everyone"}
               </Button>
             </span>
           </div>
@@ -567,7 +598,19 @@ export function ArticleEditor({
         )}
 
         <div className="mx-auto max-w-(--measure) px-(--gutter) pt-4 [--measure:640px] sm:px-0 sm:pt-8">
-          <Toolbar editor={editor} onImages={insertImageFiles} />
+          <Toolbar
+            editor={editor}
+            onImages={insertImageFiles}
+            onLine={
+              supporters
+                ? () => {
+                    if (!editor) return;
+                    drawLine(editor, "here");
+                    setAudience("supporters");
+                  }
+                : undefined
+            }
+          />
           <EditorContent editor={editor} className="mt-4" />
         </div>
       </main>
@@ -593,7 +636,7 @@ function time(d: Date): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files: FileList | null) => boolean }) {
+function Toolbar({ editor, onImages, onLine }: { editor: Editor | null; onImages: (files: FileList | null) => boolean; /** end the opening here; absent when she takes no support */ onLine?: () => void }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const [linking, setLinking] = useState(false);
   const [href, setHref] = useState("");
@@ -618,6 +661,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
             alt: (e.getAttributes("image").alt as string | undefined) ?? "",
             caption: (e.getAttributes("image").caption as string | undefined) ?? "",
             size: ((e.getAttributes("image").size as ImageSize | undefined) ?? "normal") as ImageSize,
+            line: hasLine(e),
             canUndo: e.can().undo(),
             canRedo: e.can().redo(),
           }
@@ -628,7 +672,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
   const state = live ?? {
     h2: false, h3: false, bold: false, italic: false, underline: false, strike: false, link: false,
     quote: false, pull: false, bullet: false, ordered: false, code: false, image: false, alt: "", caption: "", size: "normal" as ImageSize,
-    canUndo: false, canRedo: false,
+    line: false, canUndo: false, canRedo: false,
   };
   const c = () => editor.chain().focus();
 
@@ -643,7 +687,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
   };
 
   return (
-    <div className="sticky top-14 z-20 sm:top-[60px] -mx-2 mt-6 border-b bg-background px-1 py-1">
+    <div className="sticky top-14 z-20 sm:top-[60px] -mx-2 mt-6 border-b sm:-mx-6 sm:px-3 bg-background px-1 py-1">
       <div className="flex flex-wrap items-center gap-0.5">
         <Tool label="Heading" active={state.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} icon={Heading2} />
         <Tool label="Subheading" active={state.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} icon={Heading3} />
@@ -685,6 +729,7 @@ function Toolbar({ editor, onImages }: { editor: Editor | null; onImages: (files
         <Tool label="Code block" active={state.code} onClick={() => c().toggleCodeBlock().run()} icon={Code2} />
         <Tool label="Divider" onClick={() => c().setHorizontalRule().run()} icon={Minus} />
         <Tool label="Image" onClick={() => imageInput.current?.click()} icon={ImagePlus} />
+        {onLine && <Tool label="The rest is for supporters, from here" active={state.line} onClick={onLine} icon={UserRoundCheck} />}
         <input
           ref={imageInput}
           type="file"

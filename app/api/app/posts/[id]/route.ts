@@ -18,12 +18,12 @@ export async function GET(request: Request, { params }: Params) {
   const post = getPost((await params).id);
   if (!post) return appError("That post is gone.", 404);
   const row = post.full_article
-    ? (db.prepare("SELECT content_html FROM posts WHERE id = ?").get(post.id) as { content_html: string | null } | undefined)
+    ? (db.prepare("SELECT content_html, rest_html FROM posts WHERE id = ?").get(post.id) as { content_html: string | null; rest_html: string | null } | undefined)
     : undefined;
   return Response.json(
     {
       post: serializePost(post),
-      blocks: row?.content_html ? articleBlocks(row.content_html) : [],
+      blocks: row?.content_html ? articleBlocks(row.content_html + (row.rest_html ?? "")) : [],
       replies: repliesTo(post.id, { publicOnly: false }).map((r) => ({
         uri: r.uri,
         // a reply without an address of its own can't be answered

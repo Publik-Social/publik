@@ -19,7 +19,9 @@ import { episodeKicker, EpisodePost } from "@/components/episode-post";
 import { plainTrack, remoteEpisode } from "@/lib/episode-remote";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
-import { CLIP_GRIDS, isPortrait, videoFrame } from "@/lib/media-shape";
+import { tabOf, videoFrame } from "@/lib/media-shape";
+import { ReelMark } from "@/components/reel-grid";
+import { ReelPlayer, type Reel } from "@/components/reel-player";
 import { findVideoLink } from "@/lib/video-links";
 import { ArchiveColumns } from "@/components/archive-columns";
 import { TagLine } from "@/components/tag-line";
@@ -803,7 +805,7 @@ export function Stream({
   allHref?: string;
   /** "columns": two columns without gaps, as on a Publik person's own page */
   layout?: "rows" | "columns";
-  /** the Photos tab is a grid of the pictures, three across, and Video a grid of clips, two across */
+  /** the Photos tab is a grid of the pictures, three across, Reels upright clips and Video wide ones, two across */
   photoGrid?: boolean;
   label?: string;
   empty?: { title: string; text: string };
@@ -837,9 +839,9 @@ export function Stream({
         return next;
       }),
   };
-  const tiles = photoGrid && (filter === "photo" || filter === "video");
+  const tiles = photoGrid && (filter === "photo" || filter === "video" || filter === "reel");
   // a grid shows no names, so it leaves out other people's photos they reposted
-  const visible = rows.filter((r) => (filter === "all" || r.item.kind === filter) && !(tiles && r.item.activity_type === "Announce"));
+  const visible = rows.filter((r) => (filter === "all" || (filter === "reel" || tiles ? tabOf(r.item) : r.item.kind) === filter) && !(tiles && r.item.activity_type === "Announce"));
 
   // a page opens on its newest essay in large type, when that comes first (components/archive)
   const pageLead = layout === "columns" && visible[0]?.item.article && visible[0].item.activity_type === "Create" ? visible[0] : null;
@@ -906,6 +908,8 @@ export function Stream({
           <p className="font-serif text-[22px] tracking-[-0.015em]">{empty.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{empty.text}</p>
         </div>
+      ) : filter === "reel" ? (
+        <ReelTiles rows={visible} now={now} liked={likedSet} boosted={boostedSet} />
       ) : tiles ? (
         <MediaTiles rows={visible} video={filter === "video"} onOpenMedia={(items, index, item) => setLightbox({ items, index, item })} />
       ) : layout === "columns" ? (
@@ -999,14 +1003,14 @@ function MediaTiles({
     const at = media.findIndex((m) => m.type === (video ? "video" : "image"));
     return at < 0 ? [] : [{ item, media, at }];
   });
-  const grid = (shown: typeof cells, columns: string, tile: string, label: string) => (
-    <div key={label} className={`grid gap-1 overflow-hidden rounded-(--r-media) ${columns}`} role="group" aria-label={label}>
-      {shown.map(({ item, media, at }) => (
+  return (
+    <div className={`grid gap-1 overflow-hidden rounded-(--r-media) ${video ? "grid-cols-2" : "grid-cols-3"}`} role="group" aria-label={video ? "Video grid" : "Photo grid"}>
+      {cells.map(({ item, media, at }) => (
         <button
           key={item.id}
           type="button"
           onClick={() => onOpenMedia(media, at, item)}
-          className={`group relative overflow-hidden bg-muted ${tile}`}
+          className={`group relative overflow-hidden bg-muted ${video ? "aspect-video" : "aspect-[4/5]"}`}
           aria-label={item.warning ? `Content warning: ${item.warning}. Show ${video ? "video" : "photo"}` : video ? "Play video" : media.length > 1 ? `Open post with ${media.length} images` : "Open photo"}
         >
           {video ? (
@@ -1048,14 +1052,86 @@ function MediaTiles({
       ))}
     </div>
   );
-  if (!video) return grid(cells, "grid-cols-3", "aspect-[4/5]", "Photos");
+}
+
+/** The Reels tab on someone's profile: the same tiles and player as on her own page (components/reel-grid). */
+function ReelTiles({ rows, now, liked, boosted }: { rows: StreamRow[]; now: number; liked: Set<string>; boosted: Set<string> }) {
+  const [open, setOpen] = useState<{ reels: Reel[]; start: number } | null>(null);
+  const own = useContext(OwnPosts);
+  const cells = rows.flatMap(({ item }) => {
+    let media: ExtractedMedia[] = [];
+    try {
+      media = item.media_json ? JSON.parse(item.media_json) : [];
+    } catch {}
+    const clip = media.find((m) => m.type === "video");
+    if (!clip) return [];
+    const uri = item.object_uri;
+    const reel: Reel = {
+      id: String(item.id),
+      src: clip.url,
+      poster: media.find((m) => m.type === "image")?.url ?? null,
+      alt: clip.alt || null,
+      caption: item.content ?? item.summary ?? null,
+      time: item.occurred_at ? relative(item.occurred_at, now) : null,
+      link: uri && /^https?:\/\//.test(uri) ? { href: uri, label: "Open original", external: true } : null,
+    };
+    return [{ item, reel }];
+  });
+  if (cells.length === 0) return null;
+  const by = authorOf(cells[0].item);
   return (
-    <div className="flex flex-col gap-6">
-      {CLIP_GRIDS.map(({ upright, grid: columns, tile }) => {
-        const shown = cells.filter(({ media, at }) => isPortrait(media[at]) === upright);
-        return shown.length > 0 && grid(shown, columns, tile, upright ? "Upright videos" : "Videos");
-      })}
-    </div>
+    <>
+      <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-(--r-media) sm:grid-cols-4" role="group" aria-label="Reels">
+        {cells.map(({ item, reel }) => (
+          <button
+            key={reel.id}
+            type="button"
+            onClick={() => {
+              // a reel behind a warning plays only when she picks it, never by scrolling on to it
+              const reels = cells.filter((c) => !c.item.warning || c.reel.id === reel.id).map((c) => c.reel);
+              setOpen({ reels, start: reels.indexOf(reel) });
+            }}
+            className="group relative aspect-[9/16] overflow-hidden bg-muted"
+            aria-label={item.warning ? `Content warning: ${item.warning}. Play reel` : "Play reel"}
+          >
+            <VideoThumb
+              src={reel.src}
+              poster={reel.poster}
+              alt=""
+              className={item.warning ? "scale-110 blur-xl" : "transition-transform duration-300 group-hover:scale-105"}
+            />
+            {item.warning ? (
+              <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-tile/70 p-2 text-center text-[13px] leading-snug font-medium">
+                <EyeOff className="size-4" strokeWidth={1.6} />
+                <span className="line-clamp-3">{item.warning}</span>
+              </span>
+            ) : (
+              <ReelMark />
+            )}
+          </button>
+        ))}
+      </div>
+      {open && (
+        <ReelPlayer
+          reels={open.reels}
+          start={open.start}
+          author={{ name: displayName(by), handle: by.actor_handle, avatar: by.actor_avatar }}
+          ending="Those are the newest ones."
+          actions={(reel) => {
+            const item = cells.find((c) => c.reel.id === reel.id)?.item;
+            const uri = item?.object_uri;
+            if (!uri || own[uri]) return null;
+            return (
+              <>
+                <BoostButton objectUri={uri} initialBoosted={boosted.has(uri)} boostable={item.boostable ?? false} count={item.shares ?? null} />
+                <LikeButton objectUri={uri} initialLiked={liked.has(uri)} count={item.likes ?? null} />
+              </>
+            );
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
   );
 }
 

@@ -43,7 +43,7 @@ function renewMediaIds(postId: string): string[] {
   const old: string[] = [];
   for (const m of media) {
     // a picture another essay also shows keeps its address, or it would go missing there
-    if (db.prepare("SELECT 1 FROM posts WHERE id != ? AND instr(content_html, ?) > 0").get(postId, `/api/media/${m.id}`)) continue;
+    if (db.prepare("SELECT 1 FROM posts WHERE id != ? AND instr(content_html || COALESCE(rest_html, ''), ?) > 0").get(postId, `/api/media/${m.id}`)) continue;
     const files = names.filter((n) => n.startsWith(`${m.id}.`) || n === m.original);
     if (files.length === 0) continue;
     const next = newMediaId();
@@ -54,9 +54,9 @@ function renewMediaIds(postId: string): string[] {
     }
     db.prepare("UPDATE media SET id = ?, path = ?, original = ? WHERE id = ?").run(next, `/api/media/${next}`, m.original && renamed(m.original), m.id);
     db.prepare(
-      `UPDATE posts SET content_html = replace(content_html, ?, ?),
-         cover_media_id = CASE WHEN cover_media_id = ? THEN ? ELSE cover_media_id END
-       WHERE id = ?`,
+      `UPDATE posts SET content_html = replace(content_html, ?1, ?2), rest_html = replace(rest_html, ?1, ?2),
+         cover_media_id = CASE WHEN cover_media_id = ?3 THEN ?4 ELSE cover_media_id END
+       WHERE id = ?5`,
     ).run(`/api/media/${m.id}"`, `/api/media/${next}"`, m.id, next, postId);
   }
   return old;

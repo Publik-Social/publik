@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { readHereAction } from "@/app/support/actions";
 import { AppHeader } from "@/components/app-header";
+import { ReadingDoor } from "@/components/reading-door";
 import { SupportEnd } from "@/components/support-end";
 import { SupportWaiting } from "@/components/support-waiting";
 import { buttonVariants } from "@/components/ui/button";
+import { hasSupporterEssays } from "@/lib/articles";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { euros, supportSettings } from "@/lib/support/config";
 import { day, price } from "@/lib/support/letters";
+import { essayForSupporters, supports } from "@/lib/support/reading";
 import { firstPaymentStatus, refreshPending, regretUntil, supporterByToken } from "@/lib/support/supporters";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +20,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your support", robots: { index: false }, referrer: "no-referrer" };
 
 /** /support/<token>: where Mollie sends them back to, and where every receipt links. */
-export default async function SupporterPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function SupporterPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ read?: string }> }) {
   const { token } = await params;
+  const { read } = await searchParams;
   const found = supporterByToken(token);
   if (!found) notFound();
   const s = await refreshPending(found);
@@ -25,6 +30,9 @@ export default async function SupporterPage({ params }: { params: Promise<{ toke
   const first = profile.name.split(/\s+/)[0];
   const status = firstPaymentStatus(s);
   const regret = regretUntil(s);
+  const reads = hasSupporterEssays() && (s.state === "active" || s.state === "cancelled") && supports(s.email);
+  // back from paying, on their way to an essay
+  const essay = s.state === "active" && reads ? essayForSupporters(read) : null;
 
   const copy =
     s.state === "pending"
@@ -35,7 +43,10 @@ export default async function SupporterPage({ params }: { params: Promise<{ toke
         ? { title: "Thank you.", text: `You support ${first} with ${price(s)}. The next payment is on ${day(s.paid_until!)}.` }
         : s.refund_owed
           ? { title: "Your support has ended.", text: `Nothing more will be charged. ${first} will pay back ${euros(s.amount_cents)} within 14 days.` }
-          : { title: "Your support has ended.", text: `Nothing more will be charged. Thank you for supporting ${first}.` };
+          : {
+              title: "Your support has ended.",
+              text: `Nothing more will be charged. Thank you for supporting ${first}.${reads && s.paid_until ? ` You can read every essay until ${day(s.paid_until)}.` : ""}`,
+            };
 
   return (
     <>
@@ -47,6 +58,18 @@ export default async function SupporterPage({ params }: { params: Promise<{ toke
           <p role="status" className="font-serif text-[18px] leading-[1.45] text-ink-2">
             {copy.text}
           </p>
+          {essay ? (
+            <ReadingDoor by="receipt" token={s.token} slug={essay.slug!} first={first} />
+          ) : (
+            reads && (
+              <form action={readHereAction} className="mt-1">
+                <input type="hidden" name="token" value={s.token} />
+                <button type="submit" className={buttonVariants()}>
+                  Read every essay in this browser
+                </button>
+              </form>
+            )
+          )}
           {s.state === "pending" && status === "open" && <SupportWaiting />}
           {s.state === "pending" && status === "failed" && (
             <Link href="/support" className={buttonVariants({ className: "mt-2" })}>

@@ -106,9 +106,13 @@ export function findMedia(id: string): { row: { mime: string; path: string }; fi
 /** False for a file in a direct message, or in a followers-only or unpublished post. Files in no post (her portrait, covers) are open. */
 export function inOpenPost(id: string): boolean {
   const post = db
-    .prepare("SELECT m.direct_id, m.post_id, p.visibility, p.published_at FROM media m LEFT JOIN posts p ON p.id = m.post_id WHERE m.id = ?")
-    .get(id) as { direct_id: string | null; post_id: string | null; visibility: string; published_at: string | null } | undefined;
-  if (post?.direct_id) return false;
+    .prepare(
+      `SELECT m.direct_id, m.post_id, p.visibility, p.published_at, instr(p.rest_html, '/api/media/' || m.id || '"') > 0 AS behind
+       FROM media m LEFT JOIN posts p ON p.id = m.post_id WHERE m.id = ?`,
+    )
+    .get(id) as { direct_id: string | null; post_id: string | null; visibility: string; published_at: string | null; behind: number | null } | undefined;
+  // a picture for supporters: their email shows it without a sign-in, so it stays reachable, but uncached
+  if (post?.direct_id || post?.behind) return false;
   return !post?.post_id || (post.visibility !== "private" && post.published_at != null);
 }
 

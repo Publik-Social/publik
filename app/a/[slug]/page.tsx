@@ -11,13 +11,17 @@ import { frame } from "@/components/page-frame";
 import { moreFrom, repliesTo, withOpening } from "@/lib/article-page";
 import { reactionsFor } from "@/lib/reactions";
 import { requestClock } from "@/lib/relative";
-import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, type ArticleRow } from "@/lib/articles";
+import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
 import { isAuthed } from "@/lib/auth";
 import { countReaders } from "@/lib/email/readers";
 import { mailingFor } from "@/lib/email/mailings";
 import { EssayEmailBar } from "@/components/essay-email-bar";
 import { emailOn } from "@/lib/email/config";
-import { supportOpen } from "@/lib/support/config";
+import { euros, supportOpen, supportSettings } from "@/lib/support/config";
+import { isSupporter } from "@/lib/support/reading";
+import { SUPPORTERS_LINE } from "@/lib/supporters-line";
+import { stopReadingAction } from "@/app/support/actions";
+import { SupportersGate } from "@/components/supporters-gate";
 import { SupportCta } from "@/components/support-cta";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
@@ -30,7 +34,7 @@ import { buttonVariants } from "@/components/ui/button";
  * her alone on the web.
  */
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ thanks?: string }> };
 
 async function readable(slug: string): Promise<ArticleRow | null> {
   const article = getArticleBySlug(decodeURIComponent(slug));
@@ -82,7 +86,7 @@ function longDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-export default async function ArticlePage({ params }: Props) {
+export default async function ArticlePage({ params, searchParams }: Props) {
   const { slug } = await params;
   const found = getArticleBySlug(decodeURIComponent(slug));
   if (!found) notFound();
@@ -91,7 +95,11 @@ export default async function ArticlePage({ params }: Props) {
   if (!article) redirect("/");
   const authed = await isAuthed();
   const profile = getProfile();
-  const minutes = readingMinutes(article.content_html);
+  // for supporters: everyone else gets the opening, and nothing of the rest is sent to their browser
+  const paid = article.rest_html != null;
+  const supporter = paid && !authed && (await isSupporter());
+  const whole = !paid || authed || supporter;
+  const minutes = readingMinutes(wholeHtml(article));
   const counts = reactionsFor(article.id);
   const replies = repliesTo(article.id, { publicOnly: !authed });
   const next = moreFrom(article);
@@ -103,7 +111,10 @@ export default async function ArticlePage({ params }: Props) {
   const url = `${origin()}/a/${article.slug}`;
   // stored sanitized; cleaned again here so the page never trusts the database alone
   // pull quotes carry no credit: they are from this essay, and repeating the title we just read is noise
-  const body = withOpening(sanitizeArticleHtml(article.content_html));
+  const opening = withOpening(sanitizeArticleHtml(article.content_html));
+  const rest = whole && article.rest_html ? sanitizeArticleHtml(article.rest_html) : "";
+  const thanks = supporter && (await searchParams).thanks === "1";
+  const body = !paid ? opening : `${opening}${authed ? SUPPORTERS_LINE : '<div id="rest" class="scroll-mt-24"></div>'}${rest}`;
   // visitors react from their own app (the follow box); she sees who did in Activity
   const reactHref = authed ? "/activity" : "#follow";
 
@@ -144,6 +155,7 @@ export default async function ArticlePage({ params }: Props) {
           <header className={`${frame} pt-7 sm:pt-[60px]`}>
             <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
               <span className="text-highlight">Essay · {minutes} min</span>
+              {paid && <span className="text-muted-foreground">For supporters</span>}
               {article.visibility === "private" && (
                 <span className="flex items-center gap-1 text-muted-foreground">
                   <Lock className="size-3" strokeWidth={2} /> Followers only
@@ -187,18 +199,35 @@ export default async function ArticlePage({ params }: Props) {
           )}
 
           <div className="mx-auto max-w-(--measure) px-(--gutter) pt-[30px] [--measure:640px] sm:px-0 sm:pt-12">
-            <div className="article-body reading" dangerouslySetInnerHTML={{ __html: body }} />
+            {whole && !thanks ? (
+              <div className="article-body reading" dangerouslySetInnerHTML={{ __html: body }} />
+            ) : (
+              <div className={`article-body cut ${whole ? "" : "opening "}reading`} dangerouslySetInnerHTML={{ __html: opening }} />
+            )}
+            {thanks && (
+              <>
+                <p id="rest" role="status" className="my-8 scroll-mt-24 rounded-(--r-panel) border bg-card px-[22px] py-5 font-serif text-[18px] leading-[1.45] text-ink-2">
+                  <span className="font-medium text-foreground">Thank you for supporting {first}.</span> Here is the rest. Every other essay is open to you too, and your receipt is in your inbox.
+                </p>
+                <div className="article-body reading" dangerouslySetInnerHTML={{ __html: rest }} />
+              </>
+            )}
+            {!whole && <SupportersGate first={first} slug={article.slug!} from={supportOpen() ? euros(supportSettings().amounts[0] * 100) : null} />}
           </div>
         </article>
 
         <footer className="mx-auto mt-12 max-w-[640px] px-(--gutter) sm:mt-14 sm:px-0">
           <ReactionBar counts={counts} replies={replies.length} href={reactHref} url={url} title={article.title} />
 
-          <div className="border-b pt-[30px] pb-7">
-            <p className="headline font-serif text-[34px] leading-none tracking-[-0.022em] sm:text-[40px]">That&rsquo;s the piece.</p>
-            <p className="mt-2 font-serif text-[18px] leading-[1.45] text-ink-2">
-              {authed ? "Your readers can reply from wherever they follow you." : "Reply if it moved you, or moved you to disagree."}
-            </p>
+          <div className={`border-b pb-7 ${whole ? "pt-[30px]" : "pt-1.5"}`}>
+            {whole && (
+              <>
+                <p className="headline font-serif text-[34px] leading-none tracking-[-0.022em] sm:text-[40px]">That&rsquo;s the piece.</p>
+                <p className="mt-2 font-serif text-[18px] leading-[1.45] text-ink-2">
+                  {authed ? "Your readers can reply from wherever they follow you." : "Reply if it moved you, or moved you to disagree."}
+                </p>
+              </>
+            )}
             {next && (
               <p className="mt-[18px] flex flex-wrap items-baseline gap-x-2.5 gap-y-1 max-sm:flex-col max-sm:items-start">
                 <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
@@ -211,7 +240,16 @@ export default async function ArticlePage({ params }: Props) {
             )}
           </div>
 
-          {!authed && supportOpen() && <SupportCta name={profile.name} />}
+          {supporter && (
+            <form action={stopReadingAction} className="mt-6 text-[14px] text-ink-2">
+              <input type="hidden" name="slug" value={article.slug!} />
+              You&rsquo;re reading as a supporter.{" "}
+              <button type="submit" className="font-medium text-foreground underline underline-offset-4">
+                Sign out
+              </button>
+            </form>
+          )}
+          {!authed && whole && !supporter && supportOpen() && <SupportCta name={profile.name} />}
           {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} byEmail={emailOn()} />}
 
           <ReplyList replies={replies} now={now} className="mt-11" />

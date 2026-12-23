@@ -56,7 +56,7 @@ import {
 } from "@/lib/direct";
 import { sendProfileUpdate } from "@/lib/profile-update";
 import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
-import { parseVisibility, setDefaultVisibility, type Visibility } from "@/lib/privacy";
+import { parseEssayAudience, parseVisibility, setDefaultVisibility, type EssayAudience, type Visibility } from "@/lib/privacy";
 import { setShowSensitive } from "@/lib/sensitive";
 import { setReadLanguages } from "@/lib/languages";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
@@ -792,12 +792,12 @@ export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: 
 /** Save, give it an address, and deliver it. The email, if any, waits ten minutes so it can be stopped. */
 export async function publishArticleAction(
   input: ArticleSave,
-  visibility?: Visibility,
+  audience?: EssayAudience,
   email = false,
 ): Promise<{ ok: true; id: string; slug: string; delivered: boolean } | ArticleFail> {
   const saved = await saveArticleDraftAction(input);
   if (!saved.ok) return saved;
-  const p = publishWithEmail(saved.id, parseVisibility(visibility), email === true ? new Date(Date.now() + UNDO_MS) : null);
+  const p = publishWithEmail(saved.id, parseEssayAudience(audience), email === true ? new Date(Date.now() + UNDO_MS) : null);
   if (!p.ok) return p;
   const state = await deliver(saved.id);
   revalidatePath("/");
@@ -809,7 +809,7 @@ export async function publishArticleAction(
 export async function scheduleArticleAction(
   input: ArticleSave,
   at: string,
-  visibility: Visibility,
+  wanted: EssayAudience,
   email: boolean,
 ): Promise<{ ok: true; id: string; at: string } | { ok: false; error: ArticleFail["error"] | "bad-time" }> {
   const saved = await saveArticleDraftAction(input);
@@ -818,8 +818,8 @@ export async function scheduleArticleAction(
   if (!draft?.content_html) return { ok: false, error: "no-body" };
   const when = parsePublishAt(String(at));
   if (!when) return { ok: false, error: "bad-time" };
-  const audience = parseVisibility(visibility) ?? "private";
-  setSchedule(saved.id, when, audience, email === true && audience === "public");
+  const audience = parseEssayAudience(wanted) ?? "private";
+  setSchedule(saved.id, when, audience, email === true && audience !== "private");
   revalidatePath("/write");
   return { ok: true, id: saved.id, at: when.toISOString() };
 }
@@ -924,17 +924,17 @@ export async function leaveEssaysAction(token: string): Promise<boolean> {
 
 /**
  * Save changes to a published article and send the Update. `visibility`
- * changes who sees it. Everyone -> followers takes the public copies down
+ * changes who sees it. Everyone or supporters -> followers takes the public copies down
  * (Delete) and sends a new one to her followers; the id changes with it.
  */
 export async function updateArticleAction(
   input: ArticleSave & { id: string },
-  visibility?: Visibility,
+  wanted?: EssayAudience,
 ): Promise<{ ok: true; id: string; slug: string | null; delivered: boolean } | ArticleFail> {
   await gate();
   const existing = getArticle(input.id);
   if (!existing?.published_at) return { ok: false, error: "not-found" };
-  const audience = parseVisibility(visibility);
+  const audience = parseEssayAudience(wanted);
   const before = getPost(input.id);
   const r = updateArticle(input.id, input, new Date(), audience);
   if (!r.ok) return r;

@@ -1,10 +1,12 @@
 import { ArchiveColumns } from "@/components/archive-columns";
 import { ArchiveItem } from "@/components/archive-item";
 import { PhotoGrid } from "@/components/photo-grid";
+import { ReelGrid } from "@/components/reel-grid";
 import { VideoGrid } from "@/components/video-grid";
 import { groupsOn, listGroups } from "@/lib/groups";
 import { podcastOn } from "@/lib/podcast";
 import { type Post } from "@/lib/posts";
+import { reelCursor, toReels } from "@/lib/reels";
 import { RepostItem } from "@/components/repost-item";
 import type { Repost } from "@/lib/reposts";
 
@@ -16,6 +18,7 @@ const SECTIONS: { kind: string; label: string }[] = [
   { kind: "episode", label: "Podcast" },
   { kind: "groups", label: "Groups" },
   { kind: "photo", label: "Photos" },
+  { kind: "reel", label: "Reels" },
   { kind: "video", label: "Video" },
   { kind: "note", label: "Notes" },
 ];
@@ -45,6 +48,8 @@ export function sectionTabs(active: string, there: string[], all: string, hrefOf
 
 /** Whether Podcast or Groups can open here; otherwise the address falls back to Everything. */
 export function sectionFor(kind: string | undefined, counts: Record<string, number>, owner = false): string {
+  // links from before reels had a tab of their own
+  if (kind === "video" && !counts.video && counts.reel) return "reel";
   if (!kind || !SECTIONS.some((s) => s.kind === kind)) return "all";
   return featureShows(kind, counts, owner) === false ? "all" : kind;
 }
@@ -84,6 +89,8 @@ export function Archive({
   total,
   reposts = [],
   pinned = [],
+  avatarName,
+  avatarSrc,
 }: {
   posts: Post[];
   active: string;
@@ -109,6 +116,15 @@ export function Archive({
         <p className="font-serif text-[22px] tracking-[-0.015em]">No posts yet</p>
         <p className="mt-1 text-sm text-muted-foreground">{empty}</p>
       </div>
+    );
+  }
+  if (active === "reel") {
+    return (
+      <ReelGrid
+        first={toReels(posts, now)}
+        next={hasMore ? reelCursor(posts[posts.length - 1]) : null}
+        author={{ name: avatarName ?? domain, handle: domain, avatar: avatarSrc }}
+      />
     );
   }
   if (active === "photo" || active === "video") {
@@ -183,6 +199,7 @@ export function writingTally(counts: Record<string, number>, since: string | nul
       ["article", "essay", "essays"],
       ["note", "note", "notes"],
       ["photo", "photo", "photos"],
+      ["reel", "reel", "reels"],
       ["video", "video", "videos"],
       ["episode", "episode", "episodes"],
     ] as const
