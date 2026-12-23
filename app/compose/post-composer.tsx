@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, ImageIcon, Video as VideoIcon, X } from "lucide-react";
 import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
-import { PostToPicker, type PostToGroup } from "@/components/post-to-picker";
+import { GroupAudience, PostToPicker, postLabel, type PostToGroup } from "@/components/post-to-picker";
 import { LanguagePicker } from "@/components/language-picker";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { EssayIcon, StoryMark } from "@/components/icons";
@@ -55,9 +55,12 @@ export function PostComposer({
   podcast,
   asking = false,
   groups = [],
+  initialGroup = "",
 }: {
   /** groups she joined: "Post to" lists them */
   groups?: PostToGroup[];
+  /** "Write in the group" from her Groups tab: that group, already picked */
+  initialGroup?: string;
   /** who a new post goes to unless she taps the audience chip */
   defaultAudience?: Visibility;
   /** the language a new post starts in (her last one) */
@@ -81,7 +84,7 @@ export function PostComposer({
   const [audio, setAudio] = useState<File | null>(null);
   const confirmed = useRef(false);
   const [audience, setAudience] = useState<Visibility>(defaultAudience);
-  const [toGroup, setToGroup] = useState("");
+  const [toGroup, setToGroup] = useState(groups.some((g) => g.actorUri === initialGroup) ? initialGroup : "");
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
@@ -347,8 +350,8 @@ export function PostComposer({
         <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-highlight uppercase" aria-live="polite">
           {kicker}
         </span>
-        <Button type="button" onClick={submit} disabled={!ready} className="sm:invisible">
-          Post
+        <Button type="button" onClick={submit} disabled={!ready} className="max-w-[12rem] sm:invisible">
+          <span className="truncate">{postLabel(groups, toGroup)}</span>
         </Button>
       </div>
 
@@ -362,6 +365,7 @@ export function PostComposer({
             {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
           </span>
         </div>
+        <GroupAudience group={groups.find((g) => g.actorUri === toGroup)} className="mt-3" />
         <textarea
           ref={areaRef}
           name="body"
@@ -552,8 +556,8 @@ export function PostComposer({
         <span className="flex-1" />
         <CountRing used={body.length} />
         <span className="text-[12px] text-muted-foreground max-sm:hidden">⌘↵</span>
-        <Button type="button" onClick={submit} disabled={!ready} className="max-sm:hidden">
-          Post
+        <Button type="button" onClick={submit} disabled={!ready} className="max-w-[16rem] max-sm:hidden">
+          <span className="truncate">{postLabel(groups, toGroup)}</span>
         </Button>
       </div>
 
