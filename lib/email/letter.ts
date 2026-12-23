@@ -50,6 +50,9 @@ const STYLES: Record<string, string> = {
 const QUOTE = `margin:0 0 20px;padding:0 0 0 18px;border-left:3px solid ${C.line};${TEXT}`;
 const PULL = `margin:32px 0;padding:0;font-family:${SERIF};font-size:26px;line-height:1.3;letter-spacing:-0.01em;color:${C.ink};`;
 
+/** Her uploads come at the size an email shows them (app/api/media/[id]/email). */
+const emailPicture = (src: string) => src.replace(/(\/api\/media\/[A-Za-z0-9_-]+)$/, "$1/email");
+
 /** The essay's own (already sanitized) HTML with the look written onto each tag. */
 function styledBody(html: string): string {
   const styled = (tagName: string, attribs: Record<string, string>) => {
@@ -58,7 +61,7 @@ function styledBody(html: string): string {
     delete next["data-pull"];
     delete next["data-size"];
     // Outlook on Windows ignores CSS widths on pictures
-    if (tagName === "img") Object.assign(next, { width: String(WIDTH), alt: attribs.alt ?? "" });
+    if (tagName === "img") Object.assign(next, { src: emailPicture(attribs.src ?? ""), width: String(WIDTH), alt: attribs.alt ?? "" });
     return { tagName, attribs: next };
   };
   const out = sanitizeHtml(html, {
@@ -160,7 +163,7 @@ export function essayLetter(article: ArticleRow, whole: boolean): Letter {
 ${title(article.title)}
 ${article.subtitle ? `<p style="margin:14px 0 0;font-family:${SERIF};font-size:20px;line-height:1.4;color:${C.ink2};">${esc(article.subtitle)}</p>` : ""}
 <div style="margin:22px 0 26px;border-top:1px solid ${C.ink};font-size:0;line-height:0;">&nbsp;</div>
-${article.cover_media_id ? `<img src="${esc(`${origin}/api/media/${article.cover_media_id}`)}" width="${WIDTH}" alt="" style="${STYLES.img}margin:0 0 28px;">` : ""}
+${article.cover_media_id ? `<img src="${esc(emailPicture(`${origin}/api/media/${article.cover_media_id}`))}" width="${WIDTH}" alt="" style="${STYLES.img}margin:0 0 28px;">` : ""}
 ${styledBody(body)}${rest?.html ?? ""}`,
     footer: `${esc(why)} ${replies}<br>${support ? `<a href="${esc(support.url)}" style="color:${C.muted};text-decoration:underline;">${esc(support.label)}</a> · ` : ""}<a href="${LEAVE}" style="color:${C.muted};text-decoration:underline;">Unsubscribe</a>`,
   });
