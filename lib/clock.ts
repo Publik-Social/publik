@@ -4,7 +4,8 @@
  * ask Mollie about payments it hasn't told us about, and the host (if any)
  * whether the owner has Community. A paused copy publishes and sends nothing
  * until it is back. On Mondays groups send their weekly issue.
- * An import a restart cut short goes on.
+ * An import a restart cut short goes on. People she follows are asked now
+ * and then whether they moved.
  *
  * The timer starts in instrumentation.ts and calls POST /api/clock on this
  * same server, so the work runs like any request, with the federation and
@@ -17,6 +18,7 @@ import { sendDueMailings } from "@/lib/email/mailings";
 import { isPaused } from "@/lib/paused";
 import { publishDue } from "@/lib/schedule";
 import { checkSupport } from "@/lib/support/supporters";
+import { askForMoves } from "@/lib/moves";
 import { resumeImports } from "@/lib/importing/imports";
 import { sendWeeklyIssues } from "@/federation/groups";
 
@@ -38,6 +40,7 @@ export async function tick(): Promise<{ published: number }> {
     await checkSupport();
     await sendWeeklyIssues();
     await resumeImports();
+    await askForMoves();
     return { published };
   } finally {
     state.running = false;
