@@ -485,6 +485,10 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
 if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "archived_at")) {
   db.exec("ALTER TABLE posts ADD COLUMN archived_at TEXT");
 }
+// (2026-12-23) published from the archive, so never sent to followers (lib/audience.ts)
+if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "quiet")) {
+  db.exec("ALTER TABLE posts ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0");
+}
 
 // (2026-12-23) readers she brought as a list, and which addresses an old list must not bring back
 {
