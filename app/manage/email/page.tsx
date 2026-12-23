@@ -10,6 +10,8 @@ import { UsageMeter } from "@/components/usage-meter";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
 import { emailConnected, emailEnv, emailOn, emailOnServer, hostedBy, replyTo, siteHost, siteOrigin } from "@/lib/email/config";
+import { LOOKS } from "@/lib/email/design";
+import { savedDesign } from "@/lib/email/saved-design";
 import { listMailings, type Mailing } from "@/lib/email/mailings";
 import { countReaders, listReaders } from "@/lib/email/readers";
 import { earlierMonths, sentThisMonth } from "@/lib/email/usage";
@@ -90,6 +92,13 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
           </Row>
         </Section>
       )}
+      <Section title="Design">
+        <Row title={LOOKS[savedDesign().look].name} help="How your essays look in the inbox. Pick another design, change the colour, or bring your own HTML.">
+          <Link href="/manage/email/design" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            Change
+          </Link>
+        </Row>
+      </Section>
       <Section title="Sent">
         <div className="pt-4">
           <UsageMeter

@@ -469,6 +469,10 @@ export function ArticleEditor({
           onClose={() => setConfirming(false)}
           onPublish={(choice) => void publish(choice)}
           onUnschedule={() => void unschedule()}
+          onSave={async () => {
+            if (inFlight.current) await inFlight.current.catch(() => {});
+            return saveDraft();
+          }}
         />
       )}
 

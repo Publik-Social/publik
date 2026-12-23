@@ -9,9 +9,15 @@ export const PROFILE_HEADER_KEY = "profile_header_media_id";
 /** The podcast's cover (lib/podcast), as a media row id. */
 export const PODCAST_COVER_KEY = "podcast_cover_media_id";
 
-/** Media rows the profile and the podcast use: never swept, never deleted from under it. */
+/** Her own HTML for essay emails (lib/email/saved-design). */
+export const EMAIL_HTML_KEY = "email_own_html";
+
+/** Pictures in that HTML, as media row ids. */
+const emailPictureIds = () => [...(getSetting(EMAIL_HTML_KEY) ?? "").matchAll(/\/api\/media\/([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
+
+/** Media rows the profile, the podcast and her emails use: never swept, never deleted from under it. */
 export function profileMediaIds(): string[] {
-  return [getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY), ...groupCoverIds()].filter((v): v is string => Boolean(v));
+  return [...emailPictureIds(), getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY), ...groupCoverIds()].filter((v): v is string => Boolean(v));
 }
 
 /** Group cover photos (lib/groups): same rule. The table may not exist yet. */
