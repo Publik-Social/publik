@@ -4,6 +4,10 @@
  * what only some apps can do (web fonts, dark, smaller on a phone) is in the
  * style block. No pixel, no rewritten links: nothing tells her or us who
  * opened it.
+ *
+ * The rules the designs follow: the title is the loudest thing and all else
+ * is quiet; one left edge; space separates, not lines or boxes; everything is
+ * said once; about 65 characters a line.
  */
 import sanitizeHtml from "sanitize-html";
 import { absoluteArticleHtml, listPublicArticles, readingMinutes, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
@@ -27,6 +31,16 @@ const LEAVE = "{{publik:leave}}";
 export const withLeaveLink = (content: string, url: string) => content.replaceAll(LEAVE, url);
 
 /** Her uploads come at the size an email shows them (app/api/media/[id]/email). */
+/** A tint over a large area, halfway to white: enough to see the page's edge. */
+const softer = (hex: string) => `#${[1, 3, 5].map((i) => Math.round((parseInt(hex.slice(i, i + 2), 16) + 255) / 2).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+
+/** One break where the writer (or an import) left several in a row, and none at the very start or end. */
+const tidyBreaks = (html: string) =>
+  html
+    .replace(/(<hr\s*\/?>\s*){2,}/g, "<hr />")
+    .replace(/^\s*<hr\s*\/?>/, "")
+    .replace(/<hr\s*\/?>\s*$/, "");
+
 const emailPicture = (src: string) => src.replace(/(\/api\/media\/[A-Za-z0-9_-]+)$/, "$1/email");
 
 const PICTURE = "display:block;width:100%;max-width:100%;height:auto;border:0;";
@@ -36,34 +50,34 @@ const table = (inside: string, style = "", rest = "") =>
 /** Colours get a class as well as a style, so that dark mode can change them. */
 function kit({ lettering }: EmailDesign) {
   const reading = lettering === "serif" ? SERIF : SANS;
-  const size = lettering === "serif" ? 18 : 16;
+  const size = lettering === "serif" ? 19 : 17;
   const display = lettering === "serif" ? `font-family:${SERIF};font-weight:400;letter-spacing:-0.022em;` : `font-family:${SANS};font-weight:600;letter-spacing:-0.028em;`;
-  const text = `font-family:${reading};font-size:${size}px;line-height:1.62;color:${LIGHT.text};`;
+  const text = `font-family:${reading};font-size:${size}px;line-height:1.55;color:${LIGHT.text};`;
   return { reading, size, display, text };
 }
 type Kit = ReturnType<typeof kit>;
 
 /** The essay's own (already sanitized) HTML with the look written onto each tag. */
-function styledBody(html: string, { text, display }: Kit, centred: boolean): string {
+function styledBody(html: string, { text, display, size }: Kit): string {
   const heading = (size: number) => `margin:32px 0 12px;${display}font-size:${size}px;line-height:1.25;color:${LIGHT.ink};`;
   const styles: Record<string, string> = {
-    p: `margin:0 0 20px;${text}`,
+    p: `margin:0 0 17px;${text}`,
     h2: heading(27),
     h3: heading(22),
     h4: heading(19),
     a: "color:inherit;text-decoration:underline;",
-    ul: `margin:0 0 20px;padding:0 0 0 24px;${text}`,
-    ol: `margin:0 0 20px;padding:0 0 0 24px;${text}`,
-    li: `margin:0 0 8px;${text}`,
-    hr: `margin:32px 0;border:0;border-top:1px solid ${LIGHT.line};`,
+    ul: `margin:0 0 17px;padding:0 0 0 24px;${text}`,
+    ol: `margin:0 0 17px;padding:0 0 0 24px;${text}`,
+    li: `margin:0 0 5px;${text}`,
+    hr: `width:56px;margin:30px auto 30px 0;border:0;border-top:1px solid ${LIGHT.muted};`,
     pre: `margin:0 0 20px;padding:14px 16px;background:${LIGHT.soft};border-radius:12px;font-family:${MONO};font-size:14px;line-height:1.5;color:${LIGHT.ink};white-space:pre-wrap;word-break:break-word;`,
     code: `font-family:${MONO};font-size:0.88em;`,
-    figure: "margin:28px 0;",
+    figure: "margin:26px 0;",
     figcaption: `margin:8px 0 0;font-family:${SANS};font-size:13px;line-height:1.5;color:${LIGHT.muted};`,
     img: `${PICTURE}border-radius:14px;`,
   };
-  const quote = `margin:0 0 20px;padding:0 0 0 18px;border-left:3px solid ${LIGHT.line};${text}`;
-  const pull = `margin:34px 0;padding:0;${centred ? "text-align:center;" : ""}${display}font-size:29px;line-height:1.24;color:${LIGHT.ink};`;
+  const quote = `margin:0 0 17px;padding:0 24px;${text}`;
+  const pull = `margin:34px 0;padding:0;${display}font-size:29px;line-height:1.24;color:${LIGHT.ink};`;
   const styled = (tagName: string, attribs: Record<string, string>) => {
     const style = tagName === "blockquote" ? (attribs["data-pull"] ? pull : quote) : styles[tagName];
     const next: Record<string, string> = { ...attribs, ...(style && { style }), ...(attribs["data-pull"] && { class: "i" }) };
@@ -73,13 +87,18 @@ function styledBody(html: string, { text, display }: Kit, centred: boolean): str
     if (tagName === "img") Object.assign(next, { src: emailPicture(attribs.src ?? ""), width: String(WIDTH), alt: attribs.alt ?? "" });
     return { tagName, attribs: next };
   };
-  const out = sanitizeHtml(html, {
+  const out = sanitizeHtml(tidyBreaks(html), {
     allowedTags: ["br", "strong", "em", "s", "u", "blockquote", ...Object.keys(styles)],
     allowedAttributes: { "*": ["style"], blockquote: ["class"], a: ["href", "rel"], img: ["src", "alt", "title", "width"], ol: ["start"] },
     transformTags: { "*": styled },
   });
-  // paragraphs inside a pull quote take the quote's size, not the text's
-  return out.replace(/<blockquote style="margin:34px[^>]*>[\s\S]*?<\/blockquote>/g, (whole) =>
+  return out
+    // a list is one thing: its points stand closer together than paragraphs do
+    .replace(/(<li style="[^"]*">\s*<p style=")margin:0 0 17px;/g, "$1margin:0;")
+    // a quotation is set in from both sides and a touch smaller, which is enough to tell it apart
+    .replace(/<blockquote style="margin:0 0 17px[^>]*>[\s\S]*?<\/blockquote>/g, (whole) => whole.replaceAll(`font-size:${size}px`, `font-size:${size - 1}px`))
+    // paragraphs inside a pull quote take the quote's size, not the text's
+    .replace(/<blockquote style="margin:34px[^>]*>[\s\S]*?<\/blockquote>/g, (whole) =>
     whole.replace(/<p style="[^"]*">/g, '<p class="i" style="margin:0 0 8px;font:inherit;color:inherit;">'),
   );
 }
@@ -108,7 +127,7 @@ ${button("Read on", url)}
 
 function page({ title, preview, tint, outer, body }: { title: string; preview: string; tint: { light: string; dark: string }; outer: "tint" | "page"; body: string }): string {
   const origin = siteOrigin();
-  const ground = outer === "tint" ? tint : { light: LIGHT.page, dark: DARK.page };
+  const ground = outer === "tint" ? { light: softer(tint.light), dark: tint.dark } : { light: LIGHT.page, dark: DARK.page };
   return `<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -127,18 +146,18 @@ function page({ title, preview, tint, outer, body }: { title: string; preview: s
 @font-face{font-family:'Geist';font-style:normal;font-weight:100 900;src:url(${origin}/fonts/Geist-latin.woff2) format('woff2');}
 }
 body{margin:0;padding:0;width:100% !important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
-@media (max-width:640px){.pad{padding-left:20px !important;padding-right:20px !important;}.side{padding-left:8px !important;padding-right:8px !important;}.h{font-size:33px !important;}.n{font-size:31px !important;}}
+@media (max-width:640px){.pad{padding-left:20px !important;padding-right:20px !important;}.side{padding-left:8px !important;padding-right:8px !important;}.h{font-size:33px !important;}.edge{padding:20px 6px 32px !important;}}
 @media (prefers-color-scheme:dark){
 .g{background:${ground.dark} !important;}.c{background:${DARK.card} !important;border-color:${tint === TINTS.white ? DARK.line : DARK.card} !important;}.k{background:${tint === TINTS.white ? DARK.card : tint.dark} !important;}
 .i,.e h2,.e h3,.e h4{color:${DARK.ink} !important;}.t,.e p,.e ul,.e ol,.e li,.e blockquote{color:${DARK.text} !important;}.e blockquote.i,.e blockquote.i p{color:${DARK.ink} !important;}.m,.m a,.e figcaption{color:${DARK.muted} !important;}
-.l,.e hr,.e blockquote{border-color:${DARK.line} !important;}.s,.e pre{background:${DARK.soft} !important;}.e pre{color:${DARK.ink} !important;}.b{background:${DARK.button} !important;color:${DARK.onButton} !important;}
+.e hr{border-color:${DARK.muted} !important;}.s,.e pre{background:${DARK.soft} !important;}.e pre{color:${DARK.ink} !important;}.b{background:${DARK.button} !important;color:${DARK.onButton} !important;}
 }
 </style>
 </head>
 <body class="g" style="margin:0;padding:0;background:${ground.light};">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${esc(preview)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>
 ${table(
-  `<tr><td align="center" style="padding:32px 12px 44px;">
+  `<tr><td class="edge" align="center" style="padding:28px 12px 40px;">
 <!--[if mso]><table role="presentation" width="612" align="center" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 ${table(body, "max-width:612px;margin:0 auto;")}
 <!--[if mso]></td></tr></table><![endif]-->
@@ -213,15 +232,16 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
   const look = design.look === "own" ? "journal" : design.look;
   const tint = TINTS[design.tint];
   const type = kit(design);
-  const centred = look === "journal";
-  const align = centred ? "text-align:center;" : "";
   const link = (label: string, to: string, colour: string = LIGHT.muted) => `<a href="${esc(to)}" style="color:${colour};text-decoration:underline;">${esc(label)}</a>`;
-  const small = `font-family:${SANS};font-size:14px;line-height:1.6;color:${LIGHT.muted};`;
+  const small = `font-family:${SANS};font-size:14px;line-height:1.55;color:${LIGHT.muted};`;
   const minutes = readingMinutes(wholeHtml(article));
 
+  // when, how long and where else: one line, the same in every design
+  const facts = `<div class="m" style="margin:12px 0 0;${small}">${longDate(article.published_at)} &middot; ${minutes} min &middot; ${link("Read on the web", url)}</div>`;
   const title = (size: number) =>
-    `<h1 class="i h" style="margin:0;${type.display}font-size:${size}px;line-height:1.08;text-wrap:balance;${align}color:${LIGHT.ink};">${esc(article.title)}</h1>` +
-    (article.subtitle ? `<div class="t" style="margin:12px 0 0;font-family:${type.reading};font-size:${type.size + 2}px;line-height:1.4;${align}color:${LIGHT.text};">${esc(article.subtitle)}</div>` : "");
+    `<h1 class="i h" style="margin:0;${type.display}font-size:${size}px;line-height:1.08;text-wrap:balance;color:${LIGHT.ink};">${esc(article.title)}</h1>` +
+    (article.subtitle ? `<div class="t" style="margin:10px 0 0;font-family:${type.reading};font-size:${type.size + 2}px;line-height:1.38;color:${LIGHT.text};">${esc(article.subtitle)}</div>` : "") +
+    facts;
   const picture = (margin: string) => (cover ? `<img src="${esc(cover)}" width="${WIDTH}" alt="" style="${PICTURE}border-radius:16px;margin:${margin};">` : "");
   // an arch, like everywhere in Publik
   const face = (width: number) =>
@@ -230,51 +250,55 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
       : "";
   const beside = (left: string, right: string) => table(`<tr>${left && `<td width="1" valign="top" style="padding:0 14px 0 0;">${left}</td>`}<td valign="middle">${right}</td></tr>`);
 
-  const words = `<div class="e">${styledBody(body, type, centred)}</div>${rest?.html ?? ""}`;
+  const words = `<div class="e">${styledBody(body, type)}</div>${rest?.html ?? ""}`;
   const signOff = design.signOff
     ? beside(
         face(48),
         `<div class="t" style="${type.text}">${esc(design.signOff).replace(/\n/g, "<br>")}</div><div class="i" style="margin:4px 0 0;font-family:${SERIF};font-style:italic;font-size:24px;line-height:1.3;color:${LIGHT.ink};">${esc(name.split(/\s+/)[0])}</div>`,
       )
     : "";
-  const answers = `${answer ? button("Reply", `mailto:${answer}?subject=${encodeURIComponent(`Re: ${article.title}`)}`) : ""}${rest ? "" : button("Read on the web", url, !answer)}`;
+  const first = name.split(/\s+/)[0];
   const more = earlier(article);
-  const end = `<div class="l" style="margin:34px 0 0;padding:28px 0 0;border-top:1px solid ${LIGHT.line};">${signOff}${answers && `<div style="padding:${signOff ? 20 : 0}px 0 0;">${answers}</div>`}</div>${
+  const end = `<div style="margin:32px 0 0;">${signOff}${
+    answer ? `<div class="t" style="margin:${signOff ? 14 : 0}px 0 0;${type.text}">${link(`Reply to ${first}`, `mailto:${answer}?subject=${encodeURIComponent(`Re: ${article.title}`)}`, "inherit")}, or just answer this email.</div>` : ""
+  }</div>${
     more.length
-      ? `<div class="m" style="margin:20px 0 0;${small}">Earlier essays</div>${more
-          .map((a) => `<div class="l" style="padding:12px 0;border-bottom:1px solid ${LIGHT.line};"><a class="i" href="${esc(`${origin}/a/${a.slug}`)}" style="${type.display}font-size:20px;line-height:1.3;color:${LIGHT.ink};text-decoration:none;">${esc(a.title)}</a></div>`)
+      ? `<div class="m" style="margin:34px 0 0;${small}">Earlier essays</div>${more
+          .map(
+            (a) =>
+              `<div style="margin:9px 0 0;"><a class="i" href="${esc(`${origin}/a/${a.slug}`)}" style="font-family:${type.reading};font-size:${type.size}px;line-height:1.35;color:${LIGHT.ink};text-decoration:underline;">${esc(a.title)}</a><div class="m" style="${small}">${a.subtitle ? `${esc(a.subtitle.trim().replace(/([^.?!…])$/, "$1."))} ` : ""}${longDate(a.published_at)}</div></div>`,
+          )
           .join("")}`
       : ""
   }`;
-  const footer = `<tr><td class="m side" style="padding:26px ${centred ? 8 : 40}px 0;${small}${align}">${esc(why)} ${replies}<br>${support ? `${link(support.label, support.url)} &middot; ` : ""}${link("Unsubscribe", LEAVE)}${
-    credit ? `<br><br>Sent with ${link("Publik", CREDIT_URL)}` : ""
+  const footer = `<tr><td class="m ${look === "journal" ? "pad" : "side"}" style="padding:26px 40px 0;${small}font-size:13px;">${esc(why)}${answer ? "" : ` ${replies}`}<br>${link("Unsubscribe", LEAVE)}${support ? ` &middot; ${link(support.label, support.url)}` : ""}${
+    credit ? ` &middot; Sent with ${link("Publik", CREDIT_URL)}` : ""
   }</td></tr>`;
 
   const layouts = {
     journal: () =>
-      `<tr><td align="center" style="padding:0 8px 26px;"><a class="i n" href="${esc(origin)}/" style="${type.display}font-size:38px;line-height:1.15;color:${LIGHT.ink};text-decoration:none;">${esc(name)}</a><div class="m" style="margin:4px 0 0;${small}">${longDate(article.published_at)}</div></td></tr>
-<tr><td class="c pad" bgcolor="${LIGHT.card}" style="background:${LIGHT.card};border:1px solid ${tint === TINTS.white ? LIGHT.line : LIGHT.card};border-radius:26px;padding:42px 39px 30px;">
-${title(42)}
-<div class="m" style="margin:14px 0 30px;${small}${align}">${minutes} min &middot; ${link("Read on the web", url)}</div>
-${picture("0 0 30px")}
+      `<tr><td class="pad" style="padding:0 40px 16px;"><a class="i" href="${esc(origin)}/" style="${type.display}font-size:24px;line-height:1.2;color:${LIGHT.ink};text-decoration:none;">${esc(name)}</a></td></tr>
+<tr><td class="c pad" bgcolor="${LIGHT.card}" style="background:${LIGHT.card};border:1px solid ${tint === TINTS.white ? LIGHT.line : LIGHT.card};border-radius:26px;padding:38px 39px 34px;">
+${title(42)}${picture("26px 0 0")}
+<div style="height:26px;line-height:26px;font-size:0;">&nbsp;</div>
 ${words}${end}
 </td></tr>${footer}`,
     letter: () =>
       `<tr><td class="side" style="padding:0 40px;">
-${beside(face(40), `<a class="i" href="${esc(origin)}/" style="font-family:${SANS};font-size:15px;font-weight:500;line-height:1.5;color:${LIGHT.ink};text-decoration:none;">${esc(name)}</a><div class="m" style="${small}">${longDate(article.published_at)} &middot; ${link("Read on the web", url)}</div>`)}
-<div style="height:34px;line-height:34px;font-size:0;">&nbsp;</div>
+${beside(face(40), `<a class="i" href="${esc(origin)}/" style="font-family:${SANS};font-size:15px;font-weight:500;line-height:1.5;color:${LIGHT.ink};text-decoration:none;">${esc(name)}</a>`)}
+<div style="height:26px;line-height:26px;font-size:0;">&nbsp;</div>
 ${title(38)}
 <div style="height:26px;line-height:26px;font-size:0;">&nbsp;</div>
-${words}${picture("8px 0 0")}${end}
+${words}${picture("10px 0 0")}${end}
 </td></tr>${footer}`,
     cover: () => {
-      const ground = tint === TINTS.white ? "#F3F2F0" : tint.light;
-      return `<tr><td class="k pad" bgcolor="${ground}" style="background:${ground};border-radius:26px;padding:28px 40px ${cover ? 32 : 40}px;">
-${table(`<tr><td><a class="i" href="${esc(origin)}/" style="font-family:${SANS};font-size:15px;font-weight:500;color:${LIGHT.ink};text-decoration:none;">${esc(name)}</a></td><td align="right" class="i" style="font-family:${SANS};font-size:14px;color:${LIGHT.ink};">${link("Read on the web", url, "inherit")}</td></tr>`)}
-<div style="height:48px;line-height:48px;font-size:0;">&nbsp;</div>
-${title(46)}${picture("28px 0 0")}
+      const ground = tint === TINTS.white ? "#F6F5F3" : softer(tint.light);
+      return `<tr><td class="k pad" bgcolor="${ground}" style="background:${ground};border-radius:26px;padding:30px 40px 40px;">
+<a class="i" href="${esc(origin)}/" style="font-family:${SANS};font-size:15px;font-weight:500;color:${LIGHT.ink};text-decoration:none;">${esc(name)}</a>
+<div style="height:24px;line-height:24px;font-size:0;">&nbsp;</div>
+${title(46)}${picture("26px 0 0")}
 </td></tr>
-<tr><td class="side" style="padding:32px 40px 0;">${words}${end}</td></tr>${footer}`;
+<tr><td class="side" style="padding:28px 40px 0;">${words}${end}</td></tr>${footer}`;
     },
   };
   return letter(page({ title: article.title, preview: article.subtitle ?? plain.slice(0, 140), tint, outer: look === "journal" ? "tint" : "page", body: layouts[look]() }));
