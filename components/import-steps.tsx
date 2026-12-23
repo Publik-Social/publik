@@ -8,9 +8,13 @@ import { Row, rowHelp, rowTitle } from "@/components/setting-parts";
 import { Ask } from "@/components/setting-controls";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { Source } from "@/lib/importing/imports";
 
 const ERRORS: Record<string, string> = {
   "not-substack": "That isn’t a Substack export. Pick the .zip file you downloaded from Substack, without opening it first.",
+  "not-ghost": "That isn’t a Ghost export. Pick the .zip you downloaded from Ghost. If it was opened into a folder, compress the folder first.",
+  "not-instagram": "That isn’t an Instagram export with your posts in it. Pick the .zip you downloaded from Instagram. If it gave you several files, pick them all at once.",
+  "instagram-pages": "That is the version of your Instagram export made for looking at. Ask Instagram for a new one, and choose JSON as the format.",
   "not-mastodon": "That isn’t a Mastodon archive. Pick the file you downloaded from Mastodon, without opening it first.",
   nothing: "There is nothing to import in that file.",
   "too-large": "That file is too large: there isn’t room for it on the server.",
@@ -18,20 +22,35 @@ const ERRORS: Record<string, string> = {
   login: "You’re signed out. Log in and try again.",
 };
 
+const ACCEPT: Record<Source, string> = {
+  substack: ".zip,application/zip",
+  ghost: ".zip,.json,application/zip,application/json",
+  mastodon: ".zip,.gz,.tgz,application/zip,application/gzip",
+  instagram: ".zip,application/zip",
+};
+
 /** Sends the file itself as the request body, so a large one isn't held in memory. */
-export function ChooseFile({ from, name }: { from: "substack" | "mastodon"; name: string }) {
+export function ChooseFile({ from, name }: { from: Source; name: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [opening, open] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  async function send(file: File) {
+  async function send(files: File[]) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/imports?from=${from}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
-      const result = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      const query = new URLSearchParams({ from });
+      let res: Response;
+      let result: { id?: string; part?: string; error?: string };
+      let left = files.length;
+      do {
+        left--;
+        res = await fetch(`/api/imports?${query}${left ? "&more=1" : ""}`, { method: "POST", body: files[files.length - 1 - left], headers: { "Content-Type": "application/octet-stream" } });
+        result = (await res.json().catch(() => ({}))) as typeof result;
+        if (result.part) query.append("with", result.part);
+      } while (left && res.ok);
       if (res.ok && result.id) open(() => router.push(`/settings/import?id=${result.id}`));
       else setError(ERRORS[result.error ?? ""] ?? "Something went wrong with the file. Try again.");
     } catch {
@@ -53,14 +72,15 @@ export function ChooseFile({ from, name }: { from: "substack" | "mastodon"; name
         <input
           ref={input}
           type="file"
-          accept={from === "mastodon" ? ".zip,.gz,.tgz,application/zip,application/gzip" : ".zip,application/zip"}
+          multiple={from === "instagram"}
+          accept={ACCEPT[from]}
           aria-label={name}
           disabled={waiting}
           className="absolute inset-0 cursor-pointer opacity-0"
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const files = [...(e.target.files ?? [])];
             e.target.value = ""; // the same file can be picked again
-            if (file) void send(file);
+            if (files.length) void send(files);
           }}
         />
       </label>
@@ -74,10 +94,12 @@ export function ImportOptions({
   cancel,
   label,
   askAudience,
+  audience = "public",
   was,
   things,
   hidden,
   host,
+  site,
   language,
   mine,
 }: {
@@ -85,14 +107,18 @@ export function ImportOptions({
   cancel: () => Promise<void>;
   label: string;
   askAudience: boolean;
+  /** chosen from the start; null leaves it to her, because the file doesn't say who could see them */
+  audience?: "public" | "private" | null;
   /** where it was open to everyone */
   was: string;
   /** "essays" or "posts" */
   things: string;
   /** how many posts have their pictures behind a warning */
   hidden: number;
-  /** the Substack's address, when its essays link to each other */
+  /** the old site's address, as far as the file tells */
   host: string | null;
+  /** ask where the Ghost site is; "needed" when its pictures are fetched from there */
+  site?: "needed" | "helps";
   language: string | null;
   mine: string[];
 }) {
@@ -104,13 +130,13 @@ export function ImportOptions({
         {askAudience && (
           <fieldset className="py-3.5">
             <legend className="contents">
-              <span className={rowTitle}>Who can read your public {things}</span>
-              <span className={rowHelp}>You can change this later for each one</span>
+              <span className={rowTitle}>Who can {was === "Instagram" ? "see your" : "read your public"} {things}</span>
+              <span className={rowHelp}>{was === "Instagram" ? "Choose your followers if your Instagram is private, or if you posted to close friends: the file doesn’t say which posts those were" : "You can change this later for each one"}</span>
             </legend>
             <div className="mt-3 grid gap-2.5 text-sm">
-              {([["public", `Everyone, as on ${was}`], ["private", "Only your followers"]] as const).map(([value, text]) => (
+              {([["public", was === "Instagram" ? "Everyone" : `Everyone, as on ${was}`], ["private", "Only your followers"]] as const).map(([value, text]) => (
                 <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2.5">
-                  <input type="radio" name="audience" value={value} defaultChecked={value === "public"} className="size-4 accent-[var(--action)]" />
+                  <input type="radio" name="audience" value={value} required defaultChecked={value === audience} className="size-4 accent-[var(--action)]" />
                   {text}
                 </label>
               ))}
@@ -132,7 +158,16 @@ export function ImportOptions({
           <input type="hidden" name="language" value={written ?? ""} />
           <LanguagePicker value={written} onChange={setWritten} mine={mine} />
         </Row>
-        {host && (
+        {site && (
+          <div className="py-3.5">
+            <label htmlFor="import-site" className={rowTitle}>
+              Your Ghost site&rsquo;s address
+            </label>
+            <span className={rowHelp}>{site === "needed" ? "The pictures are copied from there, and links between your essays will point to the copies here" : "Links between your essays will point to the copies here"}</span>
+            <Input id="import-site" name="host" defaultValue={host ?? ""} required={site === "needed"} placeholder="maja.ghost.io" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="mt-2.5 max-w-[320px]" />
+          </div>
+        )}
+        {host && !site && (
           <div className="py-3.5">
             <label htmlFor="import-host" className={rowTitle}>
               Your Substack&rsquo;s address

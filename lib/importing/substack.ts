@@ -9,7 +9,8 @@
  */
 import { listZip, readZipEntry, type ZipEntry } from "@/lib/zip";
 import { parseCsv } from "@/lib/importing/csv";
-import { linksIn, picturesIn } from "@/lib/importing/substack-html";
+import { linksIn, picturesIn } from "@/lib/importing/essay-html";
+import { SUBSTACK } from "@/lib/importing/substack-html";
 import { slugify } from "@/lib/articles";
 
 const CSV_MAX = 50 * 1024 * 1024;
@@ -42,9 +43,11 @@ export class NotSubstack extends Error {}
 
 const truthy = (v: string | undefined) => /^(true|1)$/i.test(v?.trim() ?? "");
 
-function isoDate(value: string | undefined): string | null {
-  const v = value?.trim();
+/** A date from a download: ISO, "2021-03-04 10:00:00", or milliseconds. */
+export function isoDate(value: unknown): string | null {
+  const v = String(value ?? "").trim();
   if (!v) return null;
+  if (/^\d{12,13}$/.test(v)) return new Date(Number(v)).toISOString();
   // written in UTC, sometimes without saying so
   const time = Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(v) ? v : `${v.replace(" ", "T")}${v.includes(":") ? "Z" : ""}`);
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
@@ -91,7 +94,7 @@ export async function readSubstack(file: string): Promise<SubstackFile> {
     else {
       const entry = texts.get(key);
       const html = entry && entry.size <= HTML_MAX ? (await readZipEntry(file, entry, HTML_MAX)).toString("utf8") : "";
-      const pictures = picturesIn(html);
+      const pictures = picturesIn(html, SUBSTACK);
       const words = html.replace(/<[^>]*>/g, "").trim();
       const title = row.title?.trim() || (rest ?? "").replace(/-/g, " ").trim();
       if (!words && !pictures.length) {
@@ -133,7 +136,7 @@ function guessHost(essays: SubstackEssay[]): string | null {
   const names = new Set(essays.map((e) => e.name));
   const hits = new Map<string, Set<string>>();
   for (const e of essays) {
-    for (const href of linksIn(e.html)) {
+    for (const href of linksIn(e.html, SUBSTACK)) {
       const to = substackLink(href);
       if (to && names.has(to.name)) hits.set(to.host, (hits.get(to.host) ?? new Set()).add(to.name));
     }
