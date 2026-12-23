@@ -5,16 +5,16 @@
  * itself. The posts are addresses: whoever asks fetches each one like any
  * other post, so a byline can't be made up here.
  */
-import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { groupCover, groupHandle, groupsOn, isMembersOnly, listGroups, listReplies, listThreads } from "@/lib/groups";
 import { safeUrl } from "@/lib/people-href";
 import { feedUrl, getShow, listEpisodes, origin, podcastOn } from "@/lib/podcast";
+import { newestIds } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { stripHtml } from "@/lib/text";
 
-/** how many of each kind: a photo grid is three across */
-const NEWEST = { article: 6, episode: 5, photo: 9, video: 6 } as const;
+/** how many of each kind: a photo grid is three across. Reels are last: an older Publik reads fewer, and drops the end. */
+const NEWEST = { article: 6, episode: 5, photo: 9, video: 6, reel: 8 } as const;
 type NewestKind = keyof typeof NEWEST;
 const KINDS = Object.keys(NEWEST) as NewestKind[];
 const MAX_GROUPS_SHOWN = 6;
@@ -49,14 +49,10 @@ export function buildPageCard(): PageCard {
   const host = firstWord(profile.name) || config.displayHandle;
   const show = podcastOn() ? getShow() : null;
   const episodes = show ? listEpisodes({ publicOnly: true }).length : 0;
-  const recent = db.prepare(
-    `SELECT id FROM posts WHERE kind = ? AND visibility = 'public' AND published_at IS NOT NULL AND in_reply_to IS NULL
-     ORDER BY published_at DESC LIMIT ?`,
-  );
   return {
     tagline: profile.tagline ?? "",
     newest: KINDS.filter((k) => k !== "episode" || episodes > 0).flatMap((k) =>
-      (recent.all(k, NEWEST[k]) as { id: string }[]).map((r) => at(`/posts/${r.id}`)),
+      newestIds(k, NEWEST[k]).map((id) => at(`/posts/${id}`)),
     ),
     podcast:
       show && episodes > 0

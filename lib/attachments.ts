@@ -53,7 +53,7 @@ function kindOf(attType: string, mime: string, href: string): "image" | "video" 
 export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
   if (!objectJson) return [];
   try {
-    const obj = JSON.parse(objectJson) as { attachment?: unknown };
+    const obj = JSON.parse(objectJson) as { attachment?: unknown } & Record<string, unknown>;
     // compacted JSON-LD writes a single attachment as an object, not a list
     const attachments = Array.isArray(obj.attachment) ? obj.attachment : obj.attachment ? [obj.attachment] : [];
     const out: ExtractedMedia[] = [];
@@ -79,10 +79,24 @@ export function mediaFromJson(objectJson: string | null): ExtractedMedia[] {
         height: sizeOf(a.height),
       });
     }
-    return out;
+    return out.length > 0 ? out : ownClip(obj);
   } catch {
     return [];
   }
+}
+
+/**
+ * A video post from another Publik is a Video itself, with the clip as its
+ * address and no attachments. PeerTube's name a page and a list of links
+ * there instead, and are left alone.
+ */
+function ownClip(obj: Record<string, unknown>): ExtractedMedia[] {
+  const { type, url, mediaType, image } = obj;
+  if (type !== "Video" || typeof url !== "string" || !/^https?:\/\//.test(url)) return [];
+  if (typeof mediaType !== "string" || !mediaType.startsWith("video/")) return [];
+  const clip: ExtractedMedia = { url, type: "video", mime: mediaType, alt: "", width: sizeOf(obj.width), height: sizeOf(obj.height) };
+  const still = image && typeof image === "object" ? candidatesOf((image as { url?: unknown }).url)[0] : undefined;
+  return still ? [clip, { url: still.href, type: "image", mime: "image/*", alt: "" }] : [clip];
 }
 
 /** The feed kind for a post with these media: any clip makes it a video post, any audio an audio post. */

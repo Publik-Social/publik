@@ -588,6 +588,19 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_video_sizes'").get
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_video_sizes', '1')").run();
 }
 
+// (2026-12-23) video posts from other Publiks came in without their clip (lib/attachments.ts, ownClip)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_publik_videos'").get()) {
+  const rows = db
+    .prepare("SELECT id, object_json FROM inbox_items WHERE media_json IS NULL AND kind = 'video' AND object_json LIKE '%\"mediaType\":\"video/%'")
+    .all() as { id: string; object_json: string }[];
+  const update = db.prepare("UPDATE inbox_items SET media_json = ? WHERE id = ?");
+  for (const row of rows) {
+    const media = mediaFromJson(row.object_json);
+    if (media.length > 0) update.run(JSON.stringify(media), row.id);
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_publik_videos', '1')").run();
+}
+
 db.exec("COMMIT");
 db.exec("PRAGMA foreign_keys = ON");
 

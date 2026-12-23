@@ -93,6 +93,16 @@ export const episodePath = (post: { episode: { number: number } | null }): strin
  */
 const LISTED = "to_group IS NULL AND archived_at IS NULL";
 
+/** A clip taller than it is wide: a reel, with a tab of its own beside Video (lib/reels.ts). Both are `video` posts. */
+const IS_REEL = "EXISTS (SELECT 1 FROM media m WHERE m.post_id = p.id AND m.media_type = 'video' AND m.height > m.width)";
+
+/** The posts one tab of the page lists. */
+function ofKind(kind: string): { sql: string; params: string[] } {
+  if (kind === "reel") return { sql: `kind = 'video' AND ${IS_REEL}`, params: [] };
+  if (kind === "video") return { sql: `kind = 'video' AND NOT ${IS_REEL}`, params: [] };
+  return { sql: "kind = ?", params: [kind] };
+}
+
 const STORY_VISIBLE = "kind = 'story' AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now'))";
 
 export function listPosts(kind?: string): Post[] {
@@ -287,15 +297,17 @@ export function listPostsPaged(
   if (visitor) {
     where = "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL";
     if (kind && kind !== "all") {
-      where += " AND kind = ?";
-      params.push(kind);
+      const only = ofKind(kind);
+      where += ` AND ${only.sql}`;
+      params.push(...only.params);
     }
   } else if (kind && kind !== "all") {
     if (kind === "story") {
       where = STORY_VISIBLE;
     } else {
-      where = "kind = ?";
-      params.push(kind);
+      const only = ofKind(kind);
+      where = only.sql;
+      params.push(...only.params);
     }
   } else {
     where = "kind != 'story'";
@@ -307,11 +319,40 @@ export function listPostsPaged(
   const rows = db
     .prepare(
       `SELECT p.* FROM posts p WHERE ${where}
-       ORDER BY COALESCE(p.published_at, p.created_at) DESC
+       ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
        LIMIT ?`,
     )
     .all(...params, limit) as Record<string, unknown>[];
   return { posts: rows.map(withMedia), hasMore: total > limit };
+}
+
+/** Her newest public posts of one kind, for other Publiks (lib/page-card.ts). */
+export function newestIds(kind: string, limit: number): string[] {
+  const only = ofKind(kind);
+  const rows = db
+    .prepare(
+      `SELECT p.id FROM posts p WHERE ${only.sql} AND visibility = 'public' AND published_at IS NOT NULL AND in_reply_to IS NULL
+       ORDER BY published_at DESC LIMIT ?`,
+    )
+    .all(...only.params, limit) as { id: string }[];
+  return rows.map((r) => r.id);
+}
+
+/** The reels after the one given, in the order of the Reels tab. Same rules for visitors as listPostsPaged. */
+export function listReelsBefore(
+  last: { at: string; id: string },
+  { visitor = false, limit = FEED_LIMIT }: { visitor?: boolean; limit?: number } = {},
+): { posts: Post[]; hasMore: boolean } {
+  const key = "COALESCE(p.published_at, p.created_at)";
+  const rows = db
+    .prepare(
+      `SELECT p.* FROM posts p
+       WHERE ${ofKind("reel").sql} AND ${LISTED} ${visitor ? "AND visibility = 'public' AND published_at IS NOT NULL" : ""}
+         AND (${key} < ? OR (${key} = ? AND p.id < ?))
+       ORDER BY ${key} DESC, p.id DESC LIMIT ?`,
+    )
+    .all(last.at, last.at, last.id, limit + 1) as Record<string, unknown>[];
+  return { posts: rows.slice(0, limit).map(withMedia), hasMore: rows.length > limit };
 }
 
 /**
@@ -418,16 +459,16 @@ export function countPosts(): number {
  * Posts per format for the archive tabs ("Everything 48 · Notes 31 …"),
  * counting exactly what that reader's archive lists: visitors see
  * published public posts, she also sees followers-only ones; never
- * stories or unpublished drafts.
+ * stories or unpublished drafts. Reels are counted apart from videos.
  */
 export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): Record<string, number> {
   const where = visitor
     ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL"
     : "kind != 'story' AND NOT (kind = 'article' AND published_at IS NULL)";
-  const rows = db.prepare(`SELECT kind, COUNT(*) AS n FROM posts WHERE (${where}) AND ${LISTED} GROUP BY kind`).all() as { kind: string; n: number }[];
+  const rows = db.prepare(`SELECT CASE WHEN kind = 'video' AND ${IS_REEL} THEN 'reel' ELSE kind END AS tab, COUNT(*) AS n FROM posts p WHERE (${where}) AND ${LISTED} GROUP BY tab`).all() as { tab: string; n: number }[];
   const out: Record<string, number> = { all: 0 };
   for (const r of rows) {
-    out[r.kind] = Number(r.n);
+    out[r.tab] = Number(r.n);
     out.all += Number(r.n);
   }
   return out;
