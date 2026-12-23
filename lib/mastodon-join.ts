@@ -12,11 +12,12 @@
  * timeout and a small answer.
  */
 import { randomBytes } from "node:crypto";
-import { db } from "@/db/client";
+import { db, setUpTables } from "@/db/client";
 import { config } from "@/lib/config";
 import { publicHttpsUrl, readSmallJson } from "@/lib/remote-follow";
 
-db.exec(`
+setUpTables(() => {
+  db.exec(`
 -- the app we registered on each server (one per server, reused)
 CREATE TABLE IF NOT EXISTS oauth_apps (
   server         TEXT PRIMARY KEY,
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS oauth_states (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 `);
+});
 
 /** Only what joining needs: find the group, follow it. */
 const SCOPES = "read:search write:follows";

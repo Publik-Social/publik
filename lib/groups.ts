@@ -10,11 +10,12 @@
  * Phase 1: public groups, the owner moderates. Its tables live here, not in
  * db/client.ts, so the feature stays in one place.
  */
-import { db, newId } from "@/db/client";
+import { db, newId, setUpTables } from "@/db/client";
 import { config } from "@/lib/config";
 import { getSetting, setSetting } from "@/lib/settings";
 
-db.exec(`
+setUpTables(() => {
+  db.exec(`
 -- one row per group this Publik runs; id is its handle (@id@host)
 CREATE TABLE IF NOT EXISTS groups (
   id                 TEXT PRIMARY KEY,
@@ -79,32 +80,32 @@ CREATE TABLE IF NOT EXISTS group_posts (
 CREATE INDEX IF NOT EXISTS group_posts_reply ON group_posts(group_id, in_reply_to);
 `);
 
-// the author's own Create, kept so it can be passed on whole: Lemmy and other
-// forum apps only take a boost of an activity, not of a bare post
-if (!(db.prepare("PRAGMA table_info(group_posts)").all() as { name: string }[]).some((c) => c.name === "create_json")) {
-  db.exec("ALTER TABLE group_posts ADD COLUMN create_json TEXT");
-}
+  // the author's own Create, kept so it can be passed on whole: Lemmy and other
+  // forum apps only take a boost of an activity, not of a bare post
+  if (!(db.prepare("PRAGMA table_info(group_posts)").all() as { name: string }[]).some((c) => c.name === "create_json")) {
+    db.exec("ALTER TABLE group_posts ADD COLUMN create_json TEXT");
+  }
 
-// addresses of groups that were closed: kept so nobody can reuse them (other
-// servers won't accept a new account at an address they were told is gone)
-db.exec(`
+  // addresses of groups that were closed: kept so nobody can reuse them (other
+  // servers won't accept a new account at an address they were told is gone)
+  db.exec(`
 CREATE TABLE IF NOT EXISTS closed_groups (
   id         TEXT PRIMARY KEY,
   closed_at  TEXT NOT NULL
 );
 `);
 
+  // who can read it (2026-12-23): 'public' anyone · 'members' only members.
+  // A members-only group sends private copies ("Lea wrote:") instead of boosts.
+  if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "visibility")) {
+    db.exec("ALTER TABLE groups ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'");
+  }
 
-// who can read it (2026-12-23): 'public' anyone · 'members' only members.
-// A members-only group sends private copies ("Lea wrote:") instead of boosts.
-if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "visibility")) {
-  db.exec("ALTER TABLE groups ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'");
-}
-
-// a cover photo the owner uploaded (2026-12-22): a media row id
-if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_media_id")) {
-  db.exec("ALTER TABLE groups ADD COLUMN cover_media_id TEXT");
-}
+  // a cover photo the owner uploaded (2026-12-22): a media row id
+  if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_media_id")) {
+    db.exec("ALTER TABLE groups ADD COLUMN cover_media_id TEXT");
+  }
+});
 
 export type JoinMode = "open" | "approve";
 export type GroupVisibility = "public" | "members";
