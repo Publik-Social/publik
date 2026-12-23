@@ -120,10 +120,15 @@ export async function setGroupCoverAction(groupId: string, mediaId: string | nul
 }
 
 /** Who can join, who can post, and first posts: each saved as soon as it changes. */
-export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post" | "visibility", value: string | boolean): Promise<{ ok: boolean }> {
+export async function groupRuleAction(groupId: string, rule: "join_mode" | "post_mode" | "review_first_post" | "visibility" | "weekly_issue", value: string | boolean): Promise<{ ok: boolean }> {
   await gate();
   const group = getGroup(String(groupId));
   if (!group) return { ok: false };
+  if (rule === "weekly_issue") {
+    const { setWeeklyIssue } = await import("@/lib/group-issues");
+    setWeeklyIssue(group.id, value === true);
+    return { ok: true };
+  }
   const next = { ...group, review_first_post: group.review_first_post === 1 };
   if (rule === "join_mode") next.join_mode = value === "approve" ? "approve" : "open";
   else if (rule === "post_mode") next.post_mode = value === "owner" ? "owner" : "members";
