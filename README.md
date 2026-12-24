@@ -248,5 +248,6 @@ Publik is free software under the [GNU Affero General Public License,
 version 3 or later](LICENSE). You can run it, change it and share it. If you
 run a changed version for other people, you share your changes too.
 
-The fonts in `public/fonts` (Geist, Geist Mono, Newsreader) are under the
+The fonts in `public/fonts` (Geist, Geist Mono, Newsreader, Instrument
+Serif, Fraunces, DM Sans, Space Grotesk, Caveat) are under the
 SIL Open Font License.
