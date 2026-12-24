@@ -221,7 +221,7 @@ async function apply(p: mollie.MolliePayment): Promise<void> {
     }));
     db.prepare("UPDATE supporters SET state = 'active', subscription_id = ?, started_at = ?, paid_until = ? WHERE id = ?").run(sub.id, paidAt, until, s.id);
     save();
-    if (s.wants_essays) signUpSupporter(s.email, false);
+    if (s.wants_essays) signUpSupporter(s.email);
     await mail(s, thanksLetter(byId(s.id)!, p.id, paidAt), `paid:${p.id}`);
     return;
   }

@@ -37,7 +37,8 @@ export function SupportForm({
   const [monthly, setMonthly] = useState((options.find((o) => o.monthly === 5) ?? options[Math.floor((options.length - 1) / 2)]).monthly);
   const [period, setPeriod] = useState<Period>("month");
   const [email, setEmail] = useState("");
-  const [essays, setEssays] = useState(true);
+  // they tick it themselves: a box that is ticked for them isn't a yes
+  const [essays, setEssays] = useState(false);
   const [trap, setTrap] = useState("");
   const [error, setError] = useState<keyof typeof ERRORS | null>(null);
   const [leaving, setLeaving] = useState(false);
