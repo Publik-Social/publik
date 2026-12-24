@@ -72,6 +72,35 @@ export async function requestSignup(raw: string, ip: string): Promise<SignupResu
   return "sent";
 }
 
+/** Whether new essays go to this address. */
+export const getsEssays = (email: string): boolean => emailOn() && db.prepare("SELECT 1 FROM email_readers WHERE email = ? AND state = 'confirmed'").get(email) != null;
+
+/**
+ * Sign a supporter up without the confirmation email: they pay with this
+ * address, or opened a link sent to it. `asked`: they pressed the button for
+ * it. The box on the payment form starts ticked, so it never brings back
+ * someone who left. False when they stay off the list.
+ */
+export function signUpSupporter(email: string, asked: boolean): boolean {
+  if (!emailOn()) return false;
+  const row = db.prepare("SELECT id, state FROM email_readers WHERE email = ?").get(email) as { id: string; state: ReaderState } | undefined;
+  if (row?.state === "confirmed") return true;
+  if (row?.state === "complained" || (row?.state === "bounced" && !asked)) return false;
+  if (row) {
+    db.prepare("UPDATE email_readers SET state = 'confirmed', confirm_token = NULL, confirmed_at = ?, left_at = NULL WHERE id = ?").run(now(), row.id);
+    return true;
+  }
+  if (!asked && db.prepare("SELECT 1 FROM email_readers WHERE left_hash = ?").get(fingerprint(email))) return false;
+  db.prepare("INSERT INTO email_readers (id, email, state, leave_token, confirmed_at) VALUES (?, ?, 'confirmed', ?, ?)").run(newId() + newId(), email, token(), now());
+  return true;
+}
+
+/** A supporter stops essays by email from their own page. */
+export function leaveByEmail(email: string): void {
+  const row = db.prepare("SELECT id FROM email_readers WHERE email = ? AND state = 'confirmed'").get(email) as { id: string } | undefined;
+  if (row) forget(row.id);
+}
+
 /** The link in the confirmation email. True also when it was used before. */
 export function confirmReader(confirmToken: string): boolean {
   const row = db.prepare("SELECT id, state FROM email_readers WHERE confirm_token = ?").get(confirmToken) as

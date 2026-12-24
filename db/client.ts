@@ -330,6 +330,8 @@ CREATE TABLE IF NOT EXISTS supporters (
   -- from Substack only: the share it still takes, and when we told them about the move
   fee_percent      REAL NOT NULL DEFAULT 0,
   told_at          TEXT,
+  -- asked for essays by email while paying: signed up once the payment is through
+  wants_essays     INTEGER NOT NULL DEFAULT 0,
   created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE TABLE IF NOT EXISTS support_payments (
@@ -589,7 +591,7 @@ for (const [table, col] of [["article_schedule", "supporters"], ["email_deliveri
 }
 
 // (2026-12-23) supporters who came from Substack, who don't pay through Mollie
-for (const [col, type] of [["source", "TEXT NOT NULL DEFAULT 'mollie'"], ["currency", "TEXT NOT NULL DEFAULT 'eur'"], ["fee_percent", "REAL NOT NULL DEFAULT 0"], ["told_at", "TEXT"]]) {
+for (const [col, type] of [["source", "TEXT NOT NULL DEFAULT 'mollie'"], ["currency", "TEXT NOT NULL DEFAULT 'eur'"], ["fee_percent", "REAL NOT NULL DEFAULT 0"], ["told_at", "TEXT"], ["wants_essays", "INTEGER NOT NULL DEFAULT 0"]]) {
   if (!(db.prepare("PRAGMA table_info(supporters)").all() as { name: string }[]).some((c) => c.name === col)) {
     db.exec(`ALTER TABLE supporters ADD COLUMN ${col} ${type}`);
   }

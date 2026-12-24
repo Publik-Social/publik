@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { changeCardAction, readHereAction } from "@/app/support/actions";
+import { changeCardAction, essaysByEmailAction, readHereAction } from "@/app/support/actions";
 import { AppHeader } from "@/components/app-header";
 import { ReadingDoor } from "@/components/reading-door";
 import { SupportEnd } from "@/components/support-end";
@@ -9,6 +9,8 @@ import { SupportWaiting } from "@/components/support-waiting";
 import { buttonVariants } from "@/components/ui/button";
 import { hasSupporterEssays } from "@/lib/articles";
 import { config } from "@/lib/config";
+import { emailOn } from "@/lib/email/config";
+import { getsEssays } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 import { day, price } from "@/lib/support/letters";
@@ -31,6 +33,7 @@ export default async function SupporterPage({ params, searchParams }: { params: 
   const status = firstPaymentStatus(s);
   const regret = regretUntil(s);
   const reads = hasSupporterEssays() && (s.state === "active" || s.state === "cancelled") && supports(s.email);
+  const mail = emailOn() && (s.state === "active" || s.state === "cancelled") && supports(s.email) ? (getsEssays(s.email) ? "on" : "off") : null;
   // back from paying, on their way to an essay
   const essay = s.state === "active" && reads ? essayForSupporters(read) : null;
 
@@ -76,6 +79,16 @@ export default async function SupporterPage({ params, searchParams }: { params: 
                 </button>
               </form>
             )
+          )}
+          {mail && (
+            <form action={essaysByEmailAction} className="text-[14.5px] leading-[1.45] text-ink-2">
+              <input type="hidden" name="token" value={s.token} />
+              <input type="hidden" name="on" value={mail === "on" ? "0" : "1"} />
+              {mail === "on" ? "New essays come to you by email, in full." : "New essays can come to you by email, in full."}{" "}
+              <button type="submit" className="font-medium text-foreground underline underline-offset-4">
+                {mail === "on" ? "Stop them" : "Email them to me"}
+              </button>
+            </form>
           )}
           {s.source === "stripe" && s.warned_at && s.state === "active" && (
             <p className="text-[14.5px] font-medium text-destructive">The last payment didn&rsquo;t go through. Check your card below.</p>
