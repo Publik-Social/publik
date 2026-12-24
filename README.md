@@ -168,6 +168,11 @@ copy hides itself: visitors and other servers are told to try later, and the
 owner can still sign in, download everything and start again. Nothing is
 deleted.
 
+The question carries two yes-or-no answers, `{"setup", "posted"}`: whether the
+copy is set up and whether anything has been posted, so the host can send
+the right getting-started email. A copy without `PUBLIK_HOSTED_BY` tells nobody
+anything.
+
 ### Forgot your password?
 
 Open your host's console for the Publik service (or run
