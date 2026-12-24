@@ -21,10 +21,23 @@ const ERRORS = {
 const euros = (cents: number) => `€${(cents / 100).toLocaleString("en-GB")}`;
 
 /** An amount, month or year, an email address, then on to Mollie. */
-export function SupportForm({ options, yearly, from = null }: { options: Option[]; yearly: boolean; /** the essay they came from, to go back to */ from?: string | null }) {
+export function SupportForm({
+  options,
+  yearly,
+  from = null,
+  byEmail = false,
+}: {
+  options: Option[];
+  yearly: boolean;
+  /** the essay they came from, to go back to */
+  from?: string | null;
+  /** she sends essays by email: supporters can get them whole */
+  byEmail?: boolean;
+}) {
   const [monthly, setMonthly] = useState((options.find((o) => o.monthly === 5) ?? options[Math.floor((options.length - 1) / 2)]).monthly);
   const [period, setPeriod] = useState<Period>("month");
   const [email, setEmail] = useState("");
+  const [essays, setEssays] = useState(true);
   const [trap, setTrap] = useState("");
   const [error, setError] = useState<keyof typeof ERRORS | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -40,7 +53,7 @@ export function SupportForm({ options, yearly, from = null }: { options: Option[
         if (!email.trim()) return setError("empty");
         setError(null);
         start(async () => {
-          const result = await startSupportAction(email, chosen.monthly, period, trap, from).catch(() => ({ error: "failed" as const }));
+          const result = await startSupportAction(email, chosen.monthly, period, trap, from, byEmail && essays).catch(() => ({ error: "failed" as const }));
           if ("url" in result) {
             setLeaving(true);
             window.location.assign(result.url);
@@ -95,6 +108,15 @@ export function SupportForm({ options, yearly, from = null }: { options: Option[
           aria-invalid={error === "empty" || error === "address" || undefined}
           aria-describedby="support-note"
         />
+        {byEmail && (
+          <label className="mt-1 flex cursor-pointer items-start gap-2.5 text-[14.5px] leading-[1.4]">
+            <input type="checkbox" checked={essays} onChange={(e) => setEssays(e.target.checked)} className="mt-[2px] size-4 shrink-0 accent-[var(--action)]" />
+            <span>
+              Send me new essays by email, in full
+              <span className="block text-[13px] text-muted-foreground">You can unsubscribe any time without ending your support.</span>
+            </span>
+          </label>
+        )}
       </div>
       {/* people never see or reach this one; bots fill it in */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden value={trap} onChange={(e) => setTrap(e.target.value)} className="absolute -left-[9999px] size-px opacity-0" />

@@ -44,12 +44,12 @@ export function supportingReaders(): string[] {
   return rows.map((r) => r.id);
 }
 
-/** Whether this browser reads as a supporter. */
-export async function isSupporter(): Promise<boolean> {
+/** The address this browser reads as a supporter with, or null. */
+export async function readingAs(): Promise<string | null> {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return false;
+  if (!token) return null;
   const row = db.prepare("SELECT email FROM reading_sessions WHERE token_hash = ? AND expires_at > ?").get(digest(token), now()) as { email: string } | undefined;
-  return row != null && supports(row.email);
+  return row && supports(row.email) ? row.email : null;
 }
 
 /** From here on this browser reads as `email`. Only in a server action: it sets a cookie. */

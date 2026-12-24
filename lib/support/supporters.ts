@@ -19,6 +19,7 @@ import { hasCommunity } from "@/lib/community";
 import { emailConnected, siteHost, siteOrigin } from "@/lib/email/config";
 import type { Letter } from "@/lib/email/letter";
 import { sendOne } from "@/lib/email/lettermint";
+import { signUpSupporter } from "@/lib/email/readers";
 import { countSent } from "@/lib/email/usage";
 import { getProfile } from "@/lib/profile";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -52,6 +53,7 @@ export type Supporter = {
   refund_owed: number;
   fee_percent: number;
   told_at: string | null;
+  wants_essays: number;
   created_at: string;
 };
 type PaymentRow = { id: string; supporter_id: string; status: string; amount_cents: number; returned_cents: number; paid_at: string | null };
@@ -141,7 +143,7 @@ const LIMITS = { visitor: 10, hour: 200, day: 1000 };
 export type StartResult = { url: string } | { error: "address" | "amount" | "wait" | "off" | "failed" };
 
 /** Make the first payment at Mollie and return the address to pay at. */
-export async function startSupport(rawEmail: string, monthly: number, period: Period, ip: string, /** the essay they want to read on in */ read: string | null = null): Promise<StartResult> {
+export async function startSupport(rawEmail: string, monthly: number, period: Period, ip: string, /** the essay they want to read on in */ read: string | null = null, wantsEssays = false): Promise<StartResult> {
   const mode = supportMode();
   if (!mode || !supportReady()) return { error: "off" };
   const settings = supportSettings();
@@ -163,8 +165,8 @@ export async function startSupport(rawEmail: string, monthly: number, period: Pe
     const url = payment._links.checkout?.href;
     if (!url) throw new Error("Mollie returned no checkout link");
     db.prepare(
-      "INSERT INTO supporters (id, mode, email, amount_cents, period, state, token, customer_id, first_payment_id) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)",
-    ).run(newId() + newId(), mode, email, cents, period, token, customer.id, payment.id);
+      "INSERT INTO supporters (id, mode, email, amount_cents, period, state, token, customer_id, first_payment_id, wants_essays) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
+    ).run(newId() + newId(), mode, email, cents, period, token, customer.id, payment.id, wantsEssays ? 1 : 0);
     return { url };
   } catch (error) {
     console.error("[support] checkout not started:", error);
@@ -219,6 +221,7 @@ async function apply(p: mollie.MolliePayment): Promise<void> {
     }));
     db.prepare("UPDATE supporters SET state = 'active', subscription_id = ?, started_at = ?, paid_until = ? WHERE id = ?").run(sub.id, paidAt, until, s.id);
     save();
+    if (s.wants_essays) signUpSupporter(s.email, false);
     await mail(s, thanksLetter(byId(s.id)!, p.id, paidAt), `paid:${p.id}`);
     return;
   }

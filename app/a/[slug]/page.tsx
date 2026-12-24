@@ -13,14 +13,14 @@ import { reactionsFor } from "@/lib/reactions";
 import { requestClock } from "@/lib/relative";
 import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
 import { isAuthed } from "@/lib/auth";
-import { countReaders } from "@/lib/email/readers";
+import { countReaders, getsEssays } from "@/lib/email/readers";
 import { mailingFor } from "@/lib/email/mailings";
 import { EssayEmailBar } from "@/components/essay-email-bar";
 import { emailOn } from "@/lib/email/config";
 import { euros, supportOpen, supportSettings } from "@/lib/support/config";
-import { isSupporter } from "@/lib/support/reading";
+import { readingAs } from "@/lib/support/reading";
 import { SUPPORTERS_LINE } from "@/lib/supporters-line";
-import { stopReadingAction } from "@/app/support/actions";
+import { emailMeEssaysAction, stopReadingAction } from "@/app/support/actions";
 import { SupportersGate } from "@/components/supporters-gate";
 import { SupportCta } from "@/components/support-cta";
 import { config } from "@/lib/config";
@@ -97,7 +97,8 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   const profile = getProfile();
   // for supporters: everyone else gets the opening, and nothing of the rest is sent to their browser
   const paid = article.rest_html != null;
-  const supporter = paid && !authed && (await isSupporter());
+  const reader = paid && !authed ? await readingAs() : null;
+  const supporter = reader != null;
   const whole = !paid || authed || supporter;
   const minutes = readingMinutes(wholeHtml(article));
   const counts = reactionsFor(article.id);
@@ -212,7 +213,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                 <div className="article-body reading" dangerouslySetInnerHTML={{ __html: rest }} />
               </>
             )}
-            {!whole && <SupportersGate first={first} slug={article.slug!} from={supportOpen() ? euros(supportSettings().amounts[0] * 100) : null} />}
+            {!whole && <SupportersGate first={first} slug={article.slug!} from={supportOpen() ? euros(supportSettings().amounts[0] * 100) : null} byEmail={emailOn()} />}
           </div>
         </article>
 
@@ -240,8 +241,23 @@ export default async function ArticlePage({ params, searchParams }: Props) {
             )}
           </div>
 
+          {reader && emailOn() && (
+            <form action={emailMeEssaysAction} className="mt-6 text-[14px] text-ink-2">
+              <input type="hidden" name="slug" value={article.slug!} />
+              {getsEssays(reader) ? (
+                "New essays come to you by email, in full."
+              ) : (
+                <>
+                  Rather read in your inbox?{" "}
+                  <button type="submit" className="font-medium text-foreground underline underline-offset-4">
+                    Email me new essays, in full
+                  </button>
+                </>
+              )}
+            </form>
+          )}
           {supporter && (
-            <form action={stopReadingAction} className="mt-6 text-[14px] text-ink-2">
+            <form action={stopReadingAction} className={`${emailOn() ? "mt-2" : "mt-6"} text-[14px] text-ink-2`}>
               <input type="hidden" name="slug" value={article.slug!} />
               You&rsquo;re reading as a supporter.{" "}
               <button type="submit" className="font-medium text-foreground underline underline-offset-4">

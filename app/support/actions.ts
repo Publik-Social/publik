@@ -34,10 +34,11 @@ import {
   type EndResult,
   type StartResult,
 } from "@/lib/support/supporters";
-import { essayForSupporters, mayAsk, sendReadingLink, spendReadingLink, startReading, stopReading, supports } from "@/lib/support/reading";
+import { essayForSupporters, mayAsk, readingAs, sendReadingLink, spendReadingLink, startReading, stopReading, supports } from "@/lib/support/reading";
 import { cardPageFor } from "@/lib/support/moved";
 import { siteOrigin } from "@/lib/email/config";
 import { cleanEmail } from "@/lib/email/address";
+import { leaveByEmail, signUpSupporter } from "@/lib/email/readers";
 import { after } from "next/server";
 
 const PAGE = "/manage/support";
@@ -50,12 +51,12 @@ async function gate() {
 
 /* ---- for readers: no sign-in. startSupport limits tries; the token in the link is theirs alone ---- */
 
-export async function startSupportAction(email: string, monthly: number, period: Period, trap: string, from: string | null = null): Promise<StartResult> {
+export async function startSupportAction(email: string, monthly: number, period: Period, trap: string, from: string | null = null, essays = false): Promise<StartResult> {
   // a field people never see; only bots fill it in
   if (trap) return { error: "failed" };
   // with a test key the page is only for her
   if (!supportOpen() && !(await isAuthed())) return { error: "off" };
-  return startSupport(String(email).slice(0, 300), Number(monthly), period, clientIp(await headers()), essayForSupporters(from)?.slug ?? null);
+  return startSupport(String(email).slice(0, 300), Number(monthly), period, clientIp(await headers()), essayForSupporters(from)?.slug ?? null, essays === true);
 }
 
 /** "Already a supporter?" under an essay. The answer is the same for every address. */
@@ -99,6 +100,22 @@ export async function changeCardAction(formData: FormData) {
   if (!s) redirect("/");
   const back = `${siteOrigin()}/support/${s.token}`;
   redirect((await cardPageFor(s, back)) ?? `/support/${s.token}?card=failed`);
+}
+
+/** Whole essays by email, on or off, from their own support page. */
+export async function essaysByEmailAction(formData: FormData) {
+  const s = supporterByToken(String(formData.get("token") ?? ""));
+  if (!s || !supports(s.email)) redirect("/");
+  if (formData.get("on") === "1") signUpSupporter(s.email, true);
+  else leaveByEmail(s.email);
+  revalidatePath(`/support/${s.token}`);
+}
+
+/** The same from under an essay, for the address this browser is signed in with. */
+export async function emailMeEssaysAction(formData: FormData) {
+  const email = await readingAs();
+  if (email) signUpSupporter(email, true);
+  revalidatePath(`/a/${encodeURIComponent(String(formData.get("slug") ?? ""))}`);
 }
 
 export async function stopReadingAction(formData: FormData) {

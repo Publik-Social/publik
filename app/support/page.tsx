@@ -6,6 +6,7 @@ import { SupportForm } from "@/components/support-form";
 import { isAuthed } from "@/lib/auth";
 import { hasSupporterEssays } from "@/lib/articles";
 import { config } from "@/lib/config";
+import { emailOn } from "@/lib/email/config";
 import { getProfile } from "@/lib/profile";
 import { essayForSupporters } from "@/lib/support/reading";
 import { priceCents, supportMode, supportOpen, supportReady, supportSettings } from "@/lib/support/config";
@@ -54,6 +55,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
           options={amounts.map((n) => ({ monthly: n, month: priceCents(n, "month"), year: priceCents(n, "year") }))}
           yearly={yearly}
           from={essay?.slug ?? null}
+          byEmail={emailOn()}
         />
         <p className="mt-5 text-[13px] leading-[1.55] text-muted-foreground">
           Already supporting? The link in every receipt shows your support, and lets you cancel it.
@@ -62,7 +64,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
           <p>
             It renews by itself until you cancel, which you can do any time from the link in every receipt. Change your mind
             within 14 days and you get your money back. The payment goes to {first}&rsquo;s own account at Mollie, a Dutch payment
-            company. Your email is used for receipts and about your support, nothing else.
+            company. Your email is used for receipts and about your support{emailOn() ? ", and for new essays if you want them" : ""}, nothing else.
           </p>
           <p className="mt-3 whitespace-pre-line">
             <b className="font-semibold text-ink-2">You pay</b>

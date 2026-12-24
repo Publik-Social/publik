@@ -110,8 +110,8 @@ const button = (label: string, url: string, main = true) =>
 function restNote(name: string, url: string): { html: string; text: string } {
   const first = name.split(/\s+/)[0];
   const how = supportOpen()
-    ? `Support ${first} from ${euros(supportSettings().amounts[0] * 100)} a month and read this and every other essay. Already a supporter? Sign in on the page.`
-    : "Already a supporter? Sign in on the page.";
+    ? `Support ${first} from ${euros(supportSettings().amounts[0] * 100)} a month and get every essay in full, here in your inbox. Already a supporter with another address? Sign in on the page.`
+    : "Supporters get all of it, here in their inbox. Already a supporter with another address? Sign in on the page.";
   return {
     html: table(
       `<tr><td class="s" bgcolor="${LIGHT.soft}" style="background:${LIGHT.soft};border-radius:18px;padding:22px 24px 14px;">
