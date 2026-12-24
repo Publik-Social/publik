@@ -87,7 +87,7 @@ export function StoryViewer({
   const still = story?.media.find((m) => m.media_type !== "video");
   const style = story?.style ?? null;
   // a text story on a light tone: the header and progress in its ink, no dark gradient
-  const textTone = style && !isMediaLook(style.look) ? TONES[style.tone ?? "paper"] : null;
+  const textTone = style && (!isMediaLook(style.look) || style.look === "frame") ? TONES[style.tone ?? "paper"] : null;
 
   useEffect(() => {
     const d = dialog.current;
@@ -329,8 +329,7 @@ export function StoryViewer({
               key={story.id}
               style={style}
               body={story.body}
-              publishedAt={story.published_at}
-              author={name}
+              cornerButton={story.liked !== undefined}
               media={
                 clip ? (
                   <video

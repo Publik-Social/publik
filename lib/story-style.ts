@@ -5,10 +5,11 @@ import type { CSSProperties } from "react";
  * posts.story_style and sent along to other Publik servers. Pure data and
  * pure functions: safe for client bundles.
  *
- * Text stories: a look (Paper; Drop cap and List later) on one of six
- * matte tones. Photo and video stories: one of four fixed layouts, plus
- * where the picture is framed (focal point and zoom). The text is never
- * burned into the media; it's drawn over it, live.
+ * Text stories: a look (Paper, Drop cap or List) on one of six matte
+ * tones. Photo and video stories: one of four fixed layouts, plus where the
+ * picture is framed (focal point and zoom). The text is never burned into
+ * the media; it's drawn over it, live. Every look has a small line for a
+ * place and a time, shown only if they were filled in.
  */
 
 export type StoryTone = "paper" | "night" | "blush" | "sage" | "ochre" | "blue";
@@ -19,13 +20,25 @@ export type StoryLook = TextLook | MediaLook;
 export type StoryStyle = {
   v: 1;
   look: StoryLook;
-  /** text stories: the ground and ink */
+  /** text stories and Passe-partout: the ground and ink */
   tone?: StoryTone;
   /** media stories: the point of the picture that stays in view, 0..1 each */
   focal?: { x: number; y: number };
   /** media stories: 1 = the picture just covers the frame */
   zoom?: number;
+  /** the small line at the foot, in the writer's own words; absent = not shown */
+  place?: string;
+  time?: string;
 };
+
+export const PLACE_MAX = 60;
+export const TIME_MAX = 24;
+
+/** The faint text that says what goes where, until something is written there. */
+export function storyPrompts(look: StoryLook): { body: string; items: string; place: string; time: string } {
+  const body = look === "paper" ? "Write something" : look === "drop" ? "Write a paragraph" : look === "list" ? "What\u2019s the list?" : "Your words";
+  return { body, items: "One thing per line", place: "A place", time: "Time" };
+}
 
 /** Paper and ink: the ground, the text, the kicker accent and the rules. */
 export const TONES: Record<StoryTone, { label: string; bg: string; ink: string; accent: string; rule: string; soft: string }> = {
@@ -48,10 +61,26 @@ export const TEXT_LOOKS: { look: TextLook; label: string }[] = [
 export function parseListBody(body: string): { title: string | null; items: string[] } {
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
   const numbered = (l: string) => /^\d+[.)]\s+/.test(l);
-  const title = lines.length > 0 && !numbered(lines[0]) ? lines[0] : null;
+  const title = lines.length > 0 && !body.startsWith("\n") && !numbered(lines[0]) ? lines[0] : null;
   const items = (title ? lines.slice(1) : lines).map((l) => l.replace(/^\d+[.)]\s+/, ""));
   return { title, items };
 }
+
+/** The same text as the editor's two places, exactly as typed: the first line, and the rest. */
+export function splitListBody(body: string): { title: string; items: string } {
+  if (/^\d+[.)]\s+/.test(body)) return { title: "", items: body };
+  const cut = body.indexOf("\n");
+  return cut < 0 ? { title: body, items: "" } : { title: body.slice(0, cut), items: body.slice(cut + 1) };
+}
+export const joinListBody = (title: string, items: string) => (items ? `${title}\n${items}` : title);
+
+/** What is stored: a list without a title is numbered, so its first line isn't read as one. */
+export function finishListBody(body: string): string {
+  const { title, items } = splitListBody(body);
+  if (title.trim()) return body;
+  return parseListBody(`\n${items}`).items.map((l, i) => `${i + 1}. ${l}`).join("\n");
+}
+
 export const MEDIA_LOOKS: { look: MediaLook; label: string }[] = [
   { look: "caption", label: "Caption" },
   { look: "slip", label: "Slip" },
@@ -68,6 +97,13 @@ export const isMediaLook = (look: string): look is MediaLook => MEDIA_SET.has(lo
 const clamp = (n: unknown, lo: number, hi: number, dflt: number) =>
   typeof n === "number" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
 
+/** one line of plain text, or nothing at all */
+function smallText(key: "place" | "time", raw: unknown, max: number): { place?: string; time?: string } {
+  if (typeof raw !== "string") return {};
+  const text = [...raw.replace(/[\s\p{Cc}]+/gu, " ").trim()].slice(0, max).join("").trim();
+  return text ? { [key]: text } : {};
+}
+
 /** Read a stored or submitted style; anything unknown is dropped, never trusted. */
 export function parseStoryStyle(raw: unknown): StoryStyle | null {
   let v: unknown = raw;
@@ -81,29 +117,16 @@ export function parseStoryStyle(raw: unknown): StoryStyle | null {
   if (typeof v !== "object" || v === null) return null;
   const o = v as Record<string, unknown>;
   const look = typeof o.look === "string" ? o.look : "";
+  const small = { ...smallText("place", o.place, PLACE_MAX), ...smallText("time", o.time, TIME_MAX) };
+  const tone = typeof o.tone === "string" && Object.hasOwn(TONES, o.tone) ? (o.tone as StoryTone) : "paper";
   if (isTextLook(look)) {
-    const tone = typeof o.tone === "string" && o.tone in TONES ? (o.tone as StoryTone) : "paper";
-    return { v: 1, look, tone };
+    return { v: 1, look, tone, ...small };
   }
   if (isMediaLook(look)) {
     const f = (typeof o.focal === "object" && o.focal ? o.focal : {}) as Record<string, unknown>;
-    return { v: 1, look, focal: { x: clamp(f.x, 0, 1, 0.5), y: clamp(f.y, 0, 1, 0.5) }, zoom: clamp(o.zoom, 1, 4, 1) };
+    return { v: 1, look, ...(look === "frame" ? { tone } : {}), ...small, focal: { x: clamp(f.x, 0, 1, 0.5), y: clamp(f.y, 0, 1, 0.5) }, zoom: clamp(o.zoom, 1, 4, 1) };
   }
   return null;
-}
-
-/** The look a new story starts with, guessed from what she wrote. */
-export function guessTextLook(body: string): TextLook {
-  const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.filter((l) => /^\d+[.)]\s/.test(l)).length >= 2 && TEXT_LOOKS.some((t) => t.look === "list")) return "list";
-  if (body.trim().length >= 180 && TEXT_LOOKS.some((t) => t.look === "drop")) return "drop";
-  return "paper";
-}
-
-/** "Story · Sunday 20 December", in her time zone's words (the browser's or the server's). */
-export function storyKicker(iso: string | null | undefined): string {
-  const d = iso ? new Date(iso) : new Date();
-  return `Story · ${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`;
 }
 
 /** object-position and zoom for a story's picture or clip */

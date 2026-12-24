@@ -51,7 +51,7 @@ const urlOf = (v: unknown): string | null => {
 export function styleFromContent(html: string): StoryStyle | null {
   const m = /data-publik-story="([^"]*)"/.exec(html);
   if (!m) return null;
-  return parseStoryStyle(m[1].replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&amp;/g, "&"));
+  return parseStoryStyle(m[1].replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
 }
 
 /** the stories collection an actor advertises, on the actor's own host only */

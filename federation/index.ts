@@ -679,7 +679,7 @@ federation.setNodeInfoDispatcher("/nodeinfo/2.1", () => ({
  */
 function storyContent(post: Post): string | undefined {
   if (!post.body && !post.story_style) return undefined;
-  const look = post.story_style ? ` data-publik-story="${JSON.stringify(post.story_style).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : "";
+  const look = post.story_style ? ` data-publik-story="${JSON.stringify(post.story_style).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}"` : "";
   return `<p${look}>${escapeHtmlText(post.body)}</p>`;
 }
 
