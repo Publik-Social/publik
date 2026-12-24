@@ -165,7 +165,7 @@ const paperLeading = (r: number) => (r > 0.12 ? 1.07 : r > 0.08 ? 1.18 : 1.3);
 /**
  * A place to write, straight on the story. Plain text; the browser owns the
  * words while you're in it (no caret jumps). `data-story-field` is how the
- * editor finds the next one.
+ * editor tells a text from the rest of the story.
  */
 function Editable({
   value,
@@ -182,7 +182,7 @@ function Editable({
   onChange: (text: string) => void;
   prompt: string;
   label: string;
-  /** one line: Return goes on to the next text instead */
+  /** one line: Return finishes it */
   single?: boolean;
   className?: string;
   innerRef?: RefObject<HTMLDivElement | null>;
@@ -206,7 +206,7 @@ function Editable({
       data-story-field=""
       data-single={single || undefined}
       data-prompt={prompt}
-      enterKeyHint={single ? "next" : undefined}
+      enterKeyHint={single ? "done" : undefined}
       onFocus={onFocus}
       onBlur={onBlur}
       onInput={(e) => {

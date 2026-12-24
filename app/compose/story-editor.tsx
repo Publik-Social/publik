@@ -51,8 +51,8 @@ export function StoryEditor({ author }: { author: string }) {
   const [time, setTime] = useState("");
   const [tab, setTab] = useState<Tab>("look");
   const stage = useRef<HTMLDivElement>(null);
-  /** the button under the text being written: where it sits, and whether it's the last one */
-  const [next, setNext] = useState<{ top: number; last: boolean } | null>(null);
+  /** whether a text was being written when this tap began */
+  const wasWriting = useRef(false);
   const [focal, setFocal] = useState({ x: 0.5, y: 0.5 });
   const [zoom, setZoom] = useState(1);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -78,37 +78,10 @@ export function StoryEditor({ author }: { author: string }) {
   const written = Boolean(body.trim() || place.trim() || time.trim());
   const ready = !sending && (photoLook ? Boolean(media && !media.busy && media.refs.length > 0) : text.trim().length > 0);
 
-  const fields = () => [...(stage.current?.querySelectorAll<HTMLElement>("[data-story-field]") ?? [])];
-  // it follows the text itself, so a phone's keyboard never covers it
-  const placeNext = () => {
-    const at = document.activeElement as HTMLElement | null;
-    const all = fields();
-    const i = at ? all.indexOf(at) : -1;
-    if (!at || i < 0 || !stage.current) return setNext(null);
-    const frame = stage.current.getBoundingClientRect();
-    const r = at.getBoundingClientRect();
-    const low = r.bottom - frame.top > frame.height * 0.78;
-    setNext({ top: low ? r.top - frame.top - 52 : r.bottom - frame.top + 10, last: i === all.length - 1 });
+  const writing = () => {
+    const at = document.activeElement;
+    return at instanceof HTMLElement && at.dataset.storyField !== undefined ? at : null;
   };
-  const goNext = () => {
-    const at = document.activeElement as HTMLElement | null;
-    const all = fields();
-    const to = at ? all[all.indexOf(at) + 1] : undefined;
-    if (!to) return at?.blur();
-    to.focus();
-    const range = document.createRange();
-    range.selectNodeContents(to);
-    range.collapse(false);
-    const selection = getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-  };
-  // the text under the button grows and shrinks as you write
-  useEffect(() => {
-    const id = requestAnimationFrame(placeNext);
-    return () => cancelAnimationFrame(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [body, place, time, look]);
 
   // the look in use is in view when its tab opens
   useEffect(() => {
@@ -243,6 +216,12 @@ export function StoryEditor({ author }: { author: string }) {
         // a photo added and then left for a look without one doesn't go out
         if (!photoLook) dropMedia(media);
       }}
+      // a tap outside the text ends the writing and puts the keyboard away (iOS keeps both otherwise)
+      onPointerDownCapture={(e) => {
+        const at = writing();
+        wasWriting.current = at !== null;
+        if (at && !(e.target as HTMLElement).closest("[data-story-field]")) at.blur();
+      }}
       className="fixed inset-0 z-50 flex flex-col items-center gap-2.5 overflow-y-auto bg-background px-3.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] text-foreground"
     >
       <input type="hidden" name="kind" value="story" />
@@ -273,14 +252,16 @@ export function StoryEditor({ author }: { author: string }) {
       <div
         ref={stage}
         className="relative aspect-[9/16] w-[min(100%,calc((100dvh-316px)*9/16))] min-w-[200px] shrink-0"
-        onFocus={placeNext}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setNext(null);
+        onClick={(e) => {
+          // the empty paper is part of the text: a tap there starts writing
+          if (wasWriting.current || photoLook || (e.target as HTMLElement).closest("[data-story-field], button")) return;
+          stage.current?.querySelector<HTMLElement>("[data-story-field]")?.focus();
         }}
         onKeyDown={(e) => {
+          // Return finishes a one-line text
           if (e.key !== "Enter" || e.nativeEvent.isComposing || !(e.target as HTMLElement).dataset.single) return;
           e.preventDefault();
-          goNext();
+          (e.target as HTMLElement).blur();
         }}
       >
         <div className="absolute inset-0 overflow-hidden rounded-[20px] ring-1 ring-foreground/10">
@@ -310,19 +291,6 @@ export function StoryEditor({ author }: { author: string }) {
         )}
         {media?.busy && photoLook && (
           <span className="absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[12.5px] text-white">Uploading</span>
-        )}
-        {next && (
-          <Button
-            type="button"
-            className="absolute right-2.5 z-10"
-            style={{ top: next.top }}
-            // keep the text focused, so the keyboard stays up on the way to the next one
-            onPointerDown={(e) => e.preventDefault()}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={goNext}
-          >
-            {next.last ? "Done" : "Next"}
-          </Button>
         )}
       </div>
 
