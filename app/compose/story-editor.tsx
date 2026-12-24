@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoryCanvas } from "@/components/story-canvas";
@@ -14,8 +14,12 @@ import {
   TEXT_LOOKS,
   TONES,
   TONE_ORDER,
-  finishListBody,
+  finishWords,
+  hasTone,
   isMediaLook,
+  secondFrame,
+  STORY_AT,
+  type StoryAt,
   type StoryLook,
   type StoryStyle,
   type StoryTone,
@@ -30,6 +34,7 @@ import {
  * your followers and are gone after 24 hours.
  */
 
+const ANY_MEDIA = "image/*,video/mp4,video/webm,video/quicktime,video/*";
 type Tab = "look" | "photo" | "colour";
 const LOOKS: { look: StoryLook; label: string }[] = [...TEXT_LOOKS, ...MEDIA_LOOKS];
 
@@ -40,67 +45,18 @@ type StoryMedia = {
   busy: boolean;
 };
 
-export function StoryEditor({ author }: { author: string }) {
-  const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [body, setBody] = useState("");
-  const [tone, setTone] = useState<StoryTone>("paper");
-  const [look, setLook] = useState<StoryLook>("paper");
-  const [place, setPlace] = useState("");
-  const [time, setTime] = useState("");
-  const [tab, setTab] = useState<Tab>("look");
-  const stage = useRef<HTMLDivElement>(null);
-  /** whether a text was being written when this tap began */
-  const wasWriting = useRef(false);
-  const [focal, setFocal] = useState({ x: 0.5, y: 0.5 });
+const CENTRE = { x: 0.5, y: 0.5 };
+const forget = (m: StoryMedia | null) => {
+  for (const r of m?.refs ?? []) void fetch(`/api/media/${r.id}`, { method: "DELETE" }).catch(() => {});
+};
+
+/** One picture or clip in the story: choosing it, uploading it, and framing it. */
+function usePicture(setError: (message: string | null) => void) {
+  const [media, setMedia] = useState<StoryMedia | null>(null);
+  const [focal, setFocal] = useState(CENTRE);
   const [zoom, setZoom] = useState(1);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ x: number; y: number; dist: number; focal: { x: number; y: number }; zoom: number; w: number; h: number } | null>(null);
-  const [media, setMedia] = useState<StoryMedia | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-
-  // a hard load has nowhere to go back to
-  const close = () => (window.history.length > 1 ? router.back() : router.push("/"));
-
-  const photoLook = isMediaLook(look);
-  const styleFor = (l: StoryLook): StoryStyle => ({
-    v: 1,
-    look: l,
-    ...(isMediaLook(l) ? { focal, zoom } : {}),
-    ...(!isMediaLook(l) || l === "frame" ? { tone } : {}),
-    place: place.trim() || undefined,
-    time: time.trim() || undefined,
-  });
-  const style = styleFor(look);
-  const text = look === "list" ? finishListBody(body) : body;
-  const written = Boolean(body.trim() || place.trim() || time.trim());
-  const ready = !sending && (photoLook ? Boolean(media && !media.busy && media.refs.length > 0) : text.trim().length > 0);
-
-  const writing = () => {
-    const at = document.activeElement;
-    return at instanceof HTMLElement && at.dataset.storyField !== undefined ? at : null;
-  };
-
-  // the look in use is in view when its tab opens
-  useEffect(() => {
-    if (tab === "look") document.querySelector("[data-look][aria-checked=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [tab, look]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (window.history.length > 1) router.back();
-      else router.push("/");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
-
-  const dropMedia = (m: StoryMedia | null) => {
-    for (const r of m?.refs ?? []) void fetch(`/api/media/${r.id}`, { method: "DELETE" }).catch(() => {});
-  };
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -114,11 +70,10 @@ export function StoryEditor({ author }: { author: string }) {
       setError(`That clip is ${Math.round(file.size / 1024 / 1024)} MB, and stories take up to ${VIDEO_LIMIT_MB} MB. Try a shorter one.`);
       return;
     }
-    dropMedia(media);
+    forget(media);
     const preview = URL.createObjectURL(file);
-    if (!photoLook) setLook("caption");
     setMedia({ kind: isVideo ? "video" : "image", preview, refs: [], busy: true });
-    setFocal({ x: 0.5, y: 0.5 });
+    setFocal(CENTRE);
     setZoom(1);
     try {
       if (isVideo) {
@@ -158,7 +113,7 @@ export function StoryEditor({ author }: { author: string }) {
     };
   };
   const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-  const mediaGestures: React.HTMLAttributes<HTMLDivElement> = {
+  const gestures: React.HTMLAttributes<HTMLDivElement> = {
     onPointerDown: (e) => {
       e.currentTarget.setPointerCapture(e.pointerId);
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -187,21 +142,121 @@ export function StoryEditor({ author }: { author: string }) {
     onWheel: (e) => setZoom((z) => Math.min(4, Math.max(1, z * (1 - e.deltaY * 0.0015)))),
   };
 
-  const picture = (small = false) =>
-    media?.kind === "video" ? (
-      <video src={media.preview} autoPlay={!small} preload="metadata" muted loop playsInline className="size-full" style={mediaStyle(style)} />
-    ) : media ? (
+  const remove = () => {
+    forget(media);
+    setMedia(null);
+  };
+
+  return { media, focal, zoom, gestures: media ? gestures : undefined, pick, remove };
+}
+type Picture = ReturnType<typeof usePicture>;
+
+export function StoryEditor({ author }: { author: string }) {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [body, setBody] = useState("");
+  /** Side by side: the other half */
+  const [second, setSecond] = useState("");
+  const [step, setStep] = useState("");
+  const [at, setAt] = useState<StoryAt>("middle");
+  const [tone, setTone] = useState<StoryTone>("paper");
+  const [look, setLook] = useState<StoryLook>("paper");
+  const [place, setPlace] = useState("");
+  const [time, setTime] = useState("");
+  const [tab, setTab] = useState<Tab>("look");
+  const stage = useRef<HTMLDivElement>(null);
+  /** whether a text was being written when this tap began */
+  const wasWriting = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const one = usePicture(setError);
+  const two = usePicture(setError);
+  /** which picture the file dialog is for */
+  const [into, setInto] = useState<1 | 2>(1);
+
+  // a hard load has nowhere to go back to
+  const close = () => (window.history.length > 1 ? router.back() : router.push("/"));
+
+  const photoLook = isMediaLook(look);
+  const pair = look === "two";
+  // Two photos with only the second one chosen is a story with one photo
+  const lead = pair && !one.media ? two : one;
+  const styleFor = (l: StoryLook, first: Picture = one): StoryStyle => ({
+    v: 1,
+    look: l,
+    ...(isMediaLook(l) ? { focal: first.focal, zoom: first.zoom } : {}),
+    ...(l === "two" ? { focal2: two.focal, zoom2: two.zoom } : {}),
+    ...(l === "title" ? { at } : {}),
+    ...(l === "step" ? { step } : {}),
+    ...(hasTone(l) ? { tone } : {}),
+    place,
+    time,
+  });
+  const style = styleFor(look);
+  const words = finishWords(look, body, second);
+  const sent: StoryStyle = { ...styleFor(look, lead), skip: words.skip };
+  const written = Boolean(words.body.trim() || place.trim() || time.trim());
+  const used = !photoLook ? [] : pair ? [one, two].filter((p) => p.media) : one.media ? [one] : [];
+  const clipInPair = pair && one.media?.kind === "video";
+  const ready =
+    !sending &&
+    (photoLook
+      ? used.length > 0 && !clipInPair && used.every((p) => p.media && !p.media.busy && p.media.refs.length > 0)
+      : words.body.trim().length > 0);
+  const choose = (n: 1 | 2) => {
+    setInto(n);
+    // the dialog must open within this tap, before the input re-renders
+    if (fileRef.current) {
+      fileRef.current.accept = n === 2 || pair ? "image/*" : ANY_MEDIA;
+      fileRef.current.click();
+    }
+  };
+
+  const writing = () => {
+    const at = document.activeElement;
+    return at instanceof HTMLElement && at.dataset.storyField !== undefined ? at : null;
+  };
+
+  // the look in use is in view when its tab opens
+  useEffect(() => {
+    if (tab === "look") document.querySelector("[data-look][aria-checked=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab, look]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (window.history.length > 1) router.back();
+      else router.push("/");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
+  const picture = (p: Picture, frame: Pick<StoryStyle, "focal" | "zoom">, small = false) =>
+    p.media?.kind === "video" ? (
+      <video src={p.media.preview} autoPlay={!small} preload="metadata" muted loop playsInline className="size-full" style={mediaStyle(frame)} />
+    ) : p.media ? (
       /* eslint-disable-next-line @next/next/no-img-element */
-      <img src={media.preview} alt="" className="size-full" style={mediaStyle(style)} />
+      <img src={p.media.preview} alt="" className="size-full" style={mediaStyle(frame)} />
     ) : (
       <div className="size-full bg-[#A39C8E]" />
     );
 
-  const hasTone = !photoLook || look === "frame";
+  // where "Add a photo" sits: in the part of the picture that no words cover
+  const adds: { n: 1 | 2; top: string }[] = !photoLook
+    ? []
+    : pair
+      ? [...(one.media ? [] : [{ n: 1 as const, top: "29%" }]), ...(two.media ? [] : [{ n: 2 as const, top: "73%" }])]
+      : one.media
+        ? []
+        : [{ n: 1, top: look === "cover" ? "70%" : look === "title" ? (at === "middle" ? "25%" : at === "top" ? "66%" : "34%") : look === "plain" || look === "print" ? "46%" : "38%" }];
   const hint =
-    photoLook && !media && written
+    clipInPair
+      ? "Two photos takes photos, not a video"
+      : photoLook && used.length === 0 && written
       ? "Add a photo or video to share this one"
-      : photoLook && media
+      : photoLook && used.length > 0
         ? "Drag or pinch the picture to frame it"
         : written
           ? "Empty text won\u2019t show when you share"
@@ -213,8 +268,8 @@ export function StoryEditor({ author }: { author: string }) {
       action={createPostAction}
       onSubmit={() => {
         setSending(true);
-        // a photo added and then left for a look without one doesn't go out
-        if (!photoLook) dropMedia(media);
+        // a photo added and then left for a look without it doesn't go out
+        for (const p of [one, two]) if (!used.includes(p)) forget(p.media);
       }}
       // a tap outside the text ends the writing and puts the keyboard away (iOS keeps both otherwise)
       onPointerDownCapture={(e) => {
@@ -225,16 +280,18 @@ export function StoryEditor({ author }: { author: string }) {
       className="fixed inset-0 z-50 flex flex-col items-center gap-2.5 overflow-y-auto bg-background px-3.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] text-foreground"
     >
       <input type="hidden" name="kind" value="story" />
-      <input type="hidden" name="body" value={text} />
-      <input type="hidden" name="story_style" value={JSON.stringify(style)} />
-      <input type="hidden" name="media" value={JSON.stringify(photoLook ? (media?.refs ?? []) : [])} />
+      <input type="hidden" name="body" value={words.body} />
+      <input type="hidden" name="story_style" value={JSON.stringify(sent)} />
+      <input type="hidden" name="media" value={JSON.stringify(used.flatMap((p) => p.media?.refs ?? []))} />
       <input
         ref={fileRef}
         type="file"
-        accept="image/*,video/mp4,video/webm,video/quicktime,video/*"
+        accept={ANY_MEDIA}
         hidden
         onChange={(e) => {
-          void pick(e.target.files?.[0]);
+          const file = e.target.files?.[0];
+          if (file && !photoLook) setLook("caption");
+          void (into === 2 ? two : one).pick(file);
           e.target.value = "";
         }}
       />
@@ -255,7 +312,9 @@ export function StoryEditor({ author }: { author: string }) {
         onClick={(e) => {
           // the empty paper is part of the text: a tap there starts writing
           if (wasWriting.current || photoLook || (e.target as HTMLElement).closest("[data-story-field], button")) return;
-          stage.current?.querySelector<HTMLElement>("[data-story-field]")?.focus();
+          // the text above the tap; the small line at the foot has to be hit itself
+          const texts = [...(stage.current?.querySelectorAll<HTMLElement>("[data-story-field]:not([data-small])") ?? [])];
+          (texts.findLast((t) => t.getBoundingClientRect().top <= e.clientY) ?? texts[0])?.focus();
         }}
         onKeyDown={(e) => {
           // Return finishes a one-line text
@@ -266,30 +325,34 @@ export function StoryEditor({ author }: { author: string }) {
       >
         <div className="absolute inset-0 overflow-hidden rounded-[20px] ring-1 ring-foreground/10">
           <StoryCanvas
-            style={{ ...style, place, time }}
+            style={style}
             body={body}
-            media={picture()}
-            mediaGestures={media ? mediaGestures : undefined}
-            edit={{ onBody: setBody, onPlace: setPlace, onTime: setTime }}
+            second={second}
+            media={picture(one, one)}
+            media2={picture(two, secondFrame(style))}
+            mediaGestures={one.gestures}
+            mediaGestures2={two.gestures}
+            edit={{ onBody: setBody, onSecond: setSecond, onStep: setStep, onPlace: setPlace, onTime: setTime }}
           />
           <span
             className="pointer-events-none absolute inset-x-4 top-4 truncate text-[13px] font-medium"
-            style={{ color: hasTone ? TONES[tone].ink : "#fff" }}
+            style={{ color: hasTone(look) ? TONES[tone].ink : "#fff" }}
           >
             {author}
           </span>
         </div>
-        {photoLook && !media && (
-          // in the part of the picture that no words cover
+        {adds.map((a) => (
           <button
+            key={a.n}
             type="button"
-            onClick={() => fileRef.current?.click()}
-            className={`absolute left-1/2 z-10 h-11 -translate-1/2 rounded-xl bg-[#FAF8F4] px-4 text-[15px] font-medium whitespace-nowrap text-[#0F1D36] ${look === "cover" ? "top-[70%]" : "top-[38%]"}`}
+            onClick={() => choose(a.n)}
+            className="absolute left-1/2 z-10 h-11 -translate-1/2 rounded-xl bg-[#FAF8F4] px-4 text-[15px] font-medium whitespace-nowrap text-[#0F1D36]"
+            style={{ top: a.top }}
           >
-            Add a photo or video
+            {pair || look === "print" ? "Add a photo" : "Add a photo or video"}
           </button>
-        )}
-        {media?.busy && photoLook && (
+        ))}
+        {used.some((p) => p.media?.busy) && (
           <span className="absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[12.5px] text-white">Uploading</span>
         )}
       </div>
@@ -314,25 +377,35 @@ export function StoryEditor({ author }: { author: string }) {
               <span
                 className={`pointer-events-none mx-auto mb-1.5 block aspect-[9/16] w-[54px] overflow-hidden rounded-lg text-left font-normal ring-1 ring-foreground/10 ${look === l.look ? "outline-2 outline-offset-2 outline-highlight" : ""}`}
               >
-                <StoryCanvas style={styleFor(l.look)} body={body} media={picture(true)} ghost />
+                <StoryCanvas style={styleFor(l.look)} body={body} second={second} media={picture(one, one, true)} media2={picture(two, secondFrame(styleFor("two")), true)} ghost />
               </span>
               {l.label}
             </button>
           ))}
         {tab === "photo" && (
           <>
-            <Button type="button" variant="secondary" size="lg" onClick={() => fileRef.current?.click()}>
-              {media ? "Change" : "Add a photo or video"}
-            </Button>
-            {media && (
-              <Button type="button" variant="secondary" size="lg" onClick={() => { dropMedia(media); setMedia(null); }}>
-                Remove
-              </Button>
-            )}
+            {(pair ? [one, two] : [one]).map((p, i) => (
+              <Fragment key={i}>
+                <Button type="button" variant="secondary" size="lg" onClick={() => choose(i === 0 ? 1 : 2)}>
+                  {p.media ? "Change" : "Add"} {pair ? (i === 0 ? "first photo" : "second photo") : p.media ? "" : "a photo or video"}
+                </Button>
+                {p.media && (
+                  <Button type="button" variant="secondary" size="lg" onClick={p.remove}>
+                    Remove{pair ? (i === 0 ? " first" : " second") : ""}
+                  </Button>
+                )}
+              </Fragment>
+            ))}
+            {look === "title" &&
+              STORY_AT.map((a) => (
+                <Button key={a} type="button" variant={at === a ? "default" : "secondary"} size="lg" aria-pressed={at === a} onClick={() => setAt(a)}>
+                  {a === "top" ? "Top" : a === "middle" ? "Middle" : "Bottom"}
+                </Button>
+              ))}
           </>
         )}
         {tab === "colour" &&
-          (hasTone ? (
+          (hasTone(look) ? (
             TONE_ORDER.map((t) => (
               <button
                 key={t}

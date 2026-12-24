@@ -1,6 +1,6 @@
 import { isPortrait } from "@/lib/media-shape";
 import { StoryCanvas } from "@/components/story-canvas";
-import { mediaStyle } from "@/lib/story-style";
+import { mediaStyle, secondFrame } from "@/lib/story-style";
 import Link from "next/link";
 import { ExternalLink, Lock } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
@@ -208,12 +208,19 @@ function Media({ post }: { post: Post }) {
   const video = post.media.find((m) => m.media_type === "video");
   if (post.kind === "story" && post.story_style) {
     const still = post.media.find((m) => m.media_type !== "video");
+    const pair = post.story_style.look === "two" ? post.media.filter((m) => m.media_type !== "video")[1] : undefined;
     return (
       <div className="mx-auto mt-8 aspect-[9/16] h-[min(80vh,860px)] max-w-full overflow-hidden rounded-(--r-media)">
         <StoryCanvas
           style={post.story_style}
           body={post.body}
           topInset={false}
+          media2={
+            pair ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={pair.path} alt={pair.alt_text ?? ""} className="size-full" style={mediaStyle(secondFrame(post.story_style))} />
+            ) : null
+          }
           media={
             video ? (
               <video src={video.path} poster={still?.path} autoPlay muted loop playsInline controls className="size-full" style={mediaStyle(post.story_style)} />
