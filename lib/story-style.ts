@@ -17,6 +17,10 @@ export type TextLook = "paper" | "drop" | "page" | "list" | "step" | "versus";
 export type MediaLook = "plain" | "title" | "caption" | "cover" | "slip" | "frame" | "print" | "two";
 export type StoryLook = TextLook | MediaLook;
 
+/** Two colours, #rrggbb, far enough apart to read (checked in parseStoryStyle). */
+export type StoryGround = { bg: string; ink: string };
+export type StoryFont = "instrument" | "fraunces" | "dm" | "grotesk" | "caveat";
+
 export type StoryAt = "top" | "middle" | "bottom";
 export const STORY_AT: StoryAt[] = ["top", "middle", "bottom"];
 /** title: no title; first: nothing on the first side; title2: no title on the second side */
@@ -27,6 +31,10 @@ export type StoryStyle = {
   look: StoryLook;
   /** looks that sit on a ground of their own (hasTone): the ground and ink */
   tone?: StoryTone;
+  /** a ground of the writer's own instead of a tone, e.g. from the photo */
+  ground?: StoryGround;
+  /** absent = Newsreader */
+  font?: StoryFont;
   /** media stories: the point of the picture that stays in view, 0..1 each */
   focal?: { x: number; y: number };
   /** media stories: 1 = the picture just covers the frame */
@@ -79,6 +87,36 @@ export const TONES: Record<StoryTone, { label: string; bg: string; ink: string; 
   ochre: { label: "Ochre", bg: "#EFD9A6", ink: "#4A3410", accent: "#4A3410", rule: "rgba(74,52,16,.55)", soft: "rgba(74,52,16,.75)" },
   blue: { label: "Blue", bg: "#2B55A3", ink: "#F4EFE6", accent: "#F4EFE6", rule: "rgba(244,239,230,.6)", soft: "rgba(244,239,230,.75)" },
 };
+type Palette = (typeof TONES)[StoryTone];
+
+/** The colours a story is drawn in: its own ground if it has one, else its tone. */
+export function storyColours(style: Pick<StoryStyle, "tone" | "ground">): Omit<Palette, "label"> {
+  if (!style.ground) return TONES[style.tone ?? "paper"];
+  const { bg, ink } = style.ground;
+  return { bg, ink, accent: ink, rule: `color-mix(in srgb, ${ink} 55%, transparent)`, soft: `color-mix(in srgb, ${ink} 75%, transparent)` };
+}
+
+/** WCAG contrast between two #rrggbb colours, 1 to 21 */
+export function contrast(a: string, b: string): number {
+  const light = (hex: string) =>
+    [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [x, y] = [light(a), light(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** The fonts a story can be written in (self-hosted, see app/globals.css). */
+export const STORY_FONTS: { font: StoryFont | null; label: string; family: string }[] = [
+  { font: null, label: "Newsreader", family: '"Newsreader", Georgia, serif' },
+  { font: "instrument", label: "Instrument Serif", family: '"Instrument Serif", Georgia, serif' },
+  { font: "fraunces", label: "Fraunces", family: '"Fraunces", Georgia, serif' },
+  { font: "dm", label: "DM Sans", family: '"DM Sans", ui-sans-serif, sans-serif' },
+  { font: "grotesk", label: "Space Grotesk", family: '"Space Grotesk", ui-sans-serif, sans-serif' },
+  { font: "caveat", label: "Caveat", family: '"Caveat", cursive' },
+];
+
 export const TONE_ORDER: StoryTone[] = ["paper", "night", "blush", "sage", "ochre", "blue"];
 
 export const TEXT_LOOKS: { look: TextLook; label: string }[] = [
@@ -197,9 +235,14 @@ export function parseStoryStyle(raw: unknown): StoryStyle | null {
   const look = typeof o.look === "string" ? o.look : "";
   const small = { ...smallText("place", o.place, PLACE_MAX), ...smallText("time", o.time, TIME_MAX) };
   const tone = typeof o.tone === "string" && Object.hasOwn(TONES, o.tone) ? (o.tone as StoryTone) : "paper";
+  const hex = (c: unknown): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+  const g = (typeof o.ground === "object" && o.ground ? o.ground : {}) as Record<string, unknown>;
+  const ground = hasTone(look as StoryLook) && hex(g.bg) && hex(g.ink) && contrast(g.bg, g.ink) >= 4.5 ? { ground: { bg: g.bg, ink: g.ink } } : {};
+  const chosen = STORY_FONTS.find((f) => f.font && f.font === o.font)?.font;
+  const font = chosen ? { font: chosen } : {};
   const skip = (["title", "first", "title2"] as const).filter((k) => Array.isArray(o.skip) && o.skip.includes(k));
   const skipped = skip.length > 0 ? { skip } : {};
-  if (isTextLook(look)) return { v: 1, look, tone, ...small, ...(look === "step" ? smallText("step", o.step, TIME_MAX) : {}), ...skipped };
+  if (isTextLook(look)) return { v: 1, look, tone, ...ground, ...font, ...small, ...(look === "step" ? smallText("step", o.step, TIME_MAX) : {}), ...skipped };
   if (isMediaLook(look)) {
     const point = (raw: unknown) => {
       const f = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>;
@@ -209,6 +252,8 @@ export function parseStoryStyle(raw: unknown): StoryStyle | null {
       v: 1,
       look,
       ...(hasTone(look) ? { tone } : {}),
+      ...ground,
+      ...font,
       ...small,
       ...skipped,
       ...(look === "title" ? { at: STORY_AT.find((a) => a === o.at) ?? "middle" } : {}),

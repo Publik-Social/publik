@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { TONES, hasTone, joinWords, parseListBody, readWords, splitWords, storyPrompts, type StoryStyle } from "@/lib/story-style";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { STORY_FONTS, hasTone, joinWords, parseListBody, readWords, splitWords, storyColours, storyPrompts, type StoryStyle } from "@/lib/story-style";
 
 /**
  * One story, drawn the way it looks (new-post workshop, 2026-12-20; one
@@ -78,6 +78,13 @@ export function StoryCanvas({
   };
   const shown = (k: keyof typeof part) => open || part[k].body.trim() !== "";
 
+  // the root of every look: the container for cqw, and the writer's font
+  const family = STORY_FONTS.find((f) => f.font && f.font === style.font)?.family;
+  const root = {
+    ...(family ? { "data-story-font": "" } : {}),
+    style: { containerType: "size", ...(family ? { "--story-font": family } : {}) } as CSSProperties,
+  };
+
   const smallLine = "flex shrink-0 items-baseline gap-[4cqw] font-serif text-[5cqw] leading-[1.1]";
   const placeText = <SmallText value={place} prompt={prompts.place} label="Place" onChange={edit?.onPlace} ghost={ghost} />;
   const line = has.line ? (
@@ -90,7 +97,7 @@ export function StoryCanvas({
   if (!hasTone(look)) {
     const gestures = { ...mediaGestures, style: { touchAction: mediaGestures ? "none" : undefined } };
     return (
-      <div className="relative size-full overflow-hidden bg-black" style={{ containerType: "size" }}>
+      <div className="relative size-full overflow-hidden bg-black" {...root}>
         <div className="absolute inset-0 overflow-hidden" {...gestures}>
           {media}
         </div>
@@ -150,7 +157,7 @@ export function StoryCanvas({
     );
   }
 
-  const tone = TONES[style.tone ?? "paper"];
+  const tone = storyColours(style);
   // a picture with ground around it
   const inset = (content: ReactNode, gestures: React.HTMLAttributes<HTMLDivElement> | undefined, className: string) => (
     <div className={`relative overflow-hidden rounded-[3.6cqw] bg-black/15 ${className}`} {...gestures} style={{ touchAction: gestures ? "none" : undefined }}>
@@ -164,7 +171,7 @@ export function StoryCanvas({
     const rows = { boxClass: "min-h-0 flex-1", textClass: "", min: 0.055, max: 0.149, leading: smallLeading };
     const first = shown("title") || shown("text");
     return (
-      <div className="size-full" style={{ containerType: "size" }}>
+      <div className="size-full" {...root}>
         <div className="flex size-full flex-col" style={{ background: tone.bg, color: tone.ink }}>
           {first && (
             <div className={`${side} ${topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}>
@@ -176,7 +183,7 @@ export function StoryCanvas({
             // alone, it takes the whole page in the page's own colours
             <div
               className={`${side} ${first ? "pt-[8cqw]" : topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}
-              style={first ? { background: (style.tone ?? "paper") === "paper" ? tone.accent : tone.ink, color: tone.bg } : undefined}
+              style={first ? { background: !style.ground && (style.tone ?? "paper") === "paper" ? tone.accent : tone.ink, color: tone.bg } : undefined}
             >
               {shown("title2") && <FitText {...part.title2} {...head} />}
               {shown("text2") && <FitText {...part.text2} {...rows} />}
@@ -189,7 +196,7 @@ export function StoryCanvas({
 
   return (
     // the outer box is the container; cqw inside resolve against it (never against the box itself)
-    <div className="size-full" style={{ containerType: "size" }}>
+    <div className="size-full" {...root}>
       <div
         className={`flex size-full flex-col gap-[5cqw] px-[8cqw] pb-[8cqw] ${look === "frame" || look === "two" ? (topInset ? "pt-[21cqw]" : "pt-[4.7cqw]") : topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}
         style={{ background: tone.bg, color: tone.ink, ["--story-accent" as string]: tone.accent }}
@@ -395,7 +402,12 @@ function useFit(min: number, max: number, leading: (ratio: number) => number, co
     const ro = new ResizeObserver(() => fit());
     ro.observe(b);
     document.fonts?.ready.then(() => fit());
-    return () => ro.disconnect();
+    // a font chosen later arrives after it is first drawn
+    document.fonts?.addEventListener("loadingdone", fit);
+    return () => {
+      ro.disconnect();
+      document.fonts?.removeEventListener("loadingdone", fit);
+    };
   }, [fit]);
 
   return { box, text, fit };

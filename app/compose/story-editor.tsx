@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StoryCanvas } from "@/components/story-canvas";
 import { mediaStyle } from "@/lib/story-style";
 import { createPostAction } from "@/app/actions";
+import { photoGrounds } from "@/lib/photo-colours";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
 import {
@@ -19,7 +20,11 @@ import {
   isMediaLook,
   secondFrame,
   STORY_AT,
+  STORY_FONTS,
+  storyColours,
   type StoryAt,
+  type StoryFont,
+  type StoryGround,
   type StoryLook,
   type StoryStyle,
   type StoryTone,
@@ -35,7 +40,7 @@ import {
  */
 
 const ANY_MEDIA = "image/*,video/mp4,video/webm,video/quicktime,video/*";
-type Tab = "look" | "photo" | "colour";
+type Tab = "look" | "photo" | "colour" | "font";
 const LOOKS: { look: StoryLook; label: string }[] = [...TEXT_LOOKS, ...MEDIA_LOOKS];
 
 type StoryMedia = {
@@ -161,6 +166,9 @@ export function StoryEditor({ author }: { author: string }) {
   const [step, setStep] = useState("");
   const [at, setAt] = useState<StoryAt>("middle");
   const [tone, setTone] = useState<StoryTone>("paper");
+  /** a ground from the photo, instead of a tone */
+  const [ground, setGround] = useState<StoryGround | null>(null);
+  const [font, setFont] = useState<StoryFont | null>(null);
   const [look, setLook] = useState<StoryLook>("paper");
   const [place, setPlace] = useState("");
   const [time, setTime] = useState("");
@@ -189,7 +197,8 @@ export function StoryEditor({ author }: { author: string }) {
     ...(l === "two" ? { focal2: two.focal, zoom2: two.zoom } : {}),
     ...(l === "title" ? { at } : {}),
     ...(l === "step" ? { step } : {}),
-    ...(hasTone(l) ? { tone } : {}),
+    ...(hasTone(l) ? { tone, ground: ground ?? undefined } : {}),
+    font: font ?? undefined,
     place,
     time,
   });
@@ -217,6 +226,19 @@ export function StoryEditor({ author }: { author: string }) {
     const at = document.activeElement;
     return at instanceof HTMLElement && at.dataset.storyField !== undefined ? at : null;
   };
+
+  // colours out of the first photo there is
+  const source = one.media?.kind === "image" ? one.media.preview : two.media?.preview;
+  const [fromPhoto, setFromPhoto] = useState<{ source: string; grounds: StoryGround[] } | null>(null);
+  useEffect(() => {
+    if (!source) return;
+    let current = true;
+    void photoGrounds(source).then((grounds) => current && setFromPhoto({ source, grounds }));
+    return () => {
+      current = false;
+    };
+  }, [source]);
+  const grounds = fromPhoto && fromPhoto.source === source ? fromPhoto.grounds : [];
 
   // the look in use is in view when its tab opens
   useEffect(() => {
@@ -291,6 +313,8 @@ export function StoryEditor({ author }: { author: string }) {
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file && !photoLook) setLook("caption");
+          // colours from a photo that is no longer there
+          if (file) setGround(null);
           void (into === 2 ? two : one).pick(file);
           e.target.value = "";
         }}
@@ -336,7 +360,7 @@ export function StoryEditor({ author }: { author: string }) {
           />
           <span
             className="pointer-events-none absolute inset-x-4 top-4 truncate text-[13px] font-medium"
-            style={{ color: hasTone(look) ? TONES[tone].ink : "#fff" }}
+            style={{ color: hasTone(look) ? storyColours(style).ink : "#fff" }}
           >
             {author}
           </span>
@@ -361,7 +385,7 @@ export function StoryEditor({ author }: { author: string }) {
         {error ?? hint}
       </p>
 
-      <div className="no-scrollbar flex h-[136px] w-full max-w-[440px] shrink-0 items-center gap-2.5 overflow-x-auto px-1 py-1 *:first:ml-auto *:last:mr-auto" role={tab === "photo" ? undefined : "radiogroup"} aria-label={tab === "look" ? "Look" : tab === "colour" ? "Colour" : undefined}>
+      <div className="no-scrollbar flex h-[136px] w-full max-w-[440px] shrink-0 items-center gap-2.5 overflow-x-auto px-1 py-1 *:first:ml-auto *:last:mr-auto" role={tab === "photo" ? undefined : "radiogroup"} aria-label={tab === "look" ? "Look" : tab === "colour" ? "Colour" : tab === "font" ? "Font" : undefined}>
         {tab === "look" &&
           LOOKS.map((l) => (
             <button
@@ -390,7 +414,7 @@ export function StoryEditor({ author }: { author: string }) {
                   {p.media ? "Change" : "Add"} {pair ? (i === 0 ? "first photo" : "second photo") : p.media ? "" : "a photo or video"}
                 </Button>
                 {p.media && (
-                  <Button type="button" variant="secondary" size="lg" onClick={p.remove}>
+                  <Button type="button" variant="secondary" size="lg" onClick={() => { p.remove(); setGround(null); }}>
                     Remove{pair ? (i === 0 ? " first" : " second") : ""}
                   </Button>
                 )}
@@ -406,26 +430,42 @@ export function StoryEditor({ author }: { author: string }) {
         )}
         {tab === "colour" &&
           (hasTone(look) ? (
-            TONE_ORDER.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={tone === t}
-                aria-label={TONES[t].label}
-                title={TONES[t].label}
-                onClick={() => setTone(t)}
-                className={`size-11 shrink-0 rounded-full ring-1 ring-foreground/15 ring-inset ${tone === t ? "outline-2 outline-offset-2 outline-highlight" : ""}`}
-                style={{ background: TONES[t].bg }}
-              />
-            ))
+            <div className="flex shrink-0 flex-col items-center gap-3">
+              <div className="flex gap-2.5">
+                {TONE_ORDER.map((t) => (
+                  <Swatch key={t} label={TONES[t].label} checked={!ground && tone === t} colours={TONES[t]} onClick={() => { setTone(t); setGround(null); }} />
+                ))}
+              </div>
+              {grounds.length > 0 && (
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[13px] text-muted-foreground">From your photo</span>
+                  {grounds.map((g, i) => (
+                    <Swatch key={g.bg} label={`From your photo, ${i + 1}`} checked={ground?.bg === g.bg} colours={g} split onClick={() => setGround(g)} />
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <p className="text-[14px] text-muted-foreground">The picture is the colour in this look.</p>
           ))}
+        {tab === "font" &&
+          STORY_FONTS.map((f) => (
+            <button
+              key={f.label}
+              type="button"
+              role="radio"
+              aria-checked={font === f.font}
+              onClick={() => setFont(f.font)}
+              className={`h-11 shrink-0 rounded-xl border px-4 text-[17px] whitespace-nowrap ${font === f.font ? "border-transparent bg-action text-action-foreground" : "border-tonal-edge bg-tonal"}`}
+              style={{ fontFamily: f.family }}
+            >
+              {f.label}
+            </button>
+          ))}
       </div>
 
-      <div className="grid w-full max-w-[440px] shrink-0 grid-cols-3 rounded-xl border bg-card p-1">
-        {(["look", "photo", "colour"] as const).map((t) => (
+      <div className="grid w-full max-w-[440px] shrink-0 grid-cols-4 rounded-xl border bg-card p-1">
+        {(["look", "photo", "colour", "font"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -433,10 +473,26 @@ export function StoryEditor({ author }: { author: string }) {
             onClick={() => setTab(t)}
             className={`h-10 rounded-lg text-[14.5px] font-medium ${tab === t ? "bg-tonal" : "text-muted-foreground"}`}
           >
-            {t === "look" ? "Look" : t === "photo" ? "Photo" : "Colour"}
+            {t === "look" ? "Look" : t === "photo" ? "Photo" : t === "colour" ? "Colour" : "Font"}
           </button>
         ))}
       </div>
     </form>
+  );
+}
+
+function Swatch({ label, checked, colours, split = false, onClick }: { label: string; checked: boolean; colours: StoryGround; split?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`size-11 shrink-0 rounded-full ring-1 ring-foreground/15 ring-inset ${checked ? "outline-2 outline-offset-2 outline-highlight" : ""}`}
+      // the photo's come as pairs: the ground, and a corner in the colour of the words
+      style={{ background: split ? `linear-gradient(135deg, ${colours.bg} 64%, ${colours.ink} 64%)` : colours.bg }}
+    />
   );
 }
