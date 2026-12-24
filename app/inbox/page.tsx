@@ -10,21 +10,18 @@ import { ChatComposer } from "@/components/direct-reply";
 import { DeleteConversation, DeletableMessage } from "@/components/direct-delete";
 import { MessageMedia } from "@/components/message-media";
 import { SensitiveFold } from "@/components/sensitive-fold";
-import { NewMessage, type MessagePerson } from "@/components/new-message";
+import { NewMessage } from "@/components/new-message";
 import { buttonVariants } from "@/components/ui/button";
 import { MarkConversationRead } from "@/components/mark-conversation-read";
 import { requestClock, relative } from "@/lib/relative";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
-import { listConversations, listDirectRequests, type Conversation, type ConversationMessage } from "@/lib/direct";
+import { listConversations, listDirectRequests, mediaLabel, type Conversation, type ConversationMessage } from "@/lib/direct";
 import { unreadActivityCounts } from "@/lib/activity";
-import { NO_DIRECT_TEXT, noDirectReason } from "@/lib/direct-reach";
-import { listFollowers } from "@/lib/followers";
-import { hiddenActors } from "@/lib/muted";
+import { findRecipient, messagePeople, type MessagePerson } from "@/lib/new-message";
 import { profileHref } from "@/lib/people-href";
-import { getRemoteProfile, type RemoteProfile } from "@/lib/remote-profile";
-import { listFollowing } from "@/lib/social";
+import type { RemoteProfile } from "@/lib/remote-profile";
 import { withoutLeadingMention } from "@/lib/text";
 
 const hrefOf = (c: Conversation, request = false) => `/inbox?${request ? "requests=1&" : ""}with=${encodeURIComponent(c.actorUri)}`;
@@ -163,37 +160,8 @@ type Start =
 async function startOf(to: string): Promise<Start> {
   const choose = (problem: string | null): Start => ({ step: "choose", people: messagePeople(), typed: /^https?:/.test(to) ? "" : to, problem });
   if (!to) return choose(null);
-  // said before looking them up: Threads and the bridge would only answer with a puzzle
-  const typedHost = /^@?[^@\s]+@([^@\s/]+)$/.exec(to)?.[1];
-  const unreachable = noDirectReason(typedHost ? `https://${typedHost}` : to);
-  if (unreachable) return choose(NO_DIRECT_TEXT[unreachable]);
-  const result = await getRemoteProfile(to);
-  if (!result.ok) {
-    return choose(
-      result.error === "invalid"
-        ? "Pick someone from the list, or type their whole address, like @name@mastodon.social."
-        : result.error === "unreachable"
-          ? "Their server didn’t answer. Try again in a moment."
-          : `Couldn’t find anyone at ${to}.`,
-    );
-  }
-  const p = result.profile;
-  const cannot = noDirectReason(p.actorUri);
-  if (cannot) return choose(NO_DIRECT_TEXT[cannot]);
-  if (p.actorUri === `${config.origin}/users/${config.handle}`) return choose("That’s you.");
-  if (hiddenActors().has(p.actorUri)) return choose(`You’ve muted or blocked ${p.name}. Undo that in Settings to write to them.`);
-  return { step: "write", person: p };
-}
-
-/** People she follows, then her readers: whoever a message can reach. */
-function messagePeople(): MessagePerson[] {
-  const hidden = hiddenActors();
-  const people = new Map<string, MessagePerson>();
-  for (const p of [...listFollowing(), ...listFollowers()]) {
-    if (people.has(p.actor_uri) || hidden.has(p.actor_uri) || noDirectReason(p.actor_uri)) continue;
-    people.set(p.actor_uri, { uri: p.actor_uri, name: p.name, handle: p.handle, avatar: p.avatar ?? null });
-  }
-  return [...people.values()].slice(0, 1000);
+  const found = await findRecipient(to);
+  return "problem" in found ? choose(found.problem) : { step: "write", person: found.person };
 }
 
 function StartPane({ start }: { start: Start }) {
@@ -242,14 +210,6 @@ function StartPane({ start }: { start: Start }) {
       </div>
     </section>
   );
-}
-
-/** "Photo", "3 photos", "Video": what a message without words shows in the list. */
-function mediaLabel(media: ConversationMessage["media"]): string {
-  if (media.length === 0) return "";
-  const types = new Set(media.map((m) => ("type" in m ? m.type : "image")));
-  const word = types.size > 1 ? "attachment" : types.has("video") ? "video" : types.has("audio") ? "sound" : "photo";
-  return media.length > 1 ? `${media.length} ${word}s` : word[0].toUpperCase() + word.slice(1);
 }
 
 function preview(c: Conversation): string {

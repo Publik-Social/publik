@@ -18,7 +18,6 @@ import { editPost } from "@/lib/edit";
 import { prepareReply } from "@/lib/reply";
 import {
   getStarterPack,
-  followStates,
   getMyPack,
   fetchRemotePack,
   normalizeHandle,
@@ -35,30 +34,27 @@ import { parseAudience, setAudience, type Audience } from "@/lib/audience";
 import { createEpisode, getShow, setPodcastOn, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
 import { formatTime } from "@/lib/time-code";
 import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
-import { NAME_MAX, TAGLINE_MAX, BIO_MAX, FIELDS_MAX, saveProfile, avatarMediaId, headerMediaId } from "@/lib/profile";
+import { FIELDS_MAX } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, knownDevice, startSession, changePassword, safeNext } from "@/lib/auth";
 import { completeSetup, followOnSetup, PASSWORD_MIN } from "@/lib/setup";
 import { originFromHeaders } from "@/lib/request-origin";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/lib/login-limit";
-import { federation, followReplyDeps, deliverDirect, tellDirectDeleted } from "@/federation";
+import { federation, followReplyDeps, deliverDirect } from "@/federation";
 import {
   acceptDirect,
-  deleteConversation,
-  deleteDirectReceived,
   deleteDirectRequest,
-  deleteDirectSent,
   getDirectSent,
-  listDirectSentTo,
   markConversationRead,
   prepareDirectTo,
   type DirectPhoto,
 } from "@/lib/direct";
-import { sendProfileUpdate } from "@/lib/profile-update";
-import { acceptAllFollowRequests, decideFollowRequest, isLocked, setLocked } from "@/lib/follow-requests";
-import { parseEssayAudience, parseVisibility, setDefaultVisibility, type EssayAudience, type Visibility } from "@/lib/privacy";
-import { setShowSensitive } from "@/lib/sensitive";
-import { setReadLanguages } from "@/lib/languages";
+import { removeConversation, removeDirect, type DeleteDirectResult } from "@/lib/direct-delete";
+import { followPack } from "@/lib/follow-pack";
+import { savePreference, type PreferenceKey } from "@/lib/preferences";
+import { editProfile } from "@/lib/profile-edit";
+import { decideFollowRequest } from "@/lib/follow-requests";
+import { parseEssayAudience, parseVisibility, type EssayAudience, type Visibility } from "@/lib/privacy";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
 import { createArticleDraft, getArticle, updateArticle, type ArticleError } from "@/lib/articles";
 import { clearSchedule, parsePublishAt, publishWithEmail, scheduleFor, setSchedule } from "@/lib/schedule";
@@ -147,50 +143,20 @@ export async function logoutAction() {
  */
 export async function updateProfileAction(formData: FormData) {
   await gate();
-  const name = String(formData.get("name") ?? "").trim().slice(0, NAME_MAX);
-  const tagline = String(formData.get("tagline") ?? "").replace(/\s+/g, " ").trim().slice(0, TAGLINE_MAX);
-  const bio = String(formData.get("bio") ?? "").trim().slice(0, BIO_MAX);
-  const avatarRaw = String(formData.get("avatar_id") ?? "").trim();
-  const avatarRemove = String(formData.get("avatar_remove") ?? "") === "1";
-
-  // new avatar: "" means no change; otherwise the staged media row must be
-  // an unattached image upload
-  let mediaId: string | null | undefined;
-  if (avatarRemove) {
-    mediaId = null;
-  } else if (avatarRaw && avatarRaw !== avatarMediaId()) {
-    const row = db
-      .prepare("SELECT mime, post_id FROM media WHERE id = ?")
-      .get(avatarRaw) as { mime: string; post_id: string | null } | undefined;
-    if (!row || !row.mime.startsWith("image/") || row.post_id != null) {
-      redirect("/settings/page?error=avatar");
-    }
-    mediaId = avatarRaw;
-  }
-  // header: same rules as the avatar (an unattached image upload)
-  const headerRaw = String(formData.get("header_id") ?? "").trim();
-  let headerId: string | null | undefined;
-  if (String(formData.get("header_remove") ?? "") === "1") {
-    headerId = null;
-  } else if (headerRaw && headerRaw !== headerMediaId()) {
-    const row = db
-      .prepare("SELECT mime, post_id FROM media WHERE id = ?")
-      .get(headerRaw) as { mime: string; post_id: string | null } | undefined;
-    if (!row || !row.mime.startsWith("image/") || row.post_id != null) {
-      redirect("/settings/page?error=header");
-    }
-    headerId = headerRaw;
-  }
-  // links / facts: field_name_N + field_value_N (cleaned + capped in lib/profile)
-  const links = Array.from({ length: FIELDS_MAX }, (_, i) => ({
-    name: String(formData.get(`field_name_${i}`) ?? ""),
-    value: String(formData.get(`field_value_${i}`) ?? ""),
-  }));
-  saveProfile({ name, tagline, bio, mediaId, headerId, links });
+  const text = (key: string) => String(formData.get(key) ?? "");
+  // new picture: "" means no change
+  const picture = (key: "avatar" | "header") => (text(`${key}_remove`) === "1" ? null : text(`${key}_id`).trim() || undefined);
+  const refused = await editProfile({
+    name: text("name"),
+    tagline: text("tagline"),
+    bio: text("bio"),
+    avatar: picture("avatar"),
+    header: picture("header"),
+    links: Array.from({ length: FIELDS_MAX }, (_, i) => ({ name: text(`field_name_${i}`), value: text(`field_value_${i}`) })),
+  });
+  if (refused) redirect(`/settings/page?error=${refused}`);
   revalidatePath("/");
   revalidatePath("/settings", "layout");
-
-  await sendProfileUpdate();
   redirect("/settings/page?saved=1");
 }
 
@@ -198,25 +164,10 @@ export async function updateProfileAction(formData: FormData) {
  * One switch or choice on Settings > Privacy and reading, saved as soon as
  * it changes. Only the setting named is touched.
  */
-export async function savePreferenceAction(key: "audience" | "locked" | "show_sensitive" | "read_languages", value: string | boolean | string[]): Promise<{ ok: boolean }> {
+export async function savePreferenceAction(key: PreferenceKey, value: string | boolean | string[]): Promise<{ ok: boolean }> {
   await gate();
-  if (key === "audience") setDefaultVisibility(value === "public" ? "public" : "private");
-  else if (key === "show_sensitive") setShowSensitive(value === true);
-  else if (key === "read_languages") setReadLanguages(Array.isArray(value) ? value.map(String) : []);
-  else if (key === "locked") {
-    const wasLocked = isLocked();
-    setLocked(value === true);
-    // whoever was waiting is accepted when approval is turned off
-    if (wasLocked && !isLocked()) {
-      try {
-        await acceptAllFollowRequests(followReplyDeps());
-      } catch (error) {
-        console.error("[privacy] accepting waiting follow requests failed:", error);
-      }
-      revalidatePath("/activity");
-    }
-    await sendProfileUpdate();
-  } else return { ok: false };
+  if (!(await savePreference(key, value))) return { ok: false };
+  if (key === "locked") revalidatePath("/activity");
   revalidatePath("/");
   return { ok: true };
 }
@@ -478,8 +429,6 @@ export async function followAction(formData: FormData) {
 /**
  * Follow everyone in a starter pack she doesn't follow yet: one of the
  * picks, one of her own, or another Publik's pack opened from its link.
- * Each follow is a lookup plus a signed Follow to their server, so a few
- * run at a time; one slow or missing server doesn't stop the rest.
  */
 export async function followPackAction(formData: FormData) {
   await gate();
@@ -491,17 +440,7 @@ export async function followPackAction(formData: FormData) {
   const back =
     source === "pick" ? `/packs/picks/${slug}` : source === "mine" ? `/packs/${slug}` : `/packs/open?link=${encodeURIComponent(link)}`;
   if (!pack) redirect("/packs?error=pack");
-  const states = followStates();
-  const todo = pack.people.filter((p) => !states.has(p.handle.toLowerCase())).map((p) => p.handle);
-  let followed = 0;
-  let failed = 0;
-  for (let i = 0; i < todo.length; i += 4) {
-    const results = await Promise.all(todo.slice(i, i + 4).map((h) => followHandle(h)));
-    for (const r of results) {
-      if (r.ok) followed++;
-      else failed++;
-    }
-  }
+  const { followed, failed } = await followPack(pack);
   revalidatePath("/");
   revalidatePath(back.split("?")[0]);
   redirect(`${back}${back.includes("?") ? "&" : "?"}followed=${followed}&failed=${failed}`);
@@ -596,42 +535,27 @@ function directPhotos(value: unknown): DirectPhoto[] {
   }));
 }
 
-type DeleteDirectResult = { ok: boolean; error?: "unreachable" };
-
-/**
- * Delete one message. Hers is deleted at the other end too; when their
- * server can't be reached it stays, unless she says `hereOnly`. Theirs is
- * only deleted here.
- */
+/** Delete one message (lib/direct-delete). */
 export async function deleteDirectAction(from: "me" | "them", id: string, hereOnly = false): Promise<DeleteDirectResult> {
   await gate();
-  if (from === "them") {
-    deleteDirectReceived(String(id));
-  } else {
-    const message = getDirectSent(String(id));
-    if (message) {
-      const told = await tellDirectDeleted([message]);
-      // one that was never delivered has nothing to delete over there
-      if (!told && !hereOnly && message.delivery_state !== "failed") return { ok: false, error: "unreachable" };
-      deleteDirectSent(message);
-    }
+  const result = await removeDirect(from === "them" ? "them" : "me", String(id), hereOnly === true);
+  if (result.ok) {
+    revalidatePath("/inbox");
+    revalidatePath("/");
   }
-  revalidatePath("/inbox");
-  revalidatePath("/");
-  return { ok: true };
+  return result;
 }
 
-/** Delete a conversation: her messages at both ends, theirs only here. */
+/** Delete a conversation (lib/direct-delete). */
 export async function deleteConversationAction(actorUri: string, hereOnly = false): Promise<DeleteDirectResult> {
   await gate();
   if (!actorUriOk(actorUri)) return { ok: false };
-  const sent = listDirectSentTo(actorUri);
-  const told = await tellDirectDeleted(sent);
-  if (!told && !hereOnly && sent.some((m) => m.delivery_state !== "failed")) return { ok: false, error: "unreachable" };
-  deleteConversation(actorUri, sent);
-  revalidatePath("/inbox");
-  revalidatePath("/");
-  return { ok: true };
+  const result = await removeConversation(actorUri, hereOnly === true);
+  if (result.ok) {
+    revalidatePath("/inbox");
+    revalidatePath("/");
+  }
+  return result;
 }
 
 /**

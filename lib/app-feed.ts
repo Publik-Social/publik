@@ -15,7 +15,7 @@ import { followingStates, type FollowState } from "@/lib/followers";
 import type { ExtractedMedia } from "@/lib/attachments";
 import type { FollowingItem, StreamRow } from "@/lib/social";
 import type { ActivityItem } from "@/lib/activity";
-import type { Conversation } from "@/lib/direct";
+import { mediaLabel, type Conversation } from "@/lib/direct";
 import type { FollowRequest } from "@/lib/follow-requests";
 import type { Repost } from "@/lib/reposts";
 import { appKind, serializeMedia } from "@/lib/app-json";
@@ -220,9 +220,15 @@ export function appFollowRequest(r: FollowRequest) {
   return { ...appPerson(r.actor_uri, r.name, r.handle, r.avatar, followingStates().get(r.actor_uri)), at: r.created_at };
 }
 
-export function appConversation(c: Conversation) {
+/**
+ * One conversation. In a request nothing from their server is passed on, no
+ * picture and no address: loading it would show them she has looked.
+ */
+export function appConversation(c: Conversation, request = false) {
   return {
-    person: appPerson(c.actorUri, c.name, c.handle, c.avatar),
+    person: appPerson(c.actorUri, c.name, c.handle, request ? null : c.avatar),
+    /** from someone she doesn't know yet: accept, delete or block */
+    request,
     unread: c.unread,
     lastAt: c.lastAt,
     /** the message an answer goes to */
@@ -236,7 +242,12 @@ export function appConversation(c: Conversation) {
       /** hers only: "pending" | "ok" | "failed" */
       state: m.from === "me" ? m.state : null,
       /** theirs keep their full address, hers are paths here, like other media */
-      media: m.from === "me" ? m.media.map((p) => ({ id: p.id, type: "image", mime: p.mime, alt: p.alt_text, width: p.width, height: p.height, url: p.path })) : appMedia(m.media),
+      /** what a message without words shows in the list: "Photo", "3 photos" */
+      attached: mediaLabel(m.media) || null,
+      /** a content warning to fold their pictures behind, and who else it went to */
+      warning: m.from === "them" ? m.warning : null,
+      others: m.from === "them" ? m.others : [],
+      media: request ? [] : m.from === "me" ? m.media.map((p) => ({ id: p.id, type: "image", mime: p.mime, alt: p.alt_text, width: p.width, height: p.height, url: p.path })) : appMedia(m.media),
     })),
   };
 }

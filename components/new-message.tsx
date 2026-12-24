@@ -6,8 +6,7 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { cleanName } from "@/components/person-row";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-export type MessagePerson = { uri: string; name: string | null; handle: string | null; avatar: string | null };
+import type { MessagePerson } from "@/lib/new-message";
 
 const SHOWN = 8;
 const hrefTo = (uri: string) => `/inbox?to=${encodeURIComponent(uri)}`;

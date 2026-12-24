@@ -237,6 +237,14 @@ export type Conversation = {
   lastAt: string;
 };
 
+/** "Photo", "3 photos", "Video": what a message without words shows in the list. */
+export function mediaLabel(media: ConversationMessage["media"]): string {
+  if (media.length === 0) return "";
+  const types = new Set(media.map((m) => ("type" in m ? m.type : "image")));
+  const word = types.size > 1 ? "attachment" : types.has("video") ? "video" : types.has("audio") ? "sound" : "photo";
+  return media.length > 1 ? `${media.length} ${word}s` : word[0].toUpperCase() + word.slice(1);
+}
+
 /** Who else a received message went to: "@bob@example.org", or their address when it carries no name. */
 function othersIn(objectJson: string | null, sender: string): string[] {
   if (!objectJson) return [];
