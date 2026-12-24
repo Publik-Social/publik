@@ -212,7 +212,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                 <div className="article-body reading" dangerouslySetInnerHTML={{ __html: rest }} />
               </>
             )}
-            {!whole && <SupportersGate first={first} slug={article.slug!} from={supportOpen() ? euros(supportSettings().amounts[0] * 100) : null} />}
+            {!whole && <SupportersGate first={first} slug={article.slug!} from={supportOpen() ? euros(supportSettings().amounts[0] * 100) : null} byEmail={emailOn()} />}
           </div>
         </article>
 
