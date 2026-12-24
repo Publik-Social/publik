@@ -43,6 +43,7 @@ export function StoryCanvas({
   mediaGestures,
   mediaGestures2,
   cornerButton = false,
+  smallLine: withLine = true,
 }: {
   style: StoryStyle;
   /** as stored; while editing (edit, ghost) as typed, with Side by side's other half in `second` */
@@ -60,11 +61,13 @@ export function StoryCanvas({
   mediaGestures2?: React.HTMLAttributes<HTMLDivElement>;
   /** the viewer has a button in the bottom right corner: keep the time clear of it */
   cornerButton?: boolean;
+  /** while editing (edit, ghost): whether the empty place and time show, waiting to be filled in */
+  smallLine?: boolean;
 }) {
   const { look, place = "", time = "", step = "" } = style;
   const prompts = storyPrompts(look);
   const open = Boolean(edit || ghost);
-  const has = { body: open || body.trim() !== "", line: open || place !== "" || time !== "" };
+  const has = { body: open || body.trim() !== "", line: (open && withLine) || place !== "" || time !== "" };
   const words = { body, edit: edit?.onBody, ghost, prompt: prompts.title };
 
   // the looks with several texts
@@ -126,7 +129,7 @@ export function StoryCanvas({
               {shown("title") && <FitText {...part.title} boxClass="max-h-[52cqw] shrink-0" textClass="[text-wrap:balance]" min={0.07} max={0.2} leading={titleLeading} />}
               {shown("text") && <FitText {...part.text} boxClass="max-h-[24cqw] shrink-0" textClass="[text-wrap:balance]" min={0.048} max={0.067} leading={smallLeading} />}
             </div>
-            {(open || place) && <div className={`${smallLine} absolute inset-x-[8cqw] bottom-[8cqw] justify-center text-center text-white`}>{placeText}</div>}
+            {((open && withLine) || place) && <div className={`${smallLine} absolute inset-x-[8cqw] bottom-[8cqw] justify-center text-center text-white`}>{placeText}</div>}
           </>
         )}
         {look === "caption" && (

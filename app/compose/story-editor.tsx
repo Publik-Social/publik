@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoryCanvas } from "@/components/story-canvas";
@@ -181,6 +182,8 @@ export function StoryEditor({ author }: { author: string }) {
   const [look, setLook] = useState<StoryLook>("paper");
   const [place, setPlace] = useState("");
   const [time, setTime] = useState("");
+  /** a photo stands on its own: a place and time come with it only when asked for */
+  const [placeOn, setPlaceOn] = useState(false);
   const [tab, setTab] = useState<Tab>("look");
   const stage = useRef<HTMLDivElement>(null);
   /** whether a text was being written when this tap began */
@@ -230,6 +233,27 @@ export function StoryEditor({ author }: { author: string }) {
       fileRef.current.accept = n === 2 || pair ? "image/*" : ANY_MEDIA;
       fileRef.current.click();
     }
+  };
+
+  // written in a look without a photo, they stay when a photo comes in
+  const onPlace = (t: string) => {
+    setPlace(t);
+    if (t) setPlaceOn(true);
+  };
+  const onTime = (t: string) => {
+    setTime(t);
+    if (t) setPlaceOn(true);
+  };
+  const togglePlace = () => {
+    if (placeOn) {
+      setPlace("");
+      setTime("");
+      setPlaceOn(false);
+      return;
+    }
+    // drawn before this tap ends: iOS opens the keyboard only from within a tap
+    flushSync(() => setPlaceOn(true));
+    stage.current?.querySelector<HTMLElement>("[data-small]")?.focus();
   };
 
   const writing = () => {
@@ -335,7 +359,8 @@ export function StoryEditor({ author }: { author: string }) {
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file && !photoLook) setLook("caption");
+          // with nothing written it is the photo that is the story
+          if (file && !photoLook) setLook(words.body.trim() ? "caption" : "plain");
           // colours from a photo that is no longer there
           if (file) setGround(null);
           void (into === 2 ? two : one).pick(file);
@@ -379,7 +404,8 @@ export function StoryEditor({ author }: { author: string }) {
             media2={picture(two, secondFrame(style))}
             mediaGestures={one.gestures}
             mediaGestures2={two.gestures}
-            edit={{ onBody: setBody, onSecond: setSecond, onStep: setStep, onPlace: setPlace, onTime: setTime }}
+            edit={{ onBody: setBody, onSecond: setSecond, onStep: setStep, onPlace, onTime }}
+            smallLine={!photoLook || placeOn}
           />
           <span
             className="pointer-events-none absolute inset-x-4 top-4 truncate text-[13px] font-medium"
@@ -450,14 +476,15 @@ export function StoryEditor({ author }: { author: string }) {
               <span
                 className={`pointer-events-none mx-auto mb-1.5 block aspect-[9/16] w-[54px] overflow-hidden rounded-lg text-left font-normal ring-1 ring-foreground/10 ${look === l.look ? "outline-2 outline-offset-2 outline-highlight" : ""}`}
               >
-                <StoryCanvas style={styleFor(l.look)} body={body} second={second} media={picture(one, one, true)} media2={picture(two, secondFrame(styleFor("two")), true)} ghost />
+                <StoryCanvas style={styleFor(l.look)} body={body} second={second} media={picture(one, one, true)} media2={picture(two, secondFrame(styleFor("two")), true)} ghost smallLine={!isMediaLook(l.look) || placeOn} />
               </span>
               {l.label}
             </button>
           ))}
         {tab === "photo" && (
-          <>
-            {(pair ? [one, two] : [one]).map((p, i) => (
+          <div className="flex shrink-0 flex-col items-center gap-3">
+            <div className="flex gap-2.5">
+              {(pair ? [one, two] : [one]).map((p, i) => (
               <Fragment key={i}>
                 <Button type="button" variant="secondary" size="lg" onClick={() => choose(i === 0 ? 1 : 2)}>
                   {p.media ? "Change" : "Add"} {pair ? (i === 0 ? "first photo" : "second photo") : p.media ? "" : "a photo or video"}
@@ -469,13 +496,21 @@ export function StoryEditor({ author }: { author: string }) {
                 )}
               </Fragment>
             ))}
+            </div>
+            <div className="flex gap-2.5">
             {look === "title" &&
               STORY_AT.map((a) => (
                 <Button key={a} type="button" variant={at === a ? "default" : "secondary"} size="lg" aria-pressed={at === a} onClick={() => setAt(a)}>
                   {a === "top" ? "Top" : a === "middle" ? "Middle" : "Bottom"}
                 </Button>
               ))}
-          </>
+              {photoLook && (
+                <Button type="button" variant="secondary" size="lg" onClick={togglePlace}>
+                  {placeOn ? "Remove" : "Add"} {look === "title" ? "place" : "place and time"}
+                </Button>
+              )}
+            </div>
+          </div>
         )}
         {tab === "colour" &&
           (hasTone(look) ? (
