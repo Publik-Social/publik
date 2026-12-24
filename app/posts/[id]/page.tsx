@@ -213,8 +213,6 @@ function Media({ post }: { post: Post }) {
         <StoryCanvas
           style={post.story_style}
           body={post.body}
-          publishedAt={post.published_at ?? post.created_at}
-          author={config.actorName}
           topInset={false}
           media={
             video ? (
