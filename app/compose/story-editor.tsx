@@ -315,7 +315,7 @@ export function StoryEditor({ author }: { author: string }) {
       ? [...(one.media ? [] : [{ n: 1 as const, top: "29%" }]), ...(two.media ? [] : [{ n: 2 as const, top: "73%" }])]
       : one.media
         ? []
-        : [{ n: 1, top: look === "cover" ? "70%" : look === "title" ? (at === "middle" ? "25%" : at === "top" ? "66%" : "34%") : look === "plain" || look === "print" ? "46%" : "38%" }];
+        : [{ n: 1, top: look === "cover" ? "70%" : look === "title" ? (at === "middle" ? "25%" : at === "top" ? "66%" : "34%") : look === "plain" || look === "frame" ? "46%" : look === "print" ? "44%" : "38%" }];
   const hint =
     tab === "pen"
       ? penFull

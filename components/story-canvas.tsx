@@ -217,12 +217,10 @@ export function StoryCanvas({
         style={{ background: tone.bg, color: tone.ink, ["--story-accent" as string]: tone.accent }}
       >
         {look === "frame" ? (
-          // passe-partout: the picture inset on the ground, the text below it
+          // passe-partout: the picture takes the page, less what the words need; alone it has an even margin
           <>
-            {inset(media, mediaGestures, "-mx-[3.3cqw] h-[98cqw] max-h-[62%] shrink-0")}
-            <div className="min-h-0 flex-1">
-              {has.body && <FitText {...words} boxClass="h-full" textClass="[text-wrap:pretty]" min={0.055} max={0.107} leading={smallLeading} />}
-            </div>
+            {inset(media, mediaGestures, `-mx-[3.3cqw] min-h-0 flex-1 ${has.body || has.line ? "" : "-mb-[3.3cqw]"}`)}
+            {has.body && <FitText {...words} boxClass="max-h-[58cqw] shrink-0" textClass="[text-wrap:pretty]" min={0.055} max={0.107} leading={smallLeading} />}
           </>
         ) : look === "two" ? (
           <div className="-mx-[3.3cqw] flex min-h-0 flex-1 flex-col gap-[3cqw]">
@@ -235,9 +233,10 @@ export function StoryCanvas({
             {(open || media2) && inset(media2, mediaGestures2, "min-h-0 flex-1")}
           </div>
         ) : look === "print" ? (
-          // a smaller picture with air around it, like a photo on a wall
-          <div className="flex min-h-0 flex-1 flex-col justify-center gap-[7cqw] px-[6cqw]">
-            {inset(media, mediaGestures, "h-[100cqw] min-h-0")}
+          // a smaller picture with air around it, like a photo on a wall, and a few words under it
+          <div className="flex min-h-0 flex-1 flex-col justify-center gap-[6cqw] px-[4cqw]">
+            {inset(media, mediaGestures, "h-[95cqw] min-h-0")}
+            {has.body && <FitText {...words} boxClass="max-h-[28cqw] shrink-0" textClass="text-center [text-wrap:balance]" min={0.055} max={0.078} leading={smallLeading} />}
             {line}
           </div>
         ) : look === "page" ? (
