@@ -19,6 +19,46 @@ export type StoryLook = TextLook | MediaLook;
 
 /** Two colours, #rrggbb, far enough apart to read (checked in parseStoryStyle). */
 export type StoryGround = { bg: string; ink: string };
+/**
+ * One line of the pen: its colour and its points, x then y, in thousandths
+ * of the story's width (so y runs to 1778 on a 9:16 page).
+ */
+export type PenLine = { c: PenColour; p: number[] };
+export type PenColour = "white" | "ink" | "blue" | "red";
+export const PEN_COLOURS: Record<PenColour, { label: string; hex: string }> = {
+  white: { label: "White", hex: "#FAF8F4" },
+  ink: { label: "Ink", hex: "#0F1D36" },
+  blue: { label: "Blue", hex: "#2B55A3" },
+  red: { label: "Red", hex: "#B3402E" },
+};
+/** all lines together; the drawing travels inside the story, so it stays small */
+export const PEN_MAX_POINTS = 1200;
+export const PAGE_HEIGHT = 1778;
+
+/** A line's points as a smooth path: curves through the middles between them. */
+export function penPath(p: number[]): string {
+  let d = `M${p[0]} ${p[1]}`;
+  if (p.length < 6) return `${d}L${p.at(-2)} ${p.at(-1)}`;
+  for (let i = 2; i < p.length - 2; i += 2) d += `Q${p[i]} ${p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`;
+  return `${d}L${p.at(-2)} ${p.at(-1)}`;
+}
+
+function parsePen(raw: unknown): { pen?: PenLine[] } {
+  if (!Array.isArray(raw)) return {};
+  const pen: PenLine[] = [];
+  let left = PEN_MAX_POINTS;
+  for (const line of raw) {
+    const c = line?.c;
+    if (left <= 0) break;
+    if (typeof c !== "string" || !Object.hasOwn(PEN_COLOURS, c) || !Array.isArray(line.p)) continue;
+    const p: number[] = line.p.slice(0, left * 2);
+    if (p.length < 2 || p.length % 2 || !p.every((n) => typeof n === "number" && Number.isFinite(n))) continue;
+    pen.push({ c: c as PenColour, p: p.map((n, i) => Math.round(Math.min(i % 2 ? PAGE_HEIGHT : 1000, Math.max(0, n)))) });
+    left -= p.length / 2;
+  }
+  return pen.length > 0 ? { pen } : {};
+}
+
 export type StoryFont = "instrument" | "fraunces" | "dm" | "grotesk" | "caveat";
 
 export type StoryAt = "top" | "middle" | "bottom";
@@ -35,6 +75,8 @@ export type StoryStyle = {
   ground?: StoryGround;
   /** absent = Newsreader */
   font?: StoryFont;
+  /** lines drawn by hand over the story */
+  pen?: PenLine[];
   /** media stories: the point of the picture that stays in view, 0..1 each */
   focal?: { x: number; y: number };
   /** media stories: 1 = the picture just covers the frame */
@@ -233,7 +275,7 @@ export function parseStoryStyle(raw: unknown): StoryStyle | null {
   if (typeof v !== "object" || v === null) return null;
   const o = v as Record<string, unknown>;
   const look = typeof o.look === "string" ? o.look : "";
-  const small = { ...smallText("place", o.place, PLACE_MAX), ...smallText("time", o.time, TIME_MAX) };
+  const small = { ...smallText("place", o.place, PLACE_MAX), ...smallText("time", o.time, TIME_MAX), ...parsePen(o.pen) };
   const tone = typeof o.tone === "string" && Object.hasOwn(TONES, o.tone) ? (o.tone as StoryTone) : "paper";
   const hex = (c: unknown): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
   const g = (typeof o.ground === "object" && o.ground ? o.ground : {}) as Record<string, unknown>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { STORY_FONTS, hasTone, joinWords, parseListBody, readWords, splitWords, storyColours, storyPrompts, type StoryStyle } from "@/lib/story-style";
+import { PAGE_HEIGHT, PEN_COLOURS, STORY_FONTS, hasTone, joinWords, parseListBody, penPath, readWords, splitWords, storyColours, storyPrompts, type StoryStyle } from "@/lib/story-style";
 
 /**
  * One story, drawn the way it looks (new-post workshop, 2026-12-20; one
@@ -85,6 +85,15 @@ export function StoryCanvas({
     style: { containerType: "size", ...(family ? { "--story-font": family } : {}) } as CSSProperties,
   };
 
+  // drawn by hand, over everything; the page has to be 9:16 for it to sit right (the viewer sees to that)
+  const pen = style.pen?.length ? (
+    <svg aria-hidden viewBox={`0 0 1000 ${PAGE_HEIGHT}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-[5] size-full">
+      {style.pen.map((l, i) => (
+        <path key={i} d={penPath(l.p)} fill="none" stroke={PEN_COLOURS[l.c].hex} strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </svg>
+  ) : null;
+
   const smallLine = "flex shrink-0 items-baseline gap-[4cqw] font-serif text-[5cqw] leading-[1.1]";
   const placeText = <SmallText value={place} prompt={prompts.place} label="Place" onChange={edit?.onPlace} ghost={ghost} />;
   const line = has.line ? (
@@ -101,6 +110,7 @@ export function StoryCanvas({
         <div className="absolute inset-0 overflow-hidden" {...gestures}>
           {media}
         </div>
+        {pen}
         {look === "plain" && has.line && (
           <>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-[rgba(12,18,32,.55)] to-transparent" />
@@ -171,7 +181,8 @@ export function StoryCanvas({
     const rows = { boxClass: "min-h-0 flex-1", textClass: "", min: 0.055, max: 0.149, leading: smallLeading };
     const first = shown("title") || shown("text");
     return (
-      <div className="size-full" {...root}>
+      <div className="relative size-full" {...root}>
+        {pen}
         <div className="flex size-full flex-col" style={{ background: tone.bg, color: tone.ink }}>
           {first && (
             <div className={`${side} ${topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}>
@@ -196,7 +207,8 @@ export function StoryCanvas({
 
   return (
     // the outer box is the container; cqw inside resolve against it (never against the box itself)
-    <div className="size-full" {...root}>
+    <div className="relative size-full" {...root}>
+      {pen}
       <div
         className={`flex size-full flex-col gap-[5cqw] px-[8cqw] pb-[8cqw] ${look === "frame" || look === "two" ? (topInset ? "pt-[21cqw]" : "pt-[4.7cqw]") : topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}
         style={{ background: tone.bg, color: tone.ink, ["--story-accent" as string]: tone.accent }}

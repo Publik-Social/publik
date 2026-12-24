@@ -86,6 +86,7 @@ export function StoryViewer({
   const clip = story?.media.find((m) => m.media_type === "video");
   const still = story?.media.find((m) => m.media_type !== "video");
   const style = story?.style ?? null;
+  const drawn = Boolean(style?.pen?.length);
   const pair = style?.look === "two" ? story?.media.filter((m) => m.media_type !== "video")[1] : undefined;
   // a text story on a light tone: the header and progress in its ink, no dark gradient
   const textTone = style && hasTone(style.look) ? storyColours(style) : null;
@@ -324,8 +325,10 @@ export function StoryViewer({
         </div>
 
         {/* the story */}
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden" style={drawn && textTone ? { background: textTone.bg } : undefined}>
           {style ? (
+            // a drawing belongs to a spot on the page, so a drawn story keeps its shape on any screen
+            <div className={drawn ? "aspect-[9/16] w-full overflow-hidden" : "size-full"}>
             <StoryCanvas
               key={story.id}
               style={style}
@@ -359,6 +362,7 @@ export function StoryViewer({
                 ) : null
               }
             />
+            </div>
           ) : clip ? (
             <video
               key={story.id}

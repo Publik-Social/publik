@@ -19,9 +19,15 @@ import {
   hasTone,
   isMediaLook,
   secondFrame,
+  PAGE_HEIGHT,
+  PEN_COLOURS,
+  PEN_MAX_POINTS,
   STORY_AT,
+  contrast,
   STORY_FONTS,
   storyColours,
+  type PenColour,
+  type PenLine,
   type StoryAt,
   type StoryFont,
   type StoryGround,
@@ -40,7 +46,7 @@ import {
  */
 
 const ANY_MEDIA = "image/*,video/mp4,video/webm,video/quicktime,video/*";
-type Tab = "look" | "photo" | "colour" | "font";
+type Tab = "look" | "photo" | "colour" | "font" | "pen";
 const LOOKS: { look: StoryLook; label: string }[] = [...TEXT_LOOKS, ...MEDIA_LOOKS];
 
 type StoryMedia = {
@@ -169,6 +175,9 @@ export function StoryEditor({ author }: { author: string }) {
   /** a ground from the photo, instead of a tone */
   const [ground, setGround] = useState<StoryGround | null>(null);
   const [font, setFont] = useState<StoryFont | null>(null);
+  const [pen, setPen] = useState<PenLine[]>([]);
+  /** null = whichever shows best on this story */
+  const [penColour, setPenColour] = useState<PenColour | null>(null);
   const [look, setLook] = useState<StoryLook>("paper");
   const [place, setPlace] = useState("");
   const [time, setTime] = useState("");
@@ -199,6 +208,7 @@ export function StoryEditor({ author }: { author: string }) {
     ...(l === "step" ? { step } : {}),
     ...(hasTone(l) ? { tone, ground: ground ?? undefined } : {}),
     font: font ?? undefined,
+    pen: pen.length > 0 ? pen : undefined,
     place,
     time,
   });
@@ -226,6 +236,15 @@ export function StoryEditor({ author }: { author: string }) {
     const at = document.activeElement;
     return at instanceof HTMLElement && at.dataset.storyField !== undefined ? at : null;
   };
+
+  const penNow: PenColour = penColour ?? (!hasTone(look) || contrast(storyColours(style).bg, PEN_COLOURS.white.hex) > 4.5 ? "white" : "ink");
+  const penFull = pen.reduce((n, l) => n + l.p.length / 2, 0) >= PEN_MAX_POINTS;
+  const penAt = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const within = (v: number, max: number) => Math.round(Math.min(max, Math.max(0, v * max)));
+    return [within((e.clientX - r.left) / r.width, 1000), within((e.clientY - r.top) / r.height, PAGE_HEIGHT)];
+  };
+  const drawing = useRef(false);
 
   // colours out of the first photo there is
   const source = one.media?.kind === "image" ? one.media.preview : two.media?.preview;
@@ -274,7 +293,11 @@ export function StoryEditor({ author }: { author: string }) {
         ? []
         : [{ n: 1, top: look === "cover" ? "70%" : look === "title" ? (at === "middle" ? "25%" : at === "top" ? "66%" : "34%") : look === "plain" || look === "print" ? "46%" : "38%" }];
   const hint =
-    clipInPair
+    tab === "pen"
+      ? penFull
+        ? "That\u2019s as much as fits. Undo a line to draw more"
+        : "Draw on the story with your finger"
+      : clipInPair
       ? "Two photos takes photos, not a video"
       : photoLook && used.length === 0 && written
       ? "Add a photo or video to share this one"
@@ -335,7 +358,7 @@ export function StoryEditor({ author }: { author: string }) {
         className="relative aspect-[9/16] w-[min(100%,calc((100dvh-316px)*9/16))] min-w-[200px] shrink-0"
         onClick={(e) => {
           // the empty paper is part of the text: a tap there starts writing
-          if (wasWriting.current || photoLook || (e.target as HTMLElement).closest("[data-story-field], button")) return;
+          if (wasWriting.current || photoLook || tab === "pen" || (e.target as HTMLElement).closest("[data-story-field], button")) return;
           // the text above the tap; the small line at the foot has to be hit itself
           const texts = [...(stage.current?.querySelectorAll<HTMLElement>("[data-story-field]:not([data-small])") ?? [])];
           (texts.findLast((t) => t.getBoundingClientRect().top <= e.clientY) ?? texts[0])?.focus();
@@ -376,6 +399,32 @@ export function StoryEditor({ author }: { author: string }) {
             {pair || look === "print" ? "Add a photo" : "Add a photo or video"}
           </button>
         ))}
+        {tab === "pen" && (
+          <div
+            className="absolute inset-0 z-20 cursor-crosshair touch-none rounded-[20px]"
+            aria-label="Draw on the story"
+            role="img"
+            onPointerDown={(e) => {
+              if (penFull || !e.isPrimary) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drawing.current = true;
+              const at = penAt(e);
+              setPen((lines) => [...lines, { c: penNow, p: at }]);
+            }}
+            onPointerMove={(e) => {
+              if (!drawing.current || penFull || !e.isPrimary) return;
+              const [x, y] = penAt(e);
+              setPen((lines) => {
+                const line = lines.at(-1);
+                // a point only once the pen has moved a little
+                if (!line || Math.hypot(x - line.p.at(-2)!, y - line.p.at(-1)!) < 9) return lines;
+                return [...lines.slice(0, -1), { ...line, p: [...line.p, x, y] }];
+              });
+            }}
+            onPointerUp={() => (drawing.current = false)}
+            onPointerCancel={() => (drawing.current = false)}
+          />
+        )}
         {used.some((p) => p.media?.busy) && (
           <span className="absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[12.5px] text-white">Uploading</span>
         )}
@@ -385,7 +434,7 @@ export function StoryEditor({ author }: { author: string }) {
         {error ?? hint}
       </p>
 
-      <div className="no-scrollbar flex h-[136px] w-full max-w-[440px] shrink-0 items-center gap-2.5 overflow-x-auto px-1 py-1 *:first:ml-auto *:last:mr-auto" role={tab === "photo" ? undefined : "radiogroup"} aria-label={tab === "look" ? "Look" : tab === "colour" ? "Colour" : tab === "font" ? "Font" : undefined}>
+      <div className="no-scrollbar flex h-[136px] w-full max-w-[440px] shrink-0 items-center gap-2.5 overflow-x-auto px-1 py-1 *:first:ml-auto *:last:mr-auto" role={tab === "photo" || tab === "pen" ? undefined : "radiogroup"} aria-label={tab === "look" ? "Look" : tab === "colour" ? "Colour" : tab === "font" ? "Font" : undefined}>
         {tab === "look" &&
           LOOKS.map((l) => (
             <button
@@ -448,6 +497,23 @@ export function StoryEditor({ author }: { author: string }) {
           ) : (
             <p className="text-[14px] text-muted-foreground">The picture is the colour in this look.</p>
           ))}
+        {tab === "pen" && (
+          <div className="flex shrink-0 flex-col items-center gap-3">
+            <div className="flex gap-2.5" role="radiogroup" aria-label="Pen colour">
+              {(Object.keys(PEN_COLOURS) as PenColour[]).map((c) => (
+                <Swatch key={c} label={PEN_COLOURS[c].label} checked={penNow === c} colours={{ bg: PEN_COLOURS[c].hex, ink: "" }} onClick={() => setPenColour(c)} />
+              ))}
+            </div>
+            <div className="flex gap-2.5">
+              <Button type="button" variant="secondary" size="lg" disabled={pen.length === 0} onClick={() => setPen((l) => l.slice(0, -1))}>
+                Undo
+              </Button>
+              <Button type="button" variant="secondary" size="lg" disabled={pen.length === 0} onClick={() => setPen([])}>
+                Clear all
+              </Button>
+            </div>
+          </div>
+        )}
         {tab === "font" &&
           STORY_FONTS.map((f) => (
             <button
@@ -464,8 +530,8 @@ export function StoryEditor({ author }: { author: string }) {
           ))}
       </div>
 
-      <div className="grid w-full max-w-[440px] shrink-0 grid-cols-4 rounded-xl border bg-card p-1">
-        {(["look", "photo", "colour", "font"] as const).map((t) => (
+      <div className="grid w-full max-w-[440px] shrink-0 grid-cols-5 rounded-xl border bg-card p-1">
+        {(["look", "photo", "colour", "font", "pen"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -473,7 +539,7 @@ export function StoryEditor({ author }: { author: string }) {
             onClick={() => setTab(t)}
             className={`h-10 rounded-lg text-[14.5px] font-medium ${tab === t ? "bg-tonal" : "text-muted-foreground"}`}
           >
-            {t === "look" ? "Look" : t === "photo" ? "Photo" : t === "colour" ? "Colour" : "Font"}
+            {t === "look" ? "Look" : t === "photo" ? "Photo" : t === "colour" ? "Colour" : t === "font" ? "Font" : "Pen"}
           </button>
         ))}
       </div>
