@@ -10,7 +10,7 @@ import { ActorAvatar } from "@/components/actor-avatar";
 import { relative } from "@/lib/relative";
 import { StoryCanvas } from "@/components/story-canvas";
 import { mediaStyle } from "@/lib/story-style";
-import { TONES, isMediaLook, type StoryStyle } from "@/lib/story-style";
+import { TONES, hasTone, secondFrame, type StoryStyle } from "@/lib/story-style";
 
 export type StoryItem = {
   id: string;
@@ -86,8 +86,9 @@ export function StoryViewer({
   const clip = story?.media.find((m) => m.media_type === "video");
   const still = story?.media.find((m) => m.media_type !== "video");
   const style = story?.style ?? null;
+  const pair = style?.look === "two" ? story?.media.filter((m) => m.media_type !== "video")[1] : undefined;
   // a text story on a light tone: the header and progress in its ink, no dark gradient
-  const textTone = style && (!isMediaLook(style.look) || style.look === "frame") ? TONES[style.tone ?? "paper"] : null;
+  const textTone = style && hasTone(style.look) ? TONES[style.tone ?? "paper"] : null;
 
   useEffect(() => {
     const d = dialog.current;
@@ -329,6 +330,12 @@ export function StoryViewer({
               key={story.id}
               style={style}
               body={story.body}
+              media2={
+                pair ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={pair.path} alt={pair.alt_text ?? ""} className="size-full" style={mediaStyle(secondFrame(style))} />
+                ) : null
+              }
               cornerButton={story.liked !== undefined}
               media={
                 clip ? (

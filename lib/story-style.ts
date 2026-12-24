@@ -5,27 +5,41 @@ import type { CSSProperties } from "react";
  * posts.story_style and sent along to other Publik servers. Pure data and
  * pure functions: safe for client bundles.
  *
- * Text stories: a look (Paper, Drop cap or List) on one of six matte
- * tones. Photo and video stories: one of four fixed layouts, plus where the
- * picture is framed (focal point and zoom). The text is never burned into
+ * Text stories: a fixed layout on one of six matte tones. Photo and video
+ * stories: a fixed layout, plus where the picture is framed (focal point and
+ * zoom). The text is never burned into
  * the media; it's drawn over it, live. Every look has a small line for a
  * place and a time, shown only if they were filled in.
  */
 
 export type StoryTone = "paper" | "night" | "blush" | "sage" | "ochre" | "blue";
-export type TextLook = "paper" | "drop" | "list";
-export type MediaLook = "caption" | "slip" | "cover" | "frame";
+export type TextLook = "paper" | "drop" | "page" | "list" | "step" | "versus";
+export type MediaLook = "plain" | "title" | "caption" | "cover" | "slip" | "frame" | "print" | "two";
 export type StoryLook = TextLook | MediaLook;
+
+export type StoryAt = "top" | "middle" | "bottom";
+export const STORY_AT: StoryAt[] = ["top", "middle", "bottom"];
+/** title: no title; first: nothing on the first side; title2: no title on the second side */
+export type StorySkip = "title" | "first" | "title2";
 
 export type StoryStyle = {
   v: 1;
   look: StoryLook;
-  /** text stories and Passe-partout: the ground and ink */
+  /** looks that sit on a ground of their own (hasTone): the ground and ink */
   tone?: StoryTone;
   /** media stories: the point of the picture that stays in view, 0..1 each */
   focal?: { x: number; y: number };
   /** media stories: 1 = the picture just covers the frame */
   zoom?: number;
+  /** Two photos: the same for the second one */
+  focal2?: { x: number; y: number };
+  zoom2?: number;
+  /** Title on photo: where the words sit */
+  at?: StoryAt;
+  /** Step: "1 of 4"; its number is drawn large */
+  step?: string;
+  /** texts left empty that the body alone wouldn't tell (see finishWords) */
+  skip?: StorySkip[];
   /** the small line at the foot, in the writer's own words; absent = not shown */
   place?: string;
   time?: string;
@@ -35,9 +49,25 @@ export const PLACE_MAX = 60;
 export const TIME_MAX = 24;
 
 /** The faint text that says what goes where, until something is written there. */
-export function storyPrompts(look: StoryLook): { body: string; items: string; place: string; time: string } {
-  const body = look === "paper" ? "Write something" : look === "drop" ? "Write a paragraph" : look === "list" ? "What\u2019s the list?" : "Your words";
-  return { body, items: "One thing per line", place: "A place", time: "Time" };
+export function storyPrompts(look: StoryLook): { title: string; text: string; title2: string; text2: string; place: string; time: string; step: string } {
+  const title: Partial<Record<StoryLook, string>> = {
+    paper: "Write something",
+    drop: "Write a paragraph",
+    page: "Headline",
+    list: "What\u2019s the list?",
+    step: "What to do",
+    versus: "This",
+  };
+  const text: Partial<Record<StoryLook, string>> = { page: "One line about it", step: "How to do it", title: "A line under it" };
+  return {
+    title: title[look] ?? "Your words",
+    text: text[look] ?? "One thing per line",
+    title2: "Or that",
+    text2: "One thing per line",
+    place: "A place",
+    time: "Time",
+    step: "1 of 4",
+  };
 }
 
 /** Paper and ink: the ground, the text, the kicker accent and the rules. */
@@ -54,7 +84,10 @@ export const TONE_ORDER: StoryTone[] = ["paper", "night", "blush", "sage", "ochr
 export const TEXT_LOOKS: { look: TextLook; label: string }[] = [
   { look: "paper", label: "Paper" },
   { look: "drop", label: "Drop cap" },
+  { look: "page", label: "Title page" },
   { look: "list", label: "List" },
+  { look: "step", label: "Step" },
+  { look: "versus", label: "Side by side" },
 ];
 
 /** A List story's text: an optional first line as its title, then the numbered lines. */
@@ -66,39 +99,84 @@ export function parseListBody(body: string): { title: string | null; items: stri
   return { title, items };
 }
 
-/** The same text as the editor's two places, exactly as typed: the first line, and the rest. */
-export function splitListBody(body: string): { title: string; items: string } {
-  if (/^\d+[.)]\s+/.test(body)) return { title: "", items: body };
-  const cut = body.indexOf("\n");
-  return cut < 0 ? { title: body, items: "" } : { title: body.slice(0, cut), items: body.slice(cut + 1) };
-}
-export const joinListBody = (title: string, items: string) => (items ? `${title}\n${items}` : title);
+/**
+ * The words of a look with more than one text. They are all kept in the
+ * story's body, so an app that doesn't know the look still shows every word:
+ * the title is the first line, and Side by side's second half follows after
+ * an empty line.
+ */
+export type StoryWords = { title: string; text: string; title2: string; text2: string };
 
-/** What is stored: a list without a title is numbered, so its first line isn't read as one. */
-export function finishListBody(body: string): string {
-  const { title, items } = splitListBody(body);
-  if (title.trim()) return body;
-  return parseListBody(`\n${items}`).items.map((l, i) => `${i + 1}. ${l}`).join("\n");
+/** Looks whose first line is a title of its own. */
+const TITLED = new Set<StoryLook>(["page", "step", "versus", "title"]);
+
+/** One string as the editor keeps it: the first line, and the rest exactly as typed. */
+export function splitWords(body: string): { title: string; text: string } {
+  const cut = body.indexOf("\n");
+  return cut < 0 ? { title: body, text: "" } : { title: body.slice(0, cut), text: body.slice(cut + 1) };
+}
+export const joinWords = (title: string, text: string) => (text ? `${title}\n${text}` : title);
+
+const lines = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+
+/** What is stored for what was written; `skip` says which texts were left empty. */
+export function finishWords(look: StoryLook, body: string, second: string): { body: string; skip?: StorySkip[] } {
+  const a = splitWords(body);
+  if (look === "list") {
+    if (a.title.trim()) return { body };
+    // a list without a title is numbered, so its first line isn't read as one
+    return { body: parseListBody(`\n${a.text}`).items.map((l, i) => `${i + 1}. ${l}`).join("\n") };
+  }
+  if (!TITLED.has(look)) return { body };
+  const skip: StorySkip[] = [];
+  if (!a.title.trim() && a.text.trim()) skip.push("title");
+  if (look !== "versus") return { body: body.trim(), ...(skip.length ? { skip } : {}) };
+  // an empty line parts the two sides, so neither keeps one of its own
+  const b = splitWords(second);
+  const sides = [lines(body), lines(second)];
+  if (!sides[0] && sides[1]) skip.push("first");
+  if (!b.title.trim() && b.text.trim()) skip.push("title2");
+  return { body: sides.filter(Boolean).join("\n\n"), ...(skip.length ? { skip } : {}) };
+}
+
+/** The stored body back into its texts. */
+export function readWords(style: StoryStyle, raw: string): StoryWords {
+  const body = raw.replace(/\r\n?/g, "\n");
+  const none = { title2: "", text2: "" };
+  if (!TITLED.has(style.look)) return { title: body, text: "", ...none };
+  const has = (s: StorySkip) => style.skip?.includes(s) ?? false;
+  const part = (t: string, untitled: boolean) => (untitled ? { title: "", text: t } : splitWords(t));
+  if (style.look !== "versus") return { ...part(body, has("title")), ...none };
+  const cut = has("first") ? 0 : body.search(/\n[ \t]*\n/);
+  const first = has("first") ? "" : cut < 0 ? body : body.slice(0, cut);
+  const second = part(cut < 0 ? "" : body.slice(cut).trimStart(), has("title2"));
+  return { ...part(first, has("title")), title2: second.title, text2: second.text };
 }
 
 export const MEDIA_LOOKS: { look: MediaLook; label: string }[] = [
+  { look: "plain", label: "Photo" },
+  { look: "title", label: "Title on photo" },
   { look: "caption", label: "Caption" },
-  { look: "slip", label: "Slip" },
   { look: "cover", label: "Cover line" },
+  { look: "slip", label: "Slip" },
   { look: "frame", label: "Passe-partout" },
+  { look: "print", label: "Print" },
+  { look: "two", label: "Two photos" },
 ];
 
-const TEXT_SET = new Set<string>(["paper", "drop", "list"]);
-const MEDIA_SET = new Set<string>(["caption", "slip", "cover", "frame"]);
+const TEXT_SET = new Set<string>(TEXT_LOOKS.map((l) => l.look));
+const MEDIA_SET = new Set<string>(MEDIA_LOOKS.map((l) => l.look));
 
 export const isTextLook = (look: string): look is TextLook => TEXT_SET.has(look);
 export const isMediaLook = (look: string): look is MediaLook => MEDIA_SET.has(look);
+/** Looks on a ground of their own, in one of the six colours; in the others the picture is the ground. */
+export const hasTone = (look: StoryLook) => isTextLook(look) || look === "frame" || look === "print" || look === "two";
 
 const clamp = (n: unknown, lo: number, hi: number, dflt: number) =>
   typeof n === "number" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
 
 /** one line of plain text, or nothing at all */
-function smallText(key: "place" | "time", raw: unknown, max: number): { place?: string; time?: string } {
+function smallText(key: "place" | "time" | "step", raw: unknown, max: number): { place?: string; time?: string; step?: string } {
   if (typeof raw !== "string") return {};
   const text = [...raw.replace(/[\s\p{Cc}]+/gu, " ").trim()].slice(0, max).join("").trim();
   return text ? { [key]: text } : {};
@@ -119,18 +197,34 @@ export function parseStoryStyle(raw: unknown): StoryStyle | null {
   const look = typeof o.look === "string" ? o.look : "";
   const small = { ...smallText("place", o.place, PLACE_MAX), ...smallText("time", o.time, TIME_MAX) };
   const tone = typeof o.tone === "string" && Object.hasOwn(TONES, o.tone) ? (o.tone as StoryTone) : "paper";
-  if (isTextLook(look)) {
-    return { v: 1, look, tone, ...small };
-  }
+  const skip = (["title", "first", "title2"] as const).filter((k) => Array.isArray(o.skip) && o.skip.includes(k));
+  const skipped = skip.length > 0 ? { skip } : {};
+  if (isTextLook(look)) return { v: 1, look, tone, ...small, ...(look === "step" ? smallText("step", o.step, TIME_MAX) : {}), ...skipped };
   if (isMediaLook(look)) {
-    const f = (typeof o.focal === "object" && o.focal ? o.focal : {}) as Record<string, unknown>;
-    return { v: 1, look, ...(look === "frame" ? { tone } : {}), ...small, focal: { x: clamp(f.x, 0, 1, 0.5), y: clamp(f.y, 0, 1, 0.5) }, zoom: clamp(o.zoom, 1, 4, 1) };
+    const point = (raw: unknown) => {
+      const f = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>;
+      return { x: clamp(f.x, 0, 1, 0.5), y: clamp(f.y, 0, 1, 0.5) };
+    };
+    return {
+      v: 1,
+      look,
+      ...(hasTone(look) ? { tone } : {}),
+      ...small,
+      ...skipped,
+      ...(look === "title" ? { at: STORY_AT.find((a) => a === o.at) ?? "middle" } : {}),
+      focal: point(o.focal),
+      zoom: clamp(o.zoom, 1, 4, 1),
+      ...(look === "two" ? { focal2: point(o.focal2), zoom2: clamp(o.zoom2, 1, 4, 1) } : {}),
+    };
   }
   return null;
 }
 
+/** Two photos: the second picture's framing, for mediaStyle() */
+export const secondFrame = (style: StoryStyle | null | undefined) => ({ focal: style?.focal2, zoom: style?.zoom2 });
+
 /** object-position and zoom for a story's picture or clip */
-export function mediaStyle(style: StoryStyle | null | undefined): CSSProperties {
+export function mediaStyle(style: Pick<StoryStyle, "focal" | "zoom"> | null | undefined): CSSProperties {
   const f = style?.focal ?? { x: 0.5, y: 0.5 };
   const z = style?.zoom ?? 1;
   return {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { TONES, joinListBody, isMediaLook, parseListBody, splitListBody, storyPrompts, type StoryStyle } from "@/lib/story-style";
+import { TONES, hasTone, joinWords, parseListBody, readWords, splitWords, storyPrompts, type StoryStyle } from "@/lib/story-style";
 
 /**
  * One story, drawn the way it looks (new-post workshop, 2026-12-20; one
@@ -24,6 +24,9 @@ import { TONES, joinListBody, isMediaLook, parseListBody, splitListBody, storyPr
  */
 export type StoryEdit = {
   onBody: (text: string) => void;
+  /** Side by side: the other half, a title line and then its lines */
+  onSecond: (text: string) => void;
+  onStep: (text: string) => void;
   onPlace: (text: string) => void;
   onTime: (text: string) => void;
 };
@@ -31,45 +34,84 @@ export type StoryEdit = {
 export function StoryCanvas({
   style,
   body,
+  second = "",
   media,
+  media2,
   edit,
   ghost = false,
   topInset = true,
   mediaGestures,
+  mediaGestures2,
   cornerButton = false,
 }: {
   style: StoryStyle;
+  /** as stored; while editing (edit, ghost) as typed, with Side by side's other half in `second` */
   body: string;
+  second?: string;
   media?: ReactNode;
+  /** Two photos: the second one */
+  media2?: ReactNode;
   edit?: StoryEdit;
   ghost?: boolean;
   /** leave room at the top for the viewer's header (progress, name, buttons) */
   topInset?: boolean;
   /** the editor: pointer handlers on the picture (drag and pinch to reframe) */
   mediaGestures?: React.HTMLAttributes<HTMLDivElement>;
+  mediaGestures2?: React.HTMLAttributes<HTMLDivElement>;
   /** the viewer has a button in the bottom right corner: keep the time clear of it */
   cornerButton?: boolean;
 }) {
-  const { look, place = "", time = "" } = style;
+  const { look, place = "", time = "", step = "" } = style;
   const prompts = storyPrompts(look);
   const open = Boolean(edit || ghost);
   const has = { body: open || body.trim() !== "", line: open || place !== "" || time !== "" };
-  const words = { body, edit: edit?.onBody, ghost, prompt: prompts.body };
+  const words = { body, edit: edit?.onBody, ghost, prompt: prompts.title };
 
+  // the looks with several texts
+  const other = splitWords(second);
+  const w = open ? { ...splitWords(body), title2: other.title, text2: other.text } : readWords(style, body);
+  const part = {
+    title: { body: w.title, edit: edit && ((t: string) => edit.onBody(joinWords(t, w.text))), ghost, prompt: prompts.title, label: "Title", single: true },
+    text: { body: w.text, edit: edit && ((t: string) => edit.onBody(joinWords(w.title, t))), ghost, prompt: prompts.text, label: "Text" },
+    title2: { body: w.title2, edit: edit && ((t: string) => edit.onSecond(joinWords(t, w.text2))), ghost, prompt: prompts.title2, label: "Second title", single: true },
+    text2: { body: w.text2, edit: edit && ((t: string) => edit.onSecond(joinWords(w.title2, t))), ghost, prompt: prompts.text2, label: "Second text" },
+  };
+  const shown = (k: keyof typeof part) => open || part[k].body.trim() !== "";
+
+  const smallLine = "flex shrink-0 items-baseline gap-[4cqw] font-serif text-[5cqw] leading-[1.1]";
+  const placeText = <SmallText value={place} prompt={prompts.place} label="Place" onChange={edit?.onPlace} ghost={ghost} />;
   const line = has.line ? (
-    <div className={`flex shrink-0 items-baseline justify-between gap-[4cqw] font-serif text-[5cqw] leading-[1.1] ${cornerButton ? "pr-[44px]" : ""}`}>
-      <SmallText value={place} prompt={prompts.place} label="Place" onChange={edit?.onPlace} ghost={ghost} />
+    <div className={`${smallLine} justify-between ${cornerButton ? "pr-[44px]" : ""}`}>
+      {placeText}
       <SmallText value={time} prompt={prompts.time} label="Time" onChange={edit?.onTime} ghost={ghost} />
     </div>
   ) : null;
 
-  if (isMediaLook(look) && look !== "frame") {
+  if (!hasTone(look)) {
     const gestures = { ...mediaGestures, style: { touchAction: mediaGestures ? "none" : undefined } };
     return (
       <div className="relative size-full overflow-hidden bg-black" style={{ containerType: "size" }}>
         <div className="absolute inset-0 overflow-hidden" {...gestures}>
           {media}
         </div>
+        {look === "plain" && has.line && (
+          <>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-[rgba(12,18,32,.55)] to-transparent" />
+            <div className="absolute inset-x-[8cqw] bottom-[8cqw] text-white">{line}</div>
+          </>
+        )}
+        {look === "title" && (
+          <>
+            {(shown("title") || shown("text") || place) && <div className="pointer-events-none absolute inset-0 bg-[rgba(12,18,32,.42)]" />}
+            <div
+              className={`pointer-events-none absolute inset-x-[8cqw] bottom-[22cqw] flex flex-col gap-[3cqw] text-center text-white *:pointer-events-auto ${topInset ? "top-[25cqw]" : "top-[10cqw]"} ${style.at === "top" ? "justify-start" : style.at === "bottom" ? "justify-end" : "justify-center"}`}
+            >
+              {shown("title") && <FitText {...part.title} boxClass="max-h-[52cqw] shrink-0" textClass="[text-wrap:balance]" min={0.07} max={0.2} leading={titleLeading} />}
+              {shown("text") && <FitText {...part.text} boxClass="max-h-[24cqw] shrink-0" textClass="[text-wrap:balance]" min={0.048} max={0.067} leading={smallLeading} />}
+            </div>
+            {(open || place) && <div className={`${smallLine} absolute inset-x-[8cqw] bottom-[8cqw] justify-center text-center text-white`}>{placeText}</div>}
+          </>
+        )}
         {look === "caption" && (
           <>
             {(has.body || has.line) && (
@@ -109,25 +151,91 @@ export function StoryCanvas({
   }
 
   const tone = TONES[style.tone ?? "paper"];
+  // a picture with ground around it
+  const inset = (content: ReactNode, gestures: React.HTMLAttributes<HTMLDivElement> | undefined, className: string) => (
+    <div className={`relative overflow-hidden rounded-[3.6cqw] bg-black/15 ${className}`} {...gestures} style={{ touchAction: gestures ? "none" : undefined }}>
+      {content}
+    </div>
+  );
+
+  if (look === "versus") {
+    const side = "flex min-h-0 flex-1 flex-col gap-[2.5cqw] px-[8cqw] pb-[8cqw]";
+    const head = { boxClass: "max-h-[12cqw] shrink-0", textClass: "", min: 0.045, max: 0.06, leading: smallLeading };
+    const rows = { boxClass: "min-h-0 flex-1", textClass: "", min: 0.055, max: 0.149, leading: smallLeading };
+    const first = shown("title") || shown("text");
+    return (
+      <div className="size-full" style={{ containerType: "size" }}>
+        <div className="flex size-full flex-col" style={{ background: tone.bg, color: tone.ink }}>
+          {first && (
+            <div className={`${side} ${topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}>
+              {shown("title") && <FitText {...part.title} {...head} />}
+              {shown("text") && <FitText {...part.text} {...rows} />}
+            </div>
+          )}
+          {(shown("title2") || shown("text2")) && (
+            // alone, it takes the whole page in the page's own colours
+            <div
+              className={`${side} ${first ? "pt-[8cqw]" : topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}
+              style={first ? { background: (style.tone ?? "paper") === "paper" ? tone.accent : tone.ink, color: tone.bg } : undefined}
+            >
+              {shown("title2") && <FitText {...part.title2} {...head} />}
+              {shown("text2") && <FitText {...part.text2} {...rows} />}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     // the outer box is the container; cqw inside resolve against it (never against the box itself)
     <div className="size-full" style={{ containerType: "size" }}>
       <div
-        className={`flex size-full flex-col gap-[5cqw] px-[8cqw] pb-[8cqw] ${look === "frame" ? (topInset ? "pt-[21cqw]" : "pt-[4.7cqw]") : topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}
+        className={`flex size-full flex-col gap-[5cqw] px-[8cqw] pb-[8cqw] ${look === "frame" || look === "two" ? (topInset ? "pt-[21cqw]" : "pt-[4.7cqw]") : topInset ? "pt-[25cqw]" : "pt-[10cqw]"}`}
         style={{ background: tone.bg, color: tone.ink, ["--story-accent" as string]: tone.accent }}
       >
         {look === "frame" ? (
           // passe-partout: the picture inset on the ground, the text below it
           <>
-            <div
-              className="relative -mx-[3.3cqw] h-[98cqw] max-h-[62%] shrink-0 overflow-hidden rounded-[3.6cqw] bg-black/15"
-              {...mediaGestures}
-              style={{ touchAction: mediaGestures ? "none" : undefined }}
-            >
-              {media}
-            </div>
+            {inset(media, mediaGestures, "-mx-[3.3cqw] h-[98cqw] max-h-[62%] shrink-0")}
             <div className="min-h-0 flex-1">
               {has.body && <FitText {...words} boxClass="h-full" textClass="[text-wrap:pretty]" min={0.055} max={0.107} leading={smallLeading} />}
+            </div>
+          </>
+        ) : look === "two" ? (
+          <div className="-mx-[3.3cqw] flex min-h-0 flex-1 flex-col gap-[3cqw]">
+            {(open || media) && inset(media, mediaGestures, "min-h-0 flex-1")}
+            {has.body && (
+              <div className="shrink-0 px-[3.3cqw]">
+                <FitText {...words} boxClass="max-h-[18cqw]" textClass="[text-wrap:pretty]" min={0.055} max={0.107} leading={titleLeading} />
+              </div>
+            )}
+            {(open || media2) && inset(media2, mediaGestures2, "min-h-0 flex-1")}
+          </div>
+        ) : look === "print" ? (
+          // a smaller picture with air around it, like a photo on a wall
+          <div className="flex min-h-0 flex-1 flex-col justify-center gap-[7cqw] px-[6cqw]">
+            {inset(media, mediaGestures, "h-[100cqw] min-h-0")}
+            {line}
+          </div>
+        ) : look === "page" ? (
+          <>
+            <div className="min-h-0 flex-1">
+              {shown("title") && <FitText {...part.title} boxClass="h-full" textClass="[text-wrap:pretty]" min={0.055} max={0.25} leading={titleLeading} />}
+            </div>
+            {shown("text") && <FitText {...part.text} align="end" boxClass="max-h-[36cqw] shrink-0" textClass="[text-wrap:pretty]" min={0.05} max={0.083} leading={smallLeading} />}
+          </>
+        ) : look === "step" ? (
+          <>
+            {(open || step) && (
+              <p className={`shrink-0 font-serif text-[25cqw] leading-[.9] ${step ? "" : "opacity-55"}`} style={{ color: tone.accent }}>
+                {parseInt(step) || 1}
+              </p>
+            )}
+            {shown("title") && <FitText {...part.title} boxClass="max-h-[40cqw] shrink-0" textClass="[text-wrap:pretty]" min={0.055} max={0.143} leading={titleLeading} />}
+            {shown("title") && shown("text") && <div className="shrink-0 border-t" style={{ borderColor: tone.rule }} />}
+            <div className="min-h-0 flex-1">
+              {shown("text") && <FitText {...part.text} boxClass="h-full" textClass="[text-wrap:pretty]" min={0.05} max={0.088} leading={smallLeading} />}
             </div>
           </>
         ) : look === "list" ? (
@@ -150,7 +258,14 @@ export function StoryCanvas({
         ) : (
           <FitText {...words} boxClass="min-h-0 flex-1" textClass="[text-wrap:pretty]" min={0.06} max={0.27} leading={paperLeading} />
         )}
-        {line}
+        {look === "step"
+          ? (open || place || step) && (
+              <div className={`${smallLine} justify-between ${cornerButton ? "pr-[44px]" : ""}`}>
+                {placeText}
+                <SmallText value={step} prompt={prompts.step} label="Which step" onChange={edit?.onStep} ghost={ghost} />
+              </div>
+            )
+          : look !== "print" && line}
       </div>
     </div>
   );
@@ -173,6 +288,7 @@ function Editable({
   prompt,
   label,
   single = false,
+  small = false,
   className = "",
   innerRef,
   onFocus,
@@ -184,6 +300,8 @@ function Editable({
   label: string;
   /** one line: Return finishes it */
   single?: boolean;
+  /** the small line at the foot */
+  small?: boolean;
   className?: string;
   innerRef?: RefObject<HTMLDivElement | null>;
   onFocus?: () => void;
@@ -205,6 +323,7 @@ function Editable({
       aria-label={label}
       data-story-field=""
       data-single={single || undefined}
+      data-small={small || undefined}
       data-prompt={prompt}
       enterKeyHint={single ? "done" : undefined}
       onFocus={onFocus}
@@ -223,7 +342,7 @@ function Editable({
 function SmallText({ value, prompt, label, onChange, ghost }: { value: string; prompt: string; label: string; onChange?: (t: string) => void; ghost: boolean }) {
   // a small text is a small thing to hit: the space around it counts too
   if (onChange)
-    return <Editable single value={value} prompt={prompt} label={label} onChange={onChange} className="relative min-w-[12cqw] after:absolute after:-inset-x-2 after:-inset-y-3.5 last:text-right" />;
+    return <Editable single small value={value} prompt={prompt} label={label} onChange={onChange} className="relative min-w-[12cqw] after:absolute after:-inset-x-2 after:-inset-y-3.5 last:text-right" />;
   if (!value && ghost) return <span className="opacity-55">{prompt}</span>;
   // an empty place still holds its side, so the time stays on the right
   return <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>;
@@ -287,6 +406,8 @@ function FitText({
   edit,
   ghost,
   prompt,
+  label = "Story text",
+  single,
   boxClass,
   textClass,
   min,
@@ -298,6 +419,8 @@ function FitText({
   edit?: (text: string) => void;
   ghost: boolean;
   prompt: string;
+  label?: string;
+  single?: boolean;
   boxClass: string;
   textClass: string;
   /** font size limits as a share of the box width */
@@ -314,7 +437,7 @@ function FitText({
     <div ref={box} className={`flex overflow-clip [overflow-clip-margin:2cqw] ${align === "end" ? "items-end" : "items-start"} ${boxClass}`}>
       {edit ? (
         // Drop cap draws its initial only when unfocused, so the size changes with focus
-        <Editable innerRef={text} value={body} onChange={edit} prompt={prompt} label="Story text" className={type} onFocus={fit} onBlur={fit} />
+        <Editable innerRef={text} value={body} onChange={edit} prompt={prompt} label={label} single={single} className={type} onFocus={fit} onBlur={fit} />
       ) : (
         <div ref={text} className={`whitespace-pre-wrap ${type} ${!body && ghost ? "opacity-55" : ""}`}>
           {body || (ghost ? prompt : "")}
@@ -330,8 +453,8 @@ function ListText({ body, onBody, ghost, rule }: { body: string; onBody?: (text:
   const { box, text } = useFit(0.045, 0.107, listLeading, `${body}|${writing}`);
   const lines = useRef<HTMLDivElement>(null);
   const prompts = storyPrompts("list");
-  const raw = splitListBody(body);
-  const { title, items } = onBody ? { title: raw.title, items: parseListBody(`\n${raw.items}`).items } : parseListBody(body);
+  const raw = splitWords(body);
+  const { title, items } = onBody ? { title: raw.title, items: parseListBody(`\n${raw.text}`).items } : parseListBody(body);
   const faint = `color-mix(in srgb, ${rule} 40%, transparent)`;
 
   useEffect(() => {
@@ -355,20 +478,20 @@ function ListText({ body, onBody, ghost, rule }: { body: string; onBody?: (text:
       <div ref={text} className="w-full font-serif font-normal tracking-[-0.02em]">
         {onBody ? (
           <div className={heading}>
-            <Editable single value={raw.title} prompt={prompts.body} label="List title" onChange={(t) => onBody(joinListBody(t, raw.items))} />
+            <Editable single value={raw.title} prompt={prompts.title} label="List title" onChange={(t) => onBody(joinWords(t, raw.text))} />
           </div>
         ) : (
-          (title || ghost) && <p className={`${heading} ${title ? "" : "opacity-55"}`}>{title || prompts.body}</p>
+          (title || ghost) && <p className={`${heading} ${title ? "" : "opacity-55"}`}>{title || prompts.title}</p>
         )}
         {onBody && (writing || items.length === 0) ? (
           <div className="border-t pt-[0.5em]" style={{ borderColor: faint }}>
             <Editable
               innerRef={lines}
-              value={raw.items}
-              prompt={prompts.items}
+              value={raw.text}
+              prompt={prompts.text}
               label="List, one thing per line"
               className="leading-[1.9]"
-              onChange={(t) => onBody(joinListBody(raw.title, t))}
+              onChange={(t) => onBody(joinWords(raw.title, t))}
               onFocus={() => setWriting(true)}
               onBlur={() => setWriting(false)}
             />
@@ -381,7 +504,7 @@ function ListText({ body, onBody, ghost, rule }: { body: string; onBody?: (text:
           numbered
         ) : ghost ? (
           <p className="border-t pt-[0.5em]" style={{ borderColor: faint }}>
-            <span className="opacity-55">{prompts.items}</span>
+            <span className="opacity-55">{prompts.text}</span>
           </p>
         ) : null}
       </div>
