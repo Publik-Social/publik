@@ -157,12 +157,13 @@ export function StoryCanvas({
         {kicker}
       </p>
       {style.look === "drop" ? (
-        // the essay's first paragraph: a blue initial over three lines
+        // the essay's first paragraph: a blue initial over three lines. Plain text
+        // while it's being written: a caret can't get in front of a floated initial
         <FitText
           body={body}
           editable={editable}
           boxClass="my-[5.5cqw] min-h-0 flex-1"
-          textClass="font-serif font-normal [text-wrap:pretty] first-letter:mr-[0.08em] first-letter:font-medium first-letter:text-(--story-accent) first-letter:[-webkit-initial-letter:3] first-letter:[initial-letter:3]"
+          textClass="font-serif font-normal [text-wrap:pretty] not-focus:first-letter:mr-[0.08em] not-focus:first-letter:font-medium not-focus:first-letter:text-(--story-accent) not-focus:first-letter:[-webkit-initial-letter:3] not-focus:first-letter:[initial-letter:3]"
           min={0.045}
           max={0.095}
           leading={dropLeading}
@@ -332,7 +333,12 @@ function FitText({
             }
           : editable
           ? {
-              onBlur: () => setWriting(false),
+              // Drop cap draws its initial only when unfocused, so the size changes with focus
+              onFocus: () => fit(),
+              onBlur: () => {
+                setWriting(false);
+                fit();
+              },
               contentEditable: "plaintext-only" as unknown as boolean,
               suppressContentEditableWarning: true,
               role: "textbox",
