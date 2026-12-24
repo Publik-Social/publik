@@ -106,7 +106,7 @@ export async function changeCardAction(formData: FormData) {
 export async function essaysByEmailAction(formData: FormData) {
   const s = supporterByToken(String(formData.get("token") ?? ""));
   if (!s || !supports(s.email)) redirect("/");
-  if (formData.get("on") === "1") signUpSupporter(s.email, true);
+  if (formData.get("on") === "1") signUpSupporter(s.email);
   else leaveByEmail(s.email);
   revalidatePath(`/support/${s.token}`);
 }
@@ -114,7 +114,7 @@ export async function essaysByEmailAction(formData: FormData) {
 /** The same from under an essay, for the address this browser is signed in with. */
 export async function emailMeEssaysAction(formData: FormData) {
   const email = await readingAs();
-  if (email) signUpSupporter(email, true);
+  if (email) signUpSupporter(email);
   revalidatePath(`/a/${encodeURIComponent(String(formData.get("slug") ?? ""))}`);
 }
 
