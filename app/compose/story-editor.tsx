@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { X } from "lucide-react";
+import { ImageUp, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoryCanvas } from "@/components/story-canvas";
 import { mediaStyle } from "@/lib/story-style";
@@ -243,6 +243,10 @@ export function StoryEditor({ author }: { author: string }) {
   const onTime = (t: string) => {
     setTime(t);
     if (t) setPlaceOn(true);
+  };
+  const removePhoto = (p: Picture) => {
+    p.remove();
+    setGround(null);
   };
   const togglePlace = () => {
     if (placeOn) {
@@ -484,18 +488,39 @@ export function StoryEditor({ author }: { author: string }) {
         {tab === "photo" && (
           <div className="flex shrink-0 flex-col items-center gap-3">
             <div className="flex gap-2.5">
-              {(pair ? [one, two] : [one]).map((p, i) => (
-              <Fragment key={i}>
-                <Button type="button" variant="secondary" size="lg" onClick={() => choose(i === 0 ? 1 : 2)}>
-                  {p.media ? "Change" : "Add"} {pair ? (i === 0 ? "first photo" : "second photo") : p.media ? "" : "a photo or video"}
-                </Button>
-                {p.media && (
-                  <Button type="button" variant="secondary" size="lg" onClick={() => { p.remove(); setGround(null); }}>
-                    Remove{pair ? (i === 0 ? " first" : " second") : ""}
-                  </Button>
-                )}
-              </Fragment>
-            ))}
+              {pair
+                ? // two of everything: short, so that both photos fit side by side on a phone
+                  [one, two].map((p, i) => (
+                    <div key={i} role="group" aria-label={i === 0 ? "First photo" : "Second photo"} className={`flex items-center gap-1.5 ${i === 1 ? "ml-2.5" : ""}`}>
+                      <span className="mr-0.5 text-[13px] text-muted-foreground">{i === 0 ? "First" : "Second"}</span>
+                      {p.media ? (
+                        <>
+                          <Button type="button" variant="secondary" size="icon-lg" aria-label="Change photo" title="Change photo" onClick={() => choose(i === 0 ? 1 : 2)}>
+                            <ImageUp className="size-5" />
+                          </Button>
+                          <Button type="button" variant="secondary" size="icon-lg" aria-label="Remove photo" title="Remove photo" onClick={() => removePhoto(p)}>
+                            <Trash2 className="size-5" />
+                          </Button>
+                        </>
+                      ) : (
+                        <Button type="button" variant="secondary" size="lg" onClick={() => choose(i === 0 ? 1 : 2)}>
+                          Add
+                        </Button>
+                      )}
+                    </div>
+                  ))
+                : (
+                    <>
+                      <Button type="button" variant="secondary" size="lg" onClick={() => choose(1)}>
+                        {one.media ? "Change" : "Add a photo or video"}
+                      </Button>
+                      {one.media && (
+                        <Button type="button" variant="secondary" size="lg" onClick={() => removePhoto(one)}>
+                          Remove
+                        </Button>
+                      )}
+                    </>
+                  )}
             </div>
             <div className="flex gap-2.5">
             {look === "title" &&
