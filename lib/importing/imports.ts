@@ -27,14 +27,18 @@ import { gunzipTo, isGzip, type Archive } from "@/lib/importing/archive";
 import { cleanSite, ghostLink, NotGhost, readGhost, SOMEWHERE, wholePicture, type GhostEssay, type GhostFile } from "@/lib/importing/ghost";
 import { convertEssay, esc } from "@/lib/importing/essay-html";
 import { GHOST } from "@/lib/importing/ghost-html";
-import { InstagramPages, NotInstagram, readInstagram, thatFit } from "@/lib/importing/instagram";
-import { NotMastodon, readMastodon } from "@/lib/importing/mastodon";
+import { FacebookPages, NotFacebook, readFacebook } from "@/lib/importing/facebook";
+import { InstagramPages, NotInstagram, readInstagram, thatFit, type InstagramFile } from "@/lib/importing/instagram";
+import { NotMastodon, readMastodon, type MastodonFile } from "@/lib/importing/mastodon";
 import { fetchPicture, imageType, keepPicture, type PictureResult } from "@/lib/importing/pictures";
 import { NotSubstack, readSubstack, substackLink, type SubstackEssay } from "@/lib/importing/substack";
 import { convertSubstackHtml } from "@/lib/importing/substack-html";
+import { NotX, readX } from "@/lib/importing/x";
 
-const SOURCES = ["substack", "ghost", "mastodon", "instagram"] as const;
+const SOURCES = ["substack", "ghost", "mastodon", "instagram", "x", "facebook"] as const;
 export type Source = (typeof SOURCES)[number];
+/** the services that can hand out several files at once */
+export const inParts = (source: Source) => source === "instagram" || source === "facebook";
 export const isSource = (value: unknown): value is Source => SOURCES.includes(value as Source);
 export type ImportState = "checked" | "running" | "done" | "failed" | "undone";
 
@@ -75,6 +79,26 @@ export type MastodonSummary = Found & {
   bytes: number;
 };
 
+export type XSummary = Found & {
+  posts: number;
+  /** pictures marked as sensitive: left out unless she asks for them */
+  hidden: number;
+  reposts: number;
+  replies: number;
+  /** in communities and circles */
+  closed: number;
+  bytes: number;
+};
+
+/** All of it goes to her archive. */
+export type FacebookSummary = Found & {
+  bytes: number;
+  sizes: { date: string; bytes: number; archived?: boolean }[];
+  shares: number;
+  elsewhere: number;
+  missing: number;
+};
+
 export type InstagramSummary = Found & {
   bytes: number;
   /** date and size of each post, to tell how many fit */
@@ -101,7 +125,7 @@ export type ImportRow = {
   finished_at: string | null;
   /** titles of what was too long to save */
   skipped: string[];
-} & ({ source: "substack" | "ghost"; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary } | { source: "instagram"; summary: InstagramSummary });
+} & ({ source: "substack" | "ghost"; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary } | { source: "instagram"; summary: InstagramSummary } | { source: "x"; summary: XSummary } | { source: "facebook"; summary: FacebookSummary });
 
 /** where files wait: beside the database, like the other temporary files there */
 export const DATA_DIR = path.dirname(UPLOAD_DIR);
@@ -148,7 +172,7 @@ async function forget(row: ImportRow): Promise<void> {
   db.prepare("DELETE FROM imports WHERE id = ? AND state = 'checked'").run(row.id);
 }
 
-type Checked = { summary: EssaySummary | MastodonSummary | InstagramSummary; total: number };
+type Checked = { summary: ImportRow["summary"]; total: number };
 
 function span(dates: (string | null)[]): Pick<Found, "first" | "last"> {
   const known = dates.filter((d): d is string => d != null).sort();
@@ -211,6 +235,44 @@ async function checkMastodon(file: string): Promise<Checked | null> {
   };
 }
 
+async function checkX(file: string): Promise<Checked | null> {
+  const { archive, posts, left } = await readX(file);
+  if (posts.length === 0) return null;
+  const fresh = posts.filter((p) => !isHere("x", p.key));
+  const shown = fresh.filter((p) => !p.hidden);
+  const sizes = new Map(archive.files.map((f) => [f.name, f.size]));
+  const media = shown.flatMap((p) => p.media);
+  return {
+    total: fresh.length,
+    summary: {
+      posts: shown.length,
+      hidden: fresh.length - shown.length,
+      here: posts.length - fresh.length,
+      pictures: media.length,
+      bytes: media.reduce((n, m) => n + ((m.name && sizes.get(m.name)) || 0), 0),
+      ...left,
+      ...span(fresh.map((p) => p.date)),
+    },
+  };
+}
+
+async function checkFacebook(files: string[]): Promise<Checked | null> {
+  const { posts, left } = await readFacebook(files);
+  if (posts.length === 0 && !left.missing) return null;
+  const fresh = posts.filter((p) => !isHere("facebook", p.key));
+  return {
+    total: fresh.length,
+    summary: {
+      here: posts.length - fresh.length,
+      pictures: fresh.reduce((n, p) => n + p.media.filter(Boolean).length, 0),
+      bytes: fresh.reduce((n, p) => n + p.bytes, 0),
+      sizes: fresh.map(({ date, bytes, archived }) => ({ date, bytes, archived })),
+      ...left,
+      ...span(fresh.map((p) => p.date)),
+    },
+  };
+}
+
 async function checkInstagram(files: string[], withArchived: boolean): Promise<Checked | null> {
   const { posts, left, closed } = await readInstagram(files, withArchived);
   if (posts.length === 0 && !left.missing) return null;
@@ -230,9 +292,9 @@ async function checkInstagram(files: string[], withArchived: boolean): Promise<C
   };
 }
 
-export type CheckError = "instagram-pages" | `not-${Source}` | "nothing";
+export type CheckError = "instagram-pages" | "facebook-pages" | `not-${Source}` | "nothing";
 
-/** Read what just arrived and remember what's in it. Only Instagram sends more than one file. They are deleted when they aren't usable. */
+/** Read what just arrived and remember what's in it. Only Instagram and Facebook send more than one file. They are deleted when they aren't usable. */
 export async function checkImport(source: Source, files: string[], withArchived = false): Promise<{ ok: true; id: string } | { ok: false; error: CheckError }> {
   let found: Checked | null;
   let [file] = files;
@@ -245,11 +307,16 @@ export async function checkImport(source: Source, files: string[], withArchived 
       await rm(packed, { force: true });
       files = [file];
     }
-    found = await (source === "instagram" ? checkInstagram(files, withArchived) : source === "mastodon" ? checkMastodon(file) : checkEssays(source, file));
+    if (source === "instagram") found = await checkInstagram(files, withArchived);
+    else if (source === "facebook") found = await checkFacebook(files);
+    else if (source === "mastodon") found = await checkMastodon(file);
+    else if (source === "x") found = await checkX(file);
+    else found = await checkEssays(source, file);
   } catch (error) {
     await removeAll(files);
     if (error instanceof InstagramPages) return { ok: false, error: "instagram-pages" };
-    if (!(error instanceof NotSubstack || error instanceof NotInstagram || error instanceof NotGhost || error instanceof NotMastodon)) console.error("[import] couldn't read the file:", error);
+    if (error instanceof FacebookPages) return { ok: false, error: "facebook-pages" };
+    if (![NotSubstack, NotInstagram, NotGhost, NotMastodon, NotX, NotFacebook].some((known) => error instanceof known)) console.error("[import] couldn't read the file:", error);
     return { ok: false, error: `not-${source}` };
   }
   if (!found) {
@@ -296,8 +363,13 @@ async function run(id: string): Promise<void> {
     const files = paths(row.file);
     const [file] = files;
     try {
-      if (row.source === "instagram") await addInstagram(row, row.options, files, row.summary.withArchived);
-      else if (row.source === "mastodon") await addMastodon(row, row.options, file);
+      if (row.source === "instagram") await addWithPictures(row, row.options, await readInstagram(files, row.summary.withArchived));
+      else if (row.source === "facebook") await addWithPictures(row, row.options, await readFacebook(files));
+      else if (row.source === "mastodon") await addPosts(row, row.options, await readMastodon(file));
+      else if (row.source === "x") {
+        const { archive, posts } = await readX(file);
+        await addPosts(row, row.options, { archive, posts: posts.map((p) => ({ ...p, open: true, media: p.media.map((m) => ({ ...m, type: "", width: null, height: null })) })) });
+      }
       else await addEssays(row.source, row, row.options, file);
       db.prepare("UPDATE imports SET state = 'done', file = NULL, finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(id);
       await removeAll(files);
@@ -474,9 +546,9 @@ async function keepFile(archive: Archive, name: string): Promise<{ id: string; c
   }
 }
 
-async function addMastodon(row: ImportRow, options: Options, file: string): Promise<void> {
-  const { archive, posts } = await readMastodon(file);
-  const todo = posts.filter((p) => !isHere("mastodon", p.key) && (options.hidden || !p.hidden));
+/** Posts from Mastodon and X. They come without their pictures when there is no room for those. */
+async function addPosts(row: ImportRow, options: Options, { archive, posts }: Pick<MastodonFile, "archive" | "posts">): Promise<void> {
+  const todo = posts.filter((p) => !isHere(row.source, p.key) && (options.hidden || !p.hidden));
   db.prepare("UPDATE imports SET done = MAX(0, total - ?) WHERE id = ?").run(todo.length, row.id);
 
   for (const p of todo) {
@@ -497,14 +569,14 @@ async function addMastodon(row: ImportRow, options: Options, file: string): Prom
         if (/\.(mp4|m4v|webm|mov)$/i.test(m.name ?? "")) clips++;
       }
     }
-    const before = p.follows ? (HERE.get("mastodon", p.follows) as { post_id: string } | undefined) : undefined;
+    const before = p.follows ? (HERE.get(row.source, p.follows) as { post_id: string } | undefined) : undefined;
     // with neither words nor pictures left there is nothing to show
     if (p.body || media.length) {
       const kind: Kind = media.length === 0 ? "note" : clips ? "video" : "photo";
       importPost(
         { kind, body: p.body, publishedAt: p.date, visibility: p.open ? options.visibility : "private", language: normalizeLanguage(p.language) ?? options.language, follows: before?.post_id ?? null, media },
         (id) => {
-          db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, missed, lost) VALUES ('mastodon', ?, ?, ?, ?, ?)").run(p.key, row.id, id, missed, lost);
+          db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, missed, lost) VALUES (?, ?, ?, ?, ?, ?)").run(row.source, p.key, row.id, id, missed, lost);
         },
       );
     }
@@ -513,9 +585,9 @@ async function addMastodon(row: ImportRow, options: Options, file: string): Prom
   }
 }
 
-async function addInstagram(row: ImportRow, options: Options, files: string[], withArchived = false): Promise<void> {
-  const { archive, posts } = await readInstagram(files, withArchived);
-  const fresh = posts.filter((p) => !isHere("instagram", p.key));
+/** Posts from Instagram and Facebook: the newest that fit, with all their pictures. */
+async function addWithPictures(row: ImportRow, options: Options, { archive, posts }: Pick<InstagramFile, "archive" | "posts">): Promise<void> {
+  const fresh = posts.filter((p) => !isHere(row.source, p.key));
   // counted before anything is added: posts whose pictures don't fit stay out whole
   const added = Number((db.prepare("SELECT COUNT(*) AS n FROM import_items WHERE import_id = ? AND key NOT LIKE '%/%'").get(row.id) as { n: number }).n);
   const todo = thatFit(fresh, roomLeft()).slice(added ? -Math.max(1, row.total - added) : 0);
@@ -526,15 +598,15 @@ async function addInstagram(row: ImportRow, options: Options, files: string[], w
     const kept = [];
     for (const name of p.media) kept.push(name ? await keepFile(archive, name) : null);
     const media = kept.filter((m) => m != null);
-    if (media.length) {
+    if (media.length || (p.body && row.source === "facebook")) {
       // a clip is a post of its own here: one among pictures follows them, as a thread
       const photos = media.filter((m) => !m.clip);
-      const parts = [...(photos.length ? [photos] : []), ...media.filter((m) => m.clip).map((m) => [m])];
+      const parts = [...(photos.length || !media.length ? [photos] : []), ...media.filter((m) => m.clip).map((m) => [m])];
       let first: string | null = null;
       for (const [i, part] of parts.entries()) {
         const id: string = importPost(
           {
-            kind: part[0].clip ? "video" : "photo",
+            kind: !part.length ? "note" : part[0].clip ? "video" : "photo",
             body: i === 0 ? p.body : "",
             publishedAt: p.date,
             visibility: options.visibility,
@@ -544,7 +616,7 @@ async function addInstagram(row: ImportRow, options: Options, files: string[], w
             media: part.map((m) => ({ id: m.id, alt_text: null, width: null, height: null })),
           },
           (postId) => {
-            db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, draft, missed, lost) VALUES ('instagram', ?, ?, ?, ?, ?, 0)").run(i === 0 ? p.key : `${p.key}/${i + 1}`, row.id, postId, p.archived ? 1 : 0, i === 0 ? kept.length - media.length : 0);
+            db.prepare("INSERT OR REPLACE INTO import_items (source, key, import_id, post_id, draft, missed, lost) VALUES (?, ?, ?, ?, ?, ?, 0)").run(row.source, i === 0 ? p.key : `${p.key}/${i + 1}`, row.id, postId, p.archived ? 1 : 0, i === 0 ? kept.length - media.length : 0);
           },
         );
         first ??= id;

@@ -9,7 +9,7 @@ import { Ask } from "@/components/setting-controls";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Source } from "@/lib/importing/imports";
-import { slim } from "@/lib/importing/slim";
+import { isSlim, slim } from "@/lib/importing/slim";
 
 const ERRORS: Record<string, string> = {
   "not-substack": "That isn’t a Substack export. Pick the .zip file you downloaded from Substack, without opening it first.",
@@ -17,6 +17,9 @@ const ERRORS: Record<string, string> = {
   "not-instagram": "That isn’t an Instagram export with your posts in it. Pick the .zip you downloaded from Instagram. If it gave you several files, pick them all at once.",
   "instagram-pages": "That is the version of your Instagram export made for looking at. Ask Instagram for a new one, and choose JSON as the format.",
   "not-mastodon": "That isn’t a Mastodon archive. Pick the file you downloaded from Mastodon, without opening it first.",
+  "not-x": "That isn’t an X archive with your posts in it. Pick the .zip you downloaded from X. If it was opened into a folder, compress the folder first.",
+  "not-facebook": "That isn’t a Facebook export with your posts in it. Pick the .zip you downloaded from Facebook. If it gave you several files, pick them all at once.",
+  "facebook-pages": "That is the version of your Facebook export made for looking at. Ask Facebook for a new one, and choose JSON as the format.",
   nothing: "There is nothing to import in that file.",
   "too-large": "That file is too large: there isn’t room for it on the server.",
   busy: "Another import is still going. Wait until it’s done.",
@@ -28,6 +31,8 @@ const ACCEPT: Record<Source, string> = {
   ghost: ".zip,.json,application/zip,application/json",
   mastodon: ".zip,.gz,.tgz,application/zip,application/gzip",
   instagram: ".zip,application/zip",
+  x: ".zip,application/zip",
+  facebook: ".zip,application/zip",
 };
 
 const megabytes = (files: File[]) => `${Math.max(1, Math.round(files.reduce((n, f) => n + f.size, 0) / 1024 ** 2)).toLocaleString("en-GB")} MB`;
@@ -46,7 +51,7 @@ export function ChooseFile({ from, name }: { from: Source; name: string }) {
     setError(null);
     try {
       // the import's own files are a small part of these exports: the rest stays on her computer
-      const smaller = from === "instagram" || from === "ghost" ? await slim(from, chosen, archived) : null;
+      const smaller = isSlim(from) ? await slim(from, chosen, archived) : null;
       if (typeof smaller === "string") {
         setError(ERRORS[smaller]);
         setBusy(false);
@@ -94,7 +99,7 @@ export function ChooseFile({ from, name }: { from: Source; name: string }) {
         <input
           ref={input}
           type="file"
-          multiple={from === "instagram"}
+          multiple={from === "instagram" || from === "facebook"}
           accept={ACCEPT[from]}
           aria-label={name}
           disabled={waiting}
@@ -153,7 +158,7 @@ export function ImportOptions({
           <fieldset className="py-3.5">
             <legend className="contents">
               <span className={rowTitle}>Who can {was === "Instagram" ? "see your" : "read your public"} {things}</span>
-              <span className={rowHelp}>{was === "Instagram" ? "Choose your followers if your Instagram is private, or if you posted to close friends: the file doesn’t say which posts those were" : "You can change this later for each one"}</span>
+              <span className={rowHelp}>{was === "Instagram" ? "Choose your followers if your Instagram is private, or if you posted to close friends: the file doesn’t say which posts those were" : was === "X" ? "Choose your followers if your posts on X were protected: the file doesn’t say" : "You can change this later for each one"}</span>
             </legend>
             <div className="mt-3 grid gap-2.5 text-sm">
               {([["public", was === "Instagram" ? "Everyone" : `Everyone, as on ${was}`], ["private", "Only your followers"]] as const).map(([value, text]) => (
@@ -169,14 +174,14 @@ export function ImportOptions({
           <label className="flex cursor-pointer items-start gap-2.5 py-3.5">
             <input type="checkbox" name="hidden" className="mt-0.5 size-4 shrink-0 accent-[var(--action)]" />
             <span>
-              <span className={rowTitle}>Bring pictures you had behind a warning</span>
+              <span className={rowTitle}>{was === "X" ? "Bring pictures marked as sensitive" : "Bring pictures you had behind a warning"}</span>
               <span className={rowHelp}>
-                {hidden.toLocaleString("en-GB")} {hidden === 1 ? "post has" : "posts have"} them. Here the pictures would show right away, with the warning as the first line
+                {hidden.toLocaleString("en-GB")} {hidden === 1 ? "post has" : "posts have"} them. Here the pictures would show right away{was === "X" ? "" : ", with the warning as the first line"}
               </span>
             </span>
           </label>
         )}
-        <Row title="Written in" help={was === "Mastodon" ? "For posts that don’t say so themselves" : "Readers’ apps use it to filter and translate"}>
+        <Row title="Written in" help={was === "Mastodon" || was === "X" ? "For posts that don’t say so themselves" : "Readers’ apps use it to filter and translate"}>
           <input type="hidden" name="language" value={written ?? ""} />
           <LanguagePicker value={written} onChange={setWritten} mine={mine} />
         </Row>

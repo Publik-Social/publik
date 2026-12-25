@@ -58,7 +58,7 @@ export function mended(value: unknown): string {
 }
 
 /** Several zips as if they were one. The same name can be in more than one. */
-async function together(files: string[]): Promise<Archive> {
+export async function together(files: string[]): Promise<Archive> {
   const parts = await Promise.all(files.map((f) => openArchive(f)));
   return {
     files: parts.flatMap((p, i) => p.files.filter((f) => !isMacExtra(f.name)).map((f) => ({ ...f, name: `${i}/${f.name}` }))),

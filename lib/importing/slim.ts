@@ -1,11 +1,13 @@
 /**
  * Runs in the browser, before an upload: makes a much smaller .zip out of an
  * export, with only what the import reads. Instagram's holds stories, messages
- * and searches beside the posts, and Ghost's holds themes and several sizes
- * of each picture. None of that has to leave her computer, or fit on the
+ * and searches beside the posts, as X's and Facebook's do, and Ghost's holds
+ * themes and several sizes of each picture. None of that has to leave her computer, or fit on the
  * server. Files are copied as they are packed, by pointing at pieces of the
  * original, so nothing large is held in memory.
  */
+import { readAccount, readList, readPosts, X_ACCOUNT, X_CLOSED, X_LONG, X_POSTS } from "@/lib/importing/x-format";
+
 const END = 0x06054b50;
 const END64 = 0x06064b50;
 const FILE = 0x02014b50;
@@ -36,6 +38,13 @@ export function mediaPath(name: string): string | null {
   const at = /\/((?:[^/]+\/)?media\/.+)$/.exec(name);
   return at && at[1].slice(at[1].indexOf("media/"));
 }
+
+// other people's posts, albums and check-ins have lists of their own, which stay out
+export const FACEBOOK_POSTS = /\/posts\/your_posts(__check_ins__photos_and_videos)?(_\d+)?\.json$/;
+/** the version made for looking at */
+export const FACEBOOK_PAGES = /\/(your_posts\w*|start_here|index)\.html$/;
+/** "0/facebook-maja/your_facebook_activity/posts/media/x.jpg" -> posts/media/x.jpg, as the list names it too */
+export const facebookPath = (name: string): string | null => /(?:^|\/)((?:posts|photos_and_videos)\/.+)$/.exec(name.replace(/^.*?your_facebook_activity\//, ""))?.[1] ?? null;
 
 /** A Mac adds these beside each file when it packs a folder. */
 export const isMacExtra = (name: string) => /(^|\/)__MACOSX\//.test(name) || /(^|\/)\._/.test(name);
@@ -235,12 +244,45 @@ async function neededFromGhost(entries: Entry[]): Promise<Entry[]> {
   });
 }
 
+async function neededFromFacebook(entries: Entry[]): Promise<Entry[]> {
+  const posts = entries.filter((e) => FACEBOOK_POSTS.test(e.name));
+  const wanted = new Set<string>();
+  const look = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(look);
+    else if (value && typeof value === "object") {
+      for (const [key, v] of Object.entries(value)) {
+        if (key === "uri" && typeof v === "string") wanted.add(facebookPath(v) ?? v);
+        else look(v);
+      }
+    }
+  };
+  for (const e of posts) look(JSON.parse(await readText(e)));
+  return entries.filter((e) => posts.includes(e) || wanted.has(facebookPath(e.name) ?? ""));
+}
+
+async function neededFromX(entries: Entry[]): Promise<Entry[]> {
+  const those = (pattern: RegExp) => entries.filter((e) => pattern.test(e.name));
+  const lists = async (from: Entry[]) => (await Promise.all(from.map(async (e) => readList(await readText(e))))).flat();
+  const [posts, long, [about]] = [those(X_POSTS), those(X_LONG), those(X_ACCOUNT)];
+  const account = about ? readAccount(await readText(about)) : null;
+  const wanted = new Set(readPosts(await lists(posts), await lists(long), account, entries.map((e) => e.name)).posts.flatMap((p) => p.media.map((m) => m.name)));
+  const needed = entries.filter((e) => posts.includes(e) || long.includes(e) || wanted.has(e.name));
+  // her email address stays out of it, and so do the words she wrote for a few
+  if (account) needed.push(rewritten(about, [{ account: { accountId: account.id, username: account.name } }]));
+  for (const e of those(X_CLOSED)) needed.push(rewritten(e, (await lists([e])).map(() => ({}))));
+  return needed;
+}
+
+/** the services whose exports are made smaller first */
+export type SlimSource = "instagram" | "facebook" | "ghost" | "x";
+export const isSlim = (from: string): from is SlimSource => ["instagram", "facebook", "ghost", "x"].includes(from);
+
 /**
  * The same export with only what's needed, as one file, or several when that
  * is still more than a plain .zip can hold. Null when it can't be made smaller
  * here: then the files are sent as they are, and the server has its say.
  */
-export async function slim(from: "instagram" | "ghost", files: File[], withArchived = false): Promise<File[] | "instagram-pages" | "not-instagram" | null> {
+export async function slim(from: SlimSource, files: File[], withArchived = false): Promise<File[] | "instagram-pages" | "not-instagram" | "facebook-pages" | "not-facebook" | "not-x" | null> {
   try {
     const all: Entry[] = [];
     // each file's names get a folder of their own, so two files never overwrite each other
@@ -248,13 +290,17 @@ export async function slim(from: "instagram" | "ghost", files: File[], withArchi
     if (from === "instagram" && !all.some((e) => INSTAGRAM_POSTS.test(e.name) || INSTAGRAM_REELS.test(e.name))) {
       return all.some((e) => INSTAGRAM_PAGES.test(e.name)) ? "instagram-pages" : "not-instagram";
     }
-    const needed = await (from === "instagram" ? neededFromInstagram(all, withArchived) : neededFromGhost(all));
+    if (from === "facebook" && !all.some((e) => FACEBOOK_POSTS.test(e.name))) {
+      return all.some((e) => FACEBOOK_PAGES.test(e.name)) ? "facebook-pages" : "not-facebook";
+    }
+    if (from === "x" && !all.some((e) => X_POSTS.test(e.name))) return "not-x";
+    const needed = await { instagram: () => neededFromInstagram(all, withArchived), ghost: () => neededFromGhost(all), facebook: () => neededFromFacebook(all), x: () => neededFromX(all) }[from]();
     if (needed.length === 0) return null;
     const parts: Entry[][] = [[]];
     let size = 0;
     for (const e of needed) {
       if (size + e.packed > PART_MAX || parts.at(-1)!.length >= PART_FILES) {
-        if (from === "ghost") return null; // the server takes one file of these
+        if (from === "ghost" || from === "x") return null; // the server takes one file of these
         parts.push([]);
         size = 0;
       }
