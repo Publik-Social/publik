@@ -4,6 +4,8 @@ import { config } from "@/lib/config";
 import { feedUrl, getShow } from "@/lib/podcast";
 import { getProfile } from "@/lib/profile";
 import { PlayerPill } from "@/components/now-playing";
+import { PLAUSIBLE, plausibleAccount, plausibleOn } from "@/lib/plausible";
+import { VisitCounter } from "@/components/visit-counter";
 import { ReloadOnUpdate } from "@/components/reload-on-update";
 
 /** The site is the person (design round 3): her name is the title, her bio the description. */
@@ -56,6 +58,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         {children}
         {modal}
+        {plausibleOn() && <VisitCounter about={plausibleAccount()?.server === PLAUSIBLE ? `${PLAUSIBLE}/data-policy` : PLAUSIBLE} />}
         <PlayerPill />
         <ReloadOnUpdate />
       </body>

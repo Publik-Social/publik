@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { CalendarDays, HeartHandshake, Mail, Mic, Users } from "lucide-react";
+import { CalendarDays, ChartNoAxesColumn, HeartHandshake, Mail, Mic, Users } from "lucide-react";
 import { FeatureRow } from "@/components/feature-row";
 import { Card, Message, Row, Rows, Section } from "@/components/setting-parts";
 import { SettingsShell } from "@/components/settings-shell";
@@ -11,6 +11,7 @@ import { emailConnected, hostedBy } from "@/lib/email/config";
 import { countReaders } from "@/lib/email/readers";
 import { featureStates } from "@/lib/features";
 import { listGroups } from "@/lib/groups";
+import { plausibleAccount } from "@/lib/plausible";
 import { getShow, listEpisodes } from "@/lib/podcast";
 import { supportMode, supportOffered } from "@/lib/support/config";
 import { countActive, listSupporters } from "@/lib/support/supporters";
@@ -157,6 +158,23 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
               ask={payers > 0 ? { title: "Stop taking new support?", text: `The Support button leaves your page.${goOn} To end their payments, use “Stop all payments” under Manage.` } : undefined}
             />
           )}
+        </Rows>
+      </Section>
+
+      <Section title="Only for you">
+        <Rows>
+          <FeatureRow
+            key={`plausible-${states.plausible}`}
+            feature="plausible"
+            icon={<ChartNoAxesColumn {...icon} />}
+            title="Visitor numbers"
+            about="See how many people visit your page and what they read. You need an account with Plausible, a paid service that counts without cookies."
+            state={states.plausible}
+            status={`Counted with Plausible as ${plausibleAccount()?.site}.`}
+            offStatus="Off. Visits aren’t counted. The numbers you have stay in Plausible."
+            setUp="/settings/features/plausible"
+            manage={states.plausible !== "none" ? "/settings/features/plausible" : undefined}
+          />
         </Rows>
       </Section>
 
