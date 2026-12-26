@@ -2,6 +2,8 @@ import { ownPostIds } from "@/lib/activity";
 import Link from "next/link";
 import { QuickNote } from "@/components/quick-note";
 import { joinedGroups } from "@/lib/joined-groups";
+import { firstPost, firstPostOut } from "@/lib/first-post";
+import { FirstPostCard } from "@/components/first-post-card";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
 import { Archive, formatTabs, sectionFor, writingTally } from "@/components/archive";
@@ -50,9 +52,9 @@ import { listFollowing, listThreadParticipants, listStreamThreaded, unreadCount 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; stream?: string; pane?: string; follow?: string; error?: string }>;
+  searchParams: Promise<{ kind?: string; stream?: string; pane?: string; follow?: string; error?: string; first?: string }>;
 }) {
-  const { kind, stream, pane, follow, error } = await searchParams;
+  const { kind, stream, pane, follow, error, first: justOut } = await searchParams;
   // a fresh install has no owner yet: send the first visitor to setup
   if (needsSetup()) redirect("/setup");
   seedIfEmpty();
@@ -145,6 +147,8 @@ export default async function Home({
   const participants = listThreadParticipants(config.displayHandle, config.handle).map((p) => ({ ...p }));
   const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
   const ownCounts = countsByKind();
+  const first = firstPost();
+  const firstOut = firstPostOut(justOut);
   const active = sectionFor(kind, ownCounts, true);
   const { posts, hasMore } = listPostsPaged(active);
   const ownTabs = formatTabs(active, "/", ownCounts, true);
@@ -206,7 +210,7 @@ export default async function Home({
             />
             {/* one pane at a time: writing comes first here, and following someone new is under People (Anna, 2026-12-26) */}
             <section aria-label="Publish" className="rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 lg:hidden">
-              <QuickNote feed defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} />
+              <QuickNote feed defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} first={first} />
             </section>
             <FollowForm shortcut wideOnly error={follow} />
             {people.length === 0 ? (
@@ -311,8 +315,10 @@ export default async function Home({
             />
 
             <section aria-label="Publish" className="mt-1 rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 max-lg:hidden">
-              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} />
+              <QuickNote defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} first={first} />
             </section>
+
+            {firstOut && <FirstPostCard key={firstOut.id} post={firstOut} origin={config.origin.replace(/\/$/, "")} />}
 
             {ownTabs.length > 0 && <FilterTabs items={ownTabs} />}
 

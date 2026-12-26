@@ -54,6 +54,7 @@ import { followPack } from "@/lib/follow-pack";
 import { savePreference, type PreferenceKey } from "@/lib/preferences";
 import { editProfile } from "@/lib/profile-edit";
 import { decideFollowRequest } from "@/lib/follow-requests";
+import { nothingPosted, rememberFirstAudience } from "@/lib/first-post";
 import { parseEssayAudience, parseVisibility, type EssayAudience, type Visibility } from "@/lib/privacy";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
 import { createArticleDraft, getArticle, updateArticle, type ArticleError } from "@/lib/articles";
@@ -247,6 +248,8 @@ export async function createPostAction(formData: FormData) {
   const language = String(formData.get("language") ?? "") || null;
   // "Post to": a group she joined (only those count, whatever the form says)
   const toGroup = joinedGroup(String(formData.get("to_group") ?? ""));
+  if (formData.get("remember") === "1") rememberFirstAudience(visibility);
+  const first = kind !== "story" && !toGroup && nothingPosted();
   const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language, toGroup });
   // a question to her listeners: the replies can be kept for a later episode
   if (kind === "note" && formData.get("asking") === "1") markQuestion(id);
@@ -254,6 +257,8 @@ export async function createPostAction(formData: FormData) {
     await deliver(id);
   }
   revalidatePath("/");
+  // her first one: to her page, where it stands, with one thing to do next (components/first-post-card)
+  if (first) redirect(`/?pane=own&first=${id}`);
   // the phone's feed doesn't show her own posts, so the form there says it went out
   redirect(formData.get("from") === "feed" ? "/?posted=1" : "/");
 }

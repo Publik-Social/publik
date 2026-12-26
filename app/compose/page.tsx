@@ -7,6 +7,7 @@ import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { defaultVisibility } from "@/lib/privacy";
+import { firstPost } from "@/lib/first-post";
 import { podcastForComposer } from "@/lib/podcast";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 import { unreadCount } from "@/lib/social";
@@ -34,7 +35,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         aria-label="New post"
         className="flex min-h-dvh flex-col bg-background sm:mx-auto sm:mt-10 sm:min-h-0 sm:w-[min(92vw,600px)] sm:overflow-hidden sm:rounded-(--r-panel) sm:bg-card sm:shadow-xl sm:ring-1 sm:ring-border"
       >
-        <PostComposer podcast={podcastForComposer()} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} me={me} />
+        <PostComposer podcast={podcastForComposer()} askAudience={firstPost().ask} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} me={me} />
       </section>
     </main>
   );
