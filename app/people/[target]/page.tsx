@@ -14,7 +14,7 @@ import { NO_DIRECT_TEXT, noDirectReason } from "@/lib/direct-reach";
 import { hiddenActors } from "@/lib/muted";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import { Stream } from "@/components/stream";
-import { sectionTabs } from "@/components/archive";
+import { sectionTabs } from "@/lib/page-sections";
 import { FilterTabs } from "@/components/filter-tabs";
 import { PersonGroups, PersonPodcast } from "@/components/person-sections";
 import { isAuthed } from "@/lib/auth";

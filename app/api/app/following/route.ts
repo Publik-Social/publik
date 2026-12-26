@@ -4,6 +4,11 @@ import { appThreads } from "@/lib/app-feed";
 import { appActivityCount } from "@/lib/activity";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { listFollowing, listStreamThreaded, unreadCount } from "@/lib/social";
+import { countArticleDrafts } from "@/lib/articles";
+import { firstPost } from "@/lib/first-post";
+import { postAudience } from "@/lib/group-audience";
+import { joinedGroups } from "@/lib/joined-groups";
+import { defaultVisibility } from "@/lib/privacy";
 import { feedVisit } from "@/lib/visit";
 
 export const runtime = "nodejs";
@@ -20,6 +25,13 @@ export async function GET(request: Request) {
     {
       threads: appThreads(rows, since),
       followingCount: followed.length,
+      /** for the post form on top: who it goes to, the groups it can go to instead, drafts waiting, and help with the first one */
+      form: {
+        audience: defaultVisibility(),
+        groups: joinedGroups().map((g) => ({ uri: g.actorUri, name: g.name || g.handle, membersOnly: g.private, audience: postAudience(g) })),
+        drafts: countArticleDrafts(),
+        first: firstPost(),
+      },
       badges: { messages: unreadCount(), activity: appActivityCount() },
     },
     NO_STORE,

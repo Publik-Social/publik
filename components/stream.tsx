@@ -29,6 +29,7 @@ import { SensitiveFold } from "@/components/sensitive-fold";
 import type { RemoteArticle, StreamRow } from "@/lib/social";
 import { splitTrailingHashtags } from "@/lib/hashtags";
 import type { ExtractedMedia } from "@/lib/threading";
+import { groupOfRow, unwrapCopy, withoutGroupMention, type FeedGroup } from "@/lib/feed-groups";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 import { profileHref } from "@/lib/people-href";
@@ -165,35 +166,10 @@ function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fres
 /** Set for a Publik person's page: posts stand in columns like their own site, without avatar or name on each. */
 const AsPage = createContext(false);
 
-/** A group she's in, as the feed shows it. */
-export type FeedGroup = { actorUri: string; name: string | null; handle: string; private: boolean };
 /** The groups she's in, by actor address: their posts carry "In Alpha testers". */
 const Groups = createContext<Map<string, FeedGroup>>(new Map());
 /** The group a whole thread is in (its first post came through it), for its replies' reply box. */
 const ThreadVia = createContext<FeedGroup | null>(null);
-
-/** The group that passed this row on: it boosted it, or (members-only) sent it as its own copy. */
-function groupOfRow(item: DirectRow, groups: Map<string, FeedGroup>): FeedGroup | null {
-  if (groups.size === 0) return null;
-  const direct = groups.get(item.actor_uri);
-  if (direct && (item.activity_type === "Announce" || item.activity_type === "Create")) return direct;
-  for (const p of item.reposters ?? []) {
-    const g = groups.get(p.uri);
-    if (g) return g;
-  }
-  return null;
-}
-
-/**
- * A members-only group's copy starts "Lea wrote:" (federation/groups.ts
- * buildCopyNote): show Lea as the writer, and the post without that line.
- */
-function unwrapCopy(item: DirectRow, group: FeedGroup | null): DirectRow | null {
-  if (!group?.private || item.activity_type !== "Create" || item.actor_uri !== group.actorUri) return null;
-  const m = /^(.{1,80}?) wrote:\s*\n+/.exec(item.content ?? "");
-  if (!m) return null;
-  return { ...item, actor_name: m[1], actor_handle: null, actor_avatar: null, content: (item.content ?? "").slice(m[0].length) };
-}
 
 const groupName = (g: FeedGroup) => g.name || g.handle;
 
@@ -201,24 +177,6 @@ const groupName = (g: FeedGroup) => g.name || g.handle;
 const GroupPage = createContext<FeedGroup | null>(null);
 /** her own posts that came back to her (a group passing them on): post URL → post id, for Delete in the ⋯ menu */
 const OwnPosts = createContext<Record<string, string>>({});
-
-/**
- * A post written for a group starts with the group's address ("@testers
- * Testing…"): that's how it reached the group, not something to read. Take
- * it off the front wherever the group is already said.
- */
-function withoutGroupMention(item: DirectRow, groups: (FeedGroup | null)[]): DirectRow {
-  const text = item.content;
-  const users = new Set(groups.flatMap((g) => (g ? [g.handle.replace(/^@/, "").split("@")[0].toLowerCase()] : [])).filter(Boolean));
-  if (!text || users.size === 0) return item;
-  // the run of @mentions the text starts with, minus the group's own
-  const lead = /^(\s*@[\w.-]+(?:@[\w.:-]+)?[\s,]*)+/.exec(text)?.[0] ?? "";
-  if (!lead) return item;
-  const kept = lead.split(/[\s,]+/).filter((m) => m && !users.has(m.replace(/^@/, "").split("@")[0].toLowerCase()));
-  const rest = text.slice(lead.length);
-  const out = kept.length > 0 ? `${kept.join(" ")} ${rest}` : rest;
-  return out === text ? item : { ...item, content: out };
-}
 
 /** The archive's line over a post (components/archive-item): the kind and the time, then whose post it is when reposted. */
 function PageMeta({ item, reposted, now }: { item: DirectRow; reposted: boolean; now: number }) {

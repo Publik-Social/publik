@@ -20,6 +20,9 @@ import type { FollowRequest } from "@/lib/follow-requests";
 import type { Repost } from "@/lib/reposts";
 import { appKind, serializeMedia } from "@/lib/app-json";
 import type { Post } from "@/lib/posts";
+import { groupOfRow, unwrapCopy, withoutGroupMention, type FeedGroup } from "@/lib/feed-groups";
+import { replyAudience } from "@/lib/group-audience";
+import { joinedGroups } from "@/lib/joined-groups";
 import type { RemoteStoryGroup } from "@/lib/remote-stories";
 
 const web = (v: string | null | undefined): string | null => (v && /^https?:\/\//.test(v) ? v : null);
@@ -81,6 +84,7 @@ export function appThreads(rows: StreamRow[], since: string | null) {
   const isFresh = (r: StreamRow) =>
     since != null && follows(r.item.actor_uri) && r.item.occurred_at != null && Date.parse(r.item.occurred_at) > Date.parse(since);
   const mine = getProfile();
+  const joined = new Map<string, FeedGroup>(joinedGroups().map((g) => [g.actorUri, g]));
 
   // a repost's row is the reposter's; the post is by whoever wrote it
   const authorOf = (i: FollowingItem) =>
@@ -98,6 +102,7 @@ export function appThreads(rows: StreamRow[], since: string | null) {
   }
 
   return groups.map((group) => {
+    const threadVia = groupOfRow(group[0].item, joined);
     const names = new Map(group.map((r) => [r.item.object_uri, authorOf(r.item).name]));
     const replies = group.slice(1);
     // the reply that put the thread in her feed: the newest by someone she follows, else the last
@@ -111,7 +116,9 @@ export function appThreads(rows: StreamRow[], since: string | null) {
       focusId: focus?.item.id ?? null,
       fresh: group.some(isFresh),
       posts: group.map((row, i) => {
-        const item = row.item;
+        // through a group she's in: said once above the post, not as a repost
+        const via = groupOfRow(row.item, joined);
+        const item = withoutGroupMention(unwrapCopy(row.item, via) ?? row.item, [via, threadVia]);
         const uri = web(item.object_uri);
         const { mentions, rest } = item.in_reply_to ? splitLeadingMentions(item.content ?? "") : { mentions: [], rest: item.content ?? "" };
         const { text, tags } = splitTrailingHashtags(rest);
@@ -124,7 +131,10 @@ export function appThreads(rows: StreamRow[], since: string | null) {
           uri,
           mine: item.mine ?? false,
           author: authorOf(item),
-          repostedBy: repostLine(item),
+          repostedBy: via ? null : repostLine(item),
+          group: via ? { name: via.name || via.handle, handle: via.handle, uri: via.actorUri, membersOnly: via.private } : null,
+          /** where a reply goes, when that's a group */
+          replyNote: via || threadVia ? replyAudience((via ?? threadVia)!) : null,
           replyingTo: under ? null : (known ?? mentions[0]?.replace(/^@/, "").split("@")[0] ?? null),
           // audio that isn't an episode is a plain note
           kind: item.episode ? "article" : item.kind === "episode" ? "note" : (item.kind ?? "note"),

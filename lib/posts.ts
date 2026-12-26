@@ -371,6 +371,7 @@ export function listPostsOlder(
   kind?: string,
   cursor?: string,
   limit = FEED_LIMIT,
+  { reelsApart = false }: { reelsApart?: boolean } = {},
 ): { posts: Post[]; hasMore: boolean; nextCursor: string | null } {
   let where: string;
   const params: string[] = [];
@@ -378,8 +379,9 @@ export function listPostsOlder(
     if (kind === "story") {
       where = STORY_VISIBLE;
     } else {
-      where = "kind = ?";
-      params.push(kind);
+      const only = reelsApart ? ofKind(kind) : { sql: "kind = ?", params: [kind] };
+      where = only.sql;
+      params.push(...only.params);
     }
   } else {
     where = "kind != 'story'";
