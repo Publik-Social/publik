@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { OPEN_PEOPLE } from "@/components/people-sheet";
 
 /**
  * The People sheet's two lists: who she follows and who follows her.
@@ -13,14 +15,23 @@ export function PeopleTabs({
   followingCount,
   followersCount,
   initial = "following",
+  main = false,
 }: {
   following: React.ReactNode;
   followers: React.ReactNode;
   followingCount: number;
   followersCount: number;
   initial?: "following" | "followers";
+  /** the tabs in the feed's own People sheet: "Follow someone" turns them to Following */
+  main?: boolean;
 }) {
   const [tab, setTab] = useState(initial);
+  useEffect(() => {
+    if (!main) return;
+    const toFollowing = () => flushSync(() => setTab("following"));
+    window.addEventListener(OPEN_PEOPLE, toFollowing);
+    return () => window.removeEventListener(OPEN_PEOPLE, toFollowing);
+  }, [main]);
   const tabs = [
     { id: "following" as const, label: "Following", n: followingCount },
     { id: "followers" as const, label: "Followers", n: followersCount },

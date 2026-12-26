@@ -16,13 +16,13 @@ type Person = {
  * The People sheet's first half: follow someone new, then everyone she
  * follows (or has asked to), in hairline rows with a quiet Unfollow.
  */
-export function FollowPanel({ people }: { people: Person[] }) {
+export function FollowPanel({ people, error }: { people: Person[]; /** why the last follow didn't work */ error?: string }) {
   const accepted = people.filter((p) => p.state === "accepted").length;
   const pending = people.length - accepted;
 
   return (
     <section aria-label="Following">
-      <FollowForm />
+      <FollowForm error={error} />
       <p className="mt-2 px-1 text-[13.5px] text-muted-foreground">
         Or find people in <Link href="/packs" className="font-medium text-highlight hover:underline">starter packs</Link>, and make your own to share.
       </p>
