@@ -428,7 +428,7 @@ export async function followAction(formData: FormData) {
   if (next) revalidatePath(next.split("?")[0]);
   if (!result.ok) {
     const reason = result.error === "invalid" || result.error === "lookup" ? result.error : "unreachable";
-    // with somewhere to come back to (a starter pack), the reason goes there; else to the follow bar at home
+    // with somewhere to come back to (a starter pack), the reason goes there; else to People at home, which opens on it
     redirect(next ? `${next}${next.includes("?") ? "&" : "?"}error=${reason}` : `/?follow=${reason}`);
   }
   redirect(next ?? "/");

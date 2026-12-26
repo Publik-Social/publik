@@ -1,8 +1,20 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Users, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+
+/** Asks the feed's People sheet to open, ready to type an address. */
+export const OPEN_PEOPLE = "publik:open-people";
+
+/** "Follow someone": opens People from elsewhere on the page. */
+export function OpenPeople({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_PEOPLE))} className={className}>
+      {children}
+    </button>
+  );
+}
 
 /**
  * People management, off the main reading path (team review 2026-12-19):
@@ -16,6 +28,8 @@ export function PeopleSheet({
   children,
   label,
   title = "People",
+  main = false,
+  startOpen = false,
   triggerClassName = "tracking-[inherit] uppercase hover:text-foreground hover:underline hover:underline-offset-4",
 }: {
   /** shown on the People button; left out when it would add up two lists */
@@ -25,10 +39,39 @@ export function PeopleSheet({
   label?: React.ReactNode;
   /** the sheet's heading */
   title?: string;
+  /** the feed's own sheet: "/" and OpenPeople open it */
+  main?: boolean;
+  /** open when the page arrives: a follow didn't work, and the reason is inside */
+  startOpen?: boolean;
   /** how the plain text trigger looks where it sits */
   triggerClassName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!main) return;
+    const open = () => {
+      if (!ref.current?.open) ref.current?.showModal();
+      ref.current?.querySelector<HTMLInputElement>('input[name="handle"]')?.focus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      window.dispatchEvent(new Event(OPEN_PEOPLE));
+    };
+    window.addEventListener(OPEN_PEOPLE, open);
+    window.addEventListener("keydown", onKey);
+    if (startOpen) {
+      open();
+      // said once: a reload shouldn't bring it back
+      window.history.replaceState(null, "", "/");
+    }
+    return () => {
+      window.removeEventListener(OPEN_PEOPLE, open);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [main, startOpen]);
   const close = () => ref.current?.close();
 
   return (

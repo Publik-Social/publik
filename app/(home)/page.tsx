@@ -13,6 +13,7 @@ import { myProfileHeader } from "@/lib/my-profile";
 import { defaultVisibility } from "@/lib/privacy";
 import { Lock } from "lucide-react";
 import { countArticleDrafts } from "@/lib/articles";
+import { buttonVariants } from "@/components/ui/button";
 import { FollowPanel } from "@/components/follow-panel";
 import { SplitHome } from "@/components/split-home";
 import { FollowCta } from "@/components/follow-cta";
@@ -35,11 +36,10 @@ import { likedUris } from "@/lib/likes";
 import { boostedUris } from "@/lib/boosts";
 import { StoriesRow } from "@/components/stories-row";
 import { maybeRefreshRemoteStories, remoteStoryGroups } from "@/lib/remote-stories";
-import { PeopleSheet } from "@/components/people-sheet";
+import { OpenPeople, PeopleSheet } from "@/components/people-sheet";
 import { ReadersPanel } from "@/components/readers-panel";
 import { PeopleTabs } from "@/components/people-tabs";
 import { listFollowers, fillFollowerProfiles } from "@/lib/followers";
-import { FollowForm } from "@/components/follow-form";
 import { ThreadParticipants } from "@/components/thread-participants";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
@@ -173,13 +173,14 @@ export default async function Home({
           <>
             {/* keyed: a server element passed as a client prop trips React 19's dev key check otherwise */}
             {newCount > 0 && <span className="mr-3">{newCount} new</span>}
-            <PeopleSheet key="people">
+            <PeopleSheet key="people" main startOpen={Boolean(follow)}>
               <PeopleTabs
+                main
                 followingCount={followed.length}
                 followersCount={readers.length}
                 following={
                   <>
-                    <FollowPanel people={people} />
+                    <FollowPanel people={people} error={follow} />
                     <ThreadParticipants people={participants} />
                   </>
                 }
@@ -208,22 +209,26 @@ export default async function Home({
                 })),
               }))}
             />
-            {/* one pane at a time: writing comes first here, and following someone new is under People (Anna, 2026-12-26) */}
+            {/* one pane at a time: writing comes first here. Following someone new is under People, on every screen (Anna, 2026-12-26) */}
             <section aria-label="Publish" className="rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 lg:hidden">
               <QuickNote feed defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} first={first} />
             </section>
-            <FollowForm shortcut wideOnly error={follow} />
             {people.length === 0 ? (
-              <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
-                Nobody yet. Follow people by their address<span className="lg:hidden"> under People</span>, or{" "}
-                <Link href="/packs" className="font-medium text-highlight hover:underline">start with a starter pack</Link>; their
-                posts arrive here once they accept.
-              </p>
+              <section aria-label="Find people" className="px-1">
+                <p className="text-[14.5px] text-ink-2">You don&rsquo;t follow anyone yet. Their posts arrive here once you do.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <OpenPeople className={buttonVariants({ variant: "secondary" })}>Follow someone</OpenPeople>
+                  <Link href="/packs" className={buttonVariants({ variant: "secondary" })}>
+                    Browse starter packs
+                  </Link>
+                </div>
+              </section>
             ) : (
               people.length < 20 && (
                 <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
                   Looking for more people?{" "}
-                  <Link href="/packs" className="font-medium text-highlight hover:underline">Browse starter packs</Link>
+                  <OpenPeople className="cursor-pointer font-medium text-highlight hover:underline">Follow someone</OpenPeople> or{" "}
+                  <Link href="/packs" className="font-medium text-highlight hover:underline">browse starter packs</Link>
                 </p>
               )
             )}
