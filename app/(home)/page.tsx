@@ -204,10 +204,14 @@ export default async function Home({
                 })),
               }))}
             />
-            <FollowForm shortcut error={follow} />
+            {/* one pane at a time: writing comes first here, and following someone new is under People (Anna, 2026-12-26) */}
+            <section aria-label="Publish" className="rounded-(--r-panel) border bg-card py-2.5 pr-2.5 pl-3 lg:hidden">
+              <QuickNote feed defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} me={profile} groups={joinedGroups()} />
+            </section>
+            <FollowForm shortcut wideOnly error={follow} />
             {people.length === 0 ? (
               <p className="-mt-1 px-1 text-[13.5px] text-muted-foreground">
-                Nobody yet. Follow people by their address, or{" "}
+                Nobody yet. Follow people by their address<span className="lg:hidden"> under People</span>, or{" "}
                 <Link href="/packs" className="font-medium text-highlight hover:underline">start with a starter pack</Link>; their
                 posts arrive here once they accept.
               </p>

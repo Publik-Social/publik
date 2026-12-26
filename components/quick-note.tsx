@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AudienceToggle } from "@/components/audience-toggle";
 import { GroupAudience, PostToPicker, postLabel, type PostToGroup } from "@/components/post-to-picker";
@@ -25,7 +26,10 @@ export function QuickNote({
   drafts = 0,
   me,
   groups = [],
+  feed = false,
 }: {
+  /** in the feed, where her own posts don't show: once it's out, say so and link to it */
+  feed?: boolean;
   /** groups she joined: "Post to" lists them */
   groups?: PostToGroup[];
   /** the language a new post starts in (her last one) */
@@ -46,6 +50,9 @@ export function QuickNote({
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
   const [focused, setFocused] = useState(false);
   const [toGroup, setToGroup] = useState("");
+  // she just posted from the feed: the action comes back to /?posted=1
+  const sent = useSearchParams()?.get("posted") === "1" && feed;
+  const [posted, setPosted] = useState(sent);
   const open = focused || length > 0;
   // Safari (and iOS) don't focus a link or button when it's clicked, so
   // the textarea blurs with nowhere to go and the box closed mid-click,
@@ -53,6 +60,10 @@ export function QuickNote({
   // way, a blur doesn't close it; once the press ends (and its click has
   // run), it closes only if focus really left.
   const pressing = useRef(false);
+  // "Posted." is said once: a reload or a shared address shouldn't repeat it
+  useEffect(() => {
+    if (sent) window.history.replaceState(null, "", "/");
+  }, [sent]);
   useEffect(() => {
     const release = () => {
       if (!pressing.current) return;
@@ -97,8 +108,9 @@ export function QuickNote({
         if (pressing.current) return;
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      className="flex flex-col"
+      className="@container flex flex-col"
     >
+      {feed && <input type="hidden" name="from" value="feed" />}
       <input type="hidden" name="kind" value="note" />
       <input type="hidden" name="media" defaultValue="[]" />
       <input type="hidden" name="visibility" value={toGroup ? "public" : audience} />
@@ -116,7 +128,10 @@ export function QuickNote({
           placeholder="Write a post"
           aria-label="Write a note"
           className={`field-sizing-content w-full resize-none bg-transparent py-1.5 text-[16px] leading-[26px] outline-none placeholder:font-serif placeholder:text-[18px] placeholder:text-muted-foreground placeholder:italic sm:placeholder:text-[20px] ${open ? "min-h-[76px]" : "min-h-0"}`}
-          onChange={(e) => setLength(e.target.value.length)}
+          onChange={(e) => {
+            setLength(e.target.value.length);
+            setPosted(false);
+          }}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
@@ -147,32 +162,54 @@ export function QuickNote({
       </div>
       {open && <GroupAudience group={groups.find((g) => g.actorUri === toGroup)} className="mt-2" />}
       {open && (
-        <div className="mt-2 flex items-center justify-between border-t pt-2.5">
+        // where it doesn't all fit on one line (phones, small windows), who
+        // sees it and the language get a line of their own above Post
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-y-2 border-t pt-2.5">
           <span className="flex items-center gap-2">
-            <Link href="/compose" className={chip} title="Photos or video">
+            <Link href="/compose" className={chip} aria-label="Photos or video" title="Photos or video">
               <Tile>
                 <MediaIcon className="size-[15px]" />
               </Tile>
-              Media
+              <span className="max-sm:hidden">Media</span>
             </Link>
-            <Link href="/write" className={chip} title={articleTitle}>
+            <Link href="/write" className={`relative ${chip}`} aria-label={articleTitle} title={articleTitle}>
               <Tile>
                 <EssayIcon className="size-[15px]" />
               </Tile>
-              Essay
-              {drafts > 0 && <span className="text-muted-foreground">· {drafts}</span>}
+              <span className="max-sm:hidden">Essay</span>
+              {drafts > 0 && <span className="text-muted-foreground max-sm:hidden">· {drafts}</span>}
+              {drafts > 0 && (
+                <span className="sm:hidden">
+                  <DraftBadge n={drafts} />
+                </span>
+              )}
             </Link>
           </span>
-          <div className="flex items-center gap-1 sm:gap-3">
-            <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
-            <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
-            {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
-            <span className="hidden text-[12px] text-muted-foreground sm:inline">⌘↵</span>
+          <div className="contents @min-[640px]:ml-auto @min-[640px]:flex @min-[640px]:items-center @min-[640px]:gap-3">
+            <div className="-order-1 -ml-2.5 flex w-full flex-wrap items-center gap-1 @min-[640px]:order-none @min-[640px]:ml-0 @min-[640px]:w-auto @min-[640px]:flex-nowrap @min-[640px]:gap-3">
+              <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
+              <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
+              {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
+            </div>
+            <span className="hidden text-[12px] text-muted-foreground @min-[640px]:inline">⌘↵</span>
             <Button type="submit" disabled={length === 0} className="max-w-[14rem]">
               <span className="truncate">{postLabel(groups, toGroup)}</span>
             </Button>
           </div>
         </div>
+      )}
+      {feed && (
+        <p role="status" className={posted ? "mt-2 flex items-center justify-between border-t pt-2.5 pr-1.5 text-[13.5px] text-ink-2" : "sr-only"}>
+          {posted && (
+            <>
+              Posted.
+              {/* the panes are switched by radios (components/split-home), as in the pill */}
+              <label htmlFor="pane-own" className="cursor-pointer py-1 font-medium text-highlight hover:underline">
+                See it on your page
+              </label>
+            </>
+          )}
+        </p>
       )}
     </form>
   );

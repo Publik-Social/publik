@@ -32,7 +32,16 @@ const ERRORS: Record<string, string> = {
   unreachable: "Their server didn’t answer. Try again in a moment.",
 };
 
-export function FollowForm({ shortcut = false, error }: { shortcut?: boolean; error?: string }) {
+export function FollowForm({
+  shortcut = false,
+  wideOnly = false,
+  error,
+}: {
+  shortcut?: boolean;
+  /** the bar shows beside her page only; a failed follow is still told on phones, where the form is in the People sheet */
+  wideOnly?: boolean;
+  error?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!shortcut) return;
@@ -52,7 +61,7 @@ export function FollowForm({ shortcut = false, error }: { shortcut?: boolean; er
     <>
       <form
         action={followAction}
-        className={`group flex h-[46px] items-center gap-2.5 pr-1.5 pl-1.5 ${fieldShellClass}`}
+        className={`group flex h-[46px] items-center gap-2.5 pr-1.5 pl-1.5 ${wideOnly ? "max-lg:hidden" : ""} ${fieldShellClass}`}
       >
         <span className="flex size-6 shrink-0 items-center justify-center rounded-[9px] bg-tile text-highlight">
           <PlusIcon className="size-[15px]" strokeWidth={1.6} />
