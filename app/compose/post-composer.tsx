@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { AudioLines, ImageIcon, Video as VideoIcon, X } from "lucide-react";
+import { AudioLines, ImageIcon, Scissors, Video as VideoIcon, X } from "lucide-react";
 import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
 import { FirstAudience } from "@/components/first-audience";
@@ -20,7 +20,9 @@ import { createPostAction } from "@/app/actions";
 import { compressImage, uploadImage, uploadOriginal } from "@/lib/upload-image";
 import { makePoster, uploadVideo, VIDEO_LIMIT_MB } from "@/lib/video-poster";
 import type { ComposerPodcast } from "@/lib/podcast";
+import type { Range } from "@/lib/trim-video";
 import { EpisodeComposer } from "./episode-composer";
+import { VideoTrimmer } from "./video-trimmer";
 import { fieldClass } from "@/components/ui/input";
 
 /**
@@ -43,6 +45,9 @@ type StagedVideo = {
   fileName: string;
   width: number;
   height: number;
+  /** the file she picked, and the part of it that was cut out, to trim again */
+  source: File;
+  part: Range | null;
 };
 
 const LIMIT = 500;
@@ -96,6 +101,8 @@ export function PostComposer({
   const [body, setBody] = useState("");
   const [images, setImages] = useState<StagedImage[]>([]);
   const [video, setVideo] = useState<StagedVideo | null>(null);
+  /** the video she is choosing a part of */
+  const [trimming, setTrimming] = useState<{ file: File; part: Range | null } | null>(null);
   const [uploading, setUploading] = useState(0);
   const [printQuality, setPrintQuality] = useState(false);
   // what the queued uploads below need to know now, not when they were queued
@@ -139,11 +146,11 @@ export function PostComposer({
   useEffect(() => {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !altFor && !askAlt && !askWho && !audio) close();
+      if (e.key === "Escape" && !altFor && !askAlt && !askWho && !audio && !trimming) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overlay, close, altFor, askAlt, askWho, audio]);
+  }, [overlay, close, altFor, askAlt, askWho, audio, trimming]);
 
   /** One at a time: full-size photos are big, and a small server holds each in memory. */
   const keepOriginal = (key: string, id: string, file: File) => {
@@ -210,19 +217,20 @@ export function PostComposer({
     }
   };
 
-  const addVideo = async (file: File) => {
+  const addVideo = (file: File) => {
     setError(null);
     if (images.length > 0) {
       setError("A post has photos or one video, not both. Remove the photos first.");
       return;
     }
-    const sizeMB = file.size / 1024 / 1024;
-    if (sizeMB > VIDEO_LIMIT_MB) {
-      setError(`That video is ${Math.round(sizeMB)} MB. Publik takes short clips for now, up to ${VIDEO_LIMIT_MB} MB. For a longer one, paste its YouTube or PeerTube link in the text and it plays in your post.`);
-      return;
-    }
+    // too big to go up as it is: she picks a part, and it's made to fit
+    if (file.size > VIDEO_LIMIT_MB * 1024 * 1024) setTrimming({ file, part: null });
+    else void stageVideo(file, file, null);
+  };
+
+  const stageVideo = async (file: File, source: File, part: Range | null) => {
     if (video) removeVideo();
-    setVideo({ videoId: null, posterId: null, preview: null, fileName: file.name, width: 0, height: 0 });
+    setVideo({ videoId: null, posterId: null, preview: null, fileName: file.name, width: 0, height: 0, source, part });
     setUploading((n) => n + 1);
     try {
       const [videoId, poster] = await Promise.all([uploadVideo(file), makePoster(file)]);
@@ -234,6 +242,8 @@ export function PostComposer({
         fileName: file.name,
         width: poster.width,
         height: poster.height,
+        source,
+        part,
       });
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
@@ -250,7 +260,7 @@ export function PostComposer({
     if (sound && images.length === 0 && !video) setAudio(sound);
     else if (sound) setError("An episode is a post of its own. Remove the photos or video first.");
     else if (pics.length > 0) addPhotos(pics);
-    else if (clip) void addVideo(clip);
+    else if (clip) addVideo(clip);
   };
 
   const removeImage = (key: string) => {
@@ -514,6 +524,17 @@ export function PostComposer({
             <span className="absolute bottom-1.5 left-1.5 rounded-lg bg-foreground/70 px-2 py-1 font-mono text-[10.5px] tracking-[0.06em] text-background uppercase">
               {video.videoId ? (video.height > video.width ? "Video · portrait" : "Video") : "Uploading"}
             </span>
+            {video.videoId && (
+              <button
+                type="button"
+                onClick={() => setTrimming({ file: video.source, part: video.part })}
+                aria-label="Trim video"
+                className="absolute top-1.5 left-1.5 flex h-8 items-center gap-1.5 rounded-full bg-foreground/60 px-3 text-[13px] font-medium text-background hover:bg-foreground/80"
+              >
+                <Scissors className="size-3.5" />
+                Trim
+              </button>
+            )}
             <button
               type="button"
               onClick={removeVideo}
@@ -553,7 +574,7 @@ export function PostComposer({
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) void addVideo(f);
+            if (f) addVideo(f);
             e.target.value = "";
           }}
         />
@@ -593,6 +614,19 @@ export function PostComposer({
           <span className="truncate">{postLabel(groups, toGroup)}</span>
         </Button>
       </div>
+
+      {trimming && (
+        <VideoTrimmer
+          file={trimming.file}
+          initial={trimming.part}
+          tooBig={trimming.file.size > VIDEO_LIMIT_MB * 1024 * 1024}
+          onClose={() => setTrimming(null)}
+          onDone={(clip, part) => {
+            setTrimming(null);
+            void stageVideo(clip, trimming.file, part);
+          }}
+        />
+      )}
 
       {/* describe a photo */}
       {altImage && (
