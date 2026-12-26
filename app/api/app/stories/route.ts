@@ -7,7 +7,7 @@ import { getPost } from "@/lib/posts";
 import { publishPost } from "@/lib/publish";
 import { maybeRefreshRemoteStories, remoteStoryGroups } from "@/lib/remote-stories";
 import { liveStories } from "@/lib/stories";
-import { isMediaLook, parseStoryStyle } from "@/lib/story-style";
+import { isMediaLook, MEDIA_LOOKS, parseStoryStyle, TEXT_LOOKS } from "@/lib/story-style";
 
 export const runtime = "nodejs";
 
@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   if (denied) return denied;
   maybeRefreshRemoteStories();
   const loved = new Set(likedUris());
-  return Response.json({ own: liveStories().map(appOwnStory), people: remoteStoryGroups().map((g) => appStoryGroup(g, loved)) }, NO_STORE);
+  /** `looks`: what this server takes, so the app offers no other */
+  return Response.json({ own: liveStories().map(appOwnStory), people: remoteStoryGroups().map((g) => appStoryGroup(g, loved)), looks: [...TEXT_LOOKS, ...MEDIA_LOOKS].map((l) => l.look) }, NO_STORE);
 }
 
 /**

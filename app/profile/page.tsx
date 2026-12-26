@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppHeader, domainOf } from "@/components/app-header";
-import { Archive, formatTabs, sectionFor, writingTally } from "@/components/archive";
+import { Archive, writingTally } from "@/components/archive";
+import { formatTabs, sectionFor } from "@/lib/page-sections";
 import { FilterTabs } from "@/components/filter-tabs";
 import { PageHead, frame } from "@/components/page-frame";
 import { ProfileGroups } from "@/components/profile-groups";

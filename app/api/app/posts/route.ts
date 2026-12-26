@@ -3,6 +3,8 @@ import { deliver } from "@/lib/deliver";
 import { publishPost } from "@/lib/publish";
 import { getPost } from "@/lib/posts";
 import { parseVisibility } from "@/lib/privacy";
+import { firstPostOut, nothingPosted, rememberFirstAudience } from "@/lib/first-post";
+import { joinedGroup } from "@/lib/joined-groups";
 import { appMediaRefs, serializePost } from "@/lib/app-json";
 
 export const runtime = "nodejs";
@@ -20,6 +22,10 @@ export async function POST(request: Request) {
     body?: unknown;
     visibility?: unknown;
     media?: unknown;
+    /** a group she joined, by its address */
+    group?: unknown;
+    /** her answer to "Who can see your first post?" is kept */
+    remember?: unknown;
   } | null;
   if (!body) return Response.json({ error: "expected a JSON body" }, { status: 400 });
 
@@ -34,8 +40,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "empty post" }, { status: 400 });
   }
 
-  const { id } = await publishPost({ kind, body: text, media, visibility });
+  const toGroup = typeof body.group === "string" && body.group ? joinedGroup(body.group) : null;
+  if (body.group && !toGroup) return Response.json({ error: "You\u2019re not in that group any more." }, { status: 409 });
+  if (body.remember === true) rememberFirstAudience(visibility);
+  const first = !toGroup && nothingPosted();
+  const { id } = await publishPost({ kind, body: text, media, visibility: toGroup ? "public" : visibility, toGroup });
   const delivered = await deliver(id);
   const post = getPost(id);
-  return Response.json({ post: post ? serializePost(post) : null, delivered }, { status: 201 });
+  return Response.json({ post: post ? serializePost(post) : null, delivered, first: first ? firstPostOut(id) : null }, { status: 201 });
 }
