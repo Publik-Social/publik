@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AudioLines, ImageIcon, Video as VideoIcon, X } from "lucide-react";
 import { SwitchRow } from "@/components/switch-row";
 import { AudienceToggle } from "@/components/audience-toggle";
+import { FirstAudience } from "@/components/first-audience";
+import { Sheet } from "@/components/sheet";
 import { GroupAudience, PostToPicker, postLabel, type PostToGroup } from "@/components/post-to-picker";
 import { LanguagePicker } from "@/components/language-picker";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { EssayIcon, StoryMark } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { takePhotos } from "@/lib/handed-photos";
 import type { Visibility } from "@/lib/privacy";
 import { createPostAction } from "@/app/actions";
 import { compressImage, uploadImage, uploadOriginal } from "@/lib/upload-image";
@@ -56,7 +60,10 @@ export function PostComposer({
   asking = false,
   groups = [],
   initialGroup = "",
+  askAudience = false,
 }: {
+  /** her first post, and nobody follows her: ask once who can see it */
+  askAudience?: boolean;
   /** groups she joined: "Post to" lists them */
   groups?: PostToGroup[];
   /** "Write in the group" from her Groups tab: that group, already picked */
@@ -100,6 +107,10 @@ export function PostComposer({
   const [error, setError] = useState<string | null>(null);
   const [altFor, setAltFor] = useState<string | null>(null);
   const [askAlt, setAskAlt] = useState(false);
+  const [askWho, setAskWho] = useState(false);
+  // she answered the question, or already picked an audience for this post herself
+  const [answered, setAnswered] = useState(false);
+  const chose = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [dragKey, setDragKey] = useState<string | null>(null);
 
@@ -128,11 +139,11 @@ export function PostComposer({
   useEffect(() => {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !altFor && !askAlt && !audio) close();
+      if (e.key === "Escape" && !altFor && !askAlt && !askWho && !audio) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overlay, close, altFor, askAlt, audio]);
+  }, [overlay, close, altFor, askAlt, askWho, audio]);
 
   /** One at a time: full-size photos are big, and a small server holds each in memory. */
   const keepOriginal = (key: string, id: string, file: File) => {
@@ -272,10 +283,23 @@ export function PostComposer({
   const originalMB = Math.max(1, Math.round(images.reduce((sum, i) => sum + i.file.size, 0) / 1024 / 1024));
   const missingAlt = images.filter((i) => !i.alt.trim()).length;
 
+  // photos picked on the home page
+  useEffect(() => {
+    const files = takePhotos();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (files.length > 0) addPhotos(files);
+    // once, when the composer opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const submit = () => {
     if (!ready) return;
     if (missingAlt > 0 && !confirmed.current) {
       setAskAlt(true);
+      return;
+    }
+    if (askAudience && !toGroup && !answered && !chose.current) {
+      setAskWho(true);
       return;
     }
     formRef.current?.requestSubmit();
@@ -336,6 +360,7 @@ export function PostComposer({
       }}
       className={`relative flex flex-1 flex-col ${dragging ? "ring-2 ring-highlight ring-inset" : ""}`}
     >
+      {answered && <input type="hidden" name="remember" value="1" />}
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="media" value={JSON.stringify(media)} />
       <input type="hidden" name="visibility" value={toGroup ? "public" : audience} />
@@ -362,7 +387,15 @@ export function PostComposer({
           <span className="ml-auto flex items-center">
             <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
             <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
-            {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
+            {!toGroup && (
+              <AudienceToggle
+                value={audience}
+                onChange={(next) => {
+                  chose.current = true;
+                  setAudience(next);
+                }}
+              />
+            )}
           </span>
         </div>
         <GroupAudience group={groups.find((g) => g.actorUri === toGroup)} className="mt-3" />
@@ -592,6 +625,21 @@ export function PostComposer({
         </Sheet>
       )}
 
+      {askWho && (
+        <FirstAudience
+          onClose={() => setAskWho(false)}
+          onAnswer={(who) => {
+            // the hidden fields have to carry the answer before the form goes
+            flushSync(() => {
+              setAudience(who);
+              setAnswered(true);
+              setAskWho(false);
+            });
+            formRef.current?.requestSubmit();
+          }}
+        />
+      )}
+
       {/* the gentle check before posting */}
       {askAlt && (
         <Sheet onClose={() => setAskAlt(false)} label="Photos without a description">
@@ -606,7 +654,7 @@ export function PostComposer({
               onClick={() => {
                 setAskAlt(false);
                 confirmed.current = true;
-                formRef.current?.requestSubmit();
+                submit();
               }}
             >
               Post anyway
@@ -671,29 +719,5 @@ function CountRing({ used }: { used: number }) {
         />
       </svg>
     </span>
-  );
-}
-
-/** A small sheet over the composer: bottom sheet on phones, centred card above. */
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label={label} onClick={onClose}>
-      <div
-        className="w-full rounded-t-(--r-panel) bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:w-[min(92vw,480px)] sm:rounded-(--r-panel)"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
-    </div>
   );
 }

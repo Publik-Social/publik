@@ -14,7 +14,7 @@ import type { Visibility } from "@/lib/privacy";
 import { formatLength, formatTime, parseTime } from "@/lib/time-code";
 import { audioSeconds, uploadAudio } from "@/lib/upload-audio";
 import { compressImage, uploadImage } from "@/lib/upload-image";
-import { Sheet } from "./post-composer";
+import { Sheet } from "@/components/sheet";
 
 const QUOTE_MAX = 280;
 const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1024 / 1024));

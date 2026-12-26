@@ -7,6 +7,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
 import { defaultVisibility } from "@/lib/privacy";
+import { firstPost } from "@/lib/first-post";
 import { podcastForComposer } from "@/lib/podcast";
 import { defaultPostLanguage, readLanguages } from "@/lib/languages";
 
@@ -26,7 +27,7 @@ export default async function InterceptedCompose({ searchParams }: { searchParam
   if (kind === "story") return <StoryEditor author={name} />;
   return (
     <ComposeOverlay>
-      <PostComposer podcast={podcastForComposer()} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} me={{ name, avatarUrl: profile.avatarUrl }} />
+      <PostComposer podcast={podcastForComposer()} askAudience={firstPost().ask} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} me={{ name, avatarUrl: profile.avatarUrl }} />
     </ComposeOverlay>
   );
 }

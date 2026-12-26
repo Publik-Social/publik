@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { AudienceToggle } from "@/components/audience-toggle";
+import { Beginnings } from "@/components/beginnings";
+import { FirstAudience } from "@/components/first-audience";
 import { GroupAudience, PostToPicker, postLabel, type PostToGroup } from "@/components/post-to-picker";
 import { LanguagePicker } from "@/components/language-picker";
+import type { FirstPost } from "@/lib/first-post";
 import type { Visibility } from "@/lib/privacy";
 import { EssayIcon, MediaIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -27,7 +31,10 @@ export function QuickNote({
   me,
   groups = [],
   feed = false,
+  first,
 }: {
+  /** nothing posted yet: ways to begin, and asking once who can see it */
+  first?: FirstPost;
   /** in the feed, where her own posts don't show: once it's out, say so and link to it */
   feed?: boolean;
   /** groups she joined: "Post to" lists them */
@@ -50,6 +57,10 @@ export function QuickNote({
   const [language, setLanguage] = useState<string | null>(defaultLanguage);
   const [focused, setFocused] = useState(false);
   const [toGroup, setToGroup] = useState("");
+  const [asking, setAsking] = useState(false);
+  // she answered the question, or already picked an audience for this post herself
+  const [answered, setAnswered] = useState(false);
+  const chose = useRef(false);
   // she just posted from the feed: the action comes back to /?posted=1
   const sent = useSearchParams()?.get("posted") === "1" && feed;
   const [posted, setPosted] = useState(sent);
@@ -84,7 +95,12 @@ export function QuickNote({
     <form
       ref={formRef}
       action={createPostAction}
-      onSubmit={() => {
+      onSubmit={(e) => {
+        if (first?.ask && !toGroup && !answered && !chose.current) {
+          e.preventDefault();
+          setAsking(true);
+          return;
+        }
         if (formRef.current) {
           const area = formRef.current.elements.namedItem("body") as HTMLTextAreaElement;
           // let the action read the value first, then clear after submit
@@ -111,6 +127,7 @@ export function QuickNote({
       className="@container flex flex-col"
     >
       {feed && <input type="hidden" name="from" value="feed" />}
+      {answered && <input type="hidden" name="remember" value="1" />}
       <input type="hidden" name="kind" value="note" />
       <input type="hidden" name="media" defaultValue="[]" />
       <input type="hidden" name="visibility" value={toGroup ? "public" : audience} />
@@ -189,7 +206,15 @@ export function QuickNote({
             <div className="-order-1 -ml-2.5 flex w-full flex-wrap items-center gap-1 @min-[640px]:order-none @min-[640px]:ml-0 @min-[640px]:w-auto @min-[640px]:flex-nowrap @min-[640px]:gap-3">
               <LanguagePicker value={language} onChange={setLanguage} mine={myLanguages} />
               <PostToPicker groups={groups} value={toGroup} onChange={setToGroup} />
-              {!toGroup && <AudienceToggle value={audience} onChange={setAudience} />}
+              {!toGroup && (
+                <AudienceToggle
+                  value={audience}
+                  onChange={(next) => {
+                    chose.current = true;
+                    setAudience(next);
+                  }}
+                />
+              )}
             </div>
             <span className="hidden text-[12px] text-muted-foreground @min-[640px]:inline">⌘↵</span>
             <Button type="submit" disabled={length === 0} className="max-w-[14rem]">
@@ -198,6 +223,35 @@ export function QuickNote({
           </div>
         </div>
       )}
+      {first?.empty && length === 0 && !posted && (
+        <Beginnings
+          onBegin={(words) => {
+            const area = formRef.current?.elements.namedItem("body") as HTMLTextAreaElement | null;
+            if (!area) return;
+            area.value = words;
+            setLength(words.length);
+            area.focus();
+            area.setSelectionRange(words.length, words.length);
+          }}
+        />
+      )}
+      {/* on the body: the form is a size container, which would hold a fixed sheet inside it */}
+      {asking &&
+        createPortal(
+          <FirstAudience
+            onClose={() => setAsking(false)}
+            onAnswer={(who) => {
+              // the hidden fields have to carry the answer before the form goes
+              flushSync(() => {
+                setAudience(who);
+                setAnswered(true);
+                setAsking(false);
+              });
+              formRef.current?.requestSubmit();
+            }}
+          />,
+          document.body,
+        )}
       {feed && (
         <p role="status" className={posted ? "mt-2 flex items-center justify-between border-t pt-2.5 pr-1.5 text-[13.5px] text-ink-2" : "sr-only"}>
           {posted && (
