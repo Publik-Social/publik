@@ -252,7 +252,8 @@ export async function createPostAction(formData: FormData) {
     await deliver(id);
   }
   revalidatePath("/");
-  redirect("/");
+  // the phone's feed doesn't show her own posts, so the form there says it went out
+  redirect(formData.get("from") === "feed" ? "/?posted=1" : "/");
 }
 
 /* ---- the podcast (lib/podcast) ---- */
