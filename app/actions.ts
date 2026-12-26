@@ -63,6 +63,7 @@ import { featureStates, type Feature } from "@/lib/features";
 import { setGroupsOn } from "@/lib/groups";
 import { hasCommunity } from "@/lib/community";
 import { saveSupportSettings, supportOffered, supportSettings } from "@/lib/support/config";
+import { cleanServer, cleanSite, forgetPlausible, plausibleAccount, savePlausible, setPlausibleOn, tryPlausible, type Told } from "@/lib/plausible";
 import { cleanEmail } from "@/lib/email/address";
 import { isPaused } from "@/lib/paused";
 import { emailConnected, emailOnServer, forgetEmailKey, saveEmailKey, saveWebhookSecret, setEmailOn, setReplyTo } from "@/lib/email/config";
@@ -181,6 +182,7 @@ export async function setFeatureAction(feature: Feature, on: boolean): Promise<{
   if (feature === "podcast") setPodcastOn(on === true);
   else if (feature === "groups") setGroupsOn(on === true);
   else if (feature === "email") setEmailOn(on === true);
+  else if (feature === "plausible") setPlausibleOn(on === true);
   else {
     if (on === true && (!supportOffered() || !hasCommunity() || !emailConnected())) return { ok: false };
     saveSupportSettings({ ...supportSettings(), on: on === true });
@@ -836,6 +838,32 @@ export async function disconnectEmailAction() {
   }
   revalidatePath("/", "layout");
   redirect("/settings/features/email");
+}
+
+export type PlausibleResult = "site" | "server" | Told;
+
+/** Settings > Features > Visitor numbers. Tries it with one visit first; nothing is saved when Plausible doesn't answer. */
+export async function connectPlausibleAction(formData: FormData): Promise<PlausibleResult> {
+  await gate();
+  const site = cleanSite(String(formData.get("site") ?? ""));
+  const server = cleanServer(String(formData.get("server") ?? ""));
+  if (!site) return "site";
+  if (!server) return "server";
+  const test = await tryPlausible({ site, server }, await headers());
+  if (test === "unreachable") return "unreachable";
+  const first = !plausibleAccount();
+  savePlausible({ site, server });
+  // she came here to turn it on
+  if (first) setPlausibleOn(true);
+  revalidatePath("/", "layout");
+  return test;
+}
+
+export async function disconnectPlausibleAction() {
+  await gate();
+  forgetPlausible();
+  revalidatePath("/", "layout");
+  redirect("/settings/features");
 }
 
 /* The three below are for visitors: no sign-in. lib/email/readers.ts limits them. */

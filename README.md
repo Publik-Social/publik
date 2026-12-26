@@ -173,6 +173,21 @@ copy is set up and whether anything has been posted, so the host can send
 the right getting-started email. A copy without `PUBLIK_HOSTED_BY` tells nobody
 anything.
 
+### Visitor numbers
+
+Publik counts no visits itself. If you have an account with
+[Plausible](https://plausible.io) (Estonia), or run Plausible on your own
+server, add your site there and connect it in *Settings → Features → Visitor
+numbers*. There is no script to install: your pages tell your own Publik that
+they were opened, and Publik passes it on to Plausible. It sends the address of
+the public page, the site the visitor came from, and their browser and IP
+address, which Plausible needs to tell visitors apart. There are no cookies.
+
+You aren't counted while you're signed in, and neither is anyone whose browser
+sends Global Privacy Control or Do Not Track. Everyone who is counted sees a line
+about it at the foot of the page. Plausible's numbers for time on page and scroll
+depth need its own script, so they stay empty.
+
 ### Forgot your password?
 
 Open your host's console for the Publik service (or run

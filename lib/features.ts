@@ -7,6 +7,7 @@
 import { emailConnected, emailOn } from "@/lib/email/config";
 import { countReaders } from "@/lib/email/readers";
 import { groupsOn, listGroups } from "@/lib/groups";
+import { plausibleAccount, plausibleOn } from "@/lib/plausible";
 import { getShow, keptReplies, podcastOn } from "@/lib/podcast";
 import { supportMode, supportSettings, supportOffered } from "@/lib/support/config";
 import { countActive, listSupporters } from "@/lib/support/supporters";
@@ -14,7 +15,10 @@ import { countGroupsWaiting } from "@/lib/waiting";
 
 /** `none`: not set up yet */
 export type FeatureState = "none" | "on" | "off";
-export type Feature = "podcast" | "groups" | "email" | "support";
+export type Feature = "podcast" | "groups" | "email" | "support" | "plausible";
+
+/** the ones run in Manage; visitor numbers are read in Plausible */
+export type Managed = Exclude<Feature, "plausible">;
 
 export function featureStates(): Record<Feature, FeatureState> {
   const support = supportSettings();
@@ -23,16 +27,17 @@ export function featureStates(): Record<Feature, FeatureState> {
     groups: listGroups().length === 0 ? "none" : groupsOn() ? "on" : "off",
     email: !emailConnected() ? "none" : emailOn() ? "on" : "off",
     support: !supportMode() || !support.seller ? "none" : support.on ? "on" : "off",
+    plausible: !plausibleAccount() ? "none" : plausibleOn() ? "on" : "off",
   };
 }
 
 const n = (count: number, one: string, many: string) => `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
 
 /** What Manage lists: the features there is something to run in, each with how it's going. */
-export function managed(): { key: Feature; line: string; count: number }[] {
+export function managed(): { key: Managed; line: string; count: number }[] {
   const states = featureStates();
-  const out: { key: Feature; line: string; count: number }[] = [];
-  const off = (key: Feature, line: string) => (states[key] === "off" ? "Off" : line);
+  const out: { key: Managed; line: string; count: number }[] = [];
+  const off = (key: Managed, line: string) => (states[key] === "off" ? "Off" : line);
 
   const show = getShow();
   if (show) {

@@ -5,7 +5,7 @@ import { hostedBy } from "@/lib/email/config";
 
 const pages = (): SideItem[] => [
   { key: "page", href: "/settings/page", label: "Your page", line: "Name, pictures, bio and links", icon: UserRound },
-  { key: "features", href: "/settings/features", label: "Features", line: "Podcast, groups, email and support", icon: ToggleRight },
+  { key: "features", href: "/settings/features", label: "Features", line: "Podcast, groups, email, visitor numbers", icon: ToggleRight },
   { key: "privacy", href: "/settings/privacy", label: "Privacy and reading", line: "Who sees your posts, and what you see", icon: LockKeyhole },
   hostedBy()
     ? { key: "plan", href: "/settings/plan", label: "Plan and storage", line: "What you pay for and how much fits", icon: HardDrive }
