@@ -1,0 +1,623 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* two families, self-hosted.
+ * Newsreader = display + reading (variable, optical sizes follow font-size);
+ * Geist = interface; Geist Mono = small labels (kickers, dates, counts).
+ * latin + latin-ext subsets from Google Fonts (OFL). */
+@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap;
+  src: url("/fonts/Newsreader-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap;
+  src: url("/fonts/Newsreader-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800; font-display: swap;
+  src: url("/fonts/Newsreader-Italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800; font-display: swap;
+  src: url("/fonts/Newsreader-Italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/Geist-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/Geist-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/GeistMono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/GeistMono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* Fonts to choose between in a story, regular weight only; fetched when a story uses one. */
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/InstrumentSerif-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/InstrumentSerif-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/Fraunces-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/Fraunces-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/DMSans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/DMSans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/SpaceGrotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/SpaceGrotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Caveat"; font-style: normal; font-weight: 400; font-display: swap; size-adjust: 122%;
+  src: url("/fonts/Caveat-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Caveat"; font-style: normal; font-weight: 400; font-display: swap; size-adjust: 122%;
+  src: url("/fonts/Caveat-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Geist", ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  /* names and section heads (header wordmark, "Following", profile name).
+   * Swap to var(--font-sans) to try Geist. */
+  --font-display: var(--font-serif);
+  --font-heading: var(--font-sans);
+  /* Retuned UI scale: Tailwind's named small
+   * sizes one step up, matching the bracketed sizes (13px meta, 14.5px controls). */
+  --text-xs: 13px;
+  --text-xs--line-height: 1.4;
+  --text-sm: 14.5px;
+  --text-sm--line-height: 1.45;
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-foreground: var(--action-foreground);
+  --color-tonal: var(--tonal);
+  --color-tonal-hover: var(--tonal-hover);
+  --color-tonal-edge: var(--tonal-edge);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-field-border-hover: var(--field-border-hover);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-tile: var(--tile);
+  --color-warm: var(--warm);
+  --color-ink-2: var(--ink-2);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* warm off-white ground, navy ink,
+   * one blue accent for "yours, new or live", hairlines instead of shadows. */
+  --background: #FAF8F4;
+  --foreground: #0F1D36;
+  --ink-2: #2E3A52;
+  --card: #FFFFFF;
+  --card-foreground: #0F1D36;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F1D36;
+  /* primary = the ink: solid buttons are navy, never bright blue */
+  --primary: #0F1D36;
+  --primary-foreground: #FAF8F4;
+  --secondary: #F2EFE9;
+  --secondary-foreground: #2E3A52;
+  --muted: #F2EFE9;
+  --muted-foreground: #5F6677;
+  /* the accent: kickers, your likes and reposts, the active filter, drop cap */
+  --highlight: #2B55A3;
+  --highlight-foreground: #FFFFFF;
+  --tile: #E9EEF7;
+  /* a warm paper for welcomes (the group join panel) */
+  --warm: #F7E7DC;
+  --accent: #E9EEF7;
+  --accent-foreground: #2B55A3;
+  --destructive: #B3261E;
+  --border: #E6E2DA;
+  --input: #DDD8CE;
+  --ring: #2B55A3;
+  /* controls: the ink fills the one
+   * main action (dark, not blue); other buttons get a see-through
+   * tint of the ink, so they sit lighter on white cards and a touch deeper on
+   * the paper; white fields with a hairline and a blue focus halo. */
+  --action: #0F1D36;
+  --action-hover: #22304A;
+  --action-foreground: #FAF8F4;
+  --tonal: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --tonal-hover: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --tonal-edge: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --field: #FFFFFF;
+  --field-border: #DDD8CE;
+  --field-border-hover: #C9C2B5;
+  --chart-1: #2B55A3;
+  --chart-2: #7C8FE0;
+  --chart-3: #C9A3E6;
+  --chart-4: #F2B8C6;
+  --chart-5: #5F6677;
+  /* shape: soft. buttons/inputs 12, media 16, panels 24 */
+  --radius: 0.75rem;
+  --r-media: 1rem;
+  --r-panel: 1.5rem;
+  /* the one gradient: the ring around unseen stories */
+  --story-ring: conic-gradient(from 200deg, #2B55A3, #7C8FE0, #C9A3E6, #F2B8C6, #F6C9A6, #7C8FE0, #2B55A3);
+  /* avatar shape: an arch (1:1.16, 6px base); below 28px a soft tile */
+  --av-r: 999px 999px 6px 6px;
+  --av-ring-r: 999px 999px 9px 9px;
+  --av-r-xs: 32%;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0F1D36;
+  --sidebar-primary: #0F1D36;
+  --sidebar-primary-foreground: #FAF8F4;
+  --sidebar-accent: #E9EEF7;
+  --sidebar-accent-foreground: #2B55A3;
+  --sidebar-border: #E6E2DA;
+  --sidebar-ring: #2B55A3;
+}
+
+.dark {
+  --background: #0F131B;
+  --foreground: #E8ECF4;
+  --ink-2: #C9D0DD;
+  --card: #161B25;
+  --card-foreground: #E8ECF4;
+  --popover: #1C2230;
+  --popover-foreground: #E8ECF4;
+  --primary: #E8ECF4;
+  --primary-foreground: #0F131B;
+  --secondary: #1C2230;
+  --secondary-foreground: #C9D0DD;
+  --muted: #1C2230;
+  --muted-foreground: #9AA1AF;
+  --highlight: #9DB7EC;
+  --highlight-foreground: #0F131B;
+  --tile: #1E2840;
+  --warm: #2C2521;
+  --accent: #1E2840;
+  --accent-foreground: #9DB7EC;
+  --destructive: #F2877F;
+  --border: #262D3A;
+  --input: #303849;
+  --ring: #9DB7EC;
+  --action: #E8ECF4;
+  --action-hover: #FFFFFF;
+  --action-foreground: #0F131B;
+  --tonal: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --tonal-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --tonal-edge: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --field: #161B25;
+  --field-border: #303849;
+  --field-border-hover: #3E475A;
+  --chart-1: #9DB7EC;
+  --chart-2: #B3A6F0;
+  --chart-3: #E7B4D8;
+  --chart-4: #F6C9A6;
+  --chart-5: #9AA1AF;
+  --story-ring: conic-gradient(from 200deg, #9DB7EC, #B3A6F0, #E7B4D8, #F6C9A6, #9DB7EC);
+  --sidebar: #161B25;
+  --sidebar-foreground: #E8ECF4;
+  --sidebar-primary: #E8ECF4;
+  --sidebar-primary-foreground: #0F131B;
+  --sidebar-accent: #1E2840;
+  --sidebar-accent-foreground: #9DB7EC;
+  --sidebar-border: #262D3A;
+  --sidebar-ring: #9DB7EC;
+}
+
+/* iOS tap reliability: no gestures swallowing taps, no 300ms delay */
+button, a, [role="button"], input, textarea, select {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /* Geist a touch heavier than 400 so small UI text does not go pale on
+     * the paper with antialiasing. The serifs
+     * keep their drawn weight. */
+    font-weight: 430;
+  }
+  .font-serif, .font-display, .article-body {
+    font-weight: 400;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* carousel frames hide the scroll UI; swipe/dots/arrows are the navigation */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* One frame for every page: the gutter pads the header and the
+ * page alike, the frame is the outer edge (1064 + gutters = 1120), the
+ * measure is running text. Used through components/page-frame.tsx. */
+:root {
+  --gutter: 18px;
+  --frame: 1064px;
+  --measure: 660px;
+}
+@media (min-width: 640px) {
+  :root { --gutter: 28px; }
+}
+
+/* sticky translucent header */
+.app-blur-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in oklab, var(--background) 78%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+
+/* the running head: settles from 60/54 to 44px
+   once the page scrolls; in focus mode (the editor) the desk steps back */
+.app-blur-header .running-head { transition: height 0.2s ease; }
+.app-blur-header .running-head .head-chrome span[aria-hidden] { transition: font-size 0.2s ease; }
+.app-blur-header[data-settled] .running-head { height: 44px; }
+.app-blur-header[data-settled] .running-head .head-chrome span[aria-hidden] { font-size: 24px; }
+.app-blur-header[data-dim] .running-head > :not(.folio):not(.ml-auto),
+.app-blur-header[data-dim] .running-head > .ml-auto > :not(.head-action) {
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+.app-blur-header[data-dim]:hover .running-head > *,
+.app-blur-header[data-dim]:hover .running-head > .ml-auto > *,
+.app-blur-header[data-dim]:focus-within .running-head > *,
+.app-blur-header[data-dim]:focus-within .running-head > .ml-auto > * { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .app-blur-header .running-head, .app-blur-header .running-head * { transition: none !important; }
+}
+
+/* panels: hairline border, no shadow (nothing floats) */
+.surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+}
+
+/* story ring: the one gradient, an arch around the arch avatar */
+.story-ring {
+  background: var(--story-ring);
+  padding: 2px;
+  border-radius: var(--av-ring-r);
+}
+.story-ring > * {
+  border: 2.5px solid var(--background);
+  border-radius: var(--av-r);
+}
+
+/* the active filter: a plain ink line resting on the tab row's hairline (inside the
+   nav, which scrolls sideways and would clip anything below its padding box) */
+.tab-line[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--foreground);
+}
+
+/* thin, quiet scrollbars inside the split panes */
+.pane-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent) transparent;
+}
+
+@media (width < 64rem) {
+  [data-pane] {
+    display: none;
+  }
+  #pane-following:checked ~ * [data-pane="following"],
+  #pane-following:checked ~ [data-pane="following"],
+  #pane-own:checked ~ * [data-pane="own"],
+  #pane-own:checked ~ [data-pane="own"] {
+    display: block;
+  }
+}
+
+/* the phone pill: floats above the home indicator */
+.pill-nav, .player-pill { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.pill {
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  box-shadow: 0 0 0 1px var(--border), 0 8px 24px -12px color-mix(in oklab, var(--foreground) 35%, transparent);
+}
+#pane-following:checked ~ * .pill-seg[for="pane-following"],
+#pane-own:checked ~ * .pill-seg[for="pane-own"] {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--border);
+}
+@media (width < 64rem) {
+  body:has(.pill-nav) {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}
+
+/* "Unsaved changes" takes the pill's place while it's up (components/setting-controls) */
+@media (width < 64rem) {
+  body:has([data-save-bar]) .pill-nav { display: none; }
+  body:has([data-save-bar]) { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+
+/* what's playing has one pill: the navigation's own on phones, this one elsewhere */
+@media (width < 64rem) {
+  body:has(.pill-nav) .player-pill { display: none; }
+}
+/* the split home scrolls inside its panes, not the page */
+body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+/* stories all watched: the ring stays as a quiet hint */
+.story-ring-seen {
+  background: var(--border);
+  padding: 2px;
+  border-radius: var(--av-ring-r);
+}
+.story-ring-seen > * {
+  border: 2.5px solid var(--background);
+  border-radius: var(--av-r);
+}
+/* backdrop for text-only stories */
+.story-text-bg {
+  background: linear-gradient(160deg, oklch(0.45 0.2 300), oklch(0.4 0.19 265) 55%, oklch(0.35 0.12 230));
+}
+
+/* ------------------------------------------------------------------ *
+ * Long-form articles: the /write editor and the reading page share this,
+ * so what she writes is what readers get.
+ * ------------------------------------------------------------------ */
+.article-body {
+  /* Newsreader at reading size: 21px, 19 on phones.
+   * 1.5/1.55 suits this x-height better than
+   * 1.6, paragraphs run as text (0.95em), old-style numerals in prose. */
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  font-feature-settings: "onum" 1, "kern" 1;
+}
+@media (min-width: 640px) {
+  .article-body { font-size: 1.3125rem; line-height: 1.55; }
+}
+.article-body > * + * { margin-top: 0.95em; }
+/* the display voice, low optical size: Newsreader's auto opsz 72 at 92px was
+   the hairline cut that felt "sharp"; 36 draws sturdier and wider */
+.headline,
+.article-body h2,
+.article-body blockquote[data-pull] { font-variation-settings: "opsz" 36; font-weight: 380; }
+.headline { font-variation-settings: "opsz" 32; }
+.essay-title { font-variation-settings: "opsz" 32; font-weight: 400; }
+@media (min-width: 640px) {
+  .essay-title { font-variation-settings: "opsz" 36; font-weight: 380; }
+}
+.article-body h2 { font-size: 1.6em; line-height: 1.1; letter-spacing: -0.02em; margin-top: 2em; text-wrap: balance; }
+/* a clean sans subhead, not a second serif size */
+.article-body h3 { font-family: var(--font-sans); font-size: 0.78em; line-height: 1.35; font-weight: 600; letter-spacing: 0.01em; margin-top: 1.8em; }
+/* the in-body kicker */
+.article-body h4 { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 1.8em; }
+.article-body h2 + *, .article-body h3 + *, .article-body h4 + * { margin-top: 0.5em; }
+.article-body a { color: inherit; text-decoration: underline; text-decoration-color: var(--highlight); text-underline-offset: 0.22em; text-decoration-thickness: 0.06em; }
+.article-body a:hover { color: var(--highlight); }
+.article-body strong { font-weight: 600; }
+/* a plain quote stays at body size, set off by a hairline; the pull quote is the display one */
+.article-body blockquote { border-left: 1px solid var(--border); padding-left: 1.1em; color: var(--ink-2); }
+.article-body blockquote p + p { margin-top: 0.6em; }
+.article-body ul { list-style: disc; padding-left: 1.15em; }
+.article-body ol { list-style: decimal; padding-left: 1.15em; }
+.article-body li::marker { color: var(--muted-foreground); }
+.article-body ol > li::marker { color: var(--highlight); font-variant-numeric: tabular-nums; }
+.article-body li + li { margin-top: 0.3em; }
+.article-body li > p { margin: 0; }
+.article-body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78em; background: var(--muted); border-radius: 0.35em; padding: 0.1em 0.35em; }
+.article-body pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72em; line-height: 1.6; background: var(--muted); border-radius: var(--radius); padding: 1em 1.2em; overflow-x: auto; }
+.article-body pre code { background: none; padding: 0; font-size: 1em; }
+.article-body hr { border: 0; text-align: center; margin: 2.2em 0; }
+.article-body hr::after { content: "* * *"; letter-spacing: 0.5em; color: var(--muted-foreground); }
+/* where the opening of an essay for supporters ends: she sees it in the editor and on the page */
+.article-body hr[data-supporters] { display: flex; justify-content: center; height: auto; margin: 1.8em 0; background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat; font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; line-height: 1; overflow: visible; }
+.article-body hr[data-supporters]::after { content: "The rest is for supporters"; letter-spacing: 0; color: var(--foreground); background: linear-gradient(var(--muted), var(--muted)); border-radius: 12px; padding: 10px 14px; box-shadow: -16px 0 var(--background), 16px 0 var(--background); }
+.article-body.tiptap hr[data-supporters] { cursor: grab; }
+.article-body.tiptap hr[data-supporters].ProseMirror-selectednode::after { outline: 2px solid var(--highlight); outline-offset: 2px; }
+/* the opening fades out over its last lines */
+.article-body.opening { -webkit-mask-image: linear-gradient(to top, transparent, #000 5.5em); mask-image: linear-gradient(to top, transparent, #000 5.5em); }
+.article-body img { display: block; max-width: 100%; height: auto; border-radius: var(--r-media); margin-left: auto; margin-right: auto; }
+/* captions in Geist, not italic: the dek and pull quotes carry the serif */
+.article-body figcaption { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); margin-top: 10px; font-feature-settings: normal; }
+/* reading page only (lib/article-page marks p.first on a long enough opening):
+   a three-line drop cap, the first words in serif caps, and an arch end mark
+   on the last paragraph */
+/* the cap sits inside span.lede, so it resets the lede's face, weight, caps and size */
+.article-body.reading > p.first::first-letter {
+  -webkit-initial-letter: 3;
+  initial-letter: 3;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0 10px 0 0;
+  color: var(--highlight);
+  font-variation-settings: "opsz" 72;
+}
+@supports not ((initial-letter: 3) or (-webkit-initial-letter: 3)) {
+  .article-body.reading > p.first::first-letter { float: left; font-size: 84px; line-height: 0.8; padding: 8px 10px 0 0; }
+  @media (min-width: 640px) {
+    .article-body.reading > p.first::first-letter { font-size: 104px; }
+  }
+}
+.article-body.reading .lede {
+  font-family: var(--font-serif);
+  font-size: 0.82em;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+/* a pull quote: display size under an ink rule (no side rule, so it can't be
+   mistaken for a plain quote), reaching past the text column on the right */
+.article-body blockquote[data-pull] {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--foreground);
+  margin-top: 24px;
+  margin-bottom: 40px;
+  border-left: 0;
+  border-top: 1px solid var(--foreground);
+  padding: 18px 0 0;
+}
+.article-body blockquote[data-pull] cite {
+  display: block;
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+@media (min-width: 640px) {
+  .article-body blockquote[data-pull] { font-size: 40px; }
+}
+@media (min-width: 1024px) {
+  .article-body.reading blockquote[data-pull] { margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2); }
+}
+.article-body.reading:not(.cut) > p:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.6em;
+  margin-left: 0.35em;
+  background: var(--highlight);
+  border-radius: 999px 999px 1px 1px;
+  vertical-align: -1px;
+}
+/* editor only */
+.article-body.tiptap { outline: none; min-height: 40vh; }
+.article-body.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
+}
+.article-body.tiptap img.ProseMirror-selectednode,
+.article-body.tiptap figure.ProseMirror-selectednode img { outline: 3px solid var(--highlight); outline-offset: 2px; }
+
+/* image sizes in articles: normal = text width, wide = past the text, full = the window */
+.article-body figure { margin-left: 0; margin-right: 0; }
+.article-body figure[data-size="wide"] img,
+.article-body figure[data-size="full"] img { width: 100%; }
+@media (min-width: 640px) {
+  .article-body figure[data-size="wide"] { margin-left: -1.5rem; margin-right: -1.5rem; }
+}
+@media (min-width: 1024px) {
+  .article-body figure[data-size="wide"] { margin-left: -7rem; margin-right: -7rem; }
+  /* on the reading page a wide image takes the full 1120 frame */
+  .article-body.reading figure[data-size="wide"] {
+    margin-left: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2);
+    margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2);
+    margin-top: 12px;
+    margin-bottom: 36px;
+  }
+  /* the mock crops wide images to a band; a tall photo is capped rather than cropped to 16:7 */
+  .article-body.reading figure[data-size="wide"] img { max-height: 560px; object-fit: cover; }
+  /* the caption stays on the text column, not at the frame edge */
+  .article-body.reading figure[data-size="wide"] figcaption {
+    margin-left: calc((min(var(--frame), 100vw - 2 * var(--gutter)) - var(--measure)) / 2);
+    max-width: var(--measure);
+  }
+}
+@media (max-width: 639px) {
+  .article-body.reading figure[data-size="wide"] { margin-left: -18px; margin-right: -18px; }
+  .article-body.reading figure[data-size="wide"] img { border-radius: 0; }
+  .article-body.reading figure[data-size="wide"] figcaption { padding: 0 18px; }
+}
+.article-body figure[data-size="full"] { width: 100vw; margin-left: calc(50% - 50vw); }
+.article-body figure[data-size="full"] img { border-radius: 0; max-height: 90vh; object-fit: cover; }
+.article-body figure[data-size="full"] figcaption { padding: 0 1rem; }
+
+/* the line in an episode you can drag (components/episode-player) */
+.scrub {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  background: linear-gradient(var(--highlight), var(--highlight)) 0 50% / calc(var(--at) * (100% - 16px) + 8px) 4px no-repeat,
+    linear-gradient(var(--input), var(--input)) 0 50% / 100% 4px no-repeat;
+  border-radius: 4px;
+  outline: none;
+}
+.scrub::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--highlight); }
+.scrub::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--highlight); }
+.scrub:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 30%, transparent); }
+.scrub:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 30%, transparent); }
+.scrub:disabled { opacity: 0.5; cursor: default; }
+
+/* A story in a font of its writer's choice (components/story-canvas.tsx) */
+[data-story-font] .font-serif { font-family: var(--story-font); }

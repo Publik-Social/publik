@@ -1,0 +1,42 @@
+import { joinedGroups } from "@/lib/joined-groups";
+import { AppHeader } from "@/components/app-header";
+import { StoryEditor } from "./story-editor";
+import { PostComposer } from "./post-composer";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
+import { isAuthed } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { defaultVisibility } from "@/lib/privacy";
+import { firstPost } from "@/lib/first-post";
+import { podcastForComposer } from "@/lib/podcast";
+import { defaultPostLanguage, readLanguages } from "@/lib/languages";
+import { unreadCount } from "@/lib/social";
+import { unreadActivityCounts } from "@/lib/activity";
+
+/**
+ * New post, as a page (a hard load or a shared link; a click from the app
+ * opens the same composer over the page instead, see @modal/(.)compose).
+ * Phones get the composer full screen; from sm up it's a card under the
+ * header. ?kind=story opens the story editor, ?kind=article goes to /write.
+ */
+export default async function ComposePage({ searchParams }: { searchParams: Promise<{ kind?: string; ask?: string; to?: string }> }) {
+  const { kind, ask, to } = await searchParams;
+  if (!(await isAuthed())) redirect("/login");
+  if (kind === "article") redirect("/write");
+  const profile = getProfile();
+  const me = { name: profile.name || config.actorName || config.handle, avatarUrl: profile.avatarUrl };
+  if (kind === "story") return <StoryEditor author={me.name} />;
+  return (
+    <main className="min-h-dvh sm:pb-24">
+      <div className="max-sm:hidden">
+        <AppHeader handle={config.displayHandle} me={profile} current="compose" unread={unreadCount()} activity={unreadActivityCounts().total} authed back="/" tabs={false} folio={{ section: "New post" }} />
+      </div>
+      <section
+        aria-label="New post"
+        className="flex min-h-dvh flex-col bg-background sm:mx-auto sm:mt-10 sm:min-h-0 sm:w-[min(92vw,600px)] sm:overflow-hidden sm:rounded-(--r-panel) sm:bg-card sm:shadow-xl sm:ring-1 sm:ring-border"
+      >
+        <PostComposer podcast={podcastForComposer()} askAudience={firstPost().ask} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} me={me} />
+      </section>
+    </main>
+  );
+}
