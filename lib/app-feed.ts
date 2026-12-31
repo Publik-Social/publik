@@ -22,7 +22,7 @@ import { appKind, serializeMedia } from "@/lib/app-json";
 import type { Post } from "@/lib/posts";
 import { groupOfRow, unwrapCopy, withoutGroupMention, type FeedGroup } from "@/lib/feed-groups";
 import { replyAudience } from "@/lib/group-audience";
-import { groupOfPost, joinedGroups } from "@/lib/joined-groups";
+import { groupOfPost, myGroups } from "@/lib/joined-groups";
 import type { RemoteStoryGroup } from "@/lib/remote-stories";
 
 const web = (v: string | null | undefined): string | null => (v && /^https?:\/\//.test(v) ? v : null);
@@ -80,11 +80,11 @@ export function appThreads(rows: StreamRow[], since: string | null) {
   const states = followingStates();
   const liked = new Set(likedUris());
   const boosted = new Set(boostedUris());
-  const follows = (uri: string) => states.get(uri) === "accepted";
+  const joined = new Map<string, FeedGroup>(myGroups().map((g) => [g.actorUri, g]));
+  const follows = (uri: string) => states.get(uri) === "accepted" || joined.has(uri);
   const isFresh = (r: StreamRow) =>
     since != null && follows(r.item.actor_uri) && r.item.occurred_at != null && Date.parse(r.item.occurred_at) > Date.parse(since);
   const mine = getProfile();
-  const joined = new Map<string, FeedGroup>(joinedGroups().map((g) => [g.actorUri, g]));
 
   // a repost's row is the reposter's; the post is by whoever wrote it
   const authorOf = (i: FollowingItem) =>

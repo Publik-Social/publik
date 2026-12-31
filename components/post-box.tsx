@@ -68,7 +68,7 @@ export function PostBox({
   drafts?: number;
   /** how many people a followers-only post reaches */
   followers?: number;
-  /** groups she joined: the audience panel lists them */
+  /** groups she runs or joined: the audience panel lists them */
   groups?: PostToGroup[];
   /** nothing posted yet: ways to begin */
   first?: FirstPost;

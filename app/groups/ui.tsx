@@ -1,9 +1,11 @@
 import { withoutMentionRun } from "@/lib/text";
 import Link from "next/link";
+import { ActivityReply } from "@/components/activity-reply";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { profileHref } from "@/lib/people-href";
 import { relative } from "@/lib/relative";
 import type { GroupPost } from "@/lib/groups";
+import type { JoinedGroup } from "@/lib/joined-groups";
 
 /** A stable warm hue per group (ochre to rose), so tiles sit with people's avatars. */
 function warmHue(text: string): number {
@@ -45,8 +47,8 @@ function mediaOf(post: GroupPost): Media[] {
   }
 }
 
-/** One post in a group: who wrote it, when, and what they said, with any pictures. */
-export function GroupPostView({ post, now, small = false, lead = false }: { post: GroupPost; now: number; small?: boolean; lead?: boolean }) {
+/** One post in a group: who wrote it, when, and what they said, with any pictures. With `replyIn`, the host can answer it there. */
+export function GroupPostView({ post, now, small = false, lead = false, replyIn = null }: { post: GroupPost; now: number; small?: boolean; lead?: boolean; replyIn?: JoinedGroup | null }) {
   const who = post.actor_name || post.actor_handle || new URL(post.actor_uri).hostname;
   const href = post.local_id ? null : profileHref(post.actor_handle, post.actor_uri);
   const media = mediaOf(post);
@@ -89,6 +91,7 @@ export function GroupPostView({ post, now, small = false, lead = false }: { post
             )}
           </div>
         )}
+        {replyIn && <ActivityReply objectUri={post.object_uri} handle={post.actor_handle} group={replyIn} />}
       </div>
     </div>
   );

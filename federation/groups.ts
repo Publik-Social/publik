@@ -45,7 +45,10 @@ import { revalidatePath } from "next/cache";
 import { federation } from "@/federation";
 import { memberLimit } from "@/lib/community";
 import { config } from "@/lib/config";
+import { db, transaction } from "@/db/client";
 import { deleteMedia } from "@/lib/media";
+import { getSetting, setSetting } from "@/lib/settings";
+import { deleteInboxItem, upsertInboxItem } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
 import { dueWeek, isQuiet, issueForPost, issueHtml, issueText, makeIssue, markQuiet, setIssuePost, weeklyIssueOn } from "@/lib/group-issues";
 import { avatarFromActor, mediaFromJson } from "@/lib/threading";
@@ -58,7 +61,9 @@ import {
   getMember,
   groupCover,
   getGroupPostById,
+  groupHandle,
   isMembersOnly,
+  listGroupPosts,
   groupPostsForObject,
   insertGroupPost,
   listGroups,
@@ -202,6 +207,100 @@ function announceIdFor(ctx: Ctx, post: GroupPost): URL {
  * follow the whole conversation. Copies live at /users/{group}/copies/{id}.
  */
 
+/* ---- the host's own feed ---- *
+ * The host isn't one of the members a post is sent to, so what the group
+ * passes on is kept in her feed here, as the group's boost of the original
+ * (in a members-only group too: she has the original, not a copy of it).
+ */
+
+/** The post itself as JSON-LD: from its author's Create, or made from what the group kept. */
+async function originalJson(ctx: Ctx, post: GroupPost): Promise<string> {
+  if (post.local_id) return JSON.stringify(await buildGroupNote(ctx, post).toJsonLd());
+  const create = await authorCreate(ctx, post);
+  const object = await create?.getObject({ ...(await loaders(ctx)), suppressError: true });
+  if (object?.id?.href === post.object_uri) return JSON.stringify(await object.toJsonLd());
+  const note = new Note({
+    id: new URL(post.object_uri),
+    attribution: new URL(post.actor_uri),
+    to: isMembersOnly(getGroup(post.group_id)) ? ctx.getActorUri(post.group_id) : PUBLIC_COLLECTION,
+    content: post.content ? paragraphs(post.content) : undefined,
+    ...when(post.published_at),
+  });
+  return JSON.stringify(await note.toJsonLd());
+}
+
+/** A post the group passes on, in the host's feed. `json` when the post is at hand. Never keeps it from the members. */
+async function keepForHost(ctx: Ctx, post: GroupPost, json?: string): Promise<void> {
+  // her own posts aren't in her feed
+  if (post.actor_uri === ctx.getActorUri(config.handle).href) return;
+  try {
+    const group = getGroup(post.group_id);
+    const objectJson = json ?? (await originalJson(ctx, post));
+    upsertInboxItem({
+      // what she wrote as the group is the group's own post, not a boost
+      activityType: post.local_id ? "Create" : "Announce",
+      actorUri: ctx.getActorUri(post.group_id).href,
+      actorName: group?.name,
+      actorHandle: groupHandle(post.group_id),
+      objectUri: post.object_uri,
+      content: post.content,
+      inReplyTo: post.in_reply_to,
+      occurredAt: post.created_at,
+      objectJson,
+    });
+    revalidatePath("/");
+  } catch (e) {
+    console.error("[groups] couldn't keep a post for the host:", e);
+  }
+}
+
+function dropForHost(ctx: Ctx, post: GroupPost): void {
+  deleteInboxItem(post.object_uri, ctx.getActorUri(post.group_id).href);
+}
+
+/**
+ * Before the host was part of their own group, they could join it
+ * from outside like anyone. As its host too they'd have it all double: twice
+ * in the post box and the member list, and each post as the member's copy
+ * beside the host's. The membership goes, with what it brought.
+ */
+export function endOwnMemberships(): void {
+  const ctx = groupContext();
+  const me = ctx.getActorUri(config.handle).href;
+  for (const group of listGroups()) {
+    const uri = ctx.getActorUri(group.id).href;
+    const followed = db.prepare("SELECT 1 FROM following WHERE actor_uri = ?").get(uri);
+    if (!followed && !getMember(group.id, me)) continue;
+    transaction(() => {
+      removeMember(group.id, me);
+      db.prepare("DELETE FROM following WHERE actor_uri = ?").run(uri);
+      // the host's own rows (keepForHost) have no activity id
+      db.prepare("DELETE FROM inbox_items WHERE actor_uri = ? AND activity_type = 'Announce' AND activity_id IS NOT NULL").run(uri);
+      const copies = `${uri}/copies/`;
+      // her answers to a copy now stand under the post itself
+      const answers = db.prepare("SELECT id, in_reply_to FROM posts WHERE substr(in_reply_to, 1, ?) = ?").all(copies.length, copies) as { id: string; in_reply_to: string }[];
+      for (const a of answers) {
+        const original = postOfCopy(ctx, group.id, a.in_reply_to);
+        if (original) db.prepare("UPDATE posts SET in_reply_to = ? WHERE id = ?").run(original.object_uri, a.id);
+      }
+      db.prepare("DELETE FROM inbox_items WHERE actor_uri = ? AND substr(object_uri, 1, ?) = ?").run(uri, copies.length, copies);
+    });
+    revalidatePath("/", "layout");
+  }
+}
+
+/** Once: what was shared before the host's feed had it. */
+export async function fillHostFeed(): Promise<void> {
+  if (getSetting("host_feed_filled")) return;
+  const ctx = groupContext();
+  for (const group of listGroups()) {
+    for (const post of listGroupPosts(group.id, "shared")) {
+      if (!post.in_reply_to || isMembersOnly(group)) await keepForHost(ctx, post);
+    }
+  }
+  setSetting("host_feed_filled", "1");
+}
+
 export function copyUriFor(ctx: Ctx, post: Pick<GroupPost, "group_id" | "id">): URL {
   return new URL(`${ctx.getActorUri(post.group_id).href}/copies/${post.id}`);
 }
@@ -275,6 +374,7 @@ async function tellAuthor(ctx: Ctx, groupId: string, actor: Actor | null, actorU
 
 /** Pass a post on to every member: a boost of the original, which stays on its author's server. */
 export async function shareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
+  await keepForHost(ctx, post);
   if (isMembersOnly(getGroup(post.group_id))) return sendCopy(ctx, post, "create");
   const group = ctx.getActorUri(post.group_id);
   const id = announceIdFor(ctx, post);
@@ -328,6 +428,7 @@ async function announceActivity(ctx: Ctx, post: GroupPost, activity: Create | Up
 
 /** Take a post back out of members' feeds: undo the boost. Its author keeps it. */
 export async function unshareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
+  dropForHost(ctx, post);
   if (!post.announce_id) return;
   if (isMembersOnly(getGroup(post.group_id))) return sendCopy(ctx, post, "delete");
   const group = ctx.getActorUri(post.group_id);
@@ -368,6 +469,7 @@ export async function closeGroup(ctx: Ctx, groupId: string): Promise<void> {
       )
       .catch((e) => console.error("[groups] couldn't tell servers the group closed:", e));
   }
+  db.prepare("DELETE FROM inbox_items WHERE actor_uri = ?").run(group.href);
   const cover = deleteGroup(groupId);
   if (cover) deleteMedia(cover);
 }
@@ -448,6 +550,7 @@ export async function publishGroupNote(ctx: Ctx, groupId: string, body: string, 
     state: "shared",
   });
   beforeSend?.(post);
+  await keepForHost(ctx, post);
   const note = buildGroupNote(ctx, post);
   const members = isMembersOnly(getGroup(groupId));
   await ctx.sendActivity(
@@ -685,6 +788,8 @@ export async function onGroupUpdate(ctx: Ctx, update: Update, object: APObject, 
       content: object.content ? stripGroupMention(stripHtml(object.content.toString()), row.group_id) : row.content,
       mediaJson: media.length > 0 ? JSON.stringify(media) : null,
     });
+    const edited = getGroupPostById(row.id);
+    if (edited?.state === "shared" && (!edited.in_reply_to || isMembersOnly(getGroup(row.group_id)))) await keepForHost(ctx, edited, objectJson);
     // forum apps only see the edit when the group passes it on; members of a
     // members-only group get the copy changed
     if (row.state === "shared" && isMembersOnly(getGroup(row.group_id))) {

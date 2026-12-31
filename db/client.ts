@@ -33,7 +33,17 @@ globalThis.__publikDb = db;
 const WAIT = "PRAGMA busy_timeout = 5000";
 const WAIT_TO_SET_UP = "PRAGMA busy_timeout = 60000";
 db.exec(WAIT_TO_SET_UP);
-db.exec("PRAGMA journal_mode = WAL");
+// SQLite doesn't wait for a lock here: when several processes make the file
+// at once, all but one are told "database is locked" straight away
+for (let tries = 0; ; tries++) {
+  try {
+    db.exec("PRAGMA journal_mode = WAL");
+    break;
+  } catch (error) {
+    if ((error as { errcode?: number }).errcode !== 5 || tries >= 100) throw error;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+}
 db.exec("PRAGMA foreign_keys = ON");
 
 const SCHEMA = `

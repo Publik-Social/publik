@@ -3,7 +3,7 @@
 import { hideFirstSteps, startFirstSteps } from "@/lib/first-steps";
 import { deleteArchived, publishArchived } from "@/lib/archive";
 import { randomUUID } from "node:crypto";
-import { joinedGroup } from "@/lib/joined-groups";
+import { myGroup } from "@/lib/joined-groups";
 import { parseStoryStyle } from "@/lib/story-style";
 import { Add, Object as APObject, PUBLIC_COLLECTION, Remove, Update } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
@@ -275,8 +275,8 @@ export async function createPostAction(formData: FormData) {
   const storyStyle = kind === "story" ? parseStoryStyle(formData.get("story_style")) : null;
 
   const language = String(formData.get("language") ?? "") || null;
-  // "Post to": a group she joined (only those count, whatever the form says)
-  const toGroup = joinedGroup(String(formData.get("to_group") ?? ""));
+  // "Post to": a group she runs or joined (only those count, whatever the form says)
+  const toGroup = myGroup(String(formData.get("to_group") ?? ""));
   if (formData.get("remember") === "1") rememberFirstAudience(visibility);
   const first = kind !== "story" && !toGroup && nothingPosted();
   const quote = kind === "note" ? safeUrl(formData.get("quote")) : null;

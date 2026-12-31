@@ -1,4 +1,4 @@
-import { joinedGroups } from "@/lib/joined-groups";
+import { myGroups } from "@/lib/joined-groups";
 import { AppHeader } from "@/components/app-header";
 import { StoryEditor } from "./story-editor";
 import { PostBox } from "@/components/post-box";
@@ -45,7 +45,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         aria-label="New post"
         className="flex min-h-dvh flex-col bg-background sm:mx-auto sm:mt-10 sm:min-h-0 sm:w-[min(92vw,600px)] sm:overflow-hidden sm:rounded-(--r-panel) sm:bg-card sm:shadow-xl sm:ring-1 sm:ring-border"
       >
-        <PostBox box="full" drafts={countArticleDrafts()} podcast={podcastForComposer()} askAudience={firstPost().ask} followers={countFollowers()} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} share={shared} quoting={quoting} key={shared?.url ?? quote} />
+        <PostBox box="full" drafts={countArticleDrafts()} podcast={podcastForComposer()} askAudience={firstPost().ask} followers={countFollowers()} asking={ask === "1"} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={myGroups()} initialGroup={to ?? ""} share={shared} quoting={quoting} key={shared?.url ?? quote} />
       </section>
     </main>
   );

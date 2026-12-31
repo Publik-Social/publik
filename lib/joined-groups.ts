@@ -6,7 +6,7 @@
 import type { Group } from "@fedify/vocab";
 import { db } from "@/db/client";
 import { localPostIdOf } from "@/lib/activity";
-import { audienceOf, tagsActor } from "@/lib/addressing";
+import { audienceOf, isPublicObject, tagsActor } from "@/lib/addressing";
 import { config } from "@/lib/config";
 import { groupHandle, groupPostsForObject, isMembersOnly, listGroups } from "@/lib/groups";
 
@@ -40,20 +40,25 @@ export function joinedGroups(): JoinedGroup[] {
   ).map((r) => ({ actorUri: r.actor_uri, handle: r.handle, name: r.name, private: Number(r.group_private) === 1 }));
 }
 
-export function joinedGroup(actorUri: string | null | undefined): JoinedGroup | null {
-  if (!actorUri) return null;
-  return joinedGroups().find((g) => g.actorUri === actorUri) ?? null;
-}
-
-/** The groups she runs here. She isn't a member of them, but her replies belong in them just as much. */
-function ownGroups(): JoinedGroup[] {
+/**
+ * The groups she runs here. As their host she takes part without a
+ * membership: their posts are in her feed (federation/groups.ts, keepForHost)
+ * and she can write in them as herself.
+ */
+export function ownGroups(): JoinedGroup[] {
   return listGroups().map((g) => ({ actorUri: `${config.origin}/users/${g.id}`, handle: groupHandle(g.id), name: g.name, private: isMembersOnly(g) }));
 }
 
-/** A group her reply can go to: one she joined or one she runs. */
-export function replyGroup(actorUri: string | null | undefined): JoinedGroup | null {
+/** Every group she takes part in: the ones she runs, then the ones she joined. */
+export function myGroups(): JoinedGroup[] {
+  const own = ownGroups();
+  return [...own, ...joinedGroups().filter((g) => !own.some((o) => o.actorUri === g.actorUri))];
+}
+
+/** A group she can write in, by its address, or null. */
+export function myGroup(actorUri: string | null | undefined): JoinedGroup | null {
   if (!actorUri) return null;
-  return [...joinedGroups(), ...ownGroups()].find((g) => g.actorUri === actorUri) ?? null;
+  return myGroups().find((g) => g.actorUri === actorUri) ?? null;
 }
 
 type Told = { group: string | null; replyTo: string | null };
@@ -62,16 +67,19 @@ type Told = { group: string | null; replyTo: string | null };
  * What a post says itself: the group it was written in, and what it answers.
  * Publik names the group as the audience; from Mastodon a reply in a group
  * mentions it. (A first post that only mentions a group may never have been
- * let in, so that counts for replies alone.)
+ * let in, so that counts for replies alone, or when it was sent privately to
+ * a members-only group: an answer to it must not go anywhere wider.)
  */
-function toldBy(json: string | null, uris: Set<string>): Told {
+function toldBy(json: string | null, groups: JoinedGroup[]): Told {
+  const uris = new Set(groups.map((g) => g.actorUri));
   try {
     const o = JSON.parse(json ?? "{}") as Record<string, unknown>;
     const parent = Array.isArray(o.inReplyTo) ? o.inReplyTo[0] : o.inReplyTo;
     const replyTo = typeof parent === "string" ? parent : ((parent as { id?: string } | null | undefined)?.id ?? null);
     const written = audienceOf({ audience: o.audience }).find((u) => uris.has(u));
     const named = replyTo ? (audienceOf(o).find((u) => uris.has(u)) ?? [...uris].find((u) => tagsActor(json, u))) : undefined;
-    return { group: written ?? named ?? null, replyTo };
+    const privately = isPublicObject(json) ? undefined : groups.find((g) => g.private && audienceOf(o).includes(g.actorUri))?.actorUri;
+    return { group: written ?? named ?? privately ?? null, replyTo };
   } catch {
     return { group: null, replyTo: null };
   }
@@ -84,7 +92,7 @@ function toldBy(json: string | null, uris: Set<string>): Told {
  * its first post there are often replies that never reached her.
  */
 export function groupOfPost(objectUri: string): JoinedGroup | null {
-  const groups = [...joinedGroups(), ...ownGroups()];
+  const groups = myGroups();
   if (groups.length === 0) return null;
   const uris = new Set(groups.map((g) => g.actorUri));
   let uri: string | null = objectUri;
@@ -107,7 +115,7 @@ export function groupOfPost(objectUri: string): JoinedGroup | null {
       : undefined;
     if (mine?.to_group && uris.has(mine.to_group)) return groups.find((g) => g.actorUri === mine.to_group) ?? null;
     const seen = db.prepare("SELECT object_json FROM remote_objects WHERE object_uri = ?").get(uri) as { object_json: string } | undefined;
-    const told = [...rows, ...(seen ? [seen] : [])].map((r) => toldBy(r.object_json, uris));
+    const told = [...rows, ...(seen ? [seen] : [])].map((r) => toldBy(r.object_json, groups));
     const named = told.find((t) => t.group)?.group;
     if (named) return groups.find((g) => g.actorUri === named) ?? null;
     uri = rows.find((r) => r.in_reply_to)?.in_reply_to ?? mine?.in_reply_to ?? told.find((t) => t.replyTo)?.replyTo ?? null;

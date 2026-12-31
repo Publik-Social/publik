@@ -32,7 +32,7 @@ import { tellSuggestions } from "@/lib/suggest";
 import { sendUpdateEmail } from "@/lib/update-email";
 import { checkForUpdate } from "@/lib/version";
 import { resumeImports } from "@/lib/importing/imports";
-import { sendWeeklyIssues } from "@/federation/groups";
+import { endOwnMemberships, fillHostFeed, sendWeeklyIssues } from "@/federation/groups";
 
 const state = ((globalThis as { __publikClockRun?: { running: boolean } }).__publikClockRun ??= { running: false });
 
@@ -50,6 +50,8 @@ export async function tick(): Promise<{ published: number }> {
     await sendDueMailings();
     dropUnconfirmed();
     await checkSupport(false);
+    endOwnMemberships();
+    await fillHostFeed();
     await sendWeeklyIssues();
     await resumeImports();
     await askForMoves();

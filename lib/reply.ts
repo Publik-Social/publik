@@ -11,7 +11,8 @@ import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { authorOf } from "@/lib/interactions";
 import { bylineHolds } from "@/lib/authorship";
-import { groupOfPost, replyGroup } from "@/lib/joined-groups";
+import { groupPostsForObject } from "@/lib/groups";
+import { groupOfPost, myGroup } from "@/lib/joined-groups";
 import { createPost } from "@/lib/posts";
 import type { Visibility } from "@/lib/privacy";
 
@@ -87,9 +88,11 @@ export async function prepareReply(objectUri: string, text: string, deps?: Reply
   if (!body) return { ok: false, error: "empty" };
   if (body.length > REPLY_MAX) return { ok: false, error: "too-long" };
   // the box promised this group: never send it anywhere wider instead
-  const said = replyGroup(groupUri);
+  const said = myGroup(groupUri);
   if (groupUri && !said) return { ok: false, error: "left-group" };
-  let actorUri = authorOf(objectUri);
+  // a member's post in a group she runs may be kept with the group alone
+  const inOwnGroup = groupPostsForObject(objectUri).find((p) => p.state === "shared");
+  let actorUri = authorOf(objectUri) ?? inOwnGroup?.actor_uri ?? null;
   if (!actorUri) {
     try {
       actorUri = await fetchAuthor(objectUri, deps ?? (await defaultDeps()));
@@ -99,7 +102,7 @@ export async function prepareReply(objectUri: string, text: string, deps?: Reply
   }
   if (!actorUri) return { ok: false, error: "unknown-post" };
 
-  let handle = storedHandle(actorUri);
+  let handle = storedHandle(actorUri) ?? (inOwnGroup?.actor_uri === actorUri ? inOwnGroup.actor_handle : null);
   if (!handle) {
     try {
       handle = await (deps ?? (await defaultDeps())).lookupHandle(actorUri);

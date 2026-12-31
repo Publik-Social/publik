@@ -1,4 +1,4 @@
-import { joinedGroups } from "@/lib/joined-groups";
+import { myGroups } from "@/lib/joined-groups";
 import { redirect } from "next/navigation";
 import { PostBox } from "@/components/post-box";
 import { StoryEditor } from "@/app/compose/story-editor";
@@ -38,7 +38,7 @@ export default async function InterceptedCompose({ searchParams }: { searchParam
   if (kind === "story") return <StoryEditor author={name} />;
   return (
     <ComposeOverlay>
-      <PostBox box="full" drafts={countArticleDrafts()} podcast={podcastForComposer()} askAudience={firstPost().ask} followers={countFollowers()} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={joinedGroups()} initialGroup={to ?? ""} share={shared} quoting={quoting} key={shared?.url ?? quote} />
+      <PostBox box="full" drafts={countArticleDrafts()} podcast={podcastForComposer()} askAudience={firstPost().ask} followers={countFollowers()} asking={ask === "1"} overlay defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} groups={myGroups()} initialGroup={to ?? ""} share={shared} quoting={quoting} key={shared?.url ?? quote} />
     </ComposeOverlay>
   );
 }

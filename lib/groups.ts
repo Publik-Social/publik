@@ -12,6 +12,8 @@
  */
 import { db, newId, setUpTables } from "@/db/client";
 import { config } from "@/lib/config";
+import { audienceOf } from "@/lib/addressing";
+import { normalizeTarget } from "@/lib/people-href";
 import { getSetting, setSetting } from "@/lib/settings";
 
 setUpTables(() => {
@@ -105,7 +107,39 @@ CREATE TABLE IF NOT EXISTS closed_groups (
   if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_media_id")) {
     db.exec("ALTER TABLE groups ADD COLUMN cover_media_id TEXT");
   }
+
+  // answers to her in a members-only group were filed as direct
+  // messages: they go to Activity, where Reply answers in the group
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_group_directs'").get()) {
+    const rows = db.prepare("SELECT id, actor_uri, object_json FROM inbox_items WHERE direct = 1 AND object_json IS NOT NULL").all() as {
+      id: string;
+      actor_uri: string;
+      object_json: string;
+    }[];
+    const move = db.prepare("UPDATE inbox_items SET direct = 0, is_mention = 1 WHERE id = ?");
+    for (const r of rows) {
+      let to: string[] = [];
+      try {
+        to = audienceOf(JSON.parse(r.object_json) as Record<string, unknown>);
+      } catch {}
+      if (isSentToGroup(to, r.actor_uri)) move.run(r.id);
+    }
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_group_directs', '1')").run();
+  }
 });
+
+/**
+ * Is a post for one of her groups? A post in a members-only group is
+ * addressed to the group and whoever it answers, and to nobody else, so
+ * without this it looks like a direct message to her. In a group she runs
+ * only a member's post counts: a stranger can't skip Requests by naming it.
+ */
+export function isSentToGroup(addressing: string[], actorUri: string): boolean {
+  const joined = db.prepare("SELECT 1 FROM following WHERE actor_uri = ? AND actor_type = 'Group' AND state = 'accepted'");
+  const member = db.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND actor_uri = ? AND state = 'member'");
+  const own = `${config.origin}/users/`;
+  return addressing.some((uri) => joined.get(uri) != null || (uri.startsWith(own) && member.get(uri.slice(own.length), actorUri) != null));
+}
 
 export type JoinMode = "open" | "approve";
 export type GroupVisibility = "public" | "members";
@@ -548,6 +582,12 @@ export function countWaiting(groupId: string): number {
 /** The group's address as people type it. */
 export function groupHandle(id: string): string {
   return `@${id}@${config.origin.replace(/^https?:\/\//, "")}`;
+}
+
+/** The group she runs that a /people address names, by its handle or its actor address. */
+export function ownGroupAt(target: string): string | null {
+  const t = normalizeTarget(target);
+  return t ? (listGroups().find((g) => t === groupHandle(g.id) || t === `${config.origin}/users/${g.id}`)?.id ?? null) : null;
 }
 
 /** Local ids of the group's own posts start with "g", so they never meet her post ids. */

@@ -1,5 +1,6 @@
 import { ownPostIds } from "@/lib/activity";
 import { GroupHome } from "./group-home";
+import { ownGroupAt } from "@/lib/groups";
 import { joinedGroups } from "@/lib/joined-groups";
 import { conversationsFromCopies } from "@/lib/group-conversations";
 import Link from "next/link";
@@ -53,6 +54,8 @@ export default async function PersonPage({
   const { target } = await params;
   // a remote follow lands here signed out: come back after signing in
   if (!(await isAuthed())) redirect(`/login?next=${encodeURIComponent(`/people/${target}`)}`);
+  const own = ownGroupAt(target);
+  if (own) redirect(`/groups/${own}`);
   const { stream } = await searchParams;
   const now = requestClock();
   const result = await getRemoteProfile(target);

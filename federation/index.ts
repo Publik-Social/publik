@@ -97,6 +97,7 @@ import {
   getGroup,
   getGroupPostByLocalId,
   isClosedGroupId,
+  isSentToGroup,
   isMembersOnly,
   isGroupId,
   removeGoneMember,
@@ -547,7 +548,9 @@ export async function sendToAudience(context: FedifyRequestContext<unknown>, pos
       await context.sendActivity({ identifier: config.handle }, group, activity);
     }
   }
-  if (post.reply_to_actor && !isOwnGroup(context, post.reply_to_actor)) {
+  // answering herself in a group: the group has it, and there's nobody else to tell
+  const toHerself = inGroup && post.reply_to_actor === context.getActorUri(config.handle).href;
+  if (post.reply_to_actor && !toHerself && !isOwnGroup(context, post.reply_to_actor)) {
     const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
     const author = await context.lookupObject(post.reply_to_actor, { documentLoader });
     if (!isActor(author) || author.id == null) throw new Error(`reply author not found: ${post.reply_to_actor}`);
@@ -953,12 +956,14 @@ federation
       ...(object.ccIds ?? []).map(String),
     ];
     const addressed = allAddressing.includes(myUri);
-    // a direct message: addressed to her, with no public or follower audience
-    const direct = isDirectMessage({
-      recipient: myUri,
-      addressing: allAddressing,
-      senderFollowers: actor?.followersId?.href ?? null,
-    });
+    // a direct message: addressed to her, with no public or follower audience,
+    // and not written in a group she's in
+    const direct =
+      isDirectMessage({
+        recipient: myUri,
+        addressing: allAddressing,
+        senderFollowers: actor?.followersId?.href ?? null,
+      }) && !isSentToGroup(allAddressing, create.actorId.href);
     const inReplyTo = object.replyTargetId;
     upsertInboxItem({
       activityType: "Create",

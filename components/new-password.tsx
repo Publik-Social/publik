@@ -19,7 +19,7 @@ export function NewPassword({ min }: { min: number }) {
   }, []);
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor="password" className="text-sm font-medium">Password</label>
+      <label htmlFor="password" className="text-sm font-medium">Choose a password</label>
       <div className={`flex items-center overflow-hidden ${fieldShellClass}`}>
         <input
           ref={input}

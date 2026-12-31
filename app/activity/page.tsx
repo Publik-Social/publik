@@ -464,7 +464,7 @@ function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
   const group = remoteGroup(item.object_uri);
   // a reply in a group starts with the group's address as well as hers
   const said = item.content ? withoutLeadingMentions(item.content, [config.handle, ...(group ? [group.handle] : [])]) : null;
-  const verb = item.reason === "reply" ? `replied to ${yourPost(item.post)}` : "mentioned you";
+  const verb = `${item.reason === "reply" ? `replied to ${yourPost(item.post)}` : "mentioned you"}${group ? ` in ${group.name ?? group.handle}` : ""}`;
   const remote = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
   const excerpt = item.post ? (item.post.title ?? item.post.body).trim() : "";
 

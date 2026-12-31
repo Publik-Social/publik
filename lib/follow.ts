@@ -3,7 +3,7 @@
  * and the app's API.
  */
 import { Follow, Group, Undo, isActor } from "@fedify/vocab";
-import { groupIsMembersOnly } from "@/lib/joined-groups";
+import { groupIsMembersOnly, ownGroups } from "@/lib/joined-groups";
 import { db, newId } from "@/db/client";
 import { config } from "@/lib/config";
 import { federation } from "@/federation";
@@ -64,6 +64,9 @@ export async function followHandle(raw: string): Promise<FollowResult> {
   }
   const remoteHandle =
     `@${actor.preferredUsername?.toString() ?? "?"}@${new URL(actor.id.href).host}`;
+
+  // a group she runs: she's in it as its host, and joining it too would give her everything twice
+  if (ownGroups().some((g) => g.actorUri === actor.id?.href)) return { ok: true, handle: remoteHandle, actor: actor.id.href, state: "accepted" };
 
   const followId = new URL(`#follow/${newId()}`, ctx.getActorUri(config.handle));
   try {

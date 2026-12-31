@@ -5,11 +5,14 @@ import type { Metadata } from "next";
 import { Pin } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { frame, measure } from "@/components/page-frame";
+import { CopyLink } from "@/components/copy-link";
+import { groupRule } from "@/lib/group-audience";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
+import { myGroup } from "@/lib/joined-groups";
 import { requestClock } from "@/lib/relative";
 import {
   conversationsThisMonth,
@@ -36,6 +39,8 @@ const JOIN_PROBLEMS: JoinProblem[] = ["server", "unsupported", "expired", "denie
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+
+const sideBox = "rounded-(--r-panel) bg-muted/60 px-[18px] py-4 text-[13.5px]";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?: string; joined?: string; join_error?: string }> };
 
@@ -79,6 +84,8 @@ export default async function GroupPage({ params, searchParams }: Params) {
   const since = new Date(group.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const waiting = authed ? countWaiting(group.id) + listMembers(group.id, "pending").length : 0;
   const handle = groupHandle(group.id);
+  const reviewed = Boolean(group.review_first_post) && group.join_mode === "open";
+  const replyIn = authed ? myGroup(`${config.origin}/users/${group.id}`) : null;
 
   return (
     <main className="min-h-screen pb-24">
@@ -98,7 +105,8 @@ export default async function GroupPage({ params, searchParams }: Params) {
         }
       />
       <div className={`${frame} pt-6 sm:pt-9`}>
-        <div className={`${measure} flex flex-col gap-6`}>
+        <div className="mx-auto grid max-w-[1040px] grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-10">
+        <div className={`${measure} flex min-w-0 flex-col gap-6 lg:max-w-none`}>
           <header className="flex flex-col">
             <GroupCover name={group.name} note={`Since ${since}`} cover={groupCover(group)?.url} />
             <p className="mt-5 font-mono text-[11px] tracking-[0.08em] text-highlight uppercase">
@@ -136,16 +144,22 @@ export default async function GroupPage({ params, searchParams }: Params) {
             </div>
           )}
 
-          {(group.rules || (group.review_first_post && group.join_mode === "open")) && (
-            <section aria-label="Rules" className="rounded-(--r-media) bg-muted/60 px-4 py-3.5">
+          {(group.rules || reviewed) && (
+            <section aria-label="Rules" className="rounded-(--r-media) bg-muted/60 px-4 py-3.5 lg:hidden">
               <h2 className="text-sm font-semibold">Rules</h2>
               {group.rules && <p className="mt-1 whitespace-pre-line text-[14.5px] leading-[1.55]">{group.rules}</p>}
-              {group.review_first_post && group.join_mode === "open" ? (
+              {reviewed ? (
                 <p className="mt-1.5 text-[13px] text-muted-foreground">
                   A new member&apos;s first post is read by {owner.name || "the host"} before it&apos;s shared.
                 </p>
               ) : null}
             </section>
+          )}
+
+          {replyIn && (
+            <Link href={`/compose?to=${encodeURIComponent(replyIn.actorUri)}`} className={buttonVariants({ className: "self-start" })}>
+              Write in the group
+            </Link>
           )}
 
           {authed && (
@@ -213,7 +227,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
                         {[t.pinned ? "Pinned" : null, fromHost ? `From ${host.split(" ")[0]}` : null].filter(Boolean).join(" · ")}
                       </p>
                     ) : null}
-                    <GroupPostView post={t} now={now} lead={fromHost} />
+                    <GroupPostView post={t} now={now} lead={fromHost} replyIn={replyIn} />
                     {replies.length > 0 && (
                       <details className="ml-[52px] group/replies" open={replies.length <= 3}>
                         <summary className="cursor-pointer list-none text-[13px] text-muted-foreground hover:text-foreground">
@@ -221,7 +235,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
                         </summary>
                         <div className="mt-3 flex flex-col gap-4 border-l pl-5">
                           {replies.map((r) => (
-                            <GroupPostView key={r.id} post={r} now={now} small />
+                            <GroupPostView key={r.id} post={r} now={now} small replyIn={replyIn} />
                           ))}
                         </div>
                       </details>
@@ -235,11 +249,50 @@ export default async function GroupPage({ params, searchParams }: Params) {
           </section>
           )}
 
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-[12.5px] text-muted-foreground lg:hidden">
             {members
               ? "Members only: posts reach members as private copies from the group, like direct messages. Private, not encrypted."
               : "Posts shared here are public. They stay on their authors\u2019 own servers; the group passes them on to its members."}
           </p>
+        </div>
+
+        {/* about, rules and who sees what at the side, as on a joined group's page (app/people/[target]/group-home.tsx) */}
+        <aside className="hidden flex-col gap-3.5 lg:flex">
+          {group.summary && (
+            <section className={sideBox}>
+              <h2 className="font-semibold">About</h2>
+              <p className="mt-2 whitespace-pre-line text-ink-2">{group.summary}</p>
+            </section>
+          )}
+          {(group.rules || reviewed) && (
+            <section className={sideBox}>
+              <h2 className="font-semibold">Rules</h2>
+              {group.rules && <p className="mt-2 whitespace-pre-line text-ink-2">{group.rules}</p>}
+              {reviewed && (
+                <p className="mt-2 text-[12.5px] text-muted-foreground">
+                  A new member&apos;s first post is read by {owner.name || "the host"} before it&apos;s shared.
+                </p>
+              )}
+            </section>
+          )}
+          <section className={sideBox}>
+            <h2 className="font-semibold">Who sees what</h2>
+            <p className="mt-2 text-ink-2">{groupRule({ name: group.name, handle, private: members })}</p>
+          </section>
+          {authed && (
+            <section className={sideBox}>
+              <h2 className="font-semibold">Members</h2>
+              <p className="mt-2 text-ink-2">People join by following this address from their app.</p>
+              <p className="mt-2 font-mono text-[12.5px] break-all text-muted-foreground select-all">{handle}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <CopyLink link={handle} label="Copy" variant="secondary" />
+                <Link href={`/manage/groups/${group.id}#members`} className="text-highlight hover:underline">
+                  See the members
+                </Link>
+              </div>
+            </section>
+          )}
+        </aside>
         </div>
       </div>
     </main>

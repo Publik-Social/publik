@@ -2,8 +2,7 @@ import { ownPostIds } from "@/lib/activity";
 import Link from "next/link";
 import { PostBox } from "@/components/post-box";
 import { podcastForComposer } from "@/lib/podcast";
-import { listGroups } from "@/lib/groups";
-import { groupOfPost, joinedGroups } from "@/lib/joined-groups";
+import { groupOfPost, myGroups, ownGroups } from "@/lib/joined-groups";
 import { firstPost, firstPostOut } from "@/lib/first-post";
 import { FirstPostCard } from "@/components/first-post-card";
 import { FirstSteps } from "@/components/first-steps";
@@ -73,8 +72,8 @@ export default async function Home({
   const people = listFollowing().map((p) => ({ ...p }));
   const followed = people.filter((p) => p.state === "accepted").map((p) => p.actor_uri);
   const blogs = listBlogs();
-  // everything whose posts are hers to see as new: people, and blogs
-  const sources = [...followed, ...blogs.map((b) => blogActor(b.id))];
+  // everything whose posts are hers to see as new: people, her own groups, and blogs
+  const sources = [...followed, ...ownGroups().map((g) => g.actorUri), ...blogs.map((b) => blogActor(b.id))];
   const unread = unreadCount();
   const activityCounts = unreadActivityCounts();
   const requested = people.filter((p) => p.state !== "accepted").map((p) => p.actor_uri);
@@ -97,7 +96,7 @@ export default async function Home({
   const { posts, hasMore } = listPostsPaged(active);
   const ownTabs = formatTabs(active, "/", ownCounts, true);
   // Groups is always one of her tabs; on an empty page it waits until there is a group, or a post
-  const showTabs = !first.empty || active !== "all" || ownTabs.length > 2 || joinedGroups().length + listGroups().length > 0;
+  const showTabs = !first.empty || active !== "all" || ownTabs.length > 2 || myGroups().length > 0;
   const stories = listPosts("story");
   // "9 new" in the Feed head: top-level posts from people she follows since her last visit
   const sinceMs = since ? Date.parse(since) : NaN;
@@ -144,7 +143,7 @@ export default async function Home({
             />
             {/* one pane at a time: writing comes first here. Following someone new is under People, on every screen */}
             <section aria-label="Publish" className="lg:hidden">
-              <PostBox box="feed" podcast={podcast} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} followers={readers.length} groups={joinedGroups()} first={{ ...first, empty: false }} />
+              <PostBox box="feed" podcast={podcast} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} followers={readers.length} groups={myGroups()} first={{ ...first, empty: false }} />
             </section>
             {steps && <FirstSteps steps={steps} />}
             {steps && steps.given.length > 0 && (
@@ -177,7 +176,7 @@ export default async function Home({
             {/* nobody followed and nothing here: the line above says so already */}
             {(people.length + blogs.length > 0 || streamRows.length > 0) && (
               <Stream
-                groups={joinedGroups()}
+                groups={myGroups()}
                 now={now}
                 ownPosts={ownPostIds(streamRows.map((r) => r.item))}
                 rows={streamRows.map((r) => ({ ...r, item: { ...r.item, replyGroup: r.item.object_uri ? groupOfPost(r.item.object_uri) : null } }))}
@@ -253,7 +252,7 @@ export default async function Home({
 
             {/* phones: the form is in the feed, but until her first post the ways to begin are here */}
             <section aria-label="Publish" className={`mt-1 ${first.empty ? "" : "max-lg:hidden"}`}>
-              <PostBox box="own" podcast={podcast} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} followers={readers.length} groups={joinedGroups()} first={first} />
+              <PostBox box="own" podcast={podcast} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} followers={readers.length} groups={myGroups()} first={first} />
             </section>
 
             {firstOut && <FirstPostCard key={firstOut.id} post={firstOut} origin={config.origin.replace(/\/$/, "")} />}

@@ -20,6 +20,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { isAuthed } from "@/lib/auth";
 import { hasCommunity, memberLimit } from "@/lib/community";
 import { getGroup, groupCover, groupHandle, groupsOn, listGroupPosts, listGroups, listMembers, type GroupMember, type GroupPost } from "@/lib/groups";
+import { config } from "@/lib/config";
+import { getProfile } from "@/lib/profile";
 import { profileHref } from "@/lib/people-href";
 import { relative, requestClock } from "@/lib/relative";
 
@@ -50,6 +52,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
   const shared = listGroupPosts(group.id, "shared", 50);
   const handle = groupHandle(group.id);
   const on = groupsOn();
+  const me = getProfile();
   const room = memberLimit();
   const full = members.length >= room;
 
@@ -107,6 +110,13 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             </span>
             <CopyLink link={handle} label="Copy" variant="secondary" />
           </div>
+          <article className="flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3.5">
+            <ActorAvatar src={me.avatarUrl} name={me.name} handle={config.displayHandle} size={40} />
+            <div className="min-w-0 flex-1 basis-40">
+              <p className="truncate text-sm font-medium">{me.name || config.displayHandle}</p>
+              <p className="text-xs text-muted-foreground">Host</p>
+            </div>
+          </article>
           {members.map((m) => (
             <MemberRow key={m.actor_uri} member={m} note={`Joined ${ago(relative(m.joined_at, now))}`}>
               <Options name={m.name || m.handle || "this member"}>
@@ -124,7 +134,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
           <p className="border-t py-4 text-sm text-muted-foreground">
             {full
               ? `Full: ${members.length} members, and your plan has room for ${room}. New people wait here until there’s room.`
-              : `${members.length} of ${room} members.`}
+              : `${members.length} of ${room} members, besides you.`}
             {full && !hasCommunity() && (
               <>
                 {" "}
@@ -133,7 +143,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             )}
           </p>
         )}
-        {members.length === 0 && <p className="border-t py-4 text-sm text-muted-foreground">No members yet.</p>}
+        {members.length === 0 && <p className="border-t py-4 text-sm text-muted-foreground">Nobody else yet. Send the address above to the people you want here.</p>}
         {blocked.length > 0 && (
           <details className="border-t pt-3">
             <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Blocked, {blocked.length}</summary>
