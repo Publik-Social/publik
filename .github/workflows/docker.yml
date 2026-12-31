@@ -1,0 +1,188 @@
+# Builds the Publik image and publishes it to ghcr.io/publik-social/publik.
+# A release tag (v1.2.3) publishes 1.2.3, 1.2 and latest; that's what other
+# people's copies update to. When the image can be downloaded, the GitHub
+# release follows, with the notes in releases/v1.2.3.md: that's what tells
+# those copies. A push to main publishes only "edge", the newest code for
+# whoever chose to try it first; it reaches nobody else. Started
+# by hand, it builds and starts what a release would, and publishes nothing.
+#
+# The same file runs in two places. Day-to-day work happens in a private
+# repository, which publishes edge. The public one gets the code when it's
+# ready, and publishes the releases. Checks on pull requests run in public only.
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# two merges right after each other: only the newest becomes edge
+concurrency:
+  group: image-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
+
+env:
+  # a release, the newest code, or a run by hand that tries a release out: started before anyone gets it
+  FULL: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+  EDGE: ${{ github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  RELEASE: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  image:
+    if: github.event_name != 'pull_request' || !github.event.repository.private
+    strategy:
+      matrix:
+        # checks build amd64 only (fast). arm64 is built on an arm64 machine:
+        # under emulation Node crashes with "illegal instruction" (exit 132)
+        arch: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && '["amd64","arm64"]' || '["amd64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # before anything is published: copies compare this version with the tag
+      - name: Check the version and the notes
+        if: env.RELEASE == 'true'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"; exit 1; }
+          head -n 1 "releases/$GITHUB_REF_NAME.md" | grep -q '^# ' || { echo "::error::releases/$GITHUB_REF_NAME.md needs a first line like '# Publik $version'"; exit 1; }
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: ${{ env.FULL == 'true' }}
+          tags: publik:check
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: Start it and see that it answers
+        if: env.FULL == 'true'
+        run: |
+          docker run -d --name publik -p 3000:3000 publik:check
+          for _ in $(seq 30); do
+            curl -fsS http://localhost:3000/api/health && curl -fsS -o /dev/null http://localhost:3000/setup && exit 0
+            sleep 1
+          done
+          docker logs publik
+          exit 1
+
+      - name: Sign in to GitHub's container registry
+        if: env.RELEASE == 'true' || env.EDGE == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the newest code as edge
+        if: env.EDGE == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/publik-social/publik:edge
+          labels: org.opencontainers.image.source=https://github.com/publik-social/publik
+          cache-from: type=gha,scope=${{ matrix.arch }}
+
+      # without a tag: nobody gets it until both are there (publish, below)
+      - name: Upload the image
+        id: push
+        if: env.RELEASE == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          labels: org.opencontainers.image.source=https://github.com/publik-social/publik
+          outputs: type=image,name=ghcr.io/publik-social/publik,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+
+      - name: Note which image it was
+        if: env.RELEASE == 'true'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        if: env.RELEASE == 'true'
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+          retention-days: 1
+
+  publish:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/publik-social/publik
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Give both images their version
+        working-directory: digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf 'ghcr.io/publik-social/publik@sha256:%s ' *)
+
+  release:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # a new package is private until someone makes it public on GitHub
+      - name: Check that anyone can download the image
+        run: |
+          image=${GITHUB_REPOSITORY,,}
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:$image:pull" | jq -r .token) || token=
+          curl -fsS -o /dev/null -H "Authorization: Bearer $token" \
+            -H "Accept: application/vnd.oci.image.index.v1+json" \
+            "https://ghcr.io/v2/$image/manifests/${GITHUB_REF_NAME#v}" \
+            || { echo "::error::The image isn't public yet. On GitHub, open Packages > publik > Package settings and change its visibility to Public, then re-run this job."; exit 1; }
+
+      - name: Publish the release with its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="releases/$GITHUB_REF_NAME.md"
+          title=$(head -n 1 "$notes" | sed 's/^# *//')
+          # a tag made on GitHub's release page already has its release: give that one the notes
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            tail -n +2 "$notes" | gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file -
+          else
+            tail -n +2 "$notes" | gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file -
+          fi
