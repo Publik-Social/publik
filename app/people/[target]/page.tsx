@@ -36,6 +36,7 @@ import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
 import { fetchLinkCards, withLinkCards } from "@/lib/link-cards";
 import { withQuotes } from "@/lib/quotes";
 import { checkQuotes } from "@/lib/quote-exchange";
+import { checkLinks, verifiedLinks } from "@/lib/verified-links";
 import { pruneGonePosts } from "@/lib/prune-gone";
 
 
@@ -218,6 +219,9 @@ export default async function PersonPage({
       </GroupHome>
     );
   }
+  // their sites that link back; looked at after the page, so a new one has its badge next time
+  const { verified, due } = verifiedLinks(p, p.fields);
+  if (due.length > 0) after(() => checkLinks(p, due));
   const externalLabel = p.publik ? `Visit ${host ?? "their site"}` : host ? `Open on ${host}` : "Open on their server";
 
   return (
@@ -244,7 +248,7 @@ export default async function PersonPage({
           extra={
             <>
               {cannotMessage && <p className="mb-3 text-[13.5px] text-muted-foreground">{NO_DIRECT_TEXT[cannotMessage]}</p>}
-              <PersonFacts fields={p.fields} joined={p.joined} locked={p.locked} bot={p.bot} />
+              <PersonFacts fields={p.fields} verified={verified} joined={p.joined} locked={p.locked} bot={p.bot} />
             </>
           }
           aside={

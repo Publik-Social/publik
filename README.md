@@ -120,7 +120,7 @@ Turn it off and you're taken out.
 *These steps are for a Publik you run yourself. If publik.social hosts yours,
 there is nothing to set up.*
 
-Readers can get your new essays in their inbox. They sign up in the follow
+Readers can get your new essays and newsletters (your own posts, other people's and links, put together by you) in their inbox. They sign up in the follow
 box on your page and confirm once. The list stays in your Publik, and nothing
 tracks who opens what. Emails go out through [Lettermint](https://lettermint.co)
 (Netherlands), with your own account:
@@ -134,6 +134,9 @@ tracks who opens what. Emails go out through [Lettermint](https://lettermint.co)
    and the address to send from. You get a test email, and it's on.
 4. The same page shows how to add a webhook, so Publik stops writing to
    addresses that don't work.
+
+*Manage → Email list → Welcome email* writes to everyone who signs up: your own
+words, and up to three essays to start with. It's off until you turn it on.
 
 Your readers' list from Substack or another newsletter service can come along:
 *Manage → Email list → Import a list*.
@@ -201,7 +204,9 @@ deleted.
 The question carries two yes-or-no answers, `{"setup", "posted"}`: whether the
 copy is set up and whether anything has been posted, so the host can send
 the right getting-started email. A copy without `PUBLIK_HOSTED_BY` tells nobody
-anything.
+anything. The answer can also have `"friends": [{"handle", "invited"}]`: people
+who signed up from the owner's invitation and are set up now, or with `invited`
+the one who invited the owner. Each becomes a row in Activity (`lib/arrivals.ts`).
 
 ### Visitor numbers
 

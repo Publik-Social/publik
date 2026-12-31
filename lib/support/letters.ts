@@ -123,6 +123,7 @@ export function endedLetter(s: Supporter, why: "cancelled" | "stopped" | "unpaid
   return noteLetter({
     subject: `${test(s)}Your support of ${name} has ended`,
     kicker: "Support",
+    credit: "none",
     title: why === "refunded" || why === "refund-later" ? "Cancelled and paid back." : "Your support has ended.",
     paragraphs: [...lines, ...rest, ...(getsEssays(s.email) ? ["New essays still come to you by email. Each one has a link to unsubscribe."] : [])],
     button: { label: "See your support", url: manageUrl(s) },

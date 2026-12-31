@@ -4,7 +4,7 @@
  * the opening of one that is for supporters.
  * Only public articles; followers-only ones never appear.
  */
-import { listPublicArticles, outsideHtml, textFromHtml } from "@/lib/articles";
+import { listPublicArticles, openingLine, outsideHtml } from "@/lib/articles";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 
@@ -36,7 +36,7 @@ export async function GET() {
     const link = `${origin}/a/${a.slug}`;
     const cover = a.cover_media_id ? `<p><img src="${origin}/api/media/${a.cover_media_id}" alt="" /></p>` : "";
     const subtitle = a.subtitle ? `<p><em>${xml(a.subtitle)}</em></p>` : "";
-    const description = a.subtitle ?? textFromHtml(a.content_html).slice(0, 300);
+    const description = a.subtitle ?? openingLine(a, 300);
     return `    <item>
       <title>${xml(a.title)}</title>
       <link>${xml(link)}</link>

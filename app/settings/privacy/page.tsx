@@ -6,6 +6,7 @@ import { InstantChoice, InstantSwitch, ReadLanguages } from "@/components/settin
 import { SettingsShell } from "@/components/settings-shell";
 import { isAuthed } from "@/lib/auth";
 import { approvalSwitch, countFollowRequests } from "@/lib/follow-requests";
+import { aiOn, foundNow, searchOn, trainingRefused } from "@/lib/found";
 import { readLanguages } from "@/lib/languages";
 import { listMuted } from "@/lib/muted";
 import { defaultVisibility } from "@/lib/privacy";
@@ -56,6 +57,31 @@ export default async function PrivacyPage() {
               save={savePreferenceAction.bind(null, "suggest_me")}
             />
           )}
+        </Rows>
+      </Section>
+      <Section title="Being found">
+        <Rows>
+          <InstantSwitch
+            title="Let search engines show my page"
+            help="We ask search engines to leave your page out. What they already show can take months to go. Anyone can still open your link."
+            helpOn={`Google and other search engines can show what you post for everyone. Google may also use it in its AI answers. ${foundNow()}`}
+            initial={searchOn()}
+            save={savePreferenceAction.bind(null, "found_search")}
+          />
+          <InstantSwitch
+            title="Let AI assistants use my page in answers"
+            help="We ask them not to. Google’s AI answers have their own setting, in Google Search Console."
+            helpOn="Assistants like ChatGPT and Claude can quote and link to what you post for everyone."
+            initial={aiOn()}
+            save={savePreferenceAction.bind(null, "found_ai")}
+          />
+          <InstantSwitch
+            title="Ask AI companies not to train on my posts"
+            help="We don’t ask, so AI companies may train on what you post for everyone. Publik never does."
+            helpOn="We ask AI companies to stay away. Several large ones say they listen, others may not."
+            initial={trainingRefused()}
+            save={savePreferenceAction.bind(null, "found_training")}
+          />
         </Rows>
       </Section>
       <Section title="What you see">

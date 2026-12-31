@@ -30,7 +30,7 @@ export type EmailDesign = {
   lettering: Lettering;
   /** her words after every essay; empty = none */
   signOff: string;
-  /** "Sent with Publik" at the very bottom */
+  /** Publik's mark at the very bottom of every email; off only counts with Creator (lib/email/credit) */
   credit: boolean;
 };
 
@@ -53,7 +53,7 @@ export function cleanDesign(raw: unknown): EmailDesign {
 }
 
 /** What goes where in her own HTML. */
-export const MARKERS = ["essay", "title", "subtitle", "cover", "name", "date", "web_link", "unsubscribe_link"] as const;
+export const MARKERS = ["essay", "picks", "title", "subtitle", "cover", "name", "date", "web_link", "unsubscribe_link"] as const;
 export type Marker = (typeof MARKERS)[number];
 export const OWN_HTML_MAX = 200_000;
 
@@ -72,6 +72,8 @@ export const STARTER_HTML = `<style>
   <h1>{{title}}</h1>
   {{cover}}
   {{essay}}
+  <p>Thank you for reading.<br>{{name}}</p>
+  {{picks}}
   <p><a href="{{web_link}}">Read on the web</a> &middot; <a href="{{unsubscribe_link}}">Unsubscribe</a></p>
 </div>
 `;

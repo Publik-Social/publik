@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { config } from "@/lib/config";
+import { checkOwnLink, type LinkState } from "@/lib/verified-links";
 import { markInboxRead } from "@/lib/social";
 import { markActivityRead } from "@/lib/activity";
 import { likePost, unlikePost } from "@/lib/likes";
@@ -33,13 +34,13 @@ import { publishPost } from "@/lib/publish";
 import { makeOwnCard } from "@/lib/link-cards";
 import { ownQuote, startQuote } from "@/lib/quotes";
 import { askToQuote } from "@/lib/quote-exchange";
-import type { LinkCard } from "@/lib/link-card";
 import { deliver, deliverUpdate, sendDelete } from "@/lib/deliver";
+import { hasPicks, startNewsletter } from "@/lib/picks";
 import { renewPostId } from "@/lib/renew";
 import { parseAudience, setAudience, type Audience } from "@/lib/audience";
 import { createEpisode, getShow, setPodcastOn, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
 import { formatTime } from "@/lib/time-code";
-import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
+import { getPost, deletePostRows, wasSent, type NewMediaRef } from "@/lib/posts";
 import { FIELDS_MAX, getProfile } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, knownDevice, startSession, changePassword, safeNext } from "@/lib/auth";
@@ -62,6 +63,7 @@ import { savePreference, type PreferenceKey } from "@/lib/preferences";
 import { safeUrl } from "@/lib/people-href";
 import { editProfile } from "@/lib/profile-edit";
 import { decideFollowRequest } from "@/lib/follow-requests";
+import { setFound, type Found } from "@/lib/found";
 import { nothingPosted, rememberFirstAudience } from "@/lib/first-post";
 import { parseEssayAudience, parseVisibility, type EssayAudience, type Visibility } from "@/lib/privacy";
 import { blockActor, muteActor, unmuteActor, type Who } from "@/lib/muted";
@@ -189,6 +191,12 @@ export async function updateProfileAction(formData: FormData) {
   redirect("/settings/page?saved=1");
 }
 
+/** Settings > Edit your page: does this site of hers link back? Only links she has saved are looked at. */
+export async function checkLinkAction(value: string): Promise<LinkState | null> {
+  await gate();
+  return getProfile().fields.some((f) => f.value === value) ? checkOwnLink(value) : null;
+}
+
 /**
  * One switch or choice on Settings > Privacy and reading, saved as soon as
  * it changes. Only the setting named is touched.
@@ -199,6 +207,13 @@ export async function savePreferenceAction(key: PreferenceKey, value: string | b
   if (key === "locked") revalidatePath("/activity");
   revalidatePath("/");
   return { ok: true };
+}
+
+/** The card in her feed: may search engines and AI assistants show what she posts for everyone? */
+export async function saveFoundAction({ search, ai }: Found): Promise<void> {
+  await gate();
+  setFound({ search, ai });
+  revalidatePath("/");
 }
 
 /** Settings > Features: on her page or not. Starting one the first time is a form of its own. */
@@ -272,37 +287,46 @@ export async function createPostAction(formData: FormData) {
 
   if (body.length === 0 && media.length === 0 && title.length === 0) redirect("/compose");
 
+  // the phone's feed doesn't show her own posts, so the form there says it went out
+  const done = formData.get("from") === "feed" ? "/?posted=1" : "/";
+  // sent again because the first answer never reached her: it's out already.
+  // Nothing may be awaited from here until it's saved, or two could slip through.
+  const sentKey = String(formData.get("once") ?? "").slice(0, 64) || null;
+  if (sentKey && wasSent(sentKey)) {
+    revalidatePath("/");
+    redirect(done);
+  }
+
   const storyStyle = kind === "story" ? parseStoryStyle(formData.get("story_style")) : null;
 
   const language = String(formData.get("language") ?? "") || null;
   // "Post to": a group she runs or joined (only those count, whatever the form says)
   const toGroup = myGroup(String(formData.get("to_group") ?? ""));
   if (formData.get("remember") === "1") rememberFirstAudience(visibility);
+  // answered with this post, so before it goes out
+  const yes = (name: string) => (formData.has(name) ? formData.get(name) === "1" : undefined);
+  setFound({ search: yes("found_search"), ai: yes("found_ai") });
   const first = kind !== "story" && !toGroup && nothingPosted();
   const quote = kind === "note" ? safeUrl(formData.get("quote")) : null;
-  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language, toGroup });
-  if (quote && startQuote(id, quote)) {
-    // their server first; it goes out below, with their yes if it came quickly
-    await askToQuote(id);
-    const page = ownQuote(id)?.url;
-    if (page) after(() => makeOwnCard(page).then(() => undefined));
-  }
+  const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language, toGroup, sentKey });
+  const quotes = quote !== null && startQuote(id, quote);
   // a question to her listeners: the replies can be kept for a later episode
   if (kind === "note" && formData.get("asking") === "1") markQuestion(id);
-  if (kind !== "story") {
+  const goOut = async () => {
+    // their server first; then it goes out, with their yes if it came quickly
+    if (quotes) await askToQuote(id);
     await deliver(id);
-  }
+    const page = quotes ? ownQuote(id)?.url : null;
+    if (page) await makeOwnCard(page);
+  };
+  // To her followers it only joins a queue. A quote and a group wait for
+  // someone else's server, up to several seconds: she doesn't have to.
+  if (quotes || toGroup) after(goOut);
+  else if (kind !== "story") await goOut();
   revalidatePath("/");
   // her first one: to her page, where it stands, with one thing to do next (components/first-post-card)
   if (first) redirect(`/?pane=own&first=${id}`);
-  // the phone's feed doesn't show her own posts, so the form there says it went out
-  redirect(formData.get("from") === "feed" ? "/?posted=1" : "/");
-}
-
-/** The card for a link in the post box. */
-export async function linkCardAction(url: string): Promise<LinkCard | null> {
-  await gate();
-  return safeUrl(String(url)) ? makeOwnCard(String(url)) : null;
+  redirect(done);
 }
 
 /* ---- the podcast (lib/podcast) ---- */
@@ -718,7 +742,7 @@ export async function replyAction(
  * post; changes to a published article send an Update.
  * ------------------------------------------------------------------ */
 
-export type ArticleSave = { id?: string | null; title: string; subtitle: string; html: string; coverId: string | null };
+export type ArticleSave = { /** a new draft that starts as a newsletter (lib/picks) */ newsletter?: boolean;  id?: string | null; title: string; subtitle: string; html: string; coverId: string | null };
 type ArticleFail = { ok: false; error: ArticleError | "published" };
 
 /** Delete drafts for good (Manage > Essays). Anything published or planned since the page was opened stays. */
@@ -772,7 +796,11 @@ export async function deleteArchivedAction(ids: string[]): Promise<void> {
 /** Create or update a draft. A published article is changed with updateArticleAction. */
 export async function saveArticleDraftAction(input: ArticleSave): Promise<{ ok: true; id: string } | ArticleFail> {
   await gate();
-  if (!input.id) return createArticleDraft(input);
+  if (!input.id) {
+    const made = createArticleDraft(input);
+    if (made.ok && input.newsletter === true) startNewsletter(made.id);
+    return made;
+  }
   const existing = getArticle(input.id);
   if (!existing) return { ok: false, error: "not-found" };
   if (existing.published_at) return { ok: false, error: "published" };
@@ -806,7 +834,7 @@ export async function scheduleArticleAction(
   const saved = await saveArticleDraftAction(input);
   if (!saved.ok) return saved;
   const draft = getArticle(saved.id);
-  if (!draft?.content_html) return { ok: false, error: "no-body" };
+  if (!draft || (!draft.content_html && !hasPicks(draft.id))) return { ok: false, error: "no-body" };
   const when = parsePublishAt(String(at));
   if (!when) return { ok: false, error: "bad-time" };
   const audience = parseEssayAudience(wanted) ?? "private";
@@ -999,7 +1027,7 @@ export type FollowAnswer =
   | { kind: "either"; host: string }
   | { kind: "error"; error: "address" | "nomail" | "name" | "unreachable" | "noemail" | "wait" | "failed"; host?: string };
 
-export async function followFromAction(typed: string, trap: string, way?: "social" | "email"): Promise<FollowAnswer> {
+export async function followFromAction(typed: string, trap: string, way?: "social" | "email", path?: string): Promise<FollowAnswer> {
   // a field people never see; only bots fill it in
   if (trap) return { kind: "email" };
   if (typeof typed !== "string" || !typed.trim() || typed.length > 300) return { kind: "error", error: "address" };
@@ -1014,7 +1042,7 @@ export async function followFromAction(typed: string, trap: string, way?: "socia
   if (read.kind === "either" && mail && !way) return { kind: "either", host: read.host };
   if (read.kind === "email") {
     if (!mail) return { kind: "error", error: "noemail" };
-    const sent = await requestSignup(typed, ip);
+    const sent = await requestSignup(typed, ip, path);
     return sent === "sent" ? { kind: "email" } : { kind: "error", error: sent === "off" ? "noemail" : sent };
   }
   const me = config.displayHandle.replace(/^@/, "");

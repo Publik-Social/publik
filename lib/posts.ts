@@ -7,6 +7,7 @@ import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import type { Kind } from "@/lib/formats";
 import { parseStoryStyle, type StoryStyle } from "@/lib/story-style";
+import { deletePicks } from "@/lib/picks";
 
 export { KINDS, TAB_KINDS, type Kind } from "@/lib/formats";
 
@@ -216,7 +217,12 @@ export type NewPost = {
   storyStyle?: StoryStyle | null;
   /** what it is written in; her last choice when absent */
   language?: string | null;
+  /** from the post form: the same key again is the same post */
+  sentKey?: string | null;
 };
+
+/** Whether a post sent with this key is here already. */
+export const wasSent = (key: string): boolean => db.prepare("SELECT 1 FROM posts WHERE sent_key = ?").get(key) !== undefined;
 
 export function createPost(input: NewPost, publish = true): string {
   const id = newId();
@@ -224,8 +230,8 @@ export function createPost(input: NewPost, publish = true): string {
   const chosen = normalizeLanguage(input.language);
   if (chosen) rememberPostLanguage(chosen);
   db.prepare(
-    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language, to_group, to_group_handle, to_group_private)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, kind, title, body, url, published_at, expires_at, in_reply_to, reply_to_actor, reply_to_handle, visibility, story_style, language, to_group, to_group_handle, to_group_private, sent_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.kind,
@@ -243,6 +249,7 @@ export function createPost(input: NewPost, publish = true): string {
     input.toGroup?.actorUri ?? null,
     input.toGroup?.handle ?? null,
     input.toGroup?.private ? "1" : null,
+    input.sentKey ?? null,
   );
   // Attach previously uploaded media by id (uploaded before the post existed).
   for (const [i, m] of (input.media ?? []).entries()) {
@@ -329,6 +336,19 @@ export function listPostsPaged(
     )
     .all(...params, limit) as Record<string, unknown>[];
   return { posts: rows.map(withMedia), hasMore: total > limit };
+}
+
+/** Her published posts with a hashtag (a tagKey), newest first. Same rules for visitors as listPostsPaged. */
+export function listPostsTagged(key: string, { visitor = false, limit = 100 }: { visitor?: boolean; limit?: number } = {}): Post[] {
+  const rows = db
+    .prepare(
+      `SELECT p.* FROM posts p
+       WHERE kind != 'story' AND published_at IS NOT NULL AND ${LISTED} ${visitor ? "AND visibility = 'public'" : ""}
+         AND instr(body, '#') > 0 AND has_tag(body, ?)
+       ORDER BY published_at DESC, p.id DESC LIMIT ?`,
+    )
+    .all(key, limit) as Record<string, unknown>[];
+  return rows.map(withMedia);
 }
 
 /** Her newest public posts of one kind, for other Publiks (lib/page-card.ts). */
@@ -432,6 +452,7 @@ export function deletePostRows(id: string): void {
   db.prepare("UPDATE email_mailings SET state = 'cancelled', problem = NULL WHERE post_id = ? AND state IN ('waiting', 'held')").run(id);
   // a reply answered in this episode is waiting for an answer again
   db.prepare("UPDATE kept_replies SET answered_in = NULL, answered_at = NULL WHERE answered_in = ?").run(id);
+  deletePicks(id);
   db.prepare("DELETE FROM episodes WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM listener_questions WHERE post_id = ?").run(id);
   db.prepare("DELETE FROM media WHERE post_id = ?").run(id);
@@ -482,6 +503,20 @@ export function countsByKind({ visitor = false }: { visitor?: boolean } = {}): R
 }
 
 /** When her archive starts ("since March"): the first published, non-story post. */
+/** Something on her page is for everyone. Asked on every request (proxy.ts), so it stops at the first one. */
+export const hasOpenPost = (): boolean =>
+  db.prepare(`SELECT 1 FROM posts WHERE kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL AND ${LISTED} LIMIT 1`).get() !== undefined;
+
+/** How many published posts on her page are for everyone, and how many for followers. */
+export function countOpenAndClosed(): { open: number; closed: number } {
+  return db
+    .prepare(
+      `SELECT count(*) FILTER (WHERE visibility = 'public') AS open, count(*) FILTER (WHERE visibility = 'private') AS closed
+       FROM posts WHERE kind != 'story' AND published_at IS NOT NULL AND ${LISTED}`,
+    )
+    .get() as { open: number; closed: number };
+}
+
 export function firstPostAt({ visitor = false }: { visitor?: boolean } = {}): string | null {
   const where = visitor ? "kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL" : "kind != 'story' AND published_at IS NOT NULL";
   const row = db.prepare(`SELECT MIN(published_at) AS t FROM posts WHERE (${where}) AND ${LISTED}`).get() as { t: string | null };

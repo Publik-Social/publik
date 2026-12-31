@@ -3,17 +3,22 @@
  * she sees in the preview is the file she saves. The top and bottom stay empty
  * because Instagram puts its own buttons there.
  */
+import { codeShape } from "@/components/code-shape";
+
 export type Look = "paper" | "warm" | "photo";
-export type Picture = { look: Look; site: string; code: boolean[][]; avatar: string | null; photo: string | null };
+export type Picture = { look: Look; site: string; code: boolean[][]; avatar: string | null; photo: string | null; headline: string; line: string };
 
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
-export const HEADLINE = "I’ve moved.";
-export const LINE = "My photos and writing now live on a page of my own. Come along?";
+export const SAYS = [
+  { label: "Come and find me", headline: "Come and find me.", line: "My photos and writing are on my own Publik now." },
+  { label: "I’ve moved", headline: "I’ve moved.", line: "My photos and writing now live on my own Publik. Come along?" },
+];
 
 const PAPER = "#FAF8F4";
 const WARM = "#F7E7DC";
 const INK = "#0F1D36";
+const BLUE = "#2B55A3";
 const INK_2 = "#2E3A52";
 const serif = (px: number) => `400 ${px}px Newsreader, Georgia, serif`;
 const sans = (px: number) => `430 ${px}px Geist, system-ui, sans-serif`;
@@ -89,8 +94,15 @@ function drawCode(ctx: Ctx, code: boolean[][], x: number, y: number, size: numbe
   // whole pixels per square, so the edges stay sharp for a camera
   const unit = Math.floor(size / code.length);
   const off = Math.floor((size - unit * code.length) / 2);
+  const { ink, dots } = codeShape(code);
+  ctx.save();
+  ctx.translate(x + off, y + off);
+  ctx.scale(unit, unit);
   ctx.fillStyle = INK;
-  code.forEach((row, r) => row.forEach((dark, c) => dark && ctx.fillRect(x + off + c * unit, y + off + r * unit, unit, unit)));
+  ctx.fill(new Path2D(ink), "evenodd");
+  ctx.fillStyle = BLUE;
+  ctx.fill(new Path2D(dots));
+  ctx.restore();
 }
 
 function write(ctx: Ctx, lines: string[], x: number, top: number, lineHeight: number): number {
@@ -120,7 +132,7 @@ export async function drawPicture(canvas: HTMLCanvasElement, p: Picture, current
   const [image] = await Promise.all([
     src ? load(src) : null,
     // a canvas doesn't wait for fonts the way a page does
-    document.fonts.load(serif(100), HEADLINE + p.site),
+    document.fonts.load(serif(100), p.headline + p.site),
     document.fonts.load(sans(39), "Scan it"),
   ]);
   const ctx = canvas.getContext("2d");
@@ -134,7 +146,7 @@ export async function drawPicture(canvas: HTMLCanvasElement, p: Picture, current
     const x = 130;
     const width = WIDTH - 2 * x;
     ctx.font = serif(53);
-    const line = balanced(ctx, LINE, width);
+    const line = balanced(ctx, p.line, width);
     const code = 230;
     const tall = 65 + 119 + 32 + line.length * 70 + 54 + code + 65;
     const top = HEIGHT - 307 - tall;
@@ -143,8 +155,8 @@ export async function drawPicture(canvas: HTMLCanvasElement, p: Picture, current
     ctx.roundRect(65, top, WIDTH - 130, tall, 76);
     ctx.fill();
     ctx.fillStyle = INK;
-    ctx.font = serif(124);
-    write(ctx, [HEADLINE], x - 4, top + 65, 119);
+    ctx.font = serif(p.headline.length > 12 ? 100 : 124);
+    write(ctx, [p.headline], x - 4, top + 65, 119);
     ctx.fillStyle = INK_2;
     ctx.font = serif(53);
     const end = write(ctx, line, x, top + 65 + 119 + 32, 70);
@@ -165,10 +177,10 @@ export async function drawPicture(canvas: HTMLCanvasElement, p: Picture, current
     }
     ctx.fillStyle = INK;
     ctx.font = serif(158);
-    y = write(ctx, [HEADLINE], x - 6, y, 152) + 43;
+    y = write(ctx, balanced(ctx, p.headline, width), x - 6, y, 152) + 43;
     ctx.fillStyle = INK_2;
     ctx.font = serif(58);
-    write(ctx, balanced(ctx, LINE, width), x, y, 77);
+    write(ctx, balanced(ctx, p.line, width), x, y, 77);
     const code = 282;
     const top = HEIGHT - 326 - code;
     ctx.fillStyle = "#FFFFFF";

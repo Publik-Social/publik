@@ -125,7 +125,7 @@ export function ReplyBox({
           }
           if (e.key === "Escape" && empty) onDone({ delivered: true });
         }}
-        className="block field-sizing-content max-h-48 min-h-[3.25rem] w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-[16px] leading-[22px] outline-none placeholder:font-serif placeholder:text-[16.5px] placeholder:text-muted-foreground placeholder:italic sm:text-[15px]"
+        className="block field-sizing-content max-h-48 min-h-[3.25rem] w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 font-serif text-[17px] leading-[1.5] outline-none sm:text-[18px] placeholder:text-muted-foreground placeholder:italic"
       />
       {takesPhotos && <PhotoRows photos={photos} disabled={pending} />}
       <div className="flex items-center justify-end gap-2.5 px-2 pb-2">

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
+import { draftHref } from "@/lib/shared-drafts";
 import { SensitiveFold } from "@/components/sensitive-fold";
 import { redirect } from "next/navigation";
 import { ArrowUpCircle, Bell, Megaphone, MoveRight, ShieldAlert, UserPlus, Users } from "lucide-react";
@@ -7,11 +8,14 @@ import { LikeMark, MentionMark, ReplyMark, RepostMark } from "@/components/icons
 import { answerFollowRequestAction } from "@/app/actions";
 import { memberAction } from "@/app/groups/actions";
 import { listFollowRequests, type FollowRequest } from "@/lib/follow-requests";
-import { finishReminderAction } from "@/app/settings/import/tell/actions";
+import { finishReminderAction } from "@/app/invite/post/actions";
 import { reminderDue } from "@/lib/telling";
 import { updateLaterAction } from "@/app/settings/account/actions";
 import { REPO_URL, updateDue } from "@/lib/version";
 import { listGroupsWaiting } from "@/lib/waiting";
+import { Hers } from "@/components/commenting";
+import { countWaitingIntroductions } from "@/lib/introductions";
+import { newComments, type CommentForHer } from "@/lib/comments";
 import type { Group, GroupMember, GroupPost } from "@/lib/groups";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame, measure } from "@/components/page-frame";
@@ -26,6 +30,8 @@ import { unreadCount } from "@/lib/social";
 import { relative, requestClock } from "@/lib/relative";
 import { withoutLeadingMentions } from "@/lib/text";
 import { groupOfPost, type JoinedGroup } from "@/lib/joined-groups";
+import { WROTE } from "@/lib/group-words";
+import { emailMemberOf } from "@/lib/groups-by-email";
 
 /** The group a reply came through (a reply to her post in a group), so Reply goes back the same way and says so. */
 function remoteGroup(objectUri: string | null | undefined): JoinedGroup | null {
@@ -44,6 +50,7 @@ const REASON: Record<ActivityReason, { icon: React.ComponentType<{ className?: s
   like: { icon: LikeMark },
   follow: { icon: UserPlus },
   move: { icon: MoveRight },
+  arrive: { icon: UserPlus },
 };
 
 /**
@@ -61,6 +68,7 @@ type Row =
   | { type: "follow"; item: ActivityItem }
   | { type: "follows"; items: ActivityItem[] }
   | { type: "move"; item: ActivityItem }
+  | { type: "arrive"; item: ActivityItem }
   | { type: "reaction"; reason: "like" | "boost"; items: ActivityItem[] };
 
 /** Reactions to the same post (same reason) collapse into the first row that has them. */
@@ -84,7 +92,7 @@ function rowsOf(items: ActivityItem[], foldFollows: boolean): Row[] {
       }
     } else if (item.reason === "follow" && fold) {
       if (item === follows[0]) rows.push({ type: "follows", items: follows });
-    } else if (item.reason === "follow" || item.reason === "move") rows.push({ type: item.reason, item });
+    } else if (item.reason === "follow" || item.reason === "move" || item.reason === "arrive") rows.push({ type: item.reason, item });
     else rows.push({ type: "talk", item });
   }
   return rows;
@@ -107,11 +115,13 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const all = listActivity();
   const requests = listFollowRequests();
   const groupsWaiting = listGroupsWaiting();
+  const comments = newComments();
+  const introduced = countWaitingIntroductions();
   const reminder = reminderDue();
   const update = updateDue();
   const UpdateIcon = update?.security ? ShieldAlert : ArrowUpCircle;
   const groupsCount = groupsWaiting.reduce((n, w) => n + w.joins.length + w.posts.length, 0);
-  const unreadItems = all.filter((i) => i.read_at == null).length;
+  const unreadItems = all.filter((i) => i.read_at == null).length + comments.filter((c) => !c.waiting && c.read_at == null).length;
   const items = all.filter((i) =>
     show === "all" ? true : show === "talk" ? TALK.includes(i.reason) : show === "reactions" ? REACTIONS.includes(i.reason) : i.reason === "follow",
   );
@@ -172,7 +182,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               </div>
               <form action={finishReminderAction.bind(null, reminder.step)} className="flex gap-2">
                 <button className={buttonVariants({ variant: "secondary", size: "sm" })}>Done</button>
-                <Link href="/settings/import/tell" className={buttonVariants({ size: "sm" })}>
+                <Link href="/invite/post" className={buttonVariants({ size: "sm" })}>
                   Open
                 </Link>
               </form>
@@ -231,7 +241,24 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          {all.length === 0 && requests.length === 0 && groupsCount === 0 && !reminder && !update ? (
+          {(show === "all" || show === "talk") && introduced > 0 && (
+            <p className="surface px-5 py-4 text-[14.5px]">
+              {introduced === 1 ? "A reader has introduced you." : `${introduced} readers have introduced you.`}{" "}
+              <Link href="/manage/email/introductions" className="font-medium underline underline-offset-4">
+                Read what they wrote
+              </Link>
+            </p>
+          )}
+          {(show === "all" || show === "talk") && comments.length > 0 && (
+            <section className="rounded-(--r-panel) bg-card px-4 pt-4 pb-1 ring-1 ring-border sm:px-5" aria-label="Comments on your essays">
+              <h2 className="font-serif text-[22px] leading-[26px] tracking-[-0.015em]">Comments on your essays</h2>
+              {comments.map((c) => (
+                <EssayCommentRow key={c.id} comment={c} now={now} />
+              ))}
+            </section>
+          )}
+
+          {all.length === 0 && comments.length === 0 && introduced === 0 && requests.length === 0 && groupsCount === 0 && !reminder && !update ? (
             <div className="flex flex-col items-center rounded-(--r-panel) bg-card px-6 py-16 text-center ring-1 ring-border">
               <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Bell className="size-5" />
@@ -272,6 +299,8 @@ function ActivitySection({ label, rows, now, back }: { label: string | null; row
           <FollowsRow key="follows" items={row.items} now={now} />
         ) : row.type === "move" ? (
           <MoveRow key={row.item.id} item={row.item} now={now} state={back.get(row.item.actor_uri) ?? "none"} />
+        ) : row.type === "arrive" ? (
+          <ArriveRow key={row.item.id} item={row.item} now={now} back={back.get(row.item.actor_uri) ?? "none"} />
         ) : row.type === "follow" ? (
           <FollowRow key={row.item.id} item={row.item} now={now} back={back.get(row.item.actor_uri) ?? "none"} />
         ) : (
@@ -279,6 +308,29 @@ function ActivitySection({ label, rows, now, back }: { label: string | null; row
         ),
       )}
     </section>
+  );
+}
+
+/** A reader's comment on an essay: the words it's about, theirs, and her answer in place. */
+function EssayCommentRow({ comment: c, now }: { comment: CommentForHer; now: number }) {
+  return (
+    <article className="border-b py-5 last:border-b-0">
+      {c.quote && (
+        <p className="mb-2 line-clamp-2 font-serif text-[16px] leading-[1.6] text-ink-2">
+          <span className="rounded-[5px] bg-mark box-decoration-clone px-1 py-0.5">{c.quote}</span>
+        </p>
+      )}
+      <p className="font-serif text-[21px] leading-[1.35] tracking-[-0.01em] break-words whitespace-pre-line">{c.words}</p>
+      <p className="mt-2 text-[14px] leading-5">
+        <span className="font-medium">{c.name}</span>{" "}
+        <span className="text-muted-foreground">
+          {c.draft ? "on your draft" : "on"} <Link href={c.draft ? (draftHref(c.post_id) ?? `/write/${c.post_id}`) : `/a/${c.slug}#c-${c.id}`} className="font-medium text-foreground hover:underline">{c.title || "Untitled"}</Link> · {relative(c.at, now)}
+        </span>
+      </p>
+      {c.email && c.waiting && <p className="mt-0.5 text-[13.5px] text-muted-foreground">{c.email} · their first comment</p>}
+      {c.answer && <p className="mt-3 border-l-2 border-highlight pl-3.5 font-serif text-[17px] leading-[1.45] break-words whitespace-pre-line text-ink-2">{c.answer}</p>}
+      <Hers comment={c} essay={c.post_id} />
+    </article>
   );
 }
 
@@ -380,9 +432,10 @@ function WaitingRow({ person, what, group, at, now, children }: {
 }
 
 function JoinRow({ group, member, now }: { group: Group; member: GroupMember; now: number }) {
+  const email = emailMemberOf(group.id, member.actor_uri)?.email;
   return (
     <WaitingRow
-      person={{ uri: member.actor_uri, name: member.name, handle: member.handle, avatar: member.avatar }}
+      person={{ uri: member.actor_uri, name: member.name, handle: email ? `By email · ${email}` : member.handle, avatar: member.avatar }}
       what="wants to join"
       group={group}
       at={member.joined_at}
@@ -432,7 +485,7 @@ function postHref(post: NonNullable<ActivityItem["post"]>): string {
 
 function Who({ item }: { item: ActivityItem }) {
   const who = item.actor_name ?? item.actor_handle ?? new URL(item.actor_uri).hostname;
-  const href = profileHref(item.actor_handle, item.actor_uri);
+  const href = item.actor_handle ? profileHref(item.actor_handle, item.actor_uri) : null;
   return href ? (
     <Link href={href} className="font-semibold hover:underline">
       {who}
@@ -459,9 +512,12 @@ function ReasonAvatar({ item, reason }: { item: ActivityItem; reason: ActivityRe
 }
 
 /** A reply or a mention: who, their words in the reading serif, what it answers, Reply in place. */
-function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
-  const isNew = item.read_at == null;
-  const group = remoteGroup(item.object_uri);
+function TalkRow({ item: row, now }: { item: ActivityItem; now: number }) {
+  const isNew = row.read_at == null;
+  const group = remoteGroup(row.object_uri);
+  // someone who joined with an email answers through the group: "Lea wrote:" and then their words
+  const wrote = group && row.actor_uri === group.actorUri ? WROTE.exec(row.content ?? "") : null;
+  const item = wrote ? { ...row, actor_name: wrote[1], actor_handle: null, actor_avatar: null, content: (row.content ?? "").slice(wrote[0].length) } : row;
   // a reply in a group starts with the group's address as well as hers
   const said = item.content ? withoutLeadingMentions(item.content, [config.handle, ...(group ? [group.handle] : [])]) : null;
   const verb = `${item.reason === "reply" ? `replied to ${yourPost(item.post)}` : "mentioned you"}${group ? ` in ${group.name ?? group.handle}` : ""}`;
@@ -522,6 +578,24 @@ function FollowRow({ item, now, back }: { item: ActivityItem; now: number; back:
         {item.actor_handle && <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>}
       </div>
       <ProfileFollowButton actorUri={item.actor_uri} initial={back} locked={false} small followLabel="Follow back" />
+    </article>
+  );
+}
+
+/** A friend she invited has set up a Publik, or the friend who invited her (lib/arrivals). */
+function ArriveRow({ item, now, back }: { item: ActivityItem; now: number; back: FollowState }) {
+  const isNew = item.read_at == null;
+  return (
+    <article className={`${rowClass(isNew)} items-center`}>
+      <ReasonAvatar item={item} reason="arrive" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] leading-5">
+          <Who item={item} /> <span className="text-muted-foreground">{item.content === "invited" ? "invited you" : "has a Publik now"}</span>
+          <Time at={item.occurred_at} now={now} isNew={isNew} />
+        </p>
+        {item.actor_handle && <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>}
+      </div>
+      <ProfileFollowButton actorUri={item.actor_uri} initial={back} locked={false} small followLabel="Follow" />
     </article>
   );
 }

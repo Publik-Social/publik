@@ -12,7 +12,7 @@ import { TagLine } from "@/components/tag-line";
 import { splitTrailingHashtags } from "@/lib/hashtags";
 import { episodeKicker, EpisodePost } from "@/components/episode-post";
 import { ownEpisode } from "@/lib/episode-view";
-import { RichText } from "@/components/rich-text";
+import { RichText, TagText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { LinkCardView } from "@/components/link-card";
 import { withoutCardLink } from "@/lib/link-card";
@@ -124,7 +124,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
       <Link href={href} className="group mt-4 block">
         {post.cover && (
           /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={post.cover.path} alt="" className="mb-3 aspect-[16/10] w-full rounded-(--r-media) bg-muted object-cover" />
+          <img src={post.cover.path} alt="" loading="lazy" className="mb-3 aspect-[16/10] w-full rounded-(--r-media) bg-muted object-cover" />
         )}
         <span className="block font-display text-[27px] leading-[1.04] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-[5px]">
           {post.title ?? "Untitled"}
@@ -144,7 +144,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
         </Link>
         {(body || post.media.length > 1) && (
           <p className="mt-2.5 flex justify-between gap-3 text-[13.5px] text-muted-foreground">
-            {body ? <em className="font-serif text-[14px] text-ink-2">{body}</em> : <span />}
+            {body ? <em className="font-serif text-[14px] text-ink-2"><TagText text={body} /></em> : <span />}
             {post.media.length > 1 && <span className="shrink-0">1 of {post.media.length}</span>}
           </p>
         )}
@@ -162,7 +162,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
             <VideoThumb src={video.path} poster={poster?.path} alt={poster?.alt_text ?? video.alt_text} />
           ) : (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={(poster ?? video)?.path ?? ""} alt="" className="size-full object-cover" />
+            <img src={(poster ?? video)?.path ?? ""} alt="" loading="lazy" className="size-full object-cover" />
           )}
           <span className="absolute inset-0 flex items-center justify-center">
             <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
@@ -170,7 +170,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
             </span>
           </span>
         </Link>
-        {body && <p className="mt-2.5 font-serif text-[14px] text-ink-2 italic">{body}</p>}
+        {body && <p className="mt-2.5 font-serif text-[14px] text-ink-2 italic"><TagText text={body} /></p>}
         <TagLine tags={tags} />
       </>
     );
@@ -196,7 +196,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
   const words = withoutCardLink(text, card);
   return (
     <>
-      {words && <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={words} internal={admin} /></p>}
+      {words && <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={words} internal={admin} tags /></p>}
       {card && <LinkCardView card={card} className="mt-3" />}
       {quote && <OwnQuoteView quote={quote} link={ownCardOf(quote.url)} admin={admin} className="mt-3" />}
       <TagLine tags={tags} />

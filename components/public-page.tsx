@@ -2,11 +2,14 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { Archive, writingTally } from "@/components/archive";
+import { EventsTab } from "@/components/events/events-tab";
 import { FilterTabs } from "@/components/filter-tabs";
 import { FollowCta } from "@/components/follow-cta";
 import { frame } from "@/components/page-frame";
 import { ProfileGroups } from "@/components/profile-groups";
 import { ProfilePodcast } from "@/components/profile-podcast";
+import { ReadersSay } from "@/components/readers-say";
+import { SeriesShelf } from "@/components/series-shelf";
 import { StoryAvatar } from "@/components/story-avatar";
 import { config } from "@/lib/config";
 import { emailOn } from "@/lib/email/config";
@@ -14,9 +17,11 @@ import { isLocked } from "@/lib/follow-requests";
 import { formatTabs, sectionFor } from "@/lib/page-sections";
 import { listPinned } from "@/lib/pins";
 import { countsByKind, firstPostAt, listPostsPaged } from "@/lib/posts";
+import { shownIntroductions } from "@/lib/introductions";
 import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
 import { listReposts } from "@/lib/reposts";
+import { openSeries } from "@/lib/series";
 import { supportOpen } from "@/lib/support/config";
 
 /**
@@ -38,7 +43,7 @@ export function PublicPage({ kind, preview = false }: { kind?: string; preview?:
   const since = firstPostAt({ visitor: true });
   return (
     <main className="min-h-screen pb-24">
-      <AppHeader handle={config.displayHandle} me={profile} folio={{ section: domain }} />
+      <AppHeader handle={config.displayHandle} me={profile} folio={{ section: domain }} search={counts.all > 0} />
       {preview && (
         <div className="bg-muted text-[14px]">
           <p className={`${frame} flex items-center justify-between gap-4 py-2`}>
@@ -67,6 +72,8 @@ export function PublicPage({ kind, preview = false }: { kind?: string; preview?:
         {tabs.length > 0 && <FilterTabs items={tabs} />}
         {active === "groups" ? (
           <ProfileGroups now={now} />
+        ) : active === "events" ? (
+          <EventsTab now={now} />
         ) : active === "episode" ? (
           <ProfilePodcast />
         ) : hidden ? (
@@ -81,6 +88,7 @@ export function PublicPage({ kind, preview = false }: { kind?: string; preview?:
           </section>
         ) : (
           <section aria-label="Published posts" className="flex flex-col gap-3">
+            {(active === "all" || active === "article") && <SeriesShelf series={openSeries()} />}
             <Archive
               reposts={listReposts()}
               pinned={listPinned()}
@@ -97,6 +105,7 @@ export function PublicPage({ kind, preview = false }: { kind?: string; preview?:
             />
           </section>
         )}
+        <ReadersSay all={shownIntroductions(3)} across className="mt-6 mb-2" />
         <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} byEmail={emailOn()} />
       </div>
     </main>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CopyLink } from "@/components/copy-link";
-import { drawPicture, HEADLINE, HEIGHT, LINE, WIDTH, type Look } from "@/components/telling-picture";
+import { drawPicture, HEIGHT, SAYS, WIDTH, type Look } from "@/components/telling-picture";
 import { Button } from "@/components/ui/button";
 
 /** Ready-made words she can change before copying. Each kind keeps her changes while the page is open. */
@@ -50,20 +50,22 @@ const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 export function TellingPicture({ site, code, avatar, photos }: { site: string; code: boolean[][]; avatar: string | null; photos: Photo[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [look, setLook] = useState<Look>("paper");
+  const [say, setSay] = useState(0);
+  const { headline, line } = SAYS[say];
   const [photo, setPhoto] = useState(photos[0]?.src ?? null);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
     if (canvas.current) {
-      drawPicture(canvas.current, { look, site, code, avatar, photo }, () => current).then((whole) => {
+      drawPicture(canvas.current, { look, site, code, avatar, photo, headline, line }, () => current).then((whole) => {
         if (current) setProblem(whole ? null : "One of your pictures couldn’t be loaded. Choose another look, or reload the page.");
       });
     }
     return () => {
       current = false;
     };
-  }, [look, site, code, avatar, photo]);
+  }, [look, site, code, avatar, photo, headline, line]);
 
   const save = () => {
     canvas.current?.toBlob(async (blob) => {
@@ -98,10 +100,17 @@ export function TellingPicture({ site, code, avatar, photos }: { site: string; c
         width={WIDTH}
         height={HEIGHT}
         role="img"
-        aria-label={`${HEADLINE} ${LINE} ${site}, with a code to scan.`}
+        aria-label={`${headline} ${line} ${site}, with a code to scan.`}
         className="mx-auto aspect-[9/16] w-full max-w-[250px] rounded-(--r-media) bg-muted ring-1 ring-border"
       />
       <div>
+        <div role="group" aria-label="What it says" className="mb-5 flex w-fit gap-0.5 rounded-lg bg-muted p-1">
+          {SAYS.map((x, i) => (
+            <button key={x.label} type="button" aria-pressed={say === i} onClick={() => setSay(i)} className={`h-8 rounded-md px-3 text-[13.5px] font-medium transition-colors ${say === i ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"}`}>
+              {x.label}
+            </button>
+          ))}
+        </div>
         <div role="group" aria-label="Look" className="grid gap-2">
           {looks.map((l) => (
             <button

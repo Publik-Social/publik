@@ -6,7 +6,7 @@
  * other post, so a byline can't be made up here.
  */
 import { config } from "@/lib/config";
-import { groupCover, groupHandle, groupsOn, isMembersOnly, listGroups, listReplies, listThreads } from "@/lib/groups";
+import { groupCover, groupHandle, groupsOn, isFromHost, isMembersOnly, listGroups, listReplies, listThreads } from "@/lib/groups";
 import { safeUrl } from "@/lib/people-href";
 import { feedUrl, getShow, listEpisodes, origin, podcastOn } from "@/lib/podcast";
 import { newestIds } from "@/lib/posts";
@@ -43,13 +43,16 @@ export type PageCard = {
 
 const firstWord = (name: string | null | undefined) => (name ?? "").trim().split(/\s+/)[0] ?? "";
 
-export function buildPageCard(): PageCard {
+/** `name` and `picture` are for publik.social, which shows who invited someone to sign up. */
+export function buildPageCard(): PageCard & { name: string; picture: string | null } {
   const at = (path: string) => new URL(path, origin() + "/").href;
   const profile = getProfile();
   const host = firstWord(profile.name) || config.displayHandle;
   const show = podcastOn() ? getShow() : null;
   const episodes = show ? listEpisodes({ publicOnly: true }).length : 0;
   return {
+    name: profile.name,
+    picture: profile.avatarUrl ? at(profile.avatarUrl) : null,
     tagline: profile.tagline ?? "",
     newest: KINDS.filter((k) => k !== "episode" || episodes > 0).flatMap((k) =>
       newestIds(k, NEWEST[k]).map((id) => at(`/posts/${id}`)),
@@ -66,7 +69,7 @@ export function buildPageCard(): PageCard {
             // card, so a members-only group shows no conversations here either
             const threads = isMembersOnly(g) ? [] : listThreads(g.id);
             const cover = groupCover(g);
-            const latest = [...threads.filter((t) => t.local_id), ...threads.filter((t) => !t.local_id)].slice(0, MAX_LATEST);
+            const latest = [...threads.filter(isFromHost), ...threads.filter((t) => !isFromHost(t))].slice(0, MAX_LATEST);
             return {
               uri: at(`/users/${g.id}`),
               name: g.name,
@@ -76,7 +79,7 @@ export function buildPageCard(): PageCard {
               cover: cover ? at(cover.url) : null,
               latest: latest.map((t) => ({
                 id: t.id,
-                from: t.local_id ? host : firstWord(t.actor_name || t.actor_handle) || "a member",
+                from: isFromHost(t) ? host : firstWord(t.actor_name || t.actor_handle) || "a member",
                 title: t.title,
                 text: t.content?.slice(0, 600) ?? null,
                 at: t.published_at,

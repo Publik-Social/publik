@@ -21,7 +21,7 @@ export const startFirstSteps = (): void => {
   if (nothingPosted()) setSetting(STEPS_KEY, "on");
 };
 export const hideFirstSteps = (): void => setSetting(STEPS_KEY, "off");
-/** She has been to Tell your people. */
+/** She has been to Invite friends. */
 export const seenTelling = (): void => {
   if (getSetting(STEPS_KEY) === "on") setSetting(TOLD_KEY, "1");
 };

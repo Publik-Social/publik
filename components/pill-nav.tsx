@@ -3,8 +3,9 @@
 import { useLiveCounts } from "@/components/live-counts";
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { ChevronDown, Inbox, LayoutGrid, Settings, Users, X } from "lucide-react";
+import { ChevronDown, Inbox, LayoutGrid, Search, Settings, Users, X } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
+import { InviteRow } from "@/components/invite-friend";
 import { NowPlaying, usePillTrack } from "@/components/now-playing";
 import { NewPostButton } from "@/components/new-post-button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -175,9 +176,17 @@ export function ContentsMenu({
               )}
             </li>
             <li>
+              <Link href="/search" className={row}>
+                <span className={icon}><Search className="size-[18px]" strokeWidth={1.5} /></span> Search
+              </Link>
+            </li>
+            <li>
               <Link href="/people" className={row}>
                 <span className={icon}><Users className="size-[18px]" strokeWidth={1.5} /></span> People
               </Link>
+            </li>
+            <li>
+              <InviteRow className={row} iconClassName={icon} />
             </li>
             <li>
               <Link href="/inbox" className={row}>

@@ -20,14 +20,19 @@ export function usePicture(savedUrl: string | null, maxPx: number, filename: str
   const [edit, setEdit] = useState<Edit>({ state: "initial" });
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fail = (words: string) => {
+    setError(words);
+    return false;
+  };
   const drop = async () => {
     if (edit.state === "staged") await fetch(`/api/media/${edit.id}`, { method: "DELETE" }).catch(() => {});
   };
-  const pick = async (file: File | undefined | null) => {
+  /** true once a new picture is there */
+  const pick = async (file: File | undefined | null): Promise<boolean> => {
     setError(null);
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return setError("That isn’t a picture.");
-    if (file.size > IMAGE_MAX_MB * 1024 * 1024) return setError(`That picture is ${Math.round(file.size / 1024 / 1024)} MB. The most is ${IMAGE_MAX_MB} MB.`);
+    if (!file) return false;
+    if (!file.type.startsWith("image/")) return fail("That isn’t a picture.");
+    if (file.size > IMAGE_MAX_MB * 1024 * 1024) return fail(`That picture is ${Math.round(file.size / 1024 / 1024)} MB. The most is ${IMAGE_MAX_MB} MB.`);
     setUploading(true);
     try {
       const blob = await compress(file, maxPx);
@@ -38,8 +43,9 @@ export function usePicture(savedUrl: string | null, maxPx: number, filename: str
       const { id } = (await res.json()) as { id: string };
       await drop();
       setEdit({ state: "staged", id, url: `/api/media/${id}` });
+      return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      return fail(e instanceof Error ? e.message : String(e));
     } finally {
       setUploading(false);
     }

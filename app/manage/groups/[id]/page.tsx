@@ -4,7 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { closeGroupAction, groupRuleAction, memberAction, postAction, saveGroupAction } from "@/app/groups/actions";
-import { GroupMark, GroupPostView } from "@/app/groups/ui";
+import { readPaper } from "@/lib/events/paper";
+import { GroupPostView } from "@/app/groups/post-view";
+import { GroupMark } from "@/app/groups/ui";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { CopyLink } from "@/components/copy-link";
 import { FoldedSection } from "@/components/folded-section";
@@ -13,14 +15,18 @@ import { OffNote } from "@/components/off-note";
 import { Empty, Message, Rows, Section, rowHelp, rowTitle } from "@/components/setting-parts";
 import { InstantChoice, InstantSwitch, SaveForm } from "@/components/setting-controls";
 import { weeklyIssueOn } from "@/lib/group-issues";
+import { GROUP_LANGUAGES } from "@/lib/group-words";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { fieldClass, fieldSizes, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isAuthed } from "@/lib/auth";
 import { hasCommunity, memberLimit } from "@/lib/community";
-import { getGroup, groupCover, groupHandle, groupsOn, listGroupPosts, listGroups, listMembers, type GroupMember, type GroupPost } from "@/lib/groups";
+import { getGroup, groupCover, groupHandle, groupsOn, isByEmail, listGroupPosts, listGroups, listMembers, type GroupMember, type GroupPost } from "@/lib/groups";
 import { config } from "@/lib/config";
+import { emailEnv } from "@/lib/email/config";
+import { emailsAreShort, groupEmailsThisMonth, groupUrl } from "@/lib/group-mail";
+import { emailsOf, joinsByEmail, type EmailMember } from "@/lib/groups-by-email";
 import { getProfile } from "@/lib/profile";
 import { profileHref } from "@/lib/people-href";
 import { relative, requestClock } from "@/lib/relative";
@@ -55,6 +61,12 @@ export default async function ManageGroupPage({ params, searchParams }: { params
   const me = getProfile();
   const room = memberLimit();
   const full = members.length >= room;
+  const byEmail = joinsByEmail();
+  const emails = emailsOf(group.id);
+  const mailed = groupEmailsThisMonth(group.id);
+  const monthly = emailEnv.monthlyLimit;
+  const withEmail = members.filter((m) => emails.has(m.actor_uri)).length;
+  const link = groupUrl(group);
 
   return (
     <ManageShell
@@ -80,14 +92,14 @@ export default async function ManageGroupPage({ params, searchParams }: { params
         <Section title="Waiting for you" id="waiting">
           <Rows>
             {requests.map((m) => (
-              <MemberRow key={m.actor_uri} member={m} note="Wants to join">
+              <MemberRow key={m.actor_uri} member={m} email={emails.get(m.actor_uri)} note="Wants to join">
                 <Decision groupId={group.id} actor={m.actor_uri} value="remove" label="Decline" />
                 <Decision groupId={group.id} actor={m.actor_uri} value="approve" label="Let in" primary />
               </MemberRow>
             ))}
             {waitingPosts.map((p) => (
               <div key={p.id} className="flex flex-col gap-3 py-4">
-                <GroupPostView post={p} now={now} />
+                <GroupPostView post={p} now={now} authed />
                 <div className="ml-[52px] flex flex-wrap gap-2">
                   <PostDecision groupId={group.id} post={p} value="remove" label="Turn away" />
                   <PostDecision groupId={group.id} post={p} value="approve" label="Let it through" primary />
@@ -105,10 +117,18 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             <GroupMark name={group.name} size={44} />
             <span className="min-w-0 flex-1 basis-44">
               <span className={rowTitle}>Invite people</span>
-              <span className="mt-0.5 block font-mono text-[13px] break-all text-muted-foreground select-all">{handle}</span>
-              <span className={rowHelp}>They join by following this address from their app.</span>
+              <span className="mt-0.5 block font-mono text-[13px] break-all text-muted-foreground select-all">{byEmail ? link.replace(/^https?:\/\//, "") : handle}</span>
+              <span className={rowHelp}>
+                {byEmail ? (
+                  <>
+                    An email is enough to join. On Mastodon they can also follow <span className="font-mono break-all select-all">{handle}</span>.
+                  </>
+                ) : (
+                  "They join by following this address from their app."
+                )}
+              </span>
             </span>
-            <CopyLink link={handle} label="Copy" variant="secondary" />
+            <CopyLink link={byEmail ? link : handle} label={byEmail ? "Copy link" : "Copy"} variant="secondary" />
           </div>
           <article className="flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3.5">
             <ActorAvatar src={me.avatarUrl} name={me.name} handle={config.displayHandle} size={40} />
@@ -118,9 +138,9 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             </div>
           </article>
           {members.map((m) => (
-            <MemberRow key={m.actor_uri} member={m} note={`Joined ${ago(relative(m.joined_at, now))}`}>
+            <MemberRow key={m.actor_uri} member={m} email={emails.get(m.actor_uri)} note={`Joined ${ago(relative(m.joined_at, now))}`}>
               <Options name={m.name || m.handle || "this member"}>
-                <Option text="They stop getting posts and can ask to join again. They won’t be told.">
+                <Option text={emails.has(m.actor_uri) ? "They’re signed out and their address is deleted. What they wrote stays. They can ask to join again, and won’t be told." : "They stop getting posts and can ask to join again. They won’t be told."}>
                   <Decision groupId={group.id} actor={m.actor_uri} value="remove" label="Remove" />
                 </Option>
                 <Option text="They can’t join or post again, and their new posts are refused. They won’t be told.">
@@ -143,13 +163,20 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             )}
           </p>
         )}
-        {members.length === 0 && <p className="border-t py-4 text-sm text-muted-foreground">Nobody else yet. Send the address above to the people you want here.</p>}
+        {members.length === 0 && <p className="border-t py-4 text-sm text-muted-foreground">Nobody else yet. Send the {byEmail ? "link" : "address"} above to the people you want here.</p>}
+        {(withEmail > 0 || mailed > 0) && (
+          <p className="border-t py-4 text-sm text-muted-foreground">
+            {withEmail} {withEmail === 1 ? "member joined" : "members joined"} with an email. {mailed} {mailed === 1 ? "email" : "emails"} sent to them this month
+            {monthly != null ? `, of the ${monthly.toLocaleString("en-GB")} you have for everything you send.` : "."}
+            {emailsAreShort() && " Most of the month’s emails are used, so members get one a week instead of one a day until next month."}
+          </p>
+        )}
         {blocked.length > 0 && (
           <details className="border-t pt-3">
             <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Blocked, {blocked.length}</summary>
             <Rows>
               {blocked.map((m) => (
-                <MemberRow key={m.actor_uri} member={m} note="Blocked" />
+                <MemberRow key={m.actor_uri} member={m} email={emails.get(m.actor_uri)} note="Blocked" />
               ))}
             </Rows>
           </details>
@@ -164,7 +191,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             {shared.map((p) => (
               <div key={p.id} className="flex items-start gap-3 py-4">
                 <div className="min-w-0 flex-1">
-                  <GroupPostView post={p} now={now} small={p.in_reply_to != null} />
+                  <GroupPostView post={p} now={now} authed small={p.in_reply_to != null} />
                 </div>
                 <Options name="this post">
                   {!p.in_reply_to && (
@@ -172,7 +199,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
                       <PostDecision groupId={group.id} post={p} value={p.pinned ? "unpin" : "pin"} label={p.pinned ? "Unpin" : "Pin"} />
                     </Option>
                   )}
-                  <Option text="It leaves the group for everyone. It stays on its author’s own profile.">
+                  <Option text={isByEmail(p.actor_uri) || p.local_id ? "It leaves the group for everyone." : "It leaves the group for everyone. It stays on its author’s own profile."}>
                     <PostDecision groupId={group.id} post={p} value="remove" label="Remove" destructive />
                   </Option>
                 </Options>
@@ -187,8 +214,8 @@ export default async function ManageGroupPage({ params, searchParams }: { params
           <InstantChoice
             title="Who can read"
             help={{
-              public: "Anyone can read what\u2019s shared, on the web too. Members get the posts in their own feed.",
-              members: "Only members, and you let each person in. Private like direct messages, not encrypted.",
+              public: "Anyone can read what\u2019s shared, on the web too. Members get the posts in their own feed, or an email when there\u2019s something new.",
+              members: "Only members, and you let each person in. Emails say who wrote, not what. Private like direct messages, not encrypted.",
             }}
             options={[
               ["public", "Anyone"],
@@ -200,7 +227,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
           {group.visibility !== "members" && (
           <InstantChoice
             title="Joining"
-            help={{ open: "Anyone who follows the group is a member.", approve: "You let each person in." }}
+            help={{ open: "Anyone who wants to is a member.", approve: "You let each person in." }}
             options={[
               ["open", "Anyone"],
               ["approve", "People I let in"],
@@ -234,9 +261,9 @@ export default async function ManageGroupPage({ params, searchParams }: { params
         </Rows>
       </FoldedSection>
 
-      <FoldedSection id="details" title="About the group" line="Cover, name, subject and rules" open={error === "name"}>
-        <CoverPicker groupId={group.id} name={group.name} cover={groupCover(group)?.url ?? null} />
-        <SaveForm key={JSON.stringify([group.name, group.summary, group.rules])} action={saveGroupAction} className="pt-4">
+      <FoldedSection id="details" title="About the group" line="Cover, name, subject, rules and language" open={error === "name"}>
+        <CoverPicker groupId={group.id} name={group.name} cover={groupCover(group)?.url ?? null} paper={group.cover_media_id ? readPaper(group.cover_paper) : null} />
+        <SaveForm key={JSON.stringify([group.name, group.summary, group.rules, group.language])} action={saveGroupAction} className="pt-4">
           <input type="hidden" name="group" value={group.id} />
           <div className="grid gap-1.5">
             <Label htmlFor="group-name">Name</Label>
@@ -251,6 +278,17 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             <Textarea id="group-rules" name="rules" rows={3} maxLength={2000} defaultValue={group.rules} />
             <p className="text-xs text-muted-foreground">People see these before they join.</p>
           </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="group-language">Language</Label>
+            <select id="group-language" name="language" defaultValue={group.language} className={`${fieldClass} ${fieldSizes.default}`}>
+              {GROUP_LANGUAGES.map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">The weekly issue and what else the group sends in its own name use this language. Members&rsquo; posts stay as they wrote them.</p>
+          </div>
         </SaveForm>
       </FoldedSection>
 
@@ -259,7 +297,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
           <summary className="flex min-h-8 cursor-pointer list-none items-start justify-between gap-6">
             <span>
               <span className={rowTitle}>Close {group.name} for good</span>
-              <span className={rowHelp}>Members stop getting posts and the address stops working. Their own posts stay on their profiles. You can&rsquo;t undo this.</span>
+              <span className={rowHelp}>Members stop getting posts and the address stops working. Posts written on Publik or Mastodon stay on their authors&rsquo; profiles. You can&rsquo;t undo this.</span>
             </span>
             <span className={buttonVariants({ variant: "destructive", size: "sm", className: "group-open:hidden" })}>Close</span>
           </summary>
@@ -283,7 +321,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
   );
 }
 
-function MemberRow({ member, note, children }: { member: GroupMember; note: string; children?: ReactNode }) {
+function MemberRow({ member, email, note, children }: { member: GroupMember; /** joined with one: only the host sees it */ email?: EmailMember; note: string; children?: ReactNode }) {
   const who = member.name || member.handle || new URL(member.actor_uri).hostname;
   const href = profileHref(member.handle, member.actor_uri);
   return (
@@ -300,6 +338,12 @@ function MemberRow({ member, note, children }: { member: GroupMember; note: stri
           )}
         </p>
         <p className="text-xs text-muted-foreground">{note}</p>
+        {email && (
+          <p className="text-xs break-all text-muted-foreground">
+            By email · <span className="select-all">{email.email}</span>
+            {email.unreachable === 1 && <span className="font-medium text-destructive"> · Emails don&rsquo;t reach them</span>}
+          </p>
+        )}
         {member.handle && member.handle !== who && <p className="truncate text-xs text-muted-foreground">{member.handle}</p>}
       </div>
       {children && <div className="flex shrink-0 gap-2">{children}</div>}

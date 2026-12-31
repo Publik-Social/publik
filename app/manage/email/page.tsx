@@ -13,7 +13,10 @@ import { emailConnected, emailEnv, emailOn, emailOnServer, hostedBy, replyTo, si
 import { LOOKS } from "@/lib/email/design";
 import { savedDesign } from "@/lib/email/saved-design";
 import { listMailings, type Mailing } from "@/lib/email/mailings";
+import { whoBrought, type Brought as BroughtRow } from "@/lib/email/came-from";
 import { countReaders, listReaders } from "@/lib/email/readers";
+import { introductionsOn } from "@/lib/introductions";
+import { savedWelcome } from "@/lib/email/welcome-text";
 import { earlierMonths, sentThisMonth } from "@/lib/email/usage";
 import { EmailForm } from "./email-form";
 
@@ -66,6 +69,7 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
   const counts = countReaders();
   const readers = listReaders();
   const mailings = listMailings();
+  const brought = whoBrought();
   const earlier = earlierMonths();
   const limit = emailEnv.monthlyLimit;
   const month = (key: string) => new Date(`${key}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -115,6 +119,26 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
           )}
         </div>
       </Section>
+      {brought.length > 0 && (
+        <Section title="What brought new readers">
+          <ul className="divide-y">
+            {brought.slice(0, 5).map((b) => (
+              <Brought key={b.id} {...b} />
+            ))}
+          </ul>
+          {brought.length > 5 && (
+            <details className="border-t pt-3">
+              <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Show all</summary>
+              <ul className="mt-1 divide-y">
+                {brought.slice(5).map((b) => (
+                  <Brought key={b.id} {...b} />
+                ))}
+              </ul>
+            </details>
+          )}
+          <p className="pt-3 text-xs text-muted-foreground">Counted from the page people signed up on. Nobody is followed around.</p>
+        </Section>
+      )}
       {emailOn() && (
         <Section title="Sign-up page">
           <Row
@@ -129,6 +153,20 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
           </Row>
         </Section>
       )}
+      <Section title="Introductions">
+        <Row title={introductionsOn() ? "On" : "Off"} help="Readers introduce you to their friends in their own words, and you say which ones show beside your sign-up.">
+          <Link href="/manage/email/introductions" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            Open<span className="sr-only"> introductions</span>
+          </Link>
+        </Row>
+      </Section>
+      <Section title="Welcome email">
+        <Row title={savedWelcome().on ? "On" : "Off"} help="The first email a new reader gets: a few words from you, and essays to start with.">
+          <Link href="/manage/email/welcome" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            {savedWelcome().on ? "Change" : "Write it"}
+          </Link>
+        </Row>
+      </Section>
       <Section title="Sent">
         <div className="pt-4">
           <UsageMeter
@@ -136,7 +174,7 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
             used={sentThisMonth()}
             limit={limit}
             unit="emails"
-            note={`One essay to ten readers is ten emails. Sign-up confirmations count too.${limit == null ? "" : " Starts over on the 1st."}`}
+            note={`One essay to ten readers is ten emails. Sign-up confirmations and welcome emails count too.${limit == null ? "" : " Starts over on the 1st."}`}
             action={
               limit != null && emailEnv.moreUrl ? (
                 <a href={emailEnv.moreUrl} className={buttonVariants({ variant: "secondary", size: "sm" })}>
@@ -221,6 +259,27 @@ function MailingRow({ mailing: m, waitingFor }: { mailing: Mailing; waitingFor: 
           </button>
         </form>
       )}
+    </li>
+  );
+}
+
+/** One essay: how many signed up on it, and how many of them stayed. */
+function Brought({ title, href, came, here, early, stayed }: BroughtRow) {
+  return (
+    <li className="flex items-baseline justify-between gap-4 py-3">
+      <span className="min-w-0">
+        {href ? (
+          <Link href={href} className="font-serif text-[17px] leading-snug hover:underline">
+            {title}
+          </Link>
+        ) : (
+          <span className="text-sm">{title}</span>
+        )}
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {early > 0 ? `${stayed} of the first ${early} stayed three months` : here === came ? "All still here" : `${here} still here`}
+        </span>
+      </span>
+      <span className="shrink-0 text-sm tabular-nums">{people(came)}</span>
     </li>
   );
 }

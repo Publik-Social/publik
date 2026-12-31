@@ -2,6 +2,7 @@ import { fedifyWith } from "@fedify/next";
 import federation from "@/federation";
 import { NextResponse } from "next/server";
 import { PAGE_CARD_PATH } from "./lib/page-card-path";
+import { foundHeaders } from "./lib/found";
 import { pausedAnswer } from "./lib/paused";
 import { replaceHost } from "./lib/utils";
 
@@ -27,7 +28,7 @@ const federated = (request: Request) =>
   FEDERATED_PATH.test(new URL(request.url).pathname);
 
 export default async function proxy(request: Request) {
-  return (await pausedAnswer(request)) ?? (federated(request) ? federate(request) : NextResponse.next());
+  return (await pausedAnswer(request)) ?? (federated(request) ? federate(request) : NextResponse.next({ headers: foundHeaders(new URL(request.url).pathname) }));
 }
 
 const federate = replaceHost((request: Request) => {
@@ -47,7 +48,8 @@ const federate = replaceHost((request: Request) => {
   return handle(request);
 });
 
-// The first entry is for pausing (lib/paused.ts): every page and route, except
+// The first entry is for pausing (lib/paused.ts) and for what search engines
+// and AI companies are asked (lib/found.ts): every page and route, except
 // built files and the uploads, whose bodies Next would cut at 10 MB on their
 // way through a proxy. Those need a signed-in owner anyway.
 //

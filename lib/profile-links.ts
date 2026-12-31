@@ -16,6 +16,9 @@ export function fieldLink(value: string): { href: string; label: string } | null
   }
 }
 
+/** Words someone wrote beside the real badge: a tick typed there could pass for it. */
+export const withoutTicks = (text: string) => text.replace(/[\u2611\u2705\u2713\u2714\u{1F5F8}\u{1F5F9}]\uFE0F?/gu, "").trim();
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**

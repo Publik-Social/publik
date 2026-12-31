@@ -157,6 +157,16 @@ export function MediaIcon(props: IconProps) {
   );
 }
 
+/** Event: a page of a calendar with one day marked. */
+export function EventIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8.5 3v3.5M15.5 3v3.5M4 10h16" />
+      <path d="M12 14.8v.4" strokeWidth={2.4} />
+    </Svg>
+  );
+}
+
 /** Essay: lines of text, the last ones short. */
 export function EssayIcon(props: IconProps) {
   return (

@@ -1,4 +1,5 @@
 /** Posts in the feed that came through a group she's in: which group, and the post without the group's wrapping. */
+import { WROTE } from "@/lib/group-words";
 import type { FollowingItem } from "@/lib/social";
 
 /** A group she's in, as the feed shows it. */
@@ -19,12 +20,13 @@ export function groupOfRow(item: Row, groups: Map<string, FeedGroup>): FeedGroup
 }
 
 /**
- * A members-only group's copy starts "Lea wrote:" (federation/groups.ts
+ * A members-only group's copy, and in any group a post by someone who joined
+ * with an email, starts "Lea wrote:", in the group's language (federation/groups.ts
  * buildCopyNote): show Lea as the writer, and the post without that line.
  */
 export function unwrapCopy(item: Row, group: FeedGroup | null): Row | null {
-  if (!group?.private || item.activity_type !== "Create" || item.actor_uri !== group.actorUri) return null;
-  const m = /^(.{1,80}?) wrote:\s*\n+/.exec(item.content ?? "");
+  if (!group || item.activity_type !== "Create" || item.actor_uri !== group.actorUri) return null;
+  const m = WROTE.exec(item.content ?? "");
   if (!m) return null;
   return { ...item, actor_name: m[1], actor_handle: null, actor_avatar: null, content: (item.content ?? "").slice(m[0].length) };
 }

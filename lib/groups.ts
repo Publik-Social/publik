@@ -10,11 +10,14 @@
  * Its tables live here, not in
  * db/client.ts, so the feature stays in one place.
  */
+import type { Paper } from "@/lib/events/paper";
 import { db, newId, setUpTables } from "@/db/client";
 import { config } from "@/lib/config";
 import { audienceOf } from "@/lib/addressing";
-import { normalizeTarget } from "@/lib/people-href";
+import { isEmailMemberUri, normalizeTarget } from "@/lib/people-href";
 import { getSetting, setSetting } from "@/lib/settings";
+import { defaultPostLanguage } from "@/lib/languages";
+import { toGroupLanguage, type GroupLanguage } from "@/lib/group-words";
 
 setUpTables(() => {
   db.exec(`
@@ -107,6 +110,24 @@ CREATE TABLE IF NOT EXISTS closed_groups (
   if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_media_id")) {
     db.exec("ALTER TABLE groups ADD COLUMN cover_media_id TEXT");
   }
+  // the paper picture the cover was made from (lib/events/paper.ts)
+  if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "cover_paper")) {
+    db.exec("ALTER TABLE groups ADD COLUMN cover_paper TEXT");
+  }
+
+  // when the group shared it: a post the host let through later
+  // is new from then, for the emails to members who joined with one
+  if (!(db.prepare("PRAGMA table_info(group_posts)").all() as { name: string }[]).some((c) => c.name === "shared_at")) {
+    db.exec("ALTER TABLE group_posts ADD COLUMN shared_at TEXT");
+    db.exec("UPDATE group_posts SET shared_at = created_at WHERE state = 'shared'");
+  }
+
+  // the language the group itself writes in (lib/group-words):
+  // groups from before start in the one she writes in, like new ones
+  if (!(db.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "language")) {
+    db.exec("ALTER TABLE groups ADD COLUMN language TEXT NOT NULL DEFAULT 'en'");
+    db.prepare("UPDATE groups SET language = ?").run(toGroupLanguage(defaultPostLanguage()));
+  }
 
   // answers to her in a members-only group were filed as direct
   // messages: they go to Activity, where Reply answers in the group
@@ -156,7 +177,11 @@ export type Group = {
   created_at: string;
   /** the cover photo's media row, or null (the lettered cover is shown) */
   cover_media_id: string | null;
+  /** JSON of the paper picture (lib/events/paper.ts), when the cover is one */
+  cover_paper: string | null;
   visibility: GroupVisibility;
+  /** what the group itself writes in: the weekly issue, "Lea wrote:" */
+  language: GroupLanguage;
 };
 
 /** Only members can read it: posts go out as private copies, the page shows no posts to visitors. */
@@ -202,8 +227,19 @@ export type GroupPost = {
   pinned: number;
   published_at: string;
   last_activity: string;
+  /** when the group shared it; null while it waits */
+  shared_at: string | null;
   created_at: string;
 };
+
+/**
+ * Someone who joined with only an email (lib/groups-by-email). Their address
+ * in the group is its page and "#member-…": there's no account behind it.
+ */
+export const isByEmail = (actorUri: string): boolean => isEmailMemberUri(actorUri);
+
+/** Written by the host as the group: the group's own post, and no member's. */
+export const isFromHost = (post: Pick<GroupPost, "local_id" | "actor_uri">): boolean => post.local_id != null && !isByEmail(post.actor_uri);
 
 const plain = <T>(row: unknown): T => ({ ...(row as object) }) as T;
 
@@ -247,25 +283,27 @@ export function isGroupId(id: string | null | undefined): boolean {
 export function createGroup(g: { id: string; name: string; summary?: string; rules?: string; visibility?: GroupVisibility }): Group {
   const members = g.visibility === "members";
   // members only means the host lets each person in
-  db.prepare("INSERT INTO groups (id, name, summary, rules, visibility, join_mode) VALUES (?, ?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO groups (id, name, summary, rules, visibility, join_mode, language) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
     g.id,
     g.name,
     g.summary ?? "",
     g.rules ?? "",
     members ? "members" : "public",
     members ? "approve" : "open",
+    toGroupLanguage(defaultPostLanguage()),
   );
   return getGroup(g.id)!;
 }
 
 export function updateGroup(
   id: string,
-  g: { name: string; summary: string; rules: string; join_mode: JoinMode; post_mode: PostMode; review_first_post: boolean; visibility?: GroupVisibility },
+  g: { name: string; summary: string; rules: string; join_mode: JoinMode; post_mode: PostMode; review_first_post: boolean; visibility?: GroupVisibility; language?: GroupLanguage },
 ): void {
-  const visibility = g.visibility ?? getGroup(id)?.visibility ?? "public";
+  const before = getGroup(id);
+  const visibility = g.visibility ?? before?.visibility ?? "public";
   db.prepare(
-    "UPDATE groups SET name = ?, summary = ?, rules = ?, join_mode = ?, post_mode = ?, review_first_post = ?, visibility = ? WHERE id = ?",
-  ).run(g.name, g.summary, g.rules, visibility === "members" ? "approve" : g.join_mode, g.post_mode, g.review_first_post ? 1 : 0, visibility, id);
+    "UPDATE groups SET name = ?, summary = ?, rules = ?, join_mode = ?, post_mode = ?, review_first_post = ?, visibility = ?, language = ? WHERE id = ?",
+  ).run(g.name, g.summary, g.rules, visibility === "members" ? "approve" : g.join_mode, g.post_mode, g.review_first_post ? 1 : 0, visibility, g.language ?? before?.language ?? "en", id);
 }
 
 /** The cover photo's address and type, or null. */
@@ -279,9 +317,9 @@ export function groupCover(group: Pick<Group, "cover_media_id">): { url: string;
  * Set or clear the cover. Returns the media row it replaced, which the
  * caller deletes once the new one is in place (a live cover can't be).
  */
-export function setGroupCover(id: string, mediaId: string | null): string | null {
+export function setGroupCover(id: string, mediaId: string | null, paper: Paper | null = null): string | null {
   const prev = (db.prepare("SELECT cover_media_id FROM groups WHERE id = ?").get(id) as { cover_media_id: string | null } | undefined)?.cover_media_id ?? null;
-  db.prepare("UPDATE groups SET cover_media_id = ? WHERE id = ?").run(mediaId, id);
+  db.prepare("UPDATE groups SET cover_media_id = ?, cover_paper = ? WHERE id = ?").run(mediaId, mediaId && paper && JSON.stringify(paper), id);
   return prev && prev !== mediaId ? prev : null;
 }
 
@@ -439,8 +477,8 @@ export function insertGroupPost(p: {
   const id = newId();
   const result = db.prepare(
     `INSERT INTO group_posts (id, group_id, object_uri, local_id, actor_uri, actor_handle, actor_name, actor_avatar,
-       title, content, media_json, url, in_reply_to, state, published_at, last_activity, create_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       title, content, media_json, url, in_reply_to, state, published_at, last_activity, create_json, shared_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(group_id, object_uri) DO NOTHING`,
   ).run(
     id,
@@ -460,6 +498,7 @@ export function insertGroupPost(p: {
     p.publishedAt ?? now,
     now,
     p.createJson ?? null,
+    p.state === "shared" ? now : null,
   );
   // two deliveries of the same post can arrive at once: only the first one counts
   const created = Number(result.changes) > 0;
@@ -484,6 +523,7 @@ function touchThread(groupId: string, objectUri: string, at: string): void {
 export function setGroupPostState(id: string, state: GroupPostState): void {
   db.prepare("UPDATE group_posts SET state = ? WHERE id = ?").run(state, id);
   if (state === "shared") {
+    db.prepare("UPDATE group_posts SET shared_at = ? WHERE id = ?").run(new Date().toISOString(), id);
     const post = getGroupPostById(id);
     if (post?.in_reply_to) touchThread(post.group_id, post.in_reply_to, new Date().toISOString());
   }

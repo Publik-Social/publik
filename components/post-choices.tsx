@@ -122,7 +122,7 @@ function Choices({
         <fieldset>
           <legend className="font-serif text-[25px] leading-tight text-foreground">Who can see this post?</legend>
           <div className="mt-4 grid gap-2.5">
-            {choice("public", "Everyone", "It’s on your page, for anyone who visits or gets the link.")}
+            {choice("public", "Everyone", "Anyone can read it on your page. Your settings decide if search engines and AI assistants can show it too.")}
             {choice("private", "Only followers", followers === 0 ? "Nobody follows you yet, so for now only you can see it." : "Visitors to your page don’t see it.")}
             {groups.map((g) => choice(g.actorUri, g.name ?? g.handle, g.private ? "A group. Only its members see it." : "A group. Its members get it, and anyone can read it there."))}
           </div>

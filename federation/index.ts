@@ -20,6 +20,7 @@ import {
   Endpoints,
   Follow,
   Group,
+  Hashtag,
   Image,
   InteractionPolicy,
   InteractionRule,
@@ -57,6 +58,7 @@ import { isDirectMessage } from "@/lib/addressing";
 import { getPost, type Post } from "@/lib/posts";
 import { getDirectSent, keepIfKnown, markDirectDelivery, type DirectSent } from "@/lib/direct";
 import { getArticle, outsideHtml } from "@/lib/articles";
+import { hashtagsIn, linkHashtags, tagHref } from "@/lib/hashtags";
 import { type Context as FedifyContext, type RequestContext as FedifyRequestContext } from "@fedify/fedify";
 import {
   countFollowers,
@@ -334,19 +336,23 @@ function mentionHtml(actor: URL, handle: string): string {
  * Her words as HTML. Web addresses become links, written the way Mastodon
  * writes them: without that, other apps show neither link nor card. A reply's
  * opening time ("12:40 My grandmother…") goes to that moment of the episode it
- * answers.
+ * answers. Hashtags become links the way Mastodon writes them; `tags` on the
+ * object is what files the post under them there.
  */
 function bodyHtml(post: Post): string {
   const moment = post.in_reply_to ? leadingTime(post.body) : null;
   const answers = post.in_reply_to && moment ? db.prepare("SELECT object_json FROM inbox_items WHERE object_uri = ? AND activity_type = 'Create'").get(post.in_reply_to) as { object_json: string | null } | undefined : undefined;
   const episodes = `${myOrigin()}/podcast/`;
-  const html = escapeHtmlText(post.body).replaceAll(/(https?:\/\/)((?:(?!&[lg]t;)[^\s<"])+(?:(?!&[lg]t;)[^\s<.,;:!?)\]'"]))/g, (url, scheme, rest) =>
+  const linked = escapeHtmlText(post.body).replaceAll(/(https?:\/\/)((?:(?!&[lg]t;)[^\s<"])+(?:(?!&[lg]t;)[^\s<.,;:!?)\]'"]))/g, (url, scheme, rest) =>
     url.startsWith(episodes) ? `<a href="${url}">${rest}</a>` : `<a href="${url}" rel="nofollow noopener"><span class="invisible">${scheme}</span>${rest}</a>`,
   );
+  const html = linkHashtags(linked, (tag) => `<a href="${tagUrl(tag).href}" class="mention hashtag" rel="tag">#<span>${tag.slice(1)}</span></a>`);
   const episode = episodeOf(answers?.object_json);
   if (!moment || !episode) return html;
   return html.replace(/^\s*[\d:]+/, (time) => `<a href="${escapeHtmlText(`${episode.url}?t=${moment.at}`).replace(/"/g, "&quot;")}">${time.trim()}</a>`);
 }
+
+const tagUrl = (tag: string) => new URL(tagHref(tag), `${myOrigin()}/`);
 
 function safeInstant(iso: string | null): Temporal.Instant | undefined {
   try {
@@ -370,6 +376,8 @@ export async function buildPostObject(
   // answering the group's own post: it is already the one copied in
   const group = inGroup && inGroup.href !== replyAuthor?.href ? inGroup : null;
   const followers = context.getFollowersUri(config.handle);
+  // an essay for supporters has only its opening in the body, so nothing after it is told
+  const hashtags = hashtagsIn(post.body);
   const base = {
     id: objectId,
     attribution: context.getActorUri(config.handle),
@@ -389,11 +397,13 @@ export async function buildPostObject(
     // servers show "edited" and replace their copy when this moves forward
     updated: safeInstant(post.edited_at),
     ...(replyAuthor && { replyTarget: new URL(post.in_reply_to!) }),
-    ...((replyAuthor || group) && {
+    ...((replyAuthor || group || hashtags.length > 0) && {
       tags: [
         ...(replyAuthor ? [new Mention({ href: replyAuthor, name: post.reply_to_handle ?? undefined })] : []),
         // posted to a group she joined: the group passes it on to its members
         ...(group ? [new Mention({ href: group, name: post.to_group_handle ?? undefined })] : []),
+        // without these a post isn't under its hashtags on other servers
+        ...hashtags.map((tag) => new Hashtag({ href: tagUrl(tag), name: tag })),
       ],
     }),
     ...(inGroup && { audience: inGroup }),

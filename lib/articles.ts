@@ -14,6 +14,8 @@
 import sanitizeHtml from "sanitize-html";
 import { db, newId, transaction } from "@/db/client";
 import { defaultPostLanguage } from "@/lib/languages";
+import { pickLabel } from "@/lib/pick-view";
+import { hasPicks, picksHtml, shownPicks, startedAsNewsletter } from "@/lib/picks";
 import { visibilityForNewPost, type EssayAudience, type Visibility } from "@/lib/privacy";
 import { readingMinutesOfText } from "@/lib/posts";
 import { openingFootnotes, withFootnotes, withoutFootnoteMarks, withRaisedNumbers } from "@/lib/footnotes";
@@ -155,7 +157,7 @@ export type ArticleInput = {
 
 export type ArticleError = "no-title" | "no-body" | "no-rest" | "too-long" | "bad-cover" | "not-found" | "not-article";
 
-/** Drafts may be just a title (autosave while writing); published articles need text. */
+/** Drafts may be just a title (autosave while writing); published articles need text or picks. */
 function hasBody(html: string, text: string): boolean {
   return text.length > 0 || /<img /.test(html);
 }
@@ -163,13 +165,14 @@ function hasBody(html: string, text: string): boolean {
 function clean(
   input: ArticleInput,
   requireBody: boolean,
+  id?: string,
 ): { ok: true; title: string; subtitle: string | null; html: string; text: string } | { ok: false; error: ArticleError } {
   const title = input.title.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
   if (!title) return { ok: false, error: "no-title" };
   if (input.html.length > ARTICLE_MAX_CHARS) return { ok: false, error: "too-long" };
   const html = sanitizeArticleHtml(input.html);
   const text = textFromHtml(html);
-  if (requireBody && !hasBody(html, text)) return { ok: false, error: "no-body" };
+  if (requireBody && !hasBody(html, text) && !(id && hasPicks(id))) return { ok: false, error: "no-body" };
   const subtitle = input.subtitle?.replace(/\s+/g, " ").trim().slice(0, SUBTITLE_MAX) || null;
   return { ok: true, title, subtitle, html, text };
 }
@@ -272,7 +275,7 @@ export function updateArticle(
   if (!row) return { ok: false, error: "not-found" };
   if (row.kind !== "article") return { ok: false, error: "not-article" };
   const published = row.published_at != null;
-  const c = clean(input, published);
+  const c = clean(input, published, id);
   if (!c.ok) return c;
   if (input.coverId && !coverOk(input.coverId, id)) return { ok: false, error: "bad-cover" };
   const stored = published ? shared(c.html, audience ?? audienceOf(row)) : null;
@@ -301,7 +304,7 @@ export function publishArticle(
   if (!row) return { ok: false, error: "not-found" };
   if (row.kind !== "article" || row.content_html == null) return { ok: false, error: "not-article" };
   if (row.published_at && row.slug) return { ok: true, slug: row.slug };
-  if (!hasBody(row.content_html, textFromHtml(row.content_html))) return { ok: false, error: "no-body" };
+  if (!hasBody(row.content_html, textFromHtml(row.content_html)) && !hasPicks(id)) return { ok: false, error: "no-body" };
   // the audience is decided now, not when the draft was started
   const stored = shared(row.content_html, audience ?? visibilityForNewPost());
   if (!stored) return { ok: false, error: "no-rest" };
@@ -345,8 +348,16 @@ export function outsideHtml(a: ArticleRow, origin: string): string {
   const page = `${origin.replace(/\/$/, "")}/a/${a.slug}`;
   const opening = absoluteArticleHtml(a.content_html, origin);
   const noted = a.rest_html == null ? withFootnotes(opening, { page }) : openingFootnotes(opening, absoluteArticleHtml(a.rest_html, origin), { page });
-  return withRaisedNumbers(noted) + absoluteArticleHtml(more, origin);
+  return withRaisedNumbers(noted) + absoluteArticleHtml(more + picksHtml(a.id), origin);
 }
+
+/** Mostly picks (lib/picks): started as a newsletter, or with no text of its own. */
+export const isNewsletter = (a: Pick<ArticleRow, "id" | "content_html" | "rest_html">): boolean =>
+  hasPicks(a.id) && (startedAsNewsletter(a.id) || !hasBody(wholeHtml(a), textFromHtml(wholeHtml(a))));
+
+/** A line on what it is, where it has no subtitle. */
+export const openingLine = (a: ArticleRow, max: number): string =>
+  (textFromHtml(a.content_html) || shownPicks(a.id).items.flatMap((i) => (i.kind === "link" ? pickLabel(i) : [])).join(", ")).slice(0, max);
 
 /** Whether any published essay is for supporters: only then do pages mention reading as one. */
 export const hasSupporterEssays = (): boolean => db.prepare("SELECT 1 FROM posts WHERE rest_html IS NOT NULL AND published_at IS NOT NULL LIMIT 1").get() != null;

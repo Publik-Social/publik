@@ -14,7 +14,7 @@ const PORTAL = /#\/(portal|share|search)\b/;
 const words = (el: Element | undefined) => (el ? textOf(el.children).replace(/\s+/g, " ").trim() : "");
 
 /** A player from elsewhere as a link to what it plays. */
-function player(src: string): [href: string, title: string] {
+export function player(src: string): [href: string, title: string] {
   const url = new URL(src);
   const site = url.hostname.replace(/^(www|player|open|w|embed)\./, "");
   const id = url.pathname.split("/").filter(Boolean).at(-1) ?? "";

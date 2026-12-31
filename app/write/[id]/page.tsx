@@ -3,11 +3,14 @@ import { ArticleEditor } from "@/components/article-editor";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { isAuthed } from "@/lib/auth";
-import { audienceOf, countArticleDrafts, draftHtml, getArticle } from "@/lib/articles";
+import { audienceOf, countArticleDrafts, draftHtml, getArticle, isNewsletter } from "@/lib/articles";
 import { emailChoice } from "@/lib/email/choice";
 import { scheduleFor } from "@/lib/schedule";
+import { listPicks, picksHeading, startedAsNewsletter } from "@/lib/picks";
+import { thingsToPick } from "@/lib/pick-posts";
 import { defaultVisibility } from "@/lib/privacy";
 import { essaysForSupporters } from "@/lib/support/supporters";
+import { draftHref } from "@/lib/shared-drafts";
 import { hasSupportersLine } from "@/lib/supporters-line";
 
 export const metadata = { title: "Write" };
@@ -20,8 +23,12 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
   if (!article) notFound();
   const schedule = article.published_at ? null : scheduleFor(article.id);
   const supporters = essaysForSupporters();
+  const items = listPicks(article.id);
   return (
     <ArticleEditor
+      picks={items.length ? { heading: picksHeading(article.id), items } : null}
+      newsletter={startedAsNewsletter(article.id) || isNewsletter(article)}
+      choices={thingsToPick(article.id)}
       handle={config.displayHandle}
       me={getProfile()}
       key={article.id}
@@ -38,6 +45,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
       supporters={supporters}
       email={article.published_at ? null : emailChoice()}
       drafts={article.published_at ? 0 : countArticleDrafts()}
+      shared={draftHref(article.id) != null}
       schedule={schedule && { at: schedule.publish_at, email: schedule.email, problem: schedule.problem }}
     />
   );

@@ -14,9 +14,14 @@ export default async function ManageEssaysPage() {
     <ManageShell
       current="essays"
       action={
-        <Link href="/write" className={buttonVariants({ size: "sm" })}>
-          New essay
-        </Link>
+        <span className="flex gap-2">
+          <Link href="/write?newsletter" className={buttonVariants({ size: "sm", variant: "secondary" })}>
+            New newsletter
+          </Link>
+          <Link href="/write" className={buttonVariants({ size: "sm" })}>
+            New essay
+          </Link>
+        </span>
       }
     >
       <Essays />

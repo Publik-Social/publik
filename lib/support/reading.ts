@@ -34,13 +34,17 @@ const now = () => later(0);
  */
 const MAY_READ = `(s.mode = 'live' OR s.mode = CASE s.source WHEN 'mollie' THEN ? ELSE ? END) AND (s.state = 'active' OR (s.state = 'cancelled' AND s.paid_until > ?))`;
 
-export const supports = (email: string): boolean => db.prepare(`SELECT 1 FROM supporters s WHERE s.email = ? AND ${MAY_READ} LIMIT 1`).get(email, supportMode(), stripeMode(), now()) != null;
+/** Someone a supporter gave a month to (lib/support/months), while it runs. */
+const HAS_MONTH = "SELECT 1 FROM friend_months m WHERE m.ends_at > ? AND m.email =";
+
+export const supports = (email: string): boolean =>
+  db.prepare(`SELECT 1 FROM supporters s WHERE s.email = ? AND ${MAY_READ} LIMIT 1`).get(email, supportMode(), stripeMode(), now()) != null || db.prepare(`${HAS_MONTH} ? LIMIT 1`).get(now(), email) != null;
 
 /** Email readers who are supporters: they get the whole essay. */
 export function supportingReaders(): string[] {
   const rows = db
-    .prepare(`SELECT r.id FROM email_readers r WHERE r.state = 'confirmed' AND EXISTS (SELECT 1 FROM supporters s WHERE s.email = r.email AND ${MAY_READ})`)
-    .all(supportMode(), stripeMode(), now()) as { id: string }[];
+    .prepare(`SELECT r.id FROM email_readers r WHERE r.state = 'confirmed' AND (EXISTS (SELECT 1 FROM supporters s WHERE s.email = r.email AND ${MAY_READ}) OR EXISTS (${HAS_MONTH} r.email))`)
+    .all(supportMode(), stripeMode(), now(), now()) as { id: string }[];
   return rows.map((r) => r.id);
 }
 

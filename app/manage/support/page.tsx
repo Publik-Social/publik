@@ -14,6 +14,7 @@ import { getSetting } from "@/lib/settings";
 import { SELLER_MAX, TEXT_MAX, euros, money, supportMode, supportOffered, supportSettings } from "@/lib/support/config";
 import { day, price } from "@/lib/support/letters";
 import { broughtAt } from "@/lib/support/moved";
+import { allMonths } from "@/lib/support/months";
 import { listSupporters, type Supporter } from "@/lib/support/supporters";
 import { RegisterGuide } from "./register-guide";
 import { SupportSettingsForm } from "./support-form";
@@ -39,6 +40,7 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
   // whoever has supporters keeps this page, to see them and stop their payments
   const supporters = listSupporters();
   const hasSupporters = supporters.length > 0;
+  const months = allMonths();
   if (!community && !hasSupporters) {
     return (
       <ManageShell current="support">
@@ -99,6 +101,20 @@ export default async function SupportSettingsPage({ searchParams }: { searchPara
       {saved === "page" && <Message>Saved.</Message>}
 
       {supporters.length > 0 && <Supporters supporters={supporters} email={email} saved={saved} error={error} />}
+      {months.length > 0 && (
+        <Section title="A month from a supporter">
+          <ul className="divide-y">
+            {months.map((m) => (
+              <li key={m.id} className="py-3 text-sm">
+                <span className="font-medium">{m.giver}</span> to {m.email ?? "a friend"}
+                <span className="text-muted-foreground">
+                  {" "}· {m.email ? "until" : "ended"} {day(m.ends_at!)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title={mode ? "Mollie" : "Before you start"} id="mollie">
         <div className="flex flex-col gap-4 pt-4">

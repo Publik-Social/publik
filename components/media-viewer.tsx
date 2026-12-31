@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { TagText } from "@/components/rich-text";
 import { ActorAvatar } from "@/components/actor-avatar";
 
 export type ViewerMedia = { url: string; type: "image" | "video"; alt?: string | null; poster?: string | null };
@@ -22,6 +23,7 @@ export function MediaViewer({
   author,
   time,
   caption,
+  tags = false,
   link,
   meta,
   onClose,
@@ -32,6 +34,8 @@ export function MediaViewer({
   /** "9 h", already formatted by the caller (server time agrees with hydration) */
   time?: string | null;
   caption?: string | null;
+  /** its hashtags lead to their pages */
+  tags?: boolean;
   /** where the post lives: her full page, or the original on its own server */
   link?: { href: string; label: string; external?: boolean } | null;
   /** a quiet line under the caption, e.g. "Followers only" */
@@ -87,7 +91,7 @@ export function MediaViewer({
             !more && longCaption ? "max-lg:line-clamp-3" : ""
           }`}
         >
-          {caption}
+          {tags ? <TagText text={caption} leave /> : caption}
         </p>
       )}
       {caption && longCaption && !more && (

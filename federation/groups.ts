@@ -51,6 +51,9 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { deleteInboxItem, upsertInboxItem } from "@/lib/social";
 import { stripHtml } from "@/lib/text";
 import { dueWeek, isQuiet, issueForPost, issueHtml, issueText, makeIssue, markQuiet, setIssuePost, weeklyIssueOn } from "@/lib/group-issues";
+import { sendWelcome } from "@/lib/group-mail";
+import { groupWords } from "@/lib/group-words";
+import { endSessions, forgetEmailMember } from "@/lib/groups-by-email";
 import { avatarFromActor, mediaFromJson } from "@/lib/threading";
 import {
   closedGroupAt,
@@ -62,6 +65,7 @@ import {
   groupCover,
   getGroupPostById,
   groupHandle,
+  isByEmail,
   isMembersOnly,
   listGroupPosts,
   groupPostsForObject,
@@ -127,7 +131,7 @@ function paragraphs(text: string): string {
 /** The actor document: name, description with the rules, and the usual inbox/outbox/followers. */
 export async function buildGroupActor(ctx: Ctx, group: Group): Promise<APGroup> {
   const keyPairs = await ctx.getActorKeyPairs(group.id);
-  const rules = group.rules.trim() ? `<p><strong>Rules</strong></p>${paragraphs(group.rules)}` : "";
+  const rules = group.rules.trim() ? `<p><strong>${groupWords(group.language).rules}</strong></p>${paragraphs(group.rules)}` : "";
   return new APGroup({
     id: ctx.getActorUri(group.id),
     preferredUsername: group.id,
@@ -161,7 +165,7 @@ function coverImages(ctx: Ctx, group: Group) {
 
 /** Members as delivery recipients (the followers collection). */
 export function groupFollowerRecipients(groupId: string) {
-  return listMembers(groupId, "member").map((m) => ({
+  return listMembers(groupId, "member").filter((m) => !isByEmail(m.actor_uri)).map((m) => ({
     id: new URL(m.actor_uri),
     inboxId: new URL(m.inbox_uri),
     endpoints: m.shared_inbox ? { sharedInbox: new URL(m.shared_inbox) } : null,
@@ -177,6 +181,7 @@ export function buildGroupNote(ctx: Ctx, post: GroupPost): Note {
   const group = getGroup(post.group_id);
   const members = isMembersOnly(group);
   const issue = post.local_id && group ? issueForPost(post.id) : null;
+  if (isByEmail(post.actor_uri)) return buildEmailMemberNote(ctx, post);
   return new Note({
     id: new URL(post.object_uri),
     attribution: ctx.getActorUri(post.group_id),
@@ -186,6 +191,53 @@ export function buildGroupNote(ctx: Ctx, post: GroupPost): Note {
     ...when(post.published_at),
     url: new URL(`/groups/${post.group_id}#${post.id}`, ctx.canonicalOrigin),
   });
+}
+
+/**
+ * What someone wrote who joined with an email. They have no account to send
+ * it from, so it goes out as the group's own post, "Johan wrote: …", in a
+ * public group too.
+ */
+function buildEmailMemberNote(ctx: Ctx, post: GroupPost): Note {
+  const members = isMembersOnly(getGroup(post.group_id));
+  const parent = post.in_reply_to ? getGroupPost(post.group_id, post.in_reply_to) : null;
+  // whoever is answered hears about it, when it's someone on another server
+  const answered = !members && parent && !parent.local_id && parent.actor_handle ? new URL(parent.actor_uri) : null;
+  const followers = ctx.getFollowersUri(post.group_id);
+  return new Note({
+    id: new URL(post.object_uri),
+    attribution: ctx.getActorUri(post.group_id),
+    audience: ctx.getActorUri(post.group_id),
+    ...(members ? { to: followers } : { to: PUBLIC_COLLECTION, ccs: answered ? [followers, answered] : [followers] }),
+    tags: answered ? [new Mention({ href: answered, name: parent!.actor_handle! })] : [],
+    content: `<p>${wroteLine(post)}</p>${paragraphs(post.content ?? "")}`,
+    replyTarget: parent ? (members && !parent.local_id ? copyUriFor(ctx, parent) : new URL(parent.object_uri)) : null,
+    ...when(post.published_at),
+    url: new URL(`/groups/${post.group_id}#${post.id}`, ctx.canonicalOrigin),
+  });
+}
+
+/** "Johan wrote:", in the group's language. */
+function wroteLine(post: GroupPost): string {
+  const words = groupWords(getGroup(post.group_id)?.language);
+  return `${escapeHtml(post.actor_name || words.someone)} ${words.wrote}`;
+}
+
+/** Sends one of the group's own posts to every member. */
+async function sendGroupNote(ctx: Ctx, post: GroupPost): Promise<void> {
+  const members = isMembersOnly(getGroup(post.group_id));
+  const followers = ctx.getFollowersUri(post.group_id);
+  await ctx.sendActivity(
+    { identifier: post.group_id },
+    "followers",
+    new Create({
+      id: new URL("#create", post.object_uri),
+      actor: ctx.getActorUri(post.group_id),
+      ...(members ? { to: followers } : { to: PUBLIC_COLLECTION, cc: followers }),
+      object: buildGroupNote(ctx, post),
+    }),
+    { preferSharedInbox: true },
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -243,7 +295,7 @@ async function keepForHost(ctx: Ctx, post: GroupPost, json?: string): Promise<vo
       actorName: group?.name,
       actorHandle: groupHandle(post.group_id),
       objectUri: post.object_uri,
-      content: post.content,
+      content: isByEmail(post.actor_uri) ? `${post.actor_name} ${groupWords(group?.language).wrote}\n\n${post.content ?? ""}` : post.content,
       inReplyTo: post.in_reply_to,
       occurredAt: post.created_at,
       objectJson,
@@ -321,7 +373,8 @@ function attachmentOf(m: { url: string; type: string; mime: string; alt: string 
 
 export function buildCopyNote(ctx: Ctx, post: GroupPost): Note {
   const parent = post.in_reply_to ? getGroupPost(post.group_id, post.in_reply_to) : null;
-  const who = escapeHtml(post.actor_name || post.actor_handle || "Someone");
+  const words = groupWords(getGroup(post.group_id)?.language);
+  const who = escapeHtml(post.actor_name || post.actor_handle || words.someone);
   const title = post.title ? `<p><strong>${escapeHtml(post.title)}</strong></p>` : "";
   let media: { url: string; type: string; mime: string; alt: string }[] = [];
   try {
@@ -332,7 +385,7 @@ export function buildCopyNote(ctx: Ctx, post: GroupPost): Note {
     attribution: ctx.getActorUri(post.group_id),
     audience: ctx.getActorUri(post.group_id),
     to: ctx.getFollowersUri(post.group_id),
-    content: `<p><a href="${escapeHtml(post.actor_uri)}">${who}</a> wrote:</p>${title}${post.content ? paragraphs(post.content) : ""}`,
+    content: `<p><a href="${escapeHtml(post.actor_uri)}">${who}</a> ${words.wrote}</p>${title}${post.content ? paragraphs(post.content) : ""}`,
     attachments: media.map(attachmentOf),
     replyTarget: parent ? (parent.local_id ? new URL(parent.object_uri) : copyUriFor(ctx, parent)) : null,
     ...when(post.published_at),
@@ -375,6 +428,7 @@ async function tellAuthor(ctx: Ctx, groupId: string, actor: Actor | null, actorU
 /** Pass a post on to every member: a boost of the original, which stays on its author's server. */
 export async function shareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
   await keepForHost(ctx, post);
+  if (post.local_id) return sendGroupNote(ctx, post);
   if (isMembersOnly(getGroup(post.group_id))) return sendCopy(ctx, post, "create");
   const group = ctx.getActorUri(post.group_id);
   const id = announceIdFor(ctx, post);
@@ -429,6 +483,14 @@ async function announceActivity(ctx: Ctx, post: GroupPost, activity: Create | Up
 /** Take a post back out of members' feeds: undo the boost. Its author keeps it. */
 export async function unshareGroupPost(ctx: Ctx, post: GroupPost): Promise<void> {
   dropForHost(ctx, post);
+  if (post.local_id) {
+    // the group's own post, so the group deletes it
+    const group = ctx.getActorUri(post.group_id);
+    const to = isMembersOnly(getGroup(post.group_id)) ? ctx.getFollowersUri(post.group_id) : PUBLIC_COLLECTION;
+    const object = new Tombstone({ id: new URL(post.object_uri) });
+    await ctx.sendActivity({ identifier: post.group_id }, "followers", new Delete({ id: new URL("#delete", post.object_uri), actor: group, to, object }), { preferSharedInbox: true });
+    return;
+  }
   if (!post.announce_id) return;
   if (isMembersOnly(getGroup(post.group_id))) return sendCopy(ctx, post, "delete");
   const group = ctx.getActorUri(post.group_id);
@@ -551,24 +613,45 @@ export async function publishGroupNote(ctx: Ctx, groupId: string, body: string, 
   });
   beforeSend?.(post);
   await keepForHost(ctx, post);
-  const note = buildGroupNote(ctx, post);
-  const members = isMembersOnly(getGroup(groupId));
-  await ctx.sendActivity(
-    { identifier: groupId },
-    "followers",
-    new Create({
-      id: new URL("#create", objectUri),
-      actor: ctx.getActorUri(groupId),
-      ...(members ? { to: ctx.getFollowersUri(groupId) } : { to: PUBLIC_COLLECTION, cc: ctx.getFollowersUri(groupId) }),
-      object: note,
-    }),
-    { preferSharedInbox: true },
-  );
+  await sendGroupNote(ctx, post);
   return post;
+}
+
+/** What a member who joined with an email wrote on the group's page. "wait": the host reads a first post first. */
+export async function postByEmailMember(ctx: Ctx, group: Group, member: GroupMember, text: string, answers: GroupPost | null): Promise<"share" | "wait" | "refuse"> {
+  const decision = postDecision(group, member.actor_uri, answers != null);
+  if (decision === "refuse") return decision;
+  const localId = newGroupLocalId();
+  const { post } = insertGroupPost({
+    groupId: group.id,
+    objectUri: ctx.getObjectUri(APObject, { id: localId }).href,
+    localId,
+    actorUri: member.actor_uri,
+    actorName: member.name,
+    content: text,
+    inReplyTo: answers?.object_uri ?? null,
+    state: decision === "wait" ? "waiting" : "shared",
+  });
+  if (decision === "share") await shareGroupPost(ctx, post);
+  return decision;
+}
+
+/** They take a post of theirs back, or all of them when they leave. */
+export async function deleteByEmailMember(ctx: Ctx, post: GroupPost): Promise<void> {
+  const shared = post.state === "shared";
+  setGroupPostState(post.id, "deleted");
+  // this was the only copy: nothing of what they said stays
+  db.prepare("UPDATE group_posts SET content = NULL, title = NULL, media_json = NULL WHERE id = ?").run(post.id);
+  if (shared) await unshareGroupPost(ctx, post);
 }
 
 /** Answer a join request: Accept lets them in, Reject turns them away (or removes them). */
 export async function answerJoin(ctx: Ctx, member: GroupMember, accept: boolean): Promise<void> {
+  if (isByEmail(member.actor_uri)) {
+    // nobody is told they were turned away, removed or blocked
+    if (accept) await sendWelcome(member.group_id, member.actor_uri);
+    return;
+  }
   const group = ctx.getActorUri(member.group_id);
   const follow = new Follow({
     id: member.follow_activity ? new URL(member.follow_activity) : null,
@@ -716,7 +799,7 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
       // a public post would be public anyway: the group won't share it, and says why
       if (isPublic(addressees)) {
         if (getMember(group.id, actorUri)?.state === "member" && !getGroupPost(group.id, object.id.href)) {
-          await tellAuthor(ctx, group.id, actor, actorUri, `${group.name} is for members only, so public posts aren't shared there. To post in it, write again and choose "Mentioned people only".`);
+          await tellAuthor(ctx, group.id, actor, actorUri, groupWords(group.language).notShared(group.name));
         }
         continue;
       }
@@ -830,6 +913,7 @@ export async function dropMember(ctx: Ctx, groupId: string, actorUri: string): P
   const member = getMember(groupId, actorUri);
   if (!member) return;
   removeMember(groupId, actorUri);
+  if (isByEmail(actorUri)) forgetEmailMember(groupId, actorUri);
   await answerJoin(ctx, member, false);
 }
 
@@ -838,6 +922,7 @@ export async function blockMember(ctx: Ctx, groupId: string, actorUri: string): 
   const member = getMember(groupId, actorUri);
   if (!member) return;
   setMemberState(groupId, actorUri, "blocked");
+  if (isByEmail(actorUri)) endSessions(groupId, actorUri);
   await answerJoin(ctx, member, false).catch((e) => console.error("group block notice failed:", e));
 }
 
@@ -845,7 +930,7 @@ export async function approvePost(ctx: Ctx, post: GroupPost): Promise<void> {
   if (post.state !== "waiting") return;
   setGroupPostState(post.id, "shared");
   trustMember(post.group_id, post.actor_uri);
-  if (!post.in_reply_to || isMembersOnly(getGroup(post.group_id))) await shareGroupPost(ctx, { ...post, state: "shared" });
+  if (!post.in_reply_to || post.local_id || isMembersOnly(getGroup(post.group_id))) await shareGroupPost(ctx, { ...post, state: "shared" });
 }
 
 export async function removePost(ctx: Ctx, post: GroupPost): Promise<void> {

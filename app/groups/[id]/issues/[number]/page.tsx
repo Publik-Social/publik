@@ -10,13 +10,14 @@ import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
 import { getGroup, groupsOn, isMembersOnly } from "@/lib/groups";
-import { coverLine, getIssue, issueTitle, listIssues, weekLabel } from "@/lib/group-issues";
+import { coverLine, getIssue, issueLabel, issueTitle, listIssues } from "@/lib/group-issues";
 import { IssueView } from "@/app/groups/issue";
+import { signedIn } from "@/app/groups/signed-in";
 import { trialLink } from "@/app/groups/trial";
 
 type Params = { params: Promise<{ id: string; number: string }> };
 
-/** Members-only issues stay with members: they get the whole issue in their app. */
+/** Members-only issues stay with members: they get the whole issue in their app, or read it here signed in. */
 async function load(params: Params["params"]) {
   const { id, number } = await params;
   const group = getGroup(id);
@@ -24,7 +25,7 @@ async function load(params: Params["params"]) {
   if (!group || !Number.isInteger(n)) return null;
   const issue = getIssue(group.id, n);
   if (!issue) return null;
-  if (isMembersOnly(group) && !(await isAuthed())) return null;
+  if (isMembersOnly(group) && !(await isAuthed()) && (await signedIn(group.id))?.member.state !== "member") return null;
   return { group, issue };
 }
 
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!found) return {};
   return {
     title: issueTitle(found.group, found.issue),
-    description: coverLine(found.group, found.issue.picks),
+    description: coverLine(found.group, found.issue),
     ...(isMembersOnly(found.group) && { robots: { index: false } }),
   };
 }
@@ -47,6 +48,7 @@ export default async function IssuePage({ params }: Params) {
   if (!found) notFound();
   const { group, issue } = found;
   const authed = await isAuthed();
+  const member = !authed && (await signedIn(group.id)) != null;
   const owner = getProfile();
   const host = owner.name || config.displayHandle;
   const others = listIssues(group.id, 6).filter((i) => i.number !== issue.number);
@@ -75,11 +77,11 @@ export default async function IssuePage({ params }: Params) {
           </div>
 
           <footer className="mt-12 flex flex-col gap-4 border-t pt-6">
-            {!authed && groupsOn() && (
+            {!authed && !member && groupsOn() && (
               <div className="rounded-(--r-panel) bg-warm p-5 sm:p-6">
                 <p className="font-display text-[22px] leading-tight italic">Want the next one?</p>
                 <p className="mt-1 text-[14.5px] leading-[1.5] text-ink-2">
-                  Join {group.name} free from the app you already use, and each Monday’s issue comes to you.
+                  Join {group.name} free, and read along each Monday.
                 </p>
                 <Link href={`/groups/${group.id}#join`} className={`${buttonVariants({ size: "lg" })} mt-4`}>
                   Join {group.name}
@@ -90,8 +92,8 @@ export default async function IssuePage({ params }: Params) {
               <nav aria-label="Other issues" className="flex flex-col gap-1">
                 <p className="font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">Other issues</p>
                 {others.map((o) => (
-                  <Link key={o.number} href={`/groups/${group.id}/issues/${o.number}`} className="text-[14.5px] hover:underline">
-                    No. {o.number} · week of {weekLabel(o.week_of)}
+                  <Link key={o.number} href={`/groups/${group.id}/issues/${o.number}`} lang={o.language} className="text-[14.5px] hover:underline">
+                    {issueLabel(o)}
                   </Link>
                 ))}
               </nav>

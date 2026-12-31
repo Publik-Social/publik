@@ -1,5 +1,6 @@
 import { Bot, Lock } from "lucide-react";
-import { fieldLink } from "@/lib/profile-links";
+import { VerifiedLink } from "@/components/verified-badge";
+import { fieldLink, withoutTicks } from "@/lib/profile-links";
 
 /**
  * Under someone's bio: their profile links and facts (Mastodon's fields),
@@ -8,11 +9,14 @@ import { fieldLink } from "@/lib/profile-links";
  */
 export function PersonFacts({
   fields,
+  verified,
   joined,
   locked,
   bot,
 }: {
   fields: { name: string; value: string }[];
+  /** the addresses that link back to them (lib/verified-links) */
+  verified: string[];
   joined: string | null;
   locked: boolean;
   bot: boolean;
@@ -43,14 +47,17 @@ export function PersonFacts({
             const link = fieldLink(f.value);
             return (
               <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2 text-[13.5px]">
-                <dt className="truncate font-medium text-muted-foreground">{f.name}</dt>
+                <dt className="truncate font-medium text-muted-foreground">{withoutTicks(f.name)}</dt>
                 <dd className="break-words">
                   {link ? (
-                    <a href={link.href} rel="me nofollow noopener noreferrer" target="_blank" className="font-medium text-highlight underline-offset-2 hover:underline">
-                      {link.label}
-                    </a>
+                    <>
+                      <a href={link.href} rel="me nofollow noopener noreferrer" target="_blank" className="font-medium text-highlight underline-offset-2 hover:underline">
+                        {link.label}
+                      </a>
+                      {verified.includes(link.href) && <VerifiedLink address={link.label} />}
+                    </>
                   ) : (
-                    f.value
+                    withoutTicks(f.value)
                   )}
                 </dd>
               </div>

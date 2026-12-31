@@ -19,7 +19,15 @@ import { textFromHtml } from "@/lib/articles";
 import { config, HANDLE_KEY } from "@/lib/config";
 import { EMAIL_KEY, EMAIL_SECRET } from "@/lib/email/config";
 import { listReaders } from "@/lib/email/readers";
+import { listEvents, isOnline } from "@/lib/events/events";
+import { listGuests } from "@/lib/events/guests";
+import "@/lib/groups-by-email"; // its tables are cleaned below
 import { listBlogs } from "@/lib/blogs";
+import { allIntroductions } from "@/lib/introductions";
+import "@/lib/shared-drafts";
+import { allSeries } from "@/lib/series";
+import { allComments } from "@/lib/comments";
+import { picksHtml } from "@/lib/picks";
 import { getProfile } from "@/lib/profile";
 import { listLive } from "@/lib/support/supporters";
 import { COMMUNITY_URL } from "@/lib/community";
@@ -74,7 +82,8 @@ readable/    The same posts as plain files you can open without Publik:
              followers.json, following.json, blogs.opml (the blogs and
              newsletters you follow, for any RSS reader) and, if people get your
              essays by email, email-readers.csv, and supporters.csv for
-             people who support you with money.
+             people who support you with money. events.json has your events
+             and who said they were coming.
 
 Your Mollie key isn't in here. After a move, paste it again in
 Manage > Support, and payments carry on from the new address.
@@ -129,9 +138,9 @@ function readableFiles(root: string): TarSource[] {
   });
 
   for (const p of posts) {
-    if (!p.content_html) continue;
+    if (p.content_html == null) continue;
     // essay pictures point at /api/media/{id}; point them at the downloaded files instead
-    const html = (p.content_html + (p.rest_html ?? "")).replace(/\/api\/media\/([A-Za-z0-9_-]+)/g, (whole, id: string) =>
+    const html = (p.content_html + (p.rest_html ?? "") + picksHtml(p.id)).replace(/\/api\/media\/([A-Za-z0-9_-]+)/g, (whole, id: string) =>
       files.get(id) ? `../../uploads/${files.get(id)}` : whole,
     );
     const day = (p.published_at ?? p.created_at).slice(0, 10);
@@ -174,6 +183,36 @@ function readableFiles(root: string): TarSource[] {
     name: `${root}/readable/following.json`,
     data: json(db.prepare("SELECT actor_uri AS account, handle, name, state, followed_at AS since FROM following ORDER BY followed_at").all()),
   });
+  const { coming, past } = listEvents();
+  if (coming.length + past.length) {
+    out.push({
+      name: `${root}/readable/events.json`,
+      data: json(
+        [...coming, ...past].map((e) => ({
+          title: e.title,
+          starts: e.starts_at,
+          ends: e.ends_at,
+          timeZone: e.zone,
+          place: isOnline(e) ? "Online" : e.place,
+          ...(isOnline(e) ? { link: e.place } : { ...(e.address && { exactAddress: e.address }), ...(e.link && { link: e.link }) }),
+          about: e.about,
+          gettingIn: e.getting_in,
+          places: e.places,
+          for: e.audience,
+          cancelled: e.cancelled_at,
+          address: `${config.origin}/events/${e.slug}`,
+          photo: e.cover_media_id && files.has(e.cover_media_id) ? `uploads/${files.get(e.cover_media_id)}` : null,
+          guests: listGuests(e.id).map((g) => ({ name: g.name, email: g.email, people: g.people, answer: g.invited ? null : g.answer, invited: g.invited === 1, confirmed: g.confirmed === 1, message: g.message })),
+        })),
+      ),
+    });
+  }
+  const comments = allComments();
+  if (comments.length) out.push({ name: `${root}/readable/comments.json`, data: json(comments) });
+  const introductions = allIntroductions();
+  if (introductions.length) out.push({ name: `${root}/readable/introductions.json`, data: json(introductions.map(({ name, about, url, words, email, at, essay }) => ({ name, about, link: url, words, email, at, essay: essay?.title ?? null }))) });
+  const series = allSeries();
+  if (series.length) out.push({ name: `${root}/readable/series.json`, data: json(series.map(({ name, line, kind, essays }) => ({ name, about: line, kind, essays: essays.map((e) => e.title) }))) });
   const blogs = listBlogs();
   if (blogs.length) {
     out.push({
@@ -206,10 +245,20 @@ export async function* exportArchive(): AsyncGenerator<Buffer> {
       DELETE FROM known_devices;
       DELETE FROM reading_links;
       DELETE FROM reading_sessions;
+      DELETE FROM comment_sessions;
+      DELETE FROM essay_comments WHERE state = 'unconfirmed';
+      DELETE FROM sent_lines WHERE friend IS NOT NULL;
+      DELETE FROM introductions WHERE state = 'unconfirmed';
+      DELETE FROM shared_drafts;
+      UPDATE friend_months SET asked_email = NULL, secret_hash = NULL;
       DELETE FROM article_schedule;
+      DELETE FROM event_outbox;
+      DELETE FROM group_email_sessions;
+      UPDATE group_email_members SET link_hash = NULL;
       DELETE FROM settings WHERE key IN ('${MOLLIE_KEY}', ${MOVE_SETTINGS.map((name) => `'${name}'`).join(", ")}, '${EMAIL_KEY}', '${EMAIL_SECRET}', '${COMMUNITY_URL}', '${PAUSED_KEY}');
       DELETE FROM imports WHERE state = 'checked';
       UPDATE imports SET state = 'failed', file = NULL WHERE state = 'running';
+      UPDATE email_readers SET welcome_due = NULL;
       UPDATE email_mailings SET state = 'cancelled', content_json = NULL WHERE state IN ('waiting', 'sending', 'held');
     `);
     // a username set on the server (ACTOR_HANDLE, as on hosted copies) isn't in

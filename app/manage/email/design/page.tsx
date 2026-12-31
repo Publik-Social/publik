@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ManageShell } from "@/components/manage-shell";
 import { isAuthed } from "@/lib/auth";
+import { COMMUNITY_PAGE, hasCommunity } from "@/lib/community";
 import { emailConnected, replyTo } from "@/lib/email/config";
 import { STARTER_HTML } from "@/lib/email/design";
 import { lastTestTo, ownHtml, savedDesign } from "@/lib/email/saved-design";
@@ -15,7 +16,7 @@ export default async function EmailDesignPage() {
   if (!emailConnected()) redirect("/manage/email");
   return (
     <ManageShell current="email" heading="Email design" back="/manage/email">
-      <DesignForm saved={savedDesign()} savedHtml={ownHtml() || STARTER_HTML} testTo={lastTestTo() || replyTo() || ""} />
+      <DesignForm saved={savedDesign()} savedHtml={ownHtml() || STARTER_HTML} testTo={lastTestTo() || replyTo() || ""} creatorPage={hasCommunity() ? null : COMMUNITY_PAGE} />
     </ManageShell>
   );
 }

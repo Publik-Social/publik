@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StoryCanvas } from "@/components/story-canvas";
 import { handedUsed, takeHanded, type Box } from "@/lib/handed-post";
 import { mediaStyle } from "@/lib/story-style";
-import { createPostAction } from "@/app/actions";
+import { useSendPost } from "@/lib/use-send-post";
 import { photoGrounds } from "@/lib/photo-colours";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import type { Range } from "@/lib/trim-video";
@@ -214,7 +214,13 @@ export function StoryEditor({ author }: { author: string }) {
   /** whether a text was being written when this tap began */
   const wasWriting = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const { send, sending, failed } = useSendPost({
+    onSent: () => {
+      if (handedFrom.current) handedUsed(handedFrom.current);
+      // a photo added and then left for a look without it doesn't go out
+      for (const p of [one, two]) if (!used.includes(p)) forget(p.media);
+    },
+  });
   const one = usePicture(setError);
   const two = usePicture(setError);
   /** which picture the file dialog is for */
@@ -381,12 +387,9 @@ export function StoryEditor({ author }: { author: string }) {
   return (
     <form
       ref={formRef}
-      action={createPostAction}
-      onSubmit={() => {
-        setSending(true);
-        if (handedFrom.current) handedUsed(handedFrom.current);
-        // a photo added and then left for a look without it doesn't go out
-        for (const p of [one, two]) if (!used.includes(p)) forget(p.media);
+      onSubmit={(e) => {
+        e.preventDefault();
+        send(new FormData(e.currentTarget));
       }}
       // a tap outside the text ends the writing and puts the keyboard away (iOS keeps both otherwise)
       onPointerDownCapture={(e) => {
@@ -518,8 +521,8 @@ export function StoryEditor({ author }: { author: string }) {
         )}
       </div>
 
-      <p role="status" className={`min-h-5 shrink-0 text-center text-[13.5px] ${error ? "text-destructive" : "text-muted-foreground"}`}>
-        {error ?? hint}
+      <p role="status" className={`min-h-5 shrink-0 text-center text-[13.5px] ${error || failed ? "text-destructive" : "text-muted-foreground"}`}>
+        {error ?? (failed ? "That didn\u2019t go through. Your story is still here, so try again." : hint)}
       </p>
 
       <div className="no-scrollbar flex h-[136px] w-full max-w-[440px] shrink-0 items-center gap-2.5 overflow-x-auto px-1 py-1 *:first:ml-auto *:last:mr-auto" role={tab === "photo" || tab === "pen" ? undefined : "radiogroup"} aria-label={tab === "look" ? "Look" : tab === "colour" ? "Colour" : tab === "font" ? "Font" : undefined}>

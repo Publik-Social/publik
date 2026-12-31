@@ -3,6 +3,7 @@ import path from "node:path";
 import { db, newId, transaction, UPLOAD_DIR } from "@/db/client";
 import { config } from "@/lib/config";
 import { newMediaId } from "@/lib/media-id";
+import { movePicks } from "@/lib/picks";
 
 /**
  * Give a post a new id, keeping its date, its pictures and, for an essay,
@@ -22,6 +23,7 @@ export function renewPostId(id: string): string {
     db.prepare("UPDATE media SET post_id = ? WHERE post_id = ?").run(next, id);
     // so importing the same file again still finds it, and undo too
     db.prepare("UPDATE import_items SET post_id = ? WHERE post_id = ?").run(next, id);
+    movePicks(id, next);
     // the yes to a quote was for the old address: it goes on as a link
     db.prepare("UPDATE quotes SET post_id = ?, stamp = NULL, state = CASE WHEN stamp IS NULL THEN state ELSE 'refused' END WHERE post_id = ?").run(next, id);
     // her own posts that continue this one

@@ -5,6 +5,7 @@
  * What people already have keeps working, and nothing is deleted.
  */
 import { emailConnected, emailOn } from "@/lib/email/config";
+import { hasEvents, listEvents } from "@/lib/events/events";
 import { countReaders } from "@/lib/email/readers";
 import { groupsOn, listGroups } from "@/lib/groups";
 import { plausibleAccount, plausibleOn } from "@/lib/plausible";
@@ -17,8 +18,8 @@ import { countGroupsWaiting } from "@/lib/waiting";
 export type FeatureState = "none" | "on" | "off";
 export type Feature = "podcast" | "groups" | "email" | "support" | "plausible";
 
-/** the ones run in Manage; visitor numbers are read in Plausible */
-export type Managed = Exclude<Feature, "plausible">;
+/** the ones run in Manage; visitor numbers are read in Plausible. Events need no turning on: they are there once she makes one */
+export type Managed = Exclude<Feature, "plausible"> | "events";
 
 export function featureStates(): Record<Feature, FeatureState> {
   const support = supportSettings();
@@ -37,12 +38,16 @@ const n = (count: number, one: string, many: string) => `${count.toLocaleString(
 export function managed(): { key: Managed; line: string; count: number }[] {
   const states = featureStates();
   const out: { key: Managed; line: string; count: number }[] = [];
-  const off = (key: Managed, line: string) => (states[key] === "off" ? "Off" : line);
+  const off = (key: Feature, line: string) => (states[key] === "off" ? "Off" : line);
 
   const show = getShow();
   if (show) {
     const kept = keptReplies().length;
     out.push({ key: "podcast", line: off("podcast", kept ? `${show.title}, ${n(kept, "reply", "replies")} to answer` : show.title), count: kept });
+  }
+  if (hasEvents()) {
+    const { coming } = listEvents();
+    out.push({ key: "events", line: coming.length ? coming.map((e) => e.title).join(", ") : "Nothing planned", count: 0 });
   }
   const groups = listGroups();
   if (groups.length > 0) {

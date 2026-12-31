@@ -5,6 +5,7 @@
  * visitor's "Join from your app". Kept apart from app/actions.ts so groups
  * stay one feature in one place.
  */
+import { isKind, WORDS_MAX, type Paper } from "@/lib/events/paper";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -13,6 +14,7 @@ import { isAuthed } from "@/lib/auth";
 import { clientIp } from "@/lib/login-limit";
 import { mayLookUp } from "@/lib/visitor-limit";
 import { deleteMedia } from "@/lib/media";
+import { toGroupLanguage } from "@/lib/group-words";
 import { groupLimit, memberLimit } from "@/lib/community";
 import {
   countMembers,
@@ -93,6 +95,7 @@ export async function saveGroupAction(form: FormData) {
     join_mode: group.join_mode,
     post_mode: group.post_mode,
     review_first_post: group.review_first_post === 1,
+    language: toGroupLanguage(field(form, "language", 10)),
   });
   // members' servers refresh the group's name and description from this
   await sendProfileUpdate(group.id);
@@ -102,9 +105,9 @@ export async function saveGroupAction(form: FormData) {
 
 /**
  * The cover photo: an image she just uploaded (an unattached media row), or
- * null to go back to the lettered cover. Members' apps get the new picture.
+ * null to go back to the lettered cover. `paper`: what it was drawn from, when it isn't a photo. Members' apps get the new picture.
  */
-export async function setGroupCoverAction(groupId: string, mediaId: string | null): Promise<{ ok: boolean }> {
+export async function setGroupCoverAction(groupId: string, mediaId: string | null, paper?: Paper): Promise<{ ok: boolean }> {
   await gate();
   const group = getGroup(String(groupId));
   if (!group) return { ok: false };
@@ -112,7 +115,7 @@ export async function setGroupCoverAction(groupId: string, mediaId: string | nul
     const row = db.prepare("SELECT mime, post_id FROM media WHERE id = ?").get(String(mediaId)) as { mime: string; post_id: string | null } | undefined;
     if (!row || !row.mime.startsWith("image/") || row.post_id != null) return { ok: false };
   }
-  const replaced = setGroupCover(group.id, mediaId === null ? null : String(mediaId));
+  const replaced = setGroupCover(group.id, mediaId === null ? null : String(mediaId), isKind(paper?.kind) ? { kind: paper.kind, words: String(paper.words ?? "").trim().slice(0, WORDS_MAX) } : null);
   if (replaced) deleteMedia(replaced);
   await sendProfileUpdate(group.id);
   revalidatePath(`/groups/${group.id}`);

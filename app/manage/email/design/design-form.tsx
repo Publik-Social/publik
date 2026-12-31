@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EmailPreview } from "@/components/email-preview";
 import { SendTestEmail } from "@/components/send-test-email";
@@ -18,7 +19,7 @@ const same = (a: EmailDesign, b: EmailDesign) => JSON.stringify(a) === JSON.stri
 const MARKS = { ok: "✓", fixed: "↻", bad: "!" };
 
 /** Pick a design or bring one. The preview follows; nothing changes for readers until she saves. */
-export function DesignForm({ saved: first, savedHtml, testTo }: { saved: EmailDesign; savedHtml: string; testTo: string }) {
+export function DesignForm({ saved: first, savedHtml, testTo, creatorPage }: { saved: EmailDesign; savedHtml: string; testTo: string; /** where to get Creator, for those without it */ creatorPage: string | null }) {
   const router = useRouter();
   const [saved, setSaved] = useState({ design: first, html: savedHtml });
   const [design, setDesign] = useState(first);
@@ -169,17 +170,32 @@ export function DesignForm({ saved: first, savedHtml, testTo }: { saved: EmailDe
               <Textarea id="sign_off" value={design.signOff} maxLength={SIGN_OFF_MAX} placeholder="Leave empty for none" onChange={(e) => change({ signOff: e.target.value })} />
               <p className="text-xs text-muted-foreground">They come after every essay, signed with your first name.</p>
             </div>
-            <SwitchRow
-              plain
-              name="credit"
-              checked={design.credit}
-              onChange={(credit) => change({ credit })}
-              title="Say it’s sent with Publik"
-              description="A small line at the very bottom, with a link to publik.social."
-            />
           </div>
         </Section>
       )}
+
+      <Section title="Publik’s mark">
+        <div className="grid gap-2 pt-4">
+          <SwitchRow
+            plain
+            name="credit"
+            checked={design.credit || creatorPage !== null}
+            disabled={creatorPage !== null}
+            onChange={(credit) => change({ credit })}
+            title="Show the Publik logo"
+            description="At the bottom of essays and invitations. Receipts and confirmations only have a line."
+          />
+          {creatorPage && (
+            <p className="text-xs text-muted-foreground">
+              You can turn it off with{" "}
+              <Link href={creatorPage} className="underline underline-offset-2">
+                Creator
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      </Section>
 
       <Section title="Preview">
         <div className="grid gap-5 pt-4">

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { EssayIcon, PlusIcon, StoryMark } from "@/components/icons";
-import { PenLine } from "lucide-react";
+import { EssayIcon, EventIcon, PlusIcon, StoryMark } from "@/components/icons";
+import { Mail, PenLine } from "lucide-react";
 
 /**
- * The tab bar's +: three ways in instead of a form. Post opens the composer (note, photos or a video), Story
- * the full-screen story editor, Essay the essay editor.
+ * The tab bar's +: five ways in instead of a form. Post opens the composer (note, photos or a video), Story
+ * the full-screen story editor, Essay the essay editor, Newsletter the same
+ * with links first, Event the form for an event.
  */
 export function NewPostButton({ current, pill = false }: { current?: boolean; /** the round, outlined pen in the phone pill */ pill?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -55,11 +56,17 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
             <Door href="/compose" title="Post" text="A note, photos or a video" onPick={() => setOpen(false)}>
               <PenLine className="size-[22px]" strokeWidth={1.5} />
             </Door>
-            <Door href="/compose?kind=story" title="Story" text="Full screen, gone in 24 hours" onPick={() => setOpen(false)} dark>
+            <Door href="/compose?kind=story" title="Story" text="Full screen, gone in 24 hours" onPick={() => setOpen(false)}>
               <StoryMark className="size-[22px]" />
             </Door>
             <Door href="/write" title="Essay" text={drafts > 0 ? `${drafts} draft${drafts === 1 ? "" : "s"} waiting` : "The editor, with cover and drafts"} onPick={() => setOpen(false)}>
               <EssayIcon className="size-[21px]" />
+            </Door>
+            <Door href="/write?newsletter" title="Newsletter" text="Links you like, and why" onPick={() => setOpen(false)}>
+              <Mail className="size-[21px]" strokeWidth={1.5} />
+            </Door>
+            <Door href="/events/new" title="Event" text="A date and a place" onPick={() => setOpen(false)}>
+              <EventIcon className="size-[22px]" />
             </Door>
           </nav>
         </div>,
@@ -69,10 +76,10 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
   );
 }
 
-function Door({ href, title, text, dark, onPick, children }: { href: string; title: string; text: string; dark?: boolean; onPick: () => void; children: React.ReactNode }) {
+function Door({ href, title, text, onPick, children }: { href: string; title: string; text: string; onPick: () => void; children: React.ReactNode }) {
   return (
     <Link href={href} onClick={onPick} className="grid grid-cols-[52px_1fr] items-center gap-3.5 border-t py-3.5 first-of-type:border-t-0">
-      <span className={`flex size-[52px] items-center justify-center rounded-[14px] ${dark ? "bg-foreground text-background" : "bg-tile text-highlight"}`}>{children}</span>
+      <span className="flex size-[52px] items-center justify-center rounded-[14px] bg-tile text-highlight">{children}</span>
       <span>
         <span className="block font-display text-[21px] leading-tight tracking-[-0.01em]">{title}</span>
         <span className="text-[13px] text-muted-foreground">{text}</span>

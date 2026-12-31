@@ -3,6 +3,7 @@ import { ExternalLink, PenLine } from "lucide-react";
 import { frame } from "@/components/page-frame";
 import { GroupCover } from "@/app/groups/ui";
 import { leaveGroupAction } from "@/app/groups/actions";
+import { RULES_LINE } from "@/lib/group-words";
 import { groupRule } from "@/lib/group-audience";
 import { relative } from "@/lib/relative";
 import type { RemoteProfile } from "@/lib/remote-profile";
@@ -68,7 +69,7 @@ export function GroupHome({
               {about && <p className="mt-3 whitespace-pre-line font-display text-[19px] leading-[1.4] text-ink-2">{about}</p>}
               <div className="mt-4 h-px bg-foreground" />
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <span className="font-mono text-[12px] text-muted-foreground">{tally || "Nothing here yet"}</span>
+                <span className="font-mono text-[12px] text-muted-foreground">{[tally || "Nothing here yet", p.header && since && `since ${since}`].filter(Boolean).join(" · ")}</span>
                 {joinButton}
               </div>
             </header>
@@ -105,7 +106,7 @@ export function GroupHome({
                     className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-(--r-media) border bg-background px-4 text-[15px] text-muted-foreground transition-colors hover:border-foreground/30"
                   >
                     <PenLine className="size-4 shrink-0" strokeWidth={1.6} />
-                    <span className="truncate">Write to {p.name}&hellip;</span>
+                    <span className="truncate font-serif text-[17px] italic">Write to {p.name}&hellip;</span>
                   </Link>
                 </div>
                 <p className="px-1 text-[12.5px] text-muted-foreground">{groupRule(g)}</p>
@@ -155,9 +156,9 @@ export function GroupHome({
   );
 }
 
-/** A Publik group's description ends with its rules after a "Rules" line (federation/groups buildGroupActor). */
+/** A Publik group's description ends with its rules after a "Rules" line, in its language (federation/groups buildGroupActor). */
 function splitRules(bio: string): { about: string; rules: string } {
-  const m = /(^|\n)\s*Rules\s*\n/.exec(bio);
+  const m = RULES_LINE.exec(bio);
   if (!m) return { about: bio.trim(), rules: "" };
   return { about: bio.slice(0, m.index).trim(), rules: bio.slice(m.index + m[0].length).trim() };
 }

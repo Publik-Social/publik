@@ -23,7 +23,7 @@ export function postAudience(g: AudienceGroup): { yes: string[]; no: string; not
         note: "Private, not encrypted, like a direct message.",
       }
     : {
-        yes: [`Members of ${nameOf(g)}, in their own apps`, "Anyone who opens the group\u2019s page can read it"],
+        yes: [`Members of ${nameOf(g)}`, "Anyone who opens the group\u2019s page can read it"],
         no: "Not sent to your followers, not on your profile",
         note: "The host may check a new member\u2019s first post before it\u2019s shared.",
       };

@@ -6,6 +6,7 @@ import { ExternalLink, Lock, X } from "lucide-react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { OverlayShell } from "@/components/overlay-shell";
 import { MediaViewer, type ViewerMedia } from "@/components/media-viewer";
+import { TagText } from "@/components/rich-text";
 import type { Post } from "@/lib/posts";
 import { postTime } from "@/lib/relative";
 import { NOTE_CLASS } from "@/lib/short-note";
@@ -57,6 +58,7 @@ export function PostOverlay({
         author={author}
         time={postTime(post.published_at ?? post.created_at, now)}
         caption={post.body || null}
+        tags
         link={post.kind === "story" ? null : { href: `/posts/${post.id}`, label: "Open full page" }}
         meta={
           post.kind === "story" ? (
@@ -102,7 +104,7 @@ export function PostOverlay({
             </a>
           </h2>
         )}
-        {words && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{words}</p>}
+        {words && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}><TagText text={words} leave /></p>}
         {quote ? <OwnQuoteView quote={quote} link={card} admin={false} /> : card && <LinkCardView card={card} />}
         {(() => {
           const video = post.media.length === 0 ? findVideoLink(post.body) : null;

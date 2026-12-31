@@ -36,7 +36,11 @@ const nextConfig: NextConfig = {
   deploymentId,
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: PROTECTIONS }];
+    return [
+      { source: "/:path*", headers: PROTECTIONS },
+      // emails about events use them too, and Apple's Mail asks like another site (lib/events/letters)
+      { source: "/fonts/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+    ];
   },
   /**
    * Other apps guess where a profile lives: Mastodon's /@name, or the actor
@@ -56,6 +60,8 @@ const nextConfig: NextConfig = {
       { source: "/settings/community", destination: "/settings/features#creator", permanent: false },
       // the page to share for essays by email, before
       { source: "/subscribe", destination: "/follow", permanent: false },
+      // "Tell your people" before, now with the other ways to invite
+      { source: "/settings/import/tell", destination: "/invite/post", permanent: false },
       { source: "/podcast/replies", destination: "/manage/podcast/replies", permanent: false },
       { source: "/groups", destination: "/?kind=groups", permanent: false },
       { source: "/groups/:id/manage", destination: "/manage/groups/:id", permanent: false },

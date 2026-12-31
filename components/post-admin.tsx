@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Download, Eye, PenLine, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Download, Newspaper, Eye, PenLine, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { deletePostAction, pinPostAction, retryDeliveryAction } from "@/app/actions";
+import { useCollect } from "@/components/use-collect";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
 import { AudienceDialog } from "@/components/audience-dialog";
 import { EditPostDialog } from "@/components/edit-post-dialog";
@@ -49,6 +50,7 @@ export function PostAdmin({
   const [choosing, setChoosing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [, startPin] = useTransition();
+  const collect = useCollect(setNotice);
   const router = useRouter();
   const pin = () =>
     startPin(async () => {
@@ -77,6 +79,10 @@ export function PostAdmin({
     // the same rule as quotable in lib/quotes
     ...(editable && post.visibility === "public" && !post.to_group_private
       ? [{ label: "Repost with a comment", icon: PenLine, onSelect: () => router.push(`/compose?quote=${encodeURIComponent(new URL(`/posts/${post.id}`, url).href)}`) }]
+      : []),
+    // the same rule again
+    ...(editable && post.visibility === "public" && !post.to_group_private
+      ? [{ label: "Add to newsletter", icon: Newspaper, onSelect: () => collect({ uri: new URL(`/posts/${post.id}`, url).href }) }]
       : []),
     { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
   ];

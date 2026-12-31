@@ -1,6 +1,6 @@
 /**
- * Telling people elsewhere that she has moved (Settings > Import > Tell your
- * people): the notes to post, the code on the picture, and two reminders in
+ * Telling people elsewhere that she has moved (Invite friends > Make
+ * a post): the notes to post, the code on the picture, and two reminders in
  * Activity, a week and a month after she turns them on. She posts everything
  * herself. Publik never signs in anywhere or writes to anyone for her.
  */
@@ -66,9 +66,9 @@ export function tellingNotes({ site, handle, email }: { site: string; handle: st
   ];
 }
 
-/** A QR code as rows of dark and light squares. */
+/** A QR code as rows of dark and light squares, drawn by components/code-shape. "Q": still readable with a quarter of it gone. */
 export function codeFor(text: string): boolean[][] {
-  const qr = qrcode(0, "M");
+  const qr = qrcode(0, "Q");
   qr.addData(text);
   qr.make();
   const size = qr.getModuleCount();

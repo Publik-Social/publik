@@ -110,8 +110,26 @@ export function blogRows(): FollowingItem[] {
         WHERE nth <= ${PER_BLOG} AND (nth <= ${FROM_BEFORE} OR at >= followed_at)
         ORDER BY at DESC LIMIT ${IN_ALL}`,
     )
-    .all() as (Pick<FeedEntry, "key" | "url" | "title" | "text" | "image"> & { blog_id: string; at: string; name: string; site_url: string; picture: string | null })[];
-  return rows.map((r) => ({
+    .all() as BlogPostRow[];
+  return rows.map(asFeedRow);
+}
+
+/** Every post kept that fits a condition on one value, also those too old for the feed (lib/feed-search). */
+export function listBlogPosts(condition: string, value: string): FollowingItem[] {
+  const rows = db
+    .prepare(
+      `SELECT p.blog_id, p.key, p.url, p.title, p.text, p.image, p.at, b.name, b.site_url, ${PICTURE} AS picture
+         FROM blog_posts p JOIN blogs b ON b.id = p.blog_id
+        WHERE ${condition} ORDER BY p.at DESC LIMIT ${IN_ALL}`,
+    )
+    .all(value) as BlogPostRow[];
+  return rows.map(asFeedRow);
+}
+
+type BlogPostRow = Pick<FeedEntry, "key" | "url" | "title" | "text" | "image"> & { blog_id: string; at: string; name: string; site_url: string; picture: string | null };
+
+function asFeedRow(r: BlogPostRow): FollowingItem {
+  return {
     id: `blog:${r.blog_id}:${r.key}`,
     activity_type: "Create",
     actor_uri: blogActor(r.blog_id),
@@ -131,7 +149,7 @@ export function blogRows(): FollowingItem[] {
     read_at: null,
     article: r.title ? { title: r.title, url: r.url, image: r.image } : null,
     blog: { id: r.blog_id, site: r.site_url, url: r.url },
-  }));
+  };
 }
 
 /**

@@ -10,22 +10,23 @@
  * said once; about 65 characters a line.
  */
 import sanitizeHtml from "sanitize-html";
-import { absoluteArticleHtml, listPublicArticles, readingMinutes, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
+import { eventCards } from "@/lib/email/event-card";
+import { absoluteArticleHtml, isNewsletter, listPublicArticles, openingLine, readingMinutes, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
 import { replyTo, siteHost, siteOrigin } from "@/lib/email/config";
 import { TINTS, type EmailDesign } from "@/lib/email/design";
 import { esc, MONO, SANS, SERIF, type Letter } from "@/lib/email/letter";
-import { cleanOwnHtml, fillOwnHtml } from "@/lib/email/own-html";
+import { kit, LIGHT, PICTURE, table, WIDTH, type Kit } from "@/lib/email/look";
+import { picksAfter, picksInEmail, picksInText } from "@/lib/email/picks";
+import { creditHtml, creditText } from "@/lib/email/credit";
+import { cleanOwnHtml, fillOwnHtml, takesPicks } from "@/lib/email/own-html";
 import { ownHtml, savedDesign } from "@/lib/email/saved-design";
 import { openingFootnotes, splitNotes, withFootnotes } from "@/lib/footnotes";
+import { shownPicks } from "@/lib/picks";
 import { getProfile } from "@/lib/profile";
 import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 import { withoutSupportersLine } from "@/lib/supporters-line";
 
-const LIGHT = { page: "#FFFFFF", card: "#FFFFFF", ink: "#0F1D36", text: "#2E3A52", muted: "#5F6677", soft: "#F2EFE9", line: "#E3DED4", button: "#0F1D36", onButton: "#FFFFFF" };
 const DARK = { page: "#1A1917", card: "#242220", ink: "#F3F0E9", text: "#D9D4C9", muted: "#A9A397", soft: "#34302A", line: "#45413A", button: "#F3F0E9", onButton: "#1A1917" };
-/** the text's width on a computer: the 612 px column less the card's padding */
-const WIDTH = 532;
-const CREDIT_URL = "https://publik.social";
 
 /** stands in for each reader's own unsubscribe address until the email is sent */
 const LEAVE = "{{publik:leave}}";
@@ -44,21 +45,7 @@ const tidyBreaks = (html: string) =>
 
 const emailPicture = (src: string) => src.replace(/(\/api\/media\/[A-Za-z0-9_-]+)$/, "$1/email");
 
-const PICTURE = "display:block;width:100%;max-width:100%;height:auto;border:0;";
-const table = (inside: string, style = "", rest = "") =>
-  `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"${rest}${style && ` style="${style}"`}>${inside}</table>`;
-
-/** Colours get a class as well as a style, so that dark mode can change them. */
-function kit({ lettering }: EmailDesign) {
-  const reading = lettering === "serif" ? SERIF : SANS;
-  const size = lettering === "serif" ? 19 : 17;
-  const display = lettering === "serif" ? `font-family:${SERIF};font-weight:400;letter-spacing:-0.022em;` : `font-family:${SANS};font-weight:600;letter-spacing:-0.028em;`;
-  const text = `font-family:${reading};font-size:${size}px;line-height:1.55;color:${LIGHT.text};`;
-  return { reading, size, display, text };
-}
-type Kit = ReturnType<typeof kit>;
-
-/** The essay's own (already sanitized) HTML with the look written onto each tag. */
+/** The essay's own (already sanitized) HTML with the look written onto each tag. Colours get a class as well as a style, so that dark mode can change them. */
 function styledBody(html: string, { text, display, size }: Kit): string {
   const heading = (size: number) => `margin:32px 0 12px;${display}font-size:${size}px;line-height:1.25;color:${LIGHT.ink};`;
   const styles: Record<string, string> = {
@@ -161,11 +148,11 @@ function page({ title, preview, tint, outer, body }: { title: string; preview: s
 @font-face{font-family:'Geist';font-style:normal;font-weight:100 900;src:url(${origin}/fonts/Geist-latin.woff2) format('woff2');}
 }
 body{margin:0;padding:0;width:100% !important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
-@media (max-width:640px){.pad{padding-left:20px !important;padding-right:20px !important;}.side{padding-left:8px !important;padding-right:8px !important;}.h{font-size:33px !important;}.edge{padding:20px 6px 32px !important;}}
-@media (prefers-color-scheme:dark){
+@media (max-width:640px){.pad{padding-left:20px !important;padding-right:20px !important;}.side{padding-left:8px !important;padding-right:8px !important;}.h{font-size:36px !important;}.edge{padding:20px 6px 32px !important;}}
+@media (prefers-color-scheme:dark){.v{color:#9DB7EC !important;}.q{background:#2A3A5C !important;color:${DARK.text} !important;}
 .g{background:${ground.dark} !important;}.c{background:${DARK.card} !important;border-color:${tint === TINTS.white ? DARK.line : DARK.card} !important;}.k{background:${tint === TINTS.white ? DARK.card : tint.dark} !important;}
 .i,.e h2,.e h3,.e h4{color:${DARK.ink} !important;}.t,.e p,.e ul,.e ol,.e li,.e blockquote{color:${DARK.text} !important;}.e blockquote.i,.e blockquote.i p{color:${DARK.ink} !important;}.m,.m a,.e figcaption{color:${DARK.muted} !important;}
-.n{border-color:${DARK.line} !important;}.e hr{border-color:${DARK.muted} !important;}.s,.e pre{background:${DARK.soft} !important;}.e pre{color:${DARK.ink} !important;}.b{background:${DARK.button} !important;color:${DARK.onButton} !important;}
+.n{border-color:${DARK.line} !important;}.e hr{border-color:${DARK.muted} !important;}.s,.e pre{background:${DARK.soft} !important;}.e pre{color:${DARK.ink} !important;}.w{content:url(${origin}/email/publik-word-light.png);}.b{background:${DARK.button} !important;color:${DARK.onButton} !important;}
 }
 </style>
 </head>
@@ -186,6 +173,45 @@ ${table(body, "max-width:612px;margin:0 auto;")}
 
 const longDate = (iso: string | null) => new Date(iso ?? Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
+/** What a letter to her readers holds; `dress` puts it in her design. */
+type Parts = {
+  title: string;
+  subtitle: string | null;
+  /** where it is on the web */
+  url: string;
+  date: string | null;
+  /** the quiet line under the title, as HTML */
+  facts: string;
+  /** what an inbox shows beside the subject */
+  preview: string;
+  coverId: string | null;
+  /** in one of our designs, and bare for her own HTML */
+  words: string;
+  bare: string;
+  /** a newsletter's name stands larger than an essay's title; a welcome shows her face over it */
+  larger?: boolean;
+  portrait?: boolean;
+  /** ends with the ways to comment and to send it on (lib/comments) */
+  talk?: boolean;
+  /** after the sign-off: picks, earlier essays */
+  after?: string;
+  more?: string;
+  why: string;
+};
+
+const SMALL = `font-family:${SANS};font-size:14px;line-height:1.55;color:${LIGHT.muted};`;
+const link = (label: string, to: string, colour: string = LIGHT.muted) => `<a href="${esc(to)}" style="color:${colour};text-decoration:underline;">${esc(label)}</a>`;
+
+/** The small print of the version without HTML. */
+function smallPrint(why: string): string {
+  const support = supportOpen() ? `\nSupport ${getProfile().name}: ${siteOrigin()}/support` : "";
+  return `—\n${why} ${replyTo() ? "Reply to this email to answer." : NO_REPLIES}${support}\nUnsubscribe: ${LEAVE}`;
+}
+const NO_REPLIES = "Replies to this address aren’t read.";
+
+/** Anyone can open it, so anyone can comment on it or send it on. */
+const talkable = (a: ArticleRow) => a.visibility === "public" && a.slug != null;
+
 /** Two essays to go on with. */
 const earlier = (article: ArticleRow) => listPublicArticles(3).filter((a) => a.id !== article.id && (!article.published_at || a.published_at! < article.published_at)).slice(0, 2);
 
@@ -197,14 +223,14 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
   const { name } = profile;
   const body = absoluteArticleHtml(withoutSupportersLine(whole ? wholeHtml(article) : article.content_html), origin);
   const rest = !whole && article.rest_html != null ? restNote(name, `${url}#rest`) : null;
-  const plain = textFromHtml(body);
-  const noted = footnoted(article, body, whole, origin, url);
-  const answer = replyTo();
-  const support = supportOpen() ? { label: `Support ${name}`, url: `${origin}/support` } : null;
+  // an essay is signed off, and then come the picks; a newsletter is its picks, so there the sign-off is last
+  const picks = shownPicks(article.id);
+  const newsletter = isNewsletter(article);
+  const type = kit(design);
+  const cards = eventCards(body);
+  const plain = cards.inText(textFromHtml(cards.html));
+  const noted = footnoted(article, cards.html, whole, origin, url);
   const why = `You get this because you subscribe to ${name}’s essays from ${siteHost()}.`;
-  const replies = answer ? "Reply to this email to answer." : "Replies to this address aren’t read.";
-  const own = design.look === "own" ? cleanOwnHtml(html) : null;
-  const credit = design.credit && !own?.usable;
 
   const text = [
     article.title,
@@ -212,61 +238,105 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
     `Read on the web: ${url}`,
     plain,
     rest?.text,
-    own?.usable ? null : design.signOff && `${design.signOff}\n${name}`,
-    `—\n${why} ${replies}${support ? `\n${support.label}: ${support.url}` : ""}\nUnsubscribe: ${LEAVE}${credit ? `\n\nSent with Publik: ${CREDIT_URL}` : ""}`,
+    newsletter && picksInText("", picks.items),
+    signedOff(design, html),
+    talkable(article) && `Comment: ${url}?do=comment\nSend to a friend: ${url}?do=send`,
+    !newsletter && picks.items.length > 0 && picksInText(picks.heading, picks.items),
+    smallPrint(why),
+    creditText("whole", design),
   ]
     .filter(Boolean)
     .join("\n\n");
-  const cover = article.cover_media_id ? emailPicture(`${origin}/api/media/${article.cover_media_id}`) : null;
-  const letter = (made: string): Letter => ({ subject: article.title, html: made, text });
+  const more = earlier(article);
+  const listed = newsletter ? picksInEmail(picks.items, type) : "";
+  const made = dress(design, html, {
+    title: article.title,
+    subtitle: article.subtitle,
+    url,
+    date: article.published_at,
+    // when, how long and where else: one line, the same in every design
+    facts: `${longDate(article.published_at)}${newsletter ? "" : ` &middot; ${readingMinutes(wholeHtml(article))} min`} &middot; ${link("Read on the web", url)}`,
+    preview: article.subtitle ?? (plain || openingLine(article, 140)).slice(0, 140),
+    coverId: article.cover_media_id,
+    words: (noted ? `<div class="e">${cards.inEmail(essayBody(noted, type))}</div>` : "") + (rest?.html ?? "") + (listed && noted ? GAP : "") + listed,
+    bare: cards.inEmail(bareBody(noted)) + (rest?.html ?? "") + listed,
+    larger: newsletter,
+    talk: talkable(article),
+    after: !newsletter && picks.items.length ? picksAfter(picks.heading, picks.items, type) : "",
+    more: more.length
+      ? `<div class="m" style="margin:34px 0 0;${SMALL}">Earlier essays</div>${more
+          .map(
+            (a) =>
+              `<div style="margin:9px 0 0;"><a class="i" href="${esc(`${origin}/a/${a.slug}`)}" style="font-family:${type.reading};font-size:${type.size}px;line-height:1.35;color:${LIGHT.ink};text-decoration:underline;">${esc(a.title)}</a><div class="m" style="${SMALL}">${a.subtitle ? `${esc(a.subtitle.trim().replace(/([^.?!…])$/, "$1."))} ` : ""}${longDate(a.published_at)}</div></div>`,
+          )
+          .join("")}`
+      : "",
+    why,
+  });
+  return { subject: article.title, html: made, text };
+}
+
+const GAP = `<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>`;
+
+/** Her own HTML signs off in its own words, so the text version leaves it out there. */
+const signedOff = (design: EmailDesign, html: string): string =>
+  !design.signOff || (design.look === "own" && cleanOwnHtml(html).usable) ? "" : `${design.signOff}\n${getProfile().name}`;
+
+/** For her own HTML, which sets the look: the tags come bare, and pictures only get a size. */
+const OWN_PICTURE = `${PICTURE}max-width:100%;`;
+const bareBody = (html: string) =>
+  html
+    .replace(/<img([^>]*?)src="([^"]*)"/g, (_, before: string, src: string) => `<img${before}src="${emailPicture(src)}" width="560" style="${OWN_PICTURE}"`)
+    .replace(/ data-(?:pull|size)="[^"]*"/g, "");
+
+/** A letter in the design she chose, or in her own HTML. */
+function dress(design: EmailDesign, html: string, { title: heading, subtitle, url, date, facts, preview, coverId, words, bare, after = "", more = "", talk = false, larger = false, portrait = false, why }: Parts): string {
+  const origin = siteOrigin();
+  const profile = getProfile();
+  const { name } = profile;
+  const type = kit(design);
+  const answer = replyTo();
+  const support = supportOpen() ? { label: `Support ${name}`, url: `${origin}/support` } : null;
+  const own = design.look === "own" ? cleanOwnHtml(html) : null;
+  const credit = creditHtml(design);
+  const cover = coverId ? emailPicture(`${origin}/api/media/${coverId}`) : null;
 
   if (own?.usable) {
-    // her page sets the look: the essay's tags come bare, and pictures only get a size
-    const picture = `${PICTURE}max-width:100%;`;
-    const bare = noted
-      .replace(/<img([^>]*?)src="([^"]*)"/g, (_, before: string, src: string) => `<img${before}src="${emailPicture(src)}" width="560" style="${picture}"`)
-      .replace(/ data-(?:pull|size)="[^"]*"/g, "");
-    return letter(
-      fillOwnHtml(
-        own.html,
-        {
-          essay: bare + (rest?.html ?? ""),
-          title: esc(article.title),
-          subtitle: esc(article.subtitle ?? ""),
-          cover: cover ? `<img src="${esc(cover)}" width="560" alt="" style="${picture}">` : "",
-          name: esc(name),
-          date: longDate(article.published_at),
-          web_link: esc(url),
-          unsubscribe_link: LEAVE,
-        },
-        origin,
-        `<div style="padding:20px;font-family:${SANS};font-size:13px;line-height:1.6;color:#5F6677;text-align:center;">${esc(why)}<br><a href="${LEAVE}" style="color:inherit;">Unsubscribe</a></div>`,
-      ),
+    return fillOwnHtml(
+      own.html,
+      {
+        // without a place of their own they follow the essay
+        essay: bare + (takesPicks(own.html) ? "" : after),
+        picks: after,
+        title: esc(heading),
+        subtitle: esc(subtitle ?? ""),
+        cover: cover ? `<img src="${esc(cover)}" width="560" alt="" style="${OWN_PICTURE}">` : "",
+        name: esc(name),
+        date: longDate(date),
+        web_link: esc(url),
+        unsubscribe_link: LEAVE,
+      },
+      origin,
+      `<div style="padding:20px;font-family:${SANS};font-size:13px;line-height:1.6;color:#5F6677;text-align:center;">${esc(why)}<br><a href="${LEAVE}" style="color:inherit;">Unsubscribe</a></div>`,
+      credit && `<div style="max-width:560px;margin:20px auto 0;padding:0 20px 30px;background:#FAF8F4;border-radius:20px;">${credit}</div>`,
     );
   }
 
   const look = design.look === "own" ? "journal" : design.look;
   const tint = TINTS[design.tint];
-  const type = kit(design);
-  const link = (label: string, to: string, colour: string = LIGHT.muted) => `<a href="${esc(to)}" style="color:${colour};text-decoration:underline;">${esc(label)}</a>`;
-  const small = `font-family:${SANS};font-size:14px;line-height:1.55;color:${LIGHT.muted};`;
-  const minutes = readingMinutes(wholeHtml(article));
-
-  // when, how long and where else: one line, the same in every design
-  const facts = `<div class="m" style="margin:12px 0 0;${small}">${longDate(article.published_at)} &middot; ${minutes} min &middot; ${link("Read on the web", url)}</div>`;
   const title = (size: number) =>
-    `<h1 class="i h" style="margin:0;${type.display}font-size:${size}px;line-height:1.08;text-wrap:balance;color:${LIGHT.ink};">${esc(article.title)}</h1>` +
-    (article.subtitle ? `<div class="t" style="margin:10px 0 0;font-family:${type.reading};font-size:${type.size + 2}px;line-height:1.38;color:${LIGHT.text};">${esc(article.subtitle)}</div>` : "") +
-    facts;
+    (portrait && face(96) ? `${face(96)}<div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>` : "") +
+    `<h1 class="i h" style="margin:0;${type.display}font-size:${size + (larger && heading.length <= 24 ? 14 : 0)}px;line-height:1.08;text-wrap:balance;color:${LIGHT.ink};">${esc(heading)}</h1>` +
+    (subtitle ? `<div class="t" style="margin:10px 0 0;font-family:${type.reading};font-size:${type.size + 2}px;line-height:1.38;color:${LIGHT.text};">${esc(subtitle)}</div>` : "") +
+    (facts && `<div class="m" style="margin:12px 0 0;${SMALL}">${facts}</div>`);
   const picture = (margin: string) => (cover ? `<img src="${esc(cover)}" width="${WIDTH}" alt="" style="${PICTURE}border-radius:16px;margin:${margin};">` : "");
   // an arch, like everywhere in Publik
   const face = (width: number) =>
     profile.avatarUrl?.startsWith("/api/media/")
-      ? `<img src="${esc(emailPicture(origin + profile.avatarUrl))}" width="${width}" height="${Math.round(width * 1.16)}" alt="" style="display:block;border:0;width:${width}px;height:${Math.round(width * 1.16)}px;object-fit:cover;border-radius:${width / 2}px ${width / 2}px 6px 6px;">`
+      ? `<img src="${esc(emailPicture(origin + profile.avatarUrl))}?cut=face" width="${width}" height="${Math.round(width * 1.16)}" alt="" style="display:block;border:0;width:${width}px;height:${Math.round(width * 1.16)}px;object-fit:cover;border-radius:${width / 2}px ${width / 2}px 6px 6px;">`
       : "";
   const beside = (left: string, right: string) => table(`<tr>${left && `<td width="1" valign="top" style="padding:0 14px 0 0;">${left}</td>`}<td valign="middle">${right}</td></tr>`);
 
-  const words = `<div class="e">${essayBody(noted, type)}</div>${rest?.html ?? ""}`;
   const signOff = design.signOff
     ? beside(
         face(48),
@@ -274,22 +344,12 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
       )
     : "";
   const first = name.split(/\s+/)[0];
-  const more = earlier(article);
   const end = `<div style="margin:32px 0 0;">${signOff}${
-    answer ? `<div class="t" style="margin:${signOff ? 14 : 0}px 0 0;${type.text}">${link(`Reply to ${first}`, `mailto:${answer}?subject=${encodeURIComponent(`Re: ${article.title}`)}`, "inherit")}, or just answer this email.</div>` : ""
-  }</div>${
-    more.length
-      ? `<div class="m" style="margin:34px 0 0;${small}">Earlier essays</div>${more
-          .map(
-            (a) =>
-              `<div style="margin:9px 0 0;"><a class="i" href="${esc(`${origin}/a/${a.slug}`)}" style="font-family:${type.reading};font-size:${type.size}px;line-height:1.35;color:${LIGHT.ink};text-decoration:underline;">${esc(a.title)}</a><div class="m" style="${small}">${a.subtitle ? `${esc(a.subtitle.trim().replace(/([^.?!…])$/, "$1."))} ` : ""}${longDate(a.published_at)}</div></div>`,
-          )
-          .join("")}`
-      : ""
-  }`;
-  const footer = `<tr><td class="m ${look === "journal" ? "pad" : "side"}" style="padding:26px 40px 0;${small}font-size:13px;">${esc(why)}${answer ? "" : ` ${replies}`}<br>${link("Unsubscribe", LEAVE)}${support ? ` &middot; ${link(support.label, support.url)}` : ""}${
-    credit ? ` &middot; Sent with ${link("Publik", CREDIT_URL)}` : ""
-  }</td></tr>`;
+    answer ? `<div class="t" style="margin:${signOff ? 14 : 0}px 0 0;${type.text}">${link(`Reply to ${first}`, `mailto:${answer}?subject=${encodeURIComponent(`Re: ${heading}`)}`, "inherit")}, or just answer this email.</div>` : ""
+  }${
+    talk ? `<div class="t" style="margin:8px 0 0;${type.text}">${link("Comment on it", `${url}?do=comment`, "inherit")}, or ${link("send it to a friend", `${url}?do=send`, "inherit")}.</div>` : ""
+  }</div>${after}${more}`;
+  const footer = `<tr><td class="m ${look === "journal" ? "pad" : "side"}" style="padding:26px 40px 0;${SMALL}font-size:13px;">${esc(why)}${answer ? "" : ` ${NO_REPLIES}`}<br>${link("Unsubscribe", LEAVE)}${support ? ` &middot; ${link(support.label, support.url)}` : ""}${credit}</td></tr>`;
 
   const layouts = {
     journal: () =>
@@ -317,5 +377,59 @@ ${title(46)}${picture("26px 0 0")}
 <tr><td class="side" style="padding:28px 40px 0;">${words}${end}</td></tr>${footer}`;
     },
   };
-  return letter(page({ title: article.title, preview: article.subtitle ?? plain.slice(0, 140), tint, outer: look === "journal" ? "tint" : "page", body: layouts[look]() }));
+  return page({ title: heading, preview, tint, outer: look === "journal" ? "tint" : "page", body: layouts[look]() });
+}
+
+/** The first email a new reader gets (lib/email/welcome): her words, a few essays to start with, and the sign-off last. */
+export function welcomeLetter({ title, words, heading, essays }: { title: string; words: string; heading: string; essays: ArticleRow[] }, design: EmailDesign = savedDesign(), html = ownHtml()): Letter {
+  const origin = siteOrigin();
+  const { name } = getProfile();
+  const type = kit(design);
+  const why = `You get this because you signed up for ${name}’s essays at ${siteHost()}.`;
+  const paragraphs = words.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const said = paragraphs.map((p) => `<p>${esc(p).replace(/\n/g, "<br />")}</p>`).join("");
+  const page = (a: ArticleRow) => `${origin}/a/${a.slug}`;
+  const about = (a: ArticleRow) => `${isNewsletter(a) ? "Newsletter" : `${readingMinutes(wholeHtml(a))} min`}${a.rest_html == null ? "" : ", for supporters"}`;
+  // the first is the one to begin with: its picture as wide as the text
+  const listed = essays.map((a, n) => {
+    const large = n === 0;
+    const text =
+      `<a class="i" href="${esc(page(a))}" style="${type.display}font-size:${large ? 30 : 23}px;line-height:1.2;color:${LIGHT.ink};text-decoration:none;">${esc(a.title)}</a>` +
+      (a.subtitle && (large || !a.cover_media_id) ? `<div class="t" style="margin:6px 0 0;${type.text}font-size:${type.size - 1}px;line-height:1.5;">${esc(a.subtitle)}</div>` : "") +
+      `<div class="m" style="margin:6px 0 0;${SMALL}">${about(a)}</div>`;
+    const src = a.cover_media_id && esc(emailPicture(`${origin}/api/media/${a.cover_media_id}`));
+    if (large) return (src ? `<a href="${esc(page(a))}"><img src="${src}?cut=wide" width="${WIDTH}" alt="" style="${PICTURE}border-radius:16px;margin:0 0 16px;"></a>` : "") + text;
+    const inside = src
+      ? table(`<tr><td valign="middle">${text}</td><td width="88" valign="middle" style="padding:0 0 0 18px;"><a href="${esc(page(a))}"><img src="${src}?cut=square" width="88" height="88" alt="" style="display:block;border:0;width:88px;height:88px;border-radius:12px;"></a></td></tr>`)
+      : text;
+    return `<div class="n" style="margin:22px 0 0;padding:22px 0 0;border-top:1px solid ${LIGHT.line};">${inside}</div>`;
+  });
+  const list = listed.length ? `${said ? GAP : ""}${heading ? `<div class="m" style="margin:0 0 14px;${SMALL}">${esc(heading)}</div>` : ""}${listed.join("")}` : "";
+  return {
+    subject: title,
+    html: dress(design, html, {
+      title,
+      subtitle: null,
+      url: `${origin}/`,
+      date: null,
+      facts: "",
+      portrait: true,
+      preview: words.replace(/\s+/g, " ").trim().slice(0, 140),
+      coverId: null,
+      words: (said && `<div class="e">${styledBody(said, type)}</div>`) + list,
+      bare: said + list,
+      why,
+    }),
+    text: [
+      title,
+      ...paragraphs,
+      essays.length > 0 && heading,
+      ...essays.map((a) => [a.title, a.subtitle, page(a)].filter(Boolean).join("\n")),
+      signedOff(design, html),
+      smallPrint(why),
+      creditText("whole", design),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
 }

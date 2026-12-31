@@ -10,6 +10,7 @@
 import { signRequest } from "@fedify/fedify";
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
+import { forgetPost } from "@/lib/picks";
 import { mayFetch } from "@/lib/remote-follow";
 
 const EVERY_MS = 60 * 60_000;
@@ -79,6 +80,7 @@ export async function pruneGonePosts(actorUri: string, opts: { deps?: GoneDeps; 
 
 /** Her copies of one of their posts: the inbox row, the cached object, and its place in their cached profile. */
 export function removeGone(objectUri: string, actorUri: string): void {
+  forgetPost(objectUri, actorUri);
   db.prepare("DELETE FROM inbox_items WHERE object_uri = ? AND actor_uri = ?").run(objectUri, actorUri);
   db.prepare("DELETE FROM remote_objects WHERE object_uri = ? AND actor_uri = ?").run(objectUri, actorUri);
   // the cached profile (their outbox page) is fetched again on the next visit

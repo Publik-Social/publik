@@ -10,6 +10,7 @@
  */
 import { db, setUpTables } from "@/db/client";
 import { config } from "@/lib/config";
+import { groupWords, toGroupLanguage, type GroupLanguage } from "@/lib/group-words";
 import { getGroup, type Group, type GroupPost } from "@/lib/groups";
 
 setUpTables(() => {
@@ -28,6 +29,9 @@ CREATE TABLE IF NOT EXISTS group_issues (
 `);
   const cols = db.prepare("PRAGMA table_info(groups)").all() as { name: string }[];
   if (!cols.some((c) => c.name === "weekly_issue")) db.exec("ALTER TABLE groups ADD COLUMN weekly_issue INTEGER NOT NULL DEFAULT 1");
+  // the language an issue was sent in: it stays when the group's changes
+  const issueCols = db.prepare("PRAGMA table_info(group_issues)").all() as { name: string }[];
+  if (!issueCols.some((c) => c.name === "language")) db.exec("ALTER TABLE group_issues ADD COLUMN language TEXT NOT NULL DEFAULT 'en'");
 });
 
 export type IssuePick = {
@@ -54,6 +58,7 @@ export type Issue = {
   picks: IssuePick[];
   quote: IssueQuote | null;
   created_at: string;
+  language: GroupLanguage;
 };
 
 /** Issues go out on Mondays from 07:00 UTC (08:00 in Stockholm). */
@@ -70,6 +75,7 @@ function toIssue(row: Record<string, unknown> | undefined): Issue | null {
     picks: JSON.parse(String(row.picks_json)) as IssuePick[],
     quote: row.quote_json ? (JSON.parse(String(row.quote_json)) as IssueQuote) : null,
     created_at: String(row.created_at),
+    language: toGroupLanguage(row.language),
   };
 }
 
@@ -105,9 +111,10 @@ export function issueUrl(issue: Pick<Issue, "group_id" | "number">): string {
   return `${config.origin}/groups/${issue.group_id}/issues/${issue.number}`;
 }
 
-/** "14 December" */
-export function weekLabel(weekOf: string): string {
-  return new Date(`${weekOf}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+/** "No. 12 · week of 14 December" */
+export function issueLabel(issue: Pick<Issue, "number" | "week_of" | "language">): string {
+  const words = groupWords(issue.language);
+  return `${words.number(issue.number)} · ${words.week(issue.week_of)}`;
 }
 
 /** The Monday (UTC) of the week holding `at`, as YYYY-MM-DD. */
@@ -151,15 +158,16 @@ export function clip(text: string, max: number): string {
   return `${(at > max * 0.6 ? cut.slice(0, at) : cut).replace(/[\s,;:.–-]+$/, "")}…`;
 }
 
-const firstName = (p: Pick<GroupPost, "actor_name" | "actor_handle">): string =>
-  (p.actor_name || p.actor_handle?.replace(/^@/, "").split("@")[0] || "Someone").split(" ")[0];
+const firstName = (p: Pick<GroupPost, "actor_name" | "actor_handle">, someone: string): string =>
+  (p.actor_name || p.actor_handle?.replace(/^@/, "").split("@")[0] || someone).split(" ")[0];
 
 /**
  * What last week held: conversations that started or were answered in it,
  * the busiest first (new ones win ties), at most three; and one quote, the
  * fullest reply of the week. Issues themselves never count.
  */
-export function pickWeek(groupId: string, weekOf: string): { picks: IssuePick[]; quote: IssueQuote | null } {
+export function pickWeek(groupId: string, weekOf: string, language: GroupLanguage): { picks: IssuePick[]; quote: IssueQuote | null } {
+  const nameOf = (p: GroupPost) => firstName(p, groupWords(language).someone);
   const from = `${weekOf}T00:00:00.000Z`;
   const to = new Date(Date.parse(from) + 7 * DAY).toISOString();
   const issuePosts = new Set(listIssues(groupId, 500).map((i) => i.post_id));
@@ -183,8 +191,8 @@ export function pickWeek(groupId: string, weekOf: string): { picks: IssuePick[];
     url: root.url,
     title: root.title,
     lead: clip(plainText(root.content), 160),
-    by: firstName(root),
-    repliers: [...new Set(replies.map(firstName))].filter((n) => n !== firstName(root) || replies.length > 1).slice(0, 4),
+    by: nameOf(root),
+    repliers: [...new Set(replies.map(nameOf))].filter((n) => n !== nameOf(root) || replies.length > 1).slice(0, 4),
     fresh,
   }));
 
@@ -192,7 +200,7 @@ export function pickWeek(groupId: string, weekOf: string): { picks: IssuePick[];
   for (const { replies } of top) {
     for (const r of replies) {
       const text = plainText(r.content);
-      if (text.length >= 40 && (!quote || text.length > quote.text.length)) quote = { text, by: firstName(r), id: r.id };
+      if (text.length >= 40 && (!quote || text.length > quote.text.length)) quote = { text, by: nameOf(r), id: r.id };
     }
   }
   if (quote) quote.text = clip(quote.text, 220);
@@ -214,22 +222,16 @@ function threadReplies(groupId: string, rootUri: string): GroupPost[] {
 }
 
 /** "3 new conversations in Book club this week." */
-export function coverLine(group: Pick<Group, "name">, picks: IssuePick[]): string {
-  const fresh = picks.filter((p) => p.fresh).length;
-  if (fresh === 0) return `The week in ${group.name}: the conversations that kept going.`;
-  return `${fresh === 1 ? "One new conversation" : `${fresh} new conversations`} in ${group.name} this week.`;
+export function coverLine(group: Pick<Group, "name">, issue: Pick<Issue, "picks" | "language">): string {
+  return groupWords(issue.language).cover(group.name, issue.picks.filter((p) => p.fresh).length);
 }
 
-export function issueTitle(group: Pick<Group, "name">, issue: Pick<Issue, "number" | "week_of">): string {
-  return `${group.name}, No. ${issue.number}, week of ${weekLabel(issue.week_of)}`;
+export function issueTitle(group: Pick<Group, "name">, issue: Pick<Issue, "number" | "week_of" | "language">): string {
+  return groupWords(issue.language).title(group.name, issue.number, issue.week_of);
 }
 
-const names = (list: string[]): string =>
-  list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-
-export function pickByline(p: IssuePick): string {
-  if (p.repliers.length === 0) return `${p.fresh ? "Started" : "From"} by ${p.by}`;
-  return `${p.by}${p.fresh ? " started it" : "’s thread"}; ${names(p.repliers)} replied`;
+export function pickByline(p: IssuePick, language: GroupLanguage): string {
+  return groupWords(language).byline(p.by, p.repliers, p.fresh);
 }
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -239,27 +241,30 @@ const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"
  * members-only group can't open the page. Public groups add a link to it.
  */
 export function issueHtml(group: Group, issue: Issue): string {
+  const words = groupWords(issue.language);
+  const [open, close] = words.quotes;
   const link = (p: IssuePick) => p.url ?? `${config.origin}/groups/${group.id}#${p.id}`;
   const parts = [
     `<p><strong>${esc(issueTitle(group, issue))}</strong></p>`,
-    `<p>${esc(coverLine(group, issue.picks))}</p>`,
+    `<p>${esc(coverLine(group, issue))}</p>`,
     ...issue.picks.map(
       (p, i) =>
-        `<p>${i + 1}. <a href="${esc(link(p))}">${esc(p.title || p.lead || "A conversation")}</a>${p.title && p.lead ? `<br/>${esc(p.lead)}` : ""}<br/>${esc(pickByline(p))}</p>`,
+        `<p>${i + 1}. <a href="${esc(link(p))}">${esc(p.title || p.lead || words.aConversation)}</a>${p.title && p.lead ? `<br/>${esc(p.lead)}` : ""}<br/>${esc(pickByline(p, issue.language))}</p>`,
     ),
-    issue.quote ? `<blockquote><p>“${esc(issue.quote.text)}” ${esc(issue.quote.by)}</p></blockquote>` : "",
-    group.visibility === "members" ? "" : `<p><a href="${esc(issueUrl(issue))}">Read the issue</a></p>`,
+    issue.quote ? `<blockquote><p>${open}${esc(issue.quote.text)}${close} ${esc(issue.quote.by)}</p></blockquote>` : "",
+    group.visibility === "members" ? "" : `<p><a href="${esc(issueUrl(issue))}">${words.readIssue}</a></p>`,
   ];
   return parts.join("");
 }
 
 /** The same as plain text, kept on the group post so the group page and search have words. */
 export function issueText(group: Group, issue: Issue): string {
+  const [open, close] = groupWords(issue.language).quotes;
   return [
     issueTitle(group, issue),
-    coverLine(group, issue.picks),
-    ...issue.picks.map((p, i) => `${i + 1}. ${p.title || p.lead}\n${pickByline(p)}`),
-    issue.quote ? `“${issue.quote.text}” ${issue.quote.by}` : "",
+    coverLine(group, issue),
+    ...issue.picks.map((p, i) => `${i + 1}. ${p.title || p.lead}\n${pickByline(p, issue.language)}`),
+    issue.quote ? `${open}${issue.quote.text}${close} ${issue.quote.by}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -269,16 +274,17 @@ export function issueText(group: Group, issue: Issue): string {
 export function makeIssue(groupId: string, weekOf: string): Issue | null {
   const group = getGroup(groupId);
   if (!group) return null;
-  const { picks, quote } = pickWeek(groupId, weekOf);
+  const { picks, quote } = pickWeek(groupId, weekOf, group.language);
   if (picks.length === 0) return null;
   const last = db.prepare("SELECT MAX(number) AS n FROM group_issues WHERE group_id = ?").get(groupId) as { n: number | null };
   const number = (last.n ?? 0) + 1;
-  db.prepare("INSERT INTO group_issues (group_id, number, week_of, picks_json, quote_json) VALUES (?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO group_issues (group_id, number, week_of, picks_json, quote_json, language) VALUES (?, ?, ?, ?, ?, ?)").run(
     groupId,
     number,
     weekOf,
     JSON.stringify(picks),
     quote ? JSON.stringify(quote) : null,
+    group.language,
   );
   return getIssue(groupId, number);
 }

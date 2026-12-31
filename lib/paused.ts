@@ -28,7 +28,10 @@ const OPEN = [
   /^\/api\/support\//,
   /^\/email\/unsubscribe\//,
   /^\/api\/email\//,
+  /^\/api\/groups\/emails\//,
+  /^\/groups\/[^/]+\/membership\//,
   /^\/icon\.svg$/,
+  /^\/favicon\.ico$/,
   /^\/apple-icon\.png$/,
 ];
 /** and for the owner, signed in */

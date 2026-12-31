@@ -17,13 +17,22 @@ const emailPictureIds = () => [...(getSetting(EMAIL_HTML_KEY) ?? "").matchAll(/\
 
 /** Media rows the profile, the podcast and her emails use: never swept, never deleted from under it. */
 export function profileMediaIds(): string[] {
-  return [...emailPictureIds(), getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY), ...groupCoverIds()].filter((v): v is string => Boolean(v));
+  return [...emailPictureIds(), getSetting(PROFILE_AVATAR_KEY), getSetting(PROFILE_HEADER_KEY), getSetting(PODCAST_COVER_KEY), ...groupCoverIds(), ...eventPhotoIds()].filter((v): v is string => Boolean(v));
 }
 
 /** Group cover photos (lib/groups): same rule. The table may not exist yet. */
 function groupCoverIds(): string[] {
   try {
     return (db.prepare("SELECT cover_media_id FROM groups WHERE cover_media_id IS NOT NULL").all() as { cover_media_id: string }[]).map((r) => r.cover_media_id);
+  } catch {
+    return [];
+  }
+}
+
+/** Photos of events (lib/events): same again. */
+function eventPhotoIds(): string[] {
+  try {
+    return (db.prepare("SELECT cover_media_id FROM events WHERE cover_media_id IS NOT NULL").all() as { cover_media_id: string }[]).map((r) => r.cover_media_id);
   } catch {
     return [];
   }

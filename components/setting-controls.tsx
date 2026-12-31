@@ -116,7 +116,7 @@ export function Ask({ title, text, yes, no, onYes, onNo }: { title?: string; tex
   );
 }
 
-/** One of two: on the right on a computer, under its words and full width on a phone. */
+/** One of two or three: on the right on a computer, under its words and full width on a phone. */
 export function InstantChoice<T extends string>({
   title,
   help,
@@ -140,7 +140,7 @@ export function InstantChoice<T extends string>({
         {line && <span className={rowHelp}>{line}</span>}
         <SaveState state={state} />
       </div>
-      <div role="radiogroup" aria-label={title} className="grid shrink-0 grid-cols-2 rounded-lg bg-muted p-[3px]">
+      <div role="radiogroup" aria-label={title} className={`grid shrink-0 rounded-lg bg-muted p-[3px] ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {options.map(([v, label]) => (
           <label
             key={v}

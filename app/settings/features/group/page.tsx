@@ -29,7 +29,7 @@ export default async function NewGroupPage({ searchParams }: { searchParams: Pro
     <SettingsShell current="features" heading="Start your group" back="/settings/features">
       <div className="flex flex-col gap-6">
         <p className="max-w-[52ch] font-serif text-[18.5px] leading-[1.45] text-ink-2">
-          A place for conversation that you host. People join from the app they already use. You choose whether anyone can read it or only members.
+          A place for conversation that you host. People join with an email, or from Publik or Mastodon. You choose whether anyone can read it or only members.
         </p>
         {error && ERRORS[error] && <Message bad>{ERRORS[error]}</Message>}
         <form action={createGroupAction} className="flex flex-col gap-5">

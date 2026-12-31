@@ -8,7 +8,7 @@ import { SendTestEmail } from "@/components/send-test-email";
 import { OverlayShell } from "@/components/overlay-shell";
 import { SwitchRow } from "@/components/switch-row";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateField, TimeField } from "@/components/ui/date-time";
 import type { EmailChoice } from "@/lib/email/choice";
 import type { EssayAudience } from "@/lib/privacy";
 
@@ -72,6 +72,7 @@ export function PublishDialog({
   const enough = email != null && (email.left == null || email.left >= email.readers);
   const canEmail = email != null && email.readers > 0 && !followersOnly;
   const sending = canEmail && wantsEmail && (later || enough);
+  const [day, time] = when.split("T");
   const at = new Date(when);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ");
 
@@ -119,16 +120,14 @@ export function PublishDialog({
           />
           {later && (
             <>
-              <Input
-                type="datetime-local"
-                size="md"
-                required
-                aria-label="Day and time"
-                value={when}
-                min={fieldValue(new Date())}
-                onChange={(e) => setWhen(e.target.value)}
-                className="w-fit"
-              />
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1 sm:max-w-[230px]">
+                  <DateField size="md" aria-label="Day" value={day} min={fieldValue(new Date()).slice(0, 10)} onChange={(v) => setWhen(`${v}T${time}`)} />
+                </div>
+                <div className="w-[104px]">
+                  <TimeField size="md" aria-label="Time" value={time} onChange={(v) => setWhen(`${day}T${v}`)} />
+                </div>
+              </div>
               <p className="text-xs text-muted-foreground">Your time, {zone}. Until then it&rsquo;s a draft you can still edit.</p>
             </>
           )}

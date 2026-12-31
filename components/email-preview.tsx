@@ -21,7 +21,7 @@ export function EmailPreview({ html, height = 620 }: { html: string | null; heig
   // show the light or dark version whatever this computer is set to
   const shown = html?.replace(/\(prefers-color-scheme:\s*dark\)/g, dark ? "all" : "not all").replace(/content="light dark"/g, `content="${dark ? "dark" : "light"}"`).replace("color-scheme:light dark", `color-scheme:${dark ? "dark" : "light"}`);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         <Two label="Shown on" value={on} options={[["computer", "Computer"], ["phone", "Phone"]]} onChange={(v) => setOn(v as keyof typeof WIDTHS)} />
         <Two label="Light or dark" value={dark ? "dark" : "light"} options={[["light", "Light"], ["dark", "Dark"]]} onChange={(v) => setDark(v === "dark")} />

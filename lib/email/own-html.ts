@@ -117,6 +117,7 @@ export function cleanOwnHtml(raw: string): Cleaned {
   say(usable ? "ok" : "bad", usable ? "The essay has a place." : "Put {{essay}} where the essay should go. Without it, this can’t be used.");
   const leaves = LEAVE_LINK.test(html);
   say(leaves ? "ok" : "fixed", leaves ? "It has an unsubscribe link." : "It has no unsubscribe link, so Publik adds one at the bottom.");
+  if (usable && !takesPicks(html)) say("fixed", "Links you pick come right after the essay. Put {{picks}} below your sign-off to have them there.");
   if (removed) say("fixed", "Scripts, forms and embeds are taken out. Email apps block them.");
   if (trackers) say("fixed", trackers === 1 ? "A tracking picture is taken out." : `${trackers} tracking pictures are taken out.`);
   if (remoteCss) say("fixed", "Fonts and background pictures from the CSS are left out, since they load from elsewhere.");
@@ -125,6 +126,9 @@ export function cleanOwnHtml(raw: string): Cleaned {
   if (unknown.length) say("fixed", `Publik doesn’t know ${unknown.map((u) => `{{${u}}}`).join(", ")}, so nothing shows there.`);
   return { html, findings, usable };
 }
+
+/** Whether her template says where an essay's picks go. */
+export const takesPicks = (html: string): boolean => marker("picks").test(html);
 
 /** Copy pictures from other sites here and point to the copies. Those that can't be fetched keep their address, and are left out of emails. */
 export async function bringPictures(raw: string): Promise<{ html: string; missing: number }> {
@@ -142,12 +146,11 @@ export async function bringPictures(raw: string): Promise<{ html: string; missin
 }
 
 /** Her page with the words in place. `values` are HTML already. */
-export function fillOwnHtml(clean: string, values: Record<Marker, string>, origin: string, leaveNote: string): string {
+export function fillOwnHtml(clean: string, values: Record<Marker, string>, origin: string, leaveNote: string, credit: string): string {
   let html = clean.replace(/(<img[^>]*\ssrc=")(\/api\/media\/[A-Za-z0-9_-]+)"/gi, `$1${origin}$2/email"`);
-  if (!LEAVE_LINK.test(html)) {
-    const end = html.search(/<\/body>/i);
-    html = end < 0 ? html + leaveNote : html.slice(0, end) + leaveNote + html.slice(end);
-  }
+  const last = (LEAVE_LINK.test(html) ? "" : leaveNote) + credit;
+  const end = html.search(/<\/body>/i);
+  html = end < 0 ? html + last : html.slice(0, end) + last + html.slice(end);
   html = html.replace(EVERY_MARKER, (_, name: string) => values[name.trim() as Marker] ?? "");
   if (/<html[\s>]/i.test(html)) return `<!DOCTYPE html>\n${html}`;
   return `<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n</head>\n${/<body[\s>]/i.test(html) ? html : `<body>\n${html}\n</body>`}\n</html>`;

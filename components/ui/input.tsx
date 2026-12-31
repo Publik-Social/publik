@@ -20,6 +20,10 @@ const fieldSizes = {
   md: "h-[38px] px-3",
 } as const
 
+/** iPhones give date and time fields a width of their own, wider than the form, until their own look is off. No display here: theirs is what keeps the text in the middle */
+const dateField = "max-w-full appearance-none text-left"
+const dateTypes = ["date", "time"]
+
 function Input({
   className,
   type,
@@ -33,6 +37,7 @@ function Input({
       className={cn(
         fieldClass,
         fieldSizes[size],
+        type && dateTypes.includes(type) && dateField,
         "file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground",
         className
       )}

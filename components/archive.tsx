@@ -11,7 +11,7 @@ import type { Repost } from "@/lib/reposts";
 type Entry = { post: Post; repost?: undefined; at: string } | { repost: Repost; post?: undefined; at: string };
 
 /** Roughly how tall a post stands in a column, for the first paint (ArchiveColumns measures the real thing). */
-function guessHeight({ post, repost }: Entry): number {
+export function guessHeight({ post, repost }: Entry): number {
   const text = post ? (post.full_article ? (post.subtitle ?? "") : post.body) : repost.article ? (repost.article.subtitle ?? "") : (repost.text ?? "");
   const pictures = post ? post.media.length > 0 && (!post.full_article || post.cover != null) : !repost.article && repost.media.length > 0;
   if (post?.episode) return 260 + (post.episode.lead === "picture" ? 420 : 0);

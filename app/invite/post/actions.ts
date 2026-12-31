@@ -12,7 +12,7 @@ async function gate() {
 export async function setRemindersAction(on: boolean): Promise<{ ok: boolean }> {
   await gate();
   setReminders(on);
-  revalidatePath("/settings/import/tell");
+  revalidatePath("/invite/post");
   return { ok: true };
 }
 

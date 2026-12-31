@@ -33,10 +33,13 @@ import { NotMastodon, readMastodon, type MastodonFile } from "@/lib/importing/ma
 import { fetchPicture, imageType, keepPicture, type PictureResult } from "@/lib/importing/pictures";
 import { NotSubstack, readSubstack, substackLink, type SubstackEssay } from "@/lib/importing/substack";
 import { convertSubstackHtml } from "@/lib/importing/substack-html";
+import { NotWordPress, readWordPress, WORDPRESS, type WordPressEssay } from "@/lib/importing/wordpress";
 import { NotX, readX } from "@/lib/importing/x";
 
-const SOURCES = ["substack", "ghost", "mastodon", "instagram", "x", "facebook"] as const;
+const SOURCES = ["substack", "ghost", "wordpress", "mastodon", "instagram", "x", "facebook"] as const;
 export type Source = (typeof SOURCES)[number];
+type EssayService = "substack" | "ghost" | "wordpress";
+type Essay = SubstackEssay | GhostEssay | WordPressEssay;
 /** the services that can hand out several files at once */
 export const inParts = (source: Source) => source === "instagram" || source === "facebook";
 export const isSource = (value: unknown): value is Source => SOURCES.includes(value as Source);
@@ -125,7 +128,7 @@ export type ImportRow = {
   finished_at: string | null;
   /** titles of what was too long to save */
   skipped: string[];
-} & ({ source: "substack" | "ghost"; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary } | { source: "instagram"; summary: InstagramSummary } | { source: "x"; summary: XSummary } | { source: "facebook"; summary: FacebookSummary });
+} & ({ source: EssayService; summary: EssaySummary } | { source: "mastodon"; summary: MastodonSummary } | { source: "instagram"; summary: InstagramSummary } | { source: "x"; summary: XSummary } | { source: "facebook"; summary: FacebookSummary });
 
 /** where files wait: beside the database, like the other temporary files there */
 export const DATA_DIR = path.dirname(UPLOAD_DIR);
@@ -179,8 +182,8 @@ function span(dates: (string | null)[]): Pick<Found, "first" | "last"> {
   return { first: known[0] ?? null, last: known.at(-1) ?? null };
 }
 
-/** A Ghost essay's cover is apart from its text; a Substack essay's is its first picture. */
-const picturesOf = (e: SubstackEssay | GhostEssay): string[] => [...new Set("cover" in e && e.cover ? [e.cover, ...e.pictures] : e.pictures)];
+/** A Ghost or WordPress essay's cover is apart from its text; a Substack essay's is its first picture. */
+const picturesOf = (e: Essay): string[] => [...new Set("cover" in e && e.cover ? [e.cover, ...e.pictures] : e.pictures)];
 
 function whereabouts(ghost: GhostFile, pictures: string[]): { packed: number; apart: number } {
   const packed = pictures.filter((src) => ghost.picture(src)).length;
@@ -190,9 +193,9 @@ function whereabouts(ghost: GhostFile, pictures: string[]): { packed: number; ap
 /** Whether the old site has to be up: a few pictures missing from a full export are gone there too. */
 export const needsSite = ({ apart = 0, packed = 0 }: EssaySummary) => apart > packed;
 
-async function checkEssays(source: "substack" | "ghost", file: string): Promise<Checked | null> {
+async function checkEssays(source: EssayService, file: string): Promise<Checked | null> {
   const ghost = source === "ghost" ? await readGhost(file) : null;
-  const { essays, left, host } = ghost ? { ...ghost, host: ghost.site } : await readSubstack(file);
+  const { essays, left, host } = ghost ? { ...ghost, host: ghost.site } : source === "wordpress" ? await readWordPress(file) : await readSubstack(file);
   if (essays.length === 0) return null;
   const fresh = essays.filter((e) => !isHere(source, e.key));
   const count = (who: SubstackEssay["who"]) => fresh.filter((e) => e.who === who).length;
@@ -316,7 +319,7 @@ export async function checkImport(source: Source, files: string[], withArchived 
     await removeAll(files);
     if (error instanceof InstagramPages) return { ok: false, error: "instagram-pages" };
     if (error instanceof FacebookPages) return { ok: false, error: "facebook-pages" };
-    if (![NotSubstack, NotInstagram, NotGhost, NotMastodon, NotX, NotFacebook].some((known) => error instanceof known)) console.error("[import] couldn't read the file:", error);
+    if (![NotSubstack, NotInstagram, NotGhost, NotWordPress, NotMastodon, NotX, NotFacebook].some((known) => error instanceof known)) console.error("[import] couldn't read the file:", error);
     return { ok: false, error: `not-${source}` };
   }
   if (!found) {
@@ -414,11 +417,11 @@ async function some<T>(list: T[], atOnce: number, fn: (item: T) => Promise<void>
 
 /** How each service's essays are read, their pictures fetched and their words made. */
 type EssaySource = {
-  essays: (SubstackEssay | GhostEssay)[];
+  essays: Essay[];
   picture: (src: string) => Promise<PictureResult>;
   /** the essay on her old site that a link goes to */
   linked: (href: string) => string | null;
-  make: (e: SubstackEssay | GhostEssay, hooks: { picture: (src: string) => string | null; link: (href: string) => string | null }) => { html: string; cover: string | null; lost: number };
+  make: (e: Essay, hooks: { picture: (src: string) => string | null; link: (href: string) => string | null }) => { html: string; cover: string | null; lost: number };
 };
 
 const mediaId = (address: string) => address.replace("/api/media/", "");
@@ -465,8 +468,25 @@ async function openGhost(file: string, options: Options): Promise<EssaySource> {
   };
 }
 
-async function addEssays(source: "substack" | "ghost", row: ImportRow, options: Options, file: string): Promise<void> {
-  const from = await (source === "ghost" ? openGhost : openSubstack)(file, options);
+async function openWordPress(file: string): Promise<EssaySource> {
+  const { essays, linked } = await readWordPress(file);
+  return {
+    essays,
+    picture: (src) => fetchPicture(src, "anywhere"),
+    linked,
+    make: (e, hooks) => {
+      const { html, cover, hidden } = e as WordPressEssay;
+      const made = convertEssay(html, hooks, WORDPRESS);
+      const own = cover ? hooks.picture(cover) : null;
+      const lost = made.lost + hidden;
+      if (own && !made.html.trim()) return { html: `<figure><img src="${own}" alt=""></figure>`, cover: null, lost };
+      return { html: made.html, cover: own ? mediaId(own) : null, lost };
+    },
+  };
+}
+
+async function addEssays(source: EssayService, row: ImportRow, options: Options, file: string): Promise<void> {
+  const from = await { substack: openSubstack, ghost: openGhost, wordpress: openWordPress }[source](file, options);
   const todo = from.essays.filter((e) => !isHere(source, e.key)).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
 
   // after a restart: count from what's already here

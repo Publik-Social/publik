@@ -6,6 +6,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { fileRobots } from "@/lib/found";
 
 /** The bytes a Range header asks for; null = send everything, "bad" = nothing there. */
 export function parseRange(header: string | null, size: number): { start: number; end: number } | null | "bad" {
@@ -34,6 +35,8 @@ export async function serveFile(
     ETag: etag,
     "Last-Modified": new Date(modified).toUTCString(),
   };
+  const robots = fileRobots(!cacheControl.startsWith("private"));
+  if (robots) headers["X-Robots-Tag"] = robots;
   // a download continued after the file changed starts over
   const ifRange = request.headers.get("if-range");
   const range = ifRange && ifRange !== etag && ifRange !== headers["Last-Modified"] ? null : parseRange(request.headers.get("range"), size);

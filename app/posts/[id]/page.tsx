@@ -10,6 +10,7 @@ import { FollowCta } from "@/components/follow-cta";
 import { HeaderFollow } from "@/components/header-follow";
 import { isLocked } from "@/lib/follow-requests";
 import { frame, measure } from "@/components/page-frame";
+import { TagText } from "@/components/rich-text";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { ReactionBar, ReplyList } from "@/components/reading-footer";
 import { ShareButton } from "@/components/share-button";
@@ -128,13 +129,13 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           {text &&
             (short && post.kind !== "article" ? (
               <h1 className="mt-3.5 max-w-[760px] font-serif text-[27px] leading-[1.2] tracking-[-0.018em] text-pretty whitespace-pre-line break-words sm:mt-[18px] sm:text-[34px]">
-                {text}
+                <TagText text={text} />
               </h1>
             ) : (
               <div className="mt-3.5 max-w-[760px] space-y-[0.7em] font-serif text-[20px] leading-[1.45] text-pretty break-words sm:mt-[18px] sm:text-[23px]">
                 {text.split(/\n\s*\n+/).map((p, i) => (
                   <p key={i} className="whitespace-pre-line">
-                    {p.trim()}
+                    <TagText text={p.trim()} />
                   </p>
                 ))}
               </div>

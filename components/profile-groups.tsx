@@ -10,7 +10,7 @@ import { GroupCover, repliedBy } from "@/app/groups/ui";
 import { OwnerLine } from "@/components/owner-line";
 import { buttonVariants } from "@/components/ui/button";
 import { config } from "@/lib/config";
-import { groupCover, isMembersOnly, listGroups, listReplies, listThreads, type Group } from "@/lib/groups";
+import { groupCover, isFromHost, isMembersOnly, listGroups, listReplies, listThreads, type Group } from "@/lib/groups";
 import { getProfile } from "@/lib/profile";
 import { relative } from "@/lib/relative";
 
@@ -114,7 +114,7 @@ function GroupSection({ group, host, owner, now }: { group: Group; host: string;
   // hers first: they say what the group is about, and they're hers to show
   // a members-only group's conversations are for its members
   const threads = !owner && isMembersOnly(group) ? [] : listThreads(group.id);
-  const latest = [...threads.filter((t) => t.local_id), ...threads.filter((t) => !t.local_id)].slice(0, LATEST);
+  const latest = [...threads.filter(isFromHost), ...threads.filter((t) => !isFromHost(t))].slice(0, LATEST);
   return (
     <section aria-label={group.name}>
       {owner && <OwnerLine href={`/manage/groups/${group.id}`} />}
@@ -142,7 +142,7 @@ function GroupSection({ group, host, owner, now }: { group: Group; host: string;
               return (
                 <li key={t.id} className="py-5">
                   <p className="font-mono text-[10.5px] tracking-[0.08em] text-highlight uppercase">
-                    From {t.local_id ? host : (t.actor_name || t.actor_handle || "a member").split(/\s+/)[0]}
+                    From {isFromHost(t) ? host : (t.actor_name || t.actor_handle || "a member").split(/\s+/)[0]}
                   </p>
                   <Link href={`/groups/${group.id}#${t.id}`} className="mt-2.5 block">
                     {t.title && <span className="block font-serif text-[21px] leading-[1.2] tracking-[-0.01em]">{t.title}</span>}

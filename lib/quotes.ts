@@ -21,6 +21,7 @@ import { hostOf } from "@/lib/authorship";
 import { mediaFromJson } from "@/lib/attachments";
 import { config } from "@/lib/config";
 import { authorOf, storedObjectJson } from "@/lib/interactions";
+import { forgetPost } from "@/lib/picks";
 import { getPost, type Post } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { quotedName, withoutQuoteLine, type OwnQuote, type QuoteCard } from "@/lib/quote-card";
@@ -237,6 +238,7 @@ export function answerQuote(requestId: string | null | undefined, from: string, 
  * posts of hers to send again.
  */
 export function quoteGone(uri: string, by: string): string[] {
+  forgetPost(uri, by);
   db.prepare("UPDATE seen_quotes SET card_json = NULL, checked_at = ? WHERE author_uri = ? AND (stamp = ? OR quoted_uri = ?)").run(new Date().toISOString(), by, uri, uri);
   db.prepare("DELETE FROM seen_quotes WHERE object_uri = ?").run(uri);
   db.prepare("DELETE FROM quote_stamps WHERE quoting_uri = ? AND actor_uri = ?").run(uri, by);

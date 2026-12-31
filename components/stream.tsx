@@ -2,7 +2,7 @@
 
 import { createContext, Fragment, useContext, useState, useTransition } from "react";
 import Link from "next/link";
-import { Ban, EyeOff, Layers, Lock, Pin, Play, Trash2, UserMinus, UserPlus, Users, VolumeX } from "lucide-react";
+import { Ban, EyeOff, Layers, Lock, Newspaper, Pin, Play, Trash2, UserMinus, UserPlus, Users, VolumeX } from "lucide-react";
 import { ReplyMark, RepostMark } from "@/components/icons";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -22,6 +22,7 @@ import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { LinkCardView } from "@/components/link-card";
 import { QuoteCardView } from "@/components/quote-card";
+import { useCollect } from "@/components/use-collect";
 import { withoutCardLink } from "@/lib/link-card";
 import { tabOf, videoFrame } from "@/lib/media-shape";
 import { ReelMark } from "@/components/reel-grid";
@@ -284,6 +285,11 @@ function Row({
   const [more, setMore] = useState(false);
   const clamp = context && !more && (text?.length ?? 0) > 180;
   const [notice, setNotice] = useState<string | null>(null);
+  const [collected, setCollected] = useState<string | null>(null);
+  const collect = useCollect((words, ok) => {
+    setCollected(ok ? words : null);
+    setNotice(ok ? null : words);
+  });
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
   // a YouTube/Vimeo/PeerTube link in a post without its own media plays in place
   const videoLink = media.length === 0 && !item.quote && item.kind !== "video" ? findVideoLink(text) : null;
@@ -340,6 +346,11 @@ function Row({
       } else setNotice("Something went wrong. Try again.");
     });
   const followState = people.stateOf(item.actor_uri);
+  // only posts everyone can see (lib/pick-posts), and only for her
+  const newsletterItem: MenuItem[] =
+    people.enabled && (item.blog || (objectUri && (item.mine || ownId || item.boostable)))
+      ? [{ label: "Add to newsletter", icon: Newspaper, onSelect: () => collect(item.blog ? { link: item.blog.url } : { uri: objectUri! }) }]
+      : [];
   const personItems: MenuItem[] =
     people.enabled && !item.mine && !ownId && !copy && /^https?:\/\//.test(item.actor_uri)
       ? [
@@ -519,6 +530,7 @@ function Row({
               <PostMoreMenu
                 url={item.blog.url}
                 items={[
+                  ...newsletterItem,
                   {
                     label: "Unfollow",
                     icon: UserMinus,
@@ -536,7 +548,7 @@ function Row({
         {/* a boost's object_uri is the boosted post — that's what gets liked/boosted/answered */}
         {objectUri && item.mine && (
           <div className="-ml-2 mt-1 flex items-center justify-end">
-            <PostMoreMenu url={objectUri} openOriginal={false} />
+            <PostMoreMenu url={objectUri} openOriginal={false} items={newsletterItem} />
           </div>
         )}
         {objectUri && !item.mine && (
@@ -573,7 +585,7 @@ function Row({
             <div className="ml-auto">
               <PostMoreMenu
                 url={objectUri}
-                items={ownId ? [{ label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirmDelete(true) }] : personItems}
+                items={[...newsletterItem, ...(ownId ? [{ label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirmDelete(true) }] : personItems)]}
               />
             </div>
           </div>
@@ -647,6 +659,14 @@ function Row({
           </div>
         )}
         {notice && <p className="mt-1.5 text-[13px] font-medium text-destructive">{notice}</p>}
+        {collected && (
+          <p role="status" className="mt-1.5 text-[13px] text-muted-foreground">
+            {collected}{" "}
+            <Link href="/write?newsletter" className="font-medium text-foreground underline underline-offset-2">
+              See it
+            </Link>
+          </p>
+        )}
       </div>
     </article>
   );
@@ -694,8 +714,11 @@ function ThreadGroup({
     [...replies]
       .filter((r) => isFollowed(r.item.actor_uri))
       .sort((a, b) => (b.item.occurred_at ?? "").localeCompare(a.item.occurred_at ?? ""))[0] ?? replies[replies.length - 1];
-  const folded = !open && group.length >= FOLD_AT;
-  const shown = folded ? [group[0], focus] : group;
+  // replies to a post wait behind "3 replies" (lib/social, listStreamThreaded); a group's conversation is in sight
+  const tucked = open ? 0 : group.filter((r) => r.tucked).length;
+  const inSight = tucked > 0 ? group.filter((r) => !r.tucked) : group;
+  const folded = !open && tucked === 0 && group.length >= FOLD_AT;
+  const shown = folded ? [group[0], focus] : inSight;
   // an original by someone she doesn't follow is there for context only
   const rootIsContext = replies.length > 0 && !isFollowed(group[0].item.actor_uri) && replies.some((r) => isFollowed(r.item.actor_uri));
   const hidden = group.length - shown.length;
@@ -745,6 +768,17 @@ function ThreadGroup({
           </Fragment>
         );
       })}
+      {tucked > 0 && (
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={() => setOpen(true)}
+          className="-mt-2 flex w-full items-center gap-1.5 pt-1 pb-4 pl-[54px] text-left text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-highlight"
+        >
+          <ReplyMark className="size-3.5" strokeWidth={1.6} />
+          {tucked === 1 ? "Show 1 reply" : `Show ${tucked} replies`}
+        </button>
+      )}
     </div>
     </ThreadVia.Provider>
   );
@@ -852,7 +886,7 @@ export function Stream({
 
   // group consecutive rows by their thread root so replies hang together
   const groups: StreamRow[][] = [];
-  for (const row of visible) {
+  for (const row of filter === "all" ? visible : visible.filter((r) => !r.tucked)) {
     const last = groups[groups.length - 1];
     if (last && last[0].rootId === row.rootId) last.push(row);
     else groups.push([row]);
@@ -863,7 +897,7 @@ export function Stream({
   const followedSet = new Set(followed);
   const isNew = (group: StreamRow[]) =>
     Number.isFinite(sinceMs) &&
-    group.some((r) => followedSet.has(r.item.actor_uri) && r.item.occurred_at != null && Date.parse(r.item.occurred_at) > sinceMs);
+    group.some((r) => !r.tucked && followedSet.has(r.item.actor_uri) && r.item.occurred_at != null && Date.parse(r.item.occurred_at) > sinceMs);
   const newFlags = groups.map(isNew);
   const newCount = newFlags.filter(Boolean).length;
   // the caught-up divider goes before the first old group that follows a new one
@@ -1193,6 +1227,7 @@ function LightboxFor({
       author={{ name: displayName(by), handle: by.actor_handle, avatar: by.actor_avatar }}
       time={item.occurred_at ? relative(item.occurred_at, now) : null}
       caption={item.content ?? item.summary ?? null}
+      tags
       link={uri && /^https?:\/\//.test(uri) ? { href: uri, label: "Open original", external: true } : null}
       onClose={onClose}
     />

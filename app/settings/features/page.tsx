@@ -96,7 +96,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             feature="groups"
             icon={<Users {...icon} />}
             title="Groups"
-            about="A place for conversation that you host. People join from the app they already use."
+            about="A place for conversation that you host. People join with an email, or from Publik or Mastodon."
             state={states.groups}
             status={`${names}.`}
             offStatus="Off. It isn’t on your page and nobody new can join. Nothing is deleted."

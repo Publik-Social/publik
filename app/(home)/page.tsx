@@ -5,12 +5,15 @@ import { podcastForComposer } from "@/lib/podcast";
 import { groupOfPost, myGroups, ownGroups } from "@/lib/joined-groups";
 import { firstPost, firstPostOut } from "@/lib/first-post";
 import { FirstPostCard } from "@/components/first-post-card";
+import { FoundCard } from "@/components/found-card";
+import { foundCard } from "@/lib/found";
 import { FirstSteps } from "@/components/first-steps";
 import { firstSteps } from "@/lib/first-steps";
 import { StoryAvatar } from "@/components/story-avatar";
 import { Stream } from "@/components/stream";
 import { Archive } from "@/components/archive";
 import { formatTabs, sectionFor } from "@/lib/page-sections";
+import { EventsTab } from "@/components/events/events-tab";
 import { ProfileGroups } from "@/components/profile-groups";
 import { PublicPage } from "@/components/public-page";
 import { ProfilePodcast } from "@/components/profile-podcast";
@@ -79,7 +82,7 @@ export default async function Home({
   const requested = people.filter((p) => p.state !== "accepted").map((p) => p.actor_uri);
   // pictures for people in the feed she doesn't follow: what's known now, the rest looked up once the page is sent
   repairSelfAuthored();
-  const { rows: pictured, missing: noAvatar } = withAvatars(listStreamThreaded(new Set(sources), blogRows()));
+  const { rows: pictured, missing: noAvatar } = withAvatars(listStreamThreaded(new Set(sources), blogRows(), (uri) => groupOfPost(uri) != null));
   if (noAvatar.length > 0) after(() => fetchActorCards(noAvatar).then(() => undefined));
   const { rows: quoted, missing: toCheck } = withQuotes(pictured);
   if (toCheck.length > 0) after(() => checkQuotes(toCheck));
@@ -89,6 +92,7 @@ export default async function Home({
   const streamFilter = stream && TAB_KINDS.some((t) => t.kind === stream) ? stream : "all";
   const ownCounts = countsByKind();
   const first = firstPost();
+  const found = foundCard();
   const steps = firstSteps();
   const podcast = podcastForComposer();
   const firstOut = firstPostOut(justOut);
@@ -145,7 +149,8 @@ export default async function Home({
             <section aria-label="Publish" className="lg:hidden">
               <PostBox box="feed" podcast={podcast} defaultAudience={defaultVisibility()} defaultLanguage={defaultPostLanguage()} myLanguages={readLanguages()} drafts={countArticleDrafts()} followers={readers.length} groups={myGroups()} first={{ ...first, empty: false }} />
             </section>
-            {steps && <FirstSteps steps={steps} />}
+            {/* one thing at a time: the ways to start come back once she has answered */}
+            {found ? <FoundCard answers={found.answers} before={found.before} /> : steps && <FirstSteps steps={steps} />}
             {steps && steps.given.length > 0 && (
               <p className="px-1 text-[13.5px] text-muted-foreground">
                 You follow {new Intl.ListFormat("en-GB").format(steps.given)} from the start, so there&rsquo;s something to read.
@@ -261,6 +266,8 @@ export default async function Home({
 
             {active === "groups" ? (
               <ProfileGroups owner now={now} joinError={error ?? null} />
+            ) : active === "events" ? (
+              <EventsTab owner now={now} />
             ) : active === "episode" ? (
               <ProfilePodcast owner />
             ) : (

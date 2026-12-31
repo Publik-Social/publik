@@ -128,7 +128,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           </button>
         )
       )}
-      {!article && <TagLine tags={tags} />}
+      {!article && <TagLine tags={tags} link={admin} />}
       {!repost.episode &&
         repost.media
           .filter((m) => m.type === "audio")
@@ -156,6 +156,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           author={{ name, handle: author.handle, avatar: author.avatar }}
           time={`reposted ${relative(repost.at, now)}`}
           caption={full || null}
+          tags={admin}
           link={{ href: original, label: "Open original", external: true }}
           onClose={close}
         />

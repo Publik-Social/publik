@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
+import { InviteButton } from "@/components/invite-friend";
 import { PageHead, frame, measure } from "@/components/page-frame";
 import { unreadActivityCounts } from "@/lib/activity";
 import { config } from "@/lib/config";
@@ -34,7 +35,7 @@ export function PeopleFrame({ tab, children }: { tab: PeopleTab; children: React
         folio={{ section: "People" }}
       />
       <div className={`${frame} pt-6 sm:pt-9`}>
-        <PageHead title="People" />
+        <PageHead title="People" aside={<InviteButton />} />
         <div className={`${measure} flex flex-col gap-6 pt-6`}>
           <nav aria-label="People" className="flex gap-1 rounded-xl bg-muted/70 p-1">
             {tabs.map((t) => (

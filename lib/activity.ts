@@ -1,12 +1,14 @@
 /**
  * Activity: public reactions to HER — replies to her posts, mentions,
- * boosts and likes of her posts, new followers, and people she follows who moved. Distinct from the Inbox (direct messages)
+ * boosts and likes of her posts, new followers, people she follows who moved, and friends she invited (lib/arrivals). Distinct from the Inbox (direct messages)
  * and from the stream (what people she follows post).
  */
 import { db } from "@/db/client";
 import { countFollowRequests } from "@/lib/follow-requests";
 import { reminderDue } from "@/lib/telling";
 import { updateDue } from "@/lib/version";
+import { countNewComments, readComments } from "@/lib/comments";
+import { countWaitingIntroductions } from "@/lib/introductions";
 import { countGroupsWaiting } from "@/lib/waiting";
 import { tagsActor } from "@/lib/addressing";
 import { warningOf } from "@/lib/sensitive";
@@ -43,7 +45,7 @@ function postExists(id: string): boolean {
   return Boolean(db.prepare("SELECT 1 FROM posts WHERE id = ?").get(id));
 }
 
-export type ActivityReason = "reply" | "mention" | "boost" | "like" | "follow" | "move";
+export type ActivityReason = "reply" | "mention" | "boost" | "like" | "follow" | "move" | "arrive";
 
 type Classifiable = {
   activity_type: string;
@@ -72,6 +74,8 @@ export function classifyActivity(row: Classifiable, isMine: (uri: string | null)
       return "follow";
     case "Move":
       return "move";
+    case "Arrive":
+      return "arrive";
     default:
       return null;
   }
@@ -105,7 +109,7 @@ function candidates(): Candidate[] {
                 is_mention, direct, content, summary, object_json, occurred_at, read_at
          FROM inbox_items
          WHERE direct = 0 AND actor_uri NOT IN (SELECT actor_uri FROM muted_people) AND (
-           activity_type IN ('Announce', 'Like', 'Follow', 'Move')
+           activity_type IN ('Announce', 'Like', 'Follow', 'Move', 'Arrive')
            OR (activity_type = 'Create' AND (is_mention = 1 OR in_reply_to LIKE '%/posts/%'))
          )
          -- followers who moved here arrive by the hundred: they don't push out the rest
@@ -172,7 +176,7 @@ export function listActivity(): ActivityItem[] {
  * `updates` = a newer Publik for a copy she runs herself (lib/version);
  * they count until answered, not until seen.
  */
-export type ActivityCounts = Record<ActivityReason, number> & { requests: number; groups: number; reminders: number; updates: number; total: number };
+export type ActivityCounts = Record<ActivityReason, number> & { requests: number; groups: number; reminders: number; updates: number; comments: number; total: number };
 
 /** Unread Activity, by reason — drives the header badge and the feed strip. */
 export function unreadActivityCounts(): ActivityCounts {
@@ -180,7 +184,8 @@ export function unreadActivityCounts(): ActivityCounts {
   const groups = countGroupsWaiting();
   const reminders = reminderDue() ? 1 : 0;
   const updates = updateDue() ? 1 : 0;
-  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, move: 0, requests, groups, reminders, updates, total: requests + groups + reminders + updates };
+  const comments = countNewComments() + countWaitingIntroductions();
+  const counts: ActivityCounts = { reply: 0, mention: 0, boost: 0, like: 0, follow: 0, move: 0, arrive: 0, requests, groups, reminders, updates, comments, total: requests + groups + reminders + updates + comments };
   for (const item of listActivity()) {
     if (item.read_at != null) continue;
     counts[item.reason]++;
@@ -196,14 +201,15 @@ export function markActivityRead(): number {
     .map((i) => i.id);
   const mark = db.prepare("UPDATE inbox_items SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND read_at IS NULL");
   for (const id of ids) mark.run(id);
+  readComments();
   return ids.length;
 }
 
 /**
  * The badge in the iPhone app: without what waits in groups, reminders, updates and people who
- * moved, because the app doesn't show those yet and its badge would never clear.
+ * moved or came along (lib/arrivals), because the app doesn't show those yet and its badge would never clear.
  */
 export function appActivityCount(): number {
   const counts = unreadActivityCounts();
-  return counts.total - counts.groups - counts.reminders - counts.updates - counts.move;
+  return counts.total - counts.groups - counts.reminders - counts.updates - counts.comments - counts.move - counts.arrive;
 }

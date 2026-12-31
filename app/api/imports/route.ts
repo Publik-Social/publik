@@ -10,8 +10,8 @@ import { formatBytes, largestImport } from "@/lib/storage";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Substack's download is words and lists; Ghost's, Mastodon's and X's can have every picture and clip in it
-const MAX_BYTES = { substack: 1024 ** 3, ghost: 4 * 1024 ** 3, mastodon: 4 * 1024 ** 3, instagram: 12 * 1024 ** 3, x: 4 * 1024 ** 3, facebook: 12 * 1024 ** 3 };
+// Substack's and WordPress's downloads are words and lists; Ghost's, Mastodon's and X's can have every picture and clip in it
+const MAX_BYTES = { substack: 1024 ** 3, wordpress: 1024 ** 3, ghost: 4 * 1024 ** 3, mastodon: 4 * 1024 ** 3, instagram: 12 * 1024 ** 3, x: 4 * 1024 ** 3, facebook: 12 * 1024 ** 3 };
 
 class TooLarge extends Error {}
 

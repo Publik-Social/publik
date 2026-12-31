@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import type { Metadata } from "next";
 import { Pin } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
@@ -12,6 +13,7 @@ import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { unreadCount } from "@/lib/social";
 import { unreadActivityCounts } from "@/lib/activity";
+import { makeOwnCards } from "@/lib/link-cards";
 import { myGroup } from "@/lib/joined-groups";
 import { requestClock } from "@/lib/relative";
 import {
@@ -25,15 +27,23 @@ import {
   listReplies,
   listThreads,
   groupCover,
+  isFromHost,
   isMembersOnly,
+  listGroupPosts,
+  type GroupPost,
 } from "@/lib/groups";
 import { writeAsGroupAction } from "@/app/groups/actions";
-import { GroupCover, GroupPostView, repliedBy } from "@/app/groups/ui";
+import { GroupPostView } from "@/app/groups/post-view";
+import { GroupCover, repliedBy } from "@/app/groups/ui";
 import { JoinBox, type JoinProblem } from "@/app/groups/join-box";
 import { IssueView } from "@/app/groups/issue";
 import { NewSince } from "@/app/groups/new-since";
 import { issuesByPost } from "@/lib/group-issues";
 import { trialLink } from "@/app/groups/trial";
+import { MemberBox, MemberPostActions } from "@/app/groups/member-box";
+import { signedIn } from "@/app/groups/signed-in";
+import { groupUrl } from "@/lib/group-mail";
+import { joinsByEmail, markSeen } from "@/lib/groups-by-email";
 
 const JOIN_PROBLEMS: JoinProblem[] = ["server", "unsupported", "expired", "denied", "failed"];
 
@@ -42,7 +52,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const sideBox = "rounded-(--r-panel) bg-muted/60 px-[18px] py-4 text-[13.5px]";
 
-type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?: string; joined?: string; join_error?: string }> };
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ write?: string; joined?: string; join_error?: string; from?: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const group = getGroup((await params).id);
@@ -66,14 +76,20 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function GroupPage({ params, searchParams }: Params) {
   const group = getGroup((await params).id);
   if (!group) notFound();
-  const { write, joined, join_error } = await searchParams;
+  const { write, joined, join_error, from } = await searchParams;
   const authed = await isAuthed();
   const owner = getProfile();
   const now = requestClock();
   const members = isMembersOnly(group);
   // a members-only group shows visitors who it is and how to join, nothing more
-  const hidden = members && !authed;
+  // someone who joined with an email, signed in on this device
+  const me = authed ? null : await signedIn(group.id);
+  const inGroup = me?.member.state === "member";
+  const hidden = members && !authed && !inGroup;
+  if (me && inGroup) after(() => markSeen(me.email.id, now));
   const threads = hidden ? [] : listThreads(group.id);
+  // what the links in public posts lead to, for the next visit; a private group's links are nobody else's to see
+  if (!members) after(() => makeOwnCards(threads.map((t) => t.content)));
   const issues = hidden ? new Map() : issuesByPost(group.id);
   const activity = groupActivity(group.id, now);
   const fresh = conversationsThisMonth(group.id, now);
@@ -85,6 +101,11 @@ export default async function GroupPage({ params, searchParams }: Params) {
   const waiting = authed ? countWaiting(group.id) + listMembers(group.id, "pending").length : 0;
   const handle = groupHandle(group.id);
   const reviewed = Boolean(group.review_first_post) && group.join_mode === "open";
+  const audience = members ? "Only members see it." : "Anyone who opens the group\u2019s page can read it.";
+  const firstName = host.split(" ")[0];
+  const myWaiting = me ? listGroupPosts(group.id, "waiting").filter((p) => p.actor_uri === me.member.actor_uri) : [];
+  const actionsOn = (p: GroupPost) =>
+    me && inGroup ? <MemberPostActions groupId={group.id} postId={p.id} mine={p.actor_uri === me.member.actor_uri} audience={audience} host={firstName} /> : null;
   const replyIn = authed ? myGroup(`${config.origin}/users/${group.id}`) : null;
 
   return (
@@ -100,6 +121,10 @@ export default async function GroupPage({ params, searchParams }: Params) {
           authed ? (
             <Link href={`/manage/groups/${group.id}`} className={buttonVariants({ variant: "secondary" })}>
               Manage{waiting > 0 ? ` · ${waiting}` : ""}
+            </Link>
+          ) : me ? (
+            <Link href={`/groups/${group.id}/membership/${me.email.mail_token}`} className={buttonVariants({ variant: "secondary", className: "max-w-40" })}>
+              <span className="truncate">{me.member.name}</span>
             </Link>
           ) : undefined
         }
@@ -119,17 +144,27 @@ export default async function GroupPage({ params, searchParams }: Params) {
             {group.summary && <p className="mt-3 whitespace-pre-line font-display text-[19px] leading-[1.4] text-ink-2">{group.summary}</p>}
             <div className="mt-4 h-px bg-foreground" />
             <p className="mt-2.5 flex flex-wrap justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-muted-foreground">
-              <span>{tally || "New group"}</span>
+              <span>{[tally || "New group", groupCover(group) && `since ${since}`].filter(Boolean).join(" · ")}</span>
               <span className="truncate">{handle}</span>
             </p>
           </header>
 
-          {!authed && (
+          {me && !inGroup && (
+            <section aria-label="Your request" className="rounded-(--r-panel) bg-warm p-5 sm:p-6">
+              <h2 className="font-display text-[26px] leading-tight italic">Waiting for {firstName}.</h2>
+              <p className="mt-1 text-[14.5px] leading-[1.5] text-ink-2">Your request is sent. {firstName} lets each new member in, and you&rsquo;ll get an email that opens the group when you&rsquo;re in.</p>
+            </section>
+          )}
+
+          {!authed && !me && (
             <div id="join" className="scroll-mt-20">
-              {groupsOn() ? (
+              {groupsOn() || from === "email" ? (
                 <JoinBox
                   groupId={group.id}
                   name={group.name}
+                  host={firstName}
+                  byEmail={joinsByEmail()}
+                  signIn={from === "email"}
                   handle={handle}
                   approve={group.join_mode === "approve" || members}
                   membersOnly={members}
@@ -156,6 +191,21 @@ export default async function GroupPage({ params, searchParams }: Params) {
             </section>
           )}
 
+          {me && inGroup && group.post_mode !== "owner" && (
+            <div className="rounded-(--r-panel) border bg-card p-4 sm:p-5">
+              <MemberBox groupId={group.id} audience={audience} host={firstName} />
+            </div>
+          )}
+
+          {myWaiting.map((p) => (
+            <div key={p.id} className="flex flex-col gap-3 rounded-(--r-panel) bg-muted/60 p-4 sm:p-5">
+              <p className="text-[13.5px] font-medium">Waiting for {firstName}, who reads a new member&rsquo;s first post before it&rsquo;s shared.</p>
+              <GroupPostView post={p} now={now} openable={false}>
+                <MemberPostActions groupId={group.id} postId={p.id} mine canReply={false} audience={audience} host={firstName} />
+              </GroupPostView>
+            </div>
+          ))}
+
           {replyIn && (
             <Link href={`/compose?to=${encodeURIComponent(replyIn.actorUri)}`} className={buttonVariants({ className: "self-start" })}>
               Write in the group
@@ -171,7 +221,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
               <form action={writeAsGroupAction} className="flex flex-col gap-3 px-5 pb-5">
                 <p className="text-[13px] text-muted-foreground">Goes to every member, from the group.</p>
                 <input type="hidden" name="group" value={group.id} />
-                <Textarea name="body" aria-label={`Write as ${group.name}`} autoFocus={write === "1"} required rows={3} maxLength={5000} placeholder="Welcome! This month we're reading…" />
+                <Textarea name="body" aria-label={`Write as ${group.name}`} autoFocus={write === "1"} required rows={3} maxLength={5000} placeholder="Welcome! This month we're reading…" className="font-serif text-[17px] leading-[1.5] placeholder:italic sm:text-[18px]" />
                 <div className="flex items-center justify-between gap-3">
                   <label className="flex items-center gap-2 text-[13.5px]">
                     <input type="checkbox" name="pin" value="1" className="size-4 accent-primary" />
@@ -187,14 +237,16 @@ export default async function GroupPage({ params, searchParams }: Params) {
             <section aria-label="Members only" className="rounded-(--r-media) bg-muted/60 px-4 py-3.5">
               <h2 className="text-sm font-semibold">Members only</h2>
               <p className="mt-1 text-[14.5px] leading-[1.55]">
-                Only members can read the conversations here. Ask to join, and once you&rsquo;re let in, posts reach you in your own app.
+                {me ? "You can read the conversations here once you\u2019re in." : "Only members can read the conversations here."}
               </p>
             </section>
           ) : (
           <section aria-label="Conversations" className="flex flex-col">
             {threads.length === 0 ? (
               <p className="border-t py-10 text-center text-sm text-muted-foreground">
-                {members ? (
+                {inGroup ? (
+                  "Nothing here yet."
+                ) : members ? (
                   <>Nothing here yet. Members post by mentioning <span className="font-mono">{handle}</span> in a post for mentioned people only.</>
                 ) : (
                   <>Nothing here yet. Members post by including <span className="font-mono">{handle}</span> in a public post.</>
@@ -216,7 +268,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
                     </Fragment>
                   );
                 const replies = t.replies > 0 ? listReplies(group.id, t.object_uri) : [];
-                const fromHost = t.local_id != null;
+                const fromHost = isFromHost(t);
                 return (
                   <Fragment key={t.id}>
                   {since}
@@ -227,7 +279,9 @@ export default async function GroupPage({ params, searchParams }: Params) {
                         {[t.pinned ? "Pinned" : null, fromHost ? `From ${host.split(" ")[0]}` : null].filter(Boolean).join(" · ")}
                       </p>
                     ) : null}
-                    <GroupPostView post={t} now={now} lead={fromHost} replyIn={replyIn} />
+                    <GroupPostView post={t} now={now} authed={authed} replyIn={replyIn} openable={authed || !members}>
+                      {actionsOn(t)}
+                    </GroupPostView>
                     {replies.length > 0 && (
                       <details className="ml-[52px] group/replies" open={replies.length <= 3}>
                         <summary className="cursor-pointer list-none text-[13px] text-muted-foreground hover:text-foreground">
@@ -235,7 +289,9 @@ export default async function GroupPage({ params, searchParams }: Params) {
                         </summary>
                         <div className="mt-3 flex flex-col gap-4 border-l pl-5">
                           {replies.map((r) => (
-                            <GroupPostView key={r.id} post={r} now={now} small replyIn={replyIn} />
+                            <GroupPostView key={r.id} post={r} now={now} small authed={authed} replyIn={replyIn} openable={authed || !members}>
+                              {actionsOn(r)}
+                            </GroupPostView>
                           ))}
                         </div>
                       </details>
@@ -252,7 +308,7 @@ export default async function GroupPage({ params, searchParams }: Params) {
           <p className="text-[12.5px] text-muted-foreground lg:hidden">
             {members
               ? "Members only: posts reach members as private copies from the group, like direct messages. Private, not encrypted."
-              : "Posts shared here are public. They stay on their authors\u2019 own servers; the group passes them on to its members."}
+              : "Anyone who opens this page can read what\u2019s shared here."}
           </p>
         </div>
 
@@ -282,10 +338,10 @@ export default async function GroupPage({ params, searchParams }: Params) {
           {authed && (
             <section className={sideBox}>
               <h2 className="font-semibold">Members</h2>
-              <p className="mt-2 text-ink-2">People join by following this address from their app.</p>
-              <p className="mt-2 font-mono text-[12.5px] break-all text-muted-foreground select-all">{handle}</p>
+              <p className="mt-2 text-ink-2">{joinsByEmail() ? "Share this page. People join with an email, or from Publik or Mastodon." : "People join by following this address from their app."}</p>
+              <p className="mt-2 font-mono text-[12.5px] break-all text-muted-foreground select-all">{joinsByEmail() ? groupUrl(group).replace(/^https?:\/\//, "") : handle}</p>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <CopyLink link={handle} label="Copy" variant="secondary" />
+                <CopyLink link={joinsByEmail() ? groupUrl(group) : handle} label={joinsByEmail() ? "Copy link" : "Copy"} variant="secondary" />
                 <Link href={`/manage/groups/${group.id}#members`} className="text-highlight hover:underline">
                   See the members
                 </Link>

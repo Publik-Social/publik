@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { followFromAction, type FollowAnswer } from "@/app/actions";
@@ -41,6 +42,9 @@ export function FollowCta({
   domain,
   approves = false,
   byEmail = false,
+  invited = false,
+  look = "card",
+  tagline,
   className = "mt-9",
 }: {
   handle: string;
@@ -51,6 +55,12 @@ export function FollowCta({
   approves?: boolean;
   /** she sends essays by email: the field takes an email address too */
   byEmail?: boolean;
+  /** she sent the link to a friend herself: say so, and let them look around first */
+  invited?: boolean;
+  /** card: a box after something else. page: the sign-up page itself. slim: a row under an introduction */
+  look?: "card" | "page" | "slim";
+  /** what she writes, in her own line, on the sign-up page */
+  tagline?: string;
   className?: string;
 }) {
   const [typed, setTyped] = useState("");
@@ -59,6 +69,7 @@ export function FollowCta({
   const [flash, setFlash] = useState(false);
   const [react, setReact] = useState<keyof typeof REACTS | null>(null);
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -98,7 +109,7 @@ export function FollowCta({
       return;
     }
     start(async () => {
-      const answer = await followFromAction(typed, trap, way).catch((): FollowAnswer => ({ kind: "error", error: "failed" }));
+      const answer = await followFromAction(typed, trap, way, location.pathname).catch((): FollowAnswer => ({ kind: "error", error: "failed" }));
       if (answer.kind === "error") {
         setStep({ at: "ask", error: answer.error, host: answer.host });
         return;
@@ -120,18 +131,25 @@ export function FollowCta({
     );
 
   const heading = {
-    ask: react ? REACTS[react].heading : first ? `Follow ${first}` : "Follow",
+    ask: invited && first ? `${first} invited you` : react ? REACTS[react].heading : name ? `Follow ${look === "page" ? name : first}` : "Follow",
     either: "Which would you like?",
     email: "Check your inbox",
     app: step.at === "app" && step.publik ? "Over to your Publik" : "Over to your app",
   }[step.at];
   const line = {
-    ask: react ? `${REACTS[react].line} Follow ${first ?? "this page"}, and do it there.` : `New essays and notes from ${site}, wherever you like to read.`,
+    ask: invited ? `This is where ${first} shares photos and writing. You can look around without an account.` : react ? `${REACTS[react].line} Follow ${first ?? "this page"}, and do it there.` : look === "slim" ? "New essays, by email or in your app." : tagline || `New essays and notes from ${site}, wherever you like to read.`,
     either: step.at === "either" ? `${step.host} can do both.` : "",
-    email: "Say yes in the email, and new essays arrive there.",
+    email: "Say yes in the email, and new essays and newsletters arrive there.",
     app: `Say yes there, and ${whose} posts show up with everyone else you follow.`,
   }[step.at];
 
+  // whoever comes from an invitation gets the inviter's name at sign-up too
+  const ownStart = invited && domain ? `${START}?from=${encodeURIComponent(domain)}` : START;
+  // a friend from Instagram has no username to type: without email the field is for the few who do
+  const folded = invited && !byEmail;
+
+  const card = look === "card";
+  const Heading = look === "page" ? "h1" : "h2";
   const link = "font-medium text-ink-2 underline underline-offset-[3px]";
   const rss = (
     <a href="/feed.xml" className={link}>
@@ -170,11 +188,12 @@ export function FollowCta({
     <section
       id="follow"
       aria-label="Follow"
-      className={`@container scroll-mt-24 overflow-hidden rounded-(--r-panel) border bg-card transition-shadow duration-500 ${flash ? "ring-2 ring-highlight" : "ring-0 ring-transparent"} ${className}`}
+      className={`@container scroll-mt-24 rounded-(--r-panel) transition-shadow duration-500 ${card ? "overflow-hidden border bg-card" : ""} ${flash && card ? "ring-2 ring-highlight" : "ring-0 ring-transparent"} ${className}`}
     >
-      <div className="px-5 pt-6 pb-[22px] @min-[480px]:px-8 @min-[480px]:pt-[30px] @min-[480px]:pb-7">
-        <div className="flex gap-4 @min-[480px]:gap-6">
-          {name && (
+      <div className={card ? "px-5 pt-6 pb-[22px] @min-[480px]:px-8 @min-[480px]:pt-[30px] @min-[480px]:pb-7" : look === "slim" ? "grid gap-x-8 @min-[640px]:grid-cols-[1fr_1.25fr] @min-[640px]:items-center" : ""}>
+        <div className={look === "page" ? "" : look === "slim" ? "flex items-center gap-4" : "flex gap-4 @min-[480px]:gap-6"}>
+          {name && !card && <ActorAvatar src={avatar} name={name} handle={handle} size={look === "page" ? 112 : 60} />}
+          {name && card && (
             <span className="shrink-0">
               <span className="@min-[480px]:hidden">
                 <ActorAvatar src={avatar} name={name} handle={handle} size={64} />
@@ -185,23 +204,34 @@ export function FollowCta({
             </span>
           )}
           <div className="min-w-0">
-            <h2 ref={title} tabIndex={-1} className="font-serif text-[32px] leading-none tracking-[-0.022em] text-balance outline-none @min-[480px]:text-[40px]">
+            <Heading ref={title} tabIndex={-1} className={`font-serif leading-none text-balance outline-none ${look === "page" ? "mt-6 text-[44px] tracking-[-0.03em] @min-[440px]:text-[60px]" : look === "slim" ? "text-[27px] tracking-[-0.02em]" : "text-[32px] tracking-[-0.022em] @min-[480px]:text-[40px]"}`}>
               {heading}
-            </h2>
-            <p className="mt-1.5 font-serif text-[16.5px] leading-[1.42] text-balance text-ink-2 @min-[480px]:mt-2 @min-[480px]:text-[18px]">{line}</p>
+            </Heading>
+            <p className={look === "slim" ? "mt-1 text-[14px] leading-[1.4] text-muted-foreground" : look === "page" ? "mt-2.5 font-serif text-[19px] leading-[1.42] text-balance text-ink-2 @min-[480px]:mt-3 @min-[480px]:text-[21px]" : "mt-1.5 font-serif text-[16.5px] leading-[1.42] text-balance text-ink-2 @min-[480px]:mt-2 @min-[480px]:text-[18px]"}>{line}</p>
           </div>
         </div>
 
-        {step.at === "ask" && (
+        {invited && step.at === "ask" && (
+          <>
+            <Link href="/" className={`${buttonVariants({ size: "lg" })} mt-6 w-full`}>See what {first} shares</Link>
+            {!folded && <h3 className="mt-7 border-t pt-5 text-[15px] font-semibold">Follow {first}</h3>}
+          </>
+        )}
+        {step.at === "ask" && folded && !open && (
+          <button type="button" onClick={() => setOpen(true)} className={`mt-5 block w-full border-t pt-4 text-left text-[15px] ${link}`}>
+            I have a Publik or I&rsquo;m on Mastodon
+          </button>
+        )}
+        {step.at === "ask" && (!folded || open) && (
           <form
             noValidate
-            className="mt-6"
+            className={invited ? "mt-3" : look === "slim" ? "mt-5 @min-[640px]:mt-0" : "mt-6"}
             onSubmit={(e) => {
               e.preventDefault();
               go();
             }}
           >
-            <div className={`flex h-[60px] items-center gap-1.5 pr-[7px] pl-4 @min-[480px]:pl-5 ${fieldShellClass} rounded-[18px]!`}>
+            <div className={`relative flex h-[60px] items-center gap-1.5 pr-[7px] pl-4 @min-[480px]:pl-5 ${fieldShellClass} rounded-[18px]!`}>
               <label className="sr-only" htmlFor="follow-address">
                 {byEmail ? "Your email or full username" : "Your full username, from Publik, Mastodon or an app like them"}
               </label>
@@ -226,17 +256,17 @@ export function FollowCta({
               />
               {/* people never see or reach this one; bots fill it in */}
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden value={trap} onChange={(e) => setTrap(e.target.value)} className="absolute -left-[9999px] size-px opacity-0" />
-              <button type="submit" disabled={pending} className={`${buttonVariants({ size: "lg" })} h-[46px]! px-[18px]! @min-[480px]:px-[22px]!`}>
+              <button type="submit" disabled={pending} className={`${buttonVariants({ size: "lg", variant: invited ? "secondary" : "default" })} h-[46px]! px-[18px]! @min-[480px]:px-[22px]!`}>
                 {pending ? "One moment…" : "Follow"}
               </button>
             </div>
-            <p id="follow-note" role={error ? "alert" : undefined} className={`mt-3 text-[13.5px] leading-[1.45] ${error ? "text-ink-2" : "text-muted-foreground"}`}>
+            <p id="follow-note" role={error ? "alert" : undefined} className={`mt-3 text-[13.5px] leading-[1.45] empty:hidden ${error ? "text-ink-2" : "text-muted-foreground"}`}>
               {problem ??
-                (byEmail
-                  ? `Your email gets you new essays. A full username from Publik, Mastodon or an app like them gets you everything ${first ?? "this page"} shares with followers.`
+                (look === "slim" ? null : byEmail
+                  ? `Your email gets you new essays and newsletters. A full username from Publik, Mastodon or an app like them gets you everything ${first ?? "this page"} shares with followers.`
                   : "Your full username from Publik, Mastodon or an app like them.")}
             </p>
-            {!byEmail && (
+            {!byEmail && !invited && (
               <p className="mt-5 border-t pt-4 text-[15px] leading-[1.5] text-ink-2">
                 <b className="block font-semibold text-foreground">Don&rsquo;t have one?</b>
                 You can read this page without an account. To follow, get a{" "}
@@ -244,7 +274,7 @@ export function FollowCta({
                   free Mastodon account
                 </a>{" "}
                 or{" "}
-                <a href={START} target="_blank" rel="noopener" className={link}>
+                <a href={ownStart} target="_blank" rel="noopener" className={link}>
                   your own Publik
                 </a>
                 . You can also use {rss}.
@@ -254,7 +284,7 @@ export function FollowCta({
         )}
 
         {step.at !== "ask" && (
-          <div className="mt-6 rounded-[18px] bg-muted px-5 py-[17px] text-[15px] leading-[1.5] text-ink-2">
+          <div className={`${look === "slim" ? "mt-5 @min-[640px]:mt-0" : "mt-6"} rounded-[18px] bg-muted px-5 py-[17px] text-[15px] leading-[1.5] text-ink-2`}>
             <b className="block font-semibold break-words text-foreground">
               {step.at === "app" ? `Opening ${step.host}` : step.at === "email" ? `We wrote to ${typed.trim()}` : typed.trim()}
             </b>
@@ -288,23 +318,30 @@ export function FollowCta({
       </div>
 
       {step.at === "email" || (step.at === "app" && !step.publik) ? (
-        <div className="bg-warm px-5 pt-[22px] pb-6 @min-[480px]:px-8 @min-[480px]:pt-[26px] @min-[480px]:pb-7">
+        <div className={`bg-warm ${card ? "" : "mt-7 rounded-(--r-panel)"} px-5 pt-[22px] pb-6 @min-[480px]:px-8 @min-[480px]:pt-[26px] @min-[480px]:pb-7`}>
           <OwnAddress className="text-[27px] @min-[480px]:text-[32px]" />
           <p className="mt-2 mb-[18px] max-w-[48ch] text-[15px] leading-[1.45] text-pretty text-ink-2">
             {first ? `${first}’s page` : "This page"} is made with Publik: your own place for photos and writing, that people can follow from anywhere.
           </p>
-          <a href={START} target="_blank" rel="noopener" className={buttonVariants()}>
+          <a href={ownStart} target="_blank" rel="noopener" className={buttonVariants()}>
             Set up your own
           </a>
         </div>
-      ) : step.at === "app" ? null : (
+      ) : step.at === "app" ? null : !card ? (
+        <p className="mt-7 text-[13.5px] leading-[1.45] text-muted-foreground">
+          This page is made with Publik.{" "}
+          <a href={invited ? ownStart : PUBLIK} target="_blank" rel="noopener" className={link}>
+            Get one of your own
+          </a>
+        </p>
+      ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 bg-warm px-5 py-[18px] @min-[480px]:pr-5 @min-[480px]:pl-8">
           <div>
             <OwnAddress className="text-[23px]" />
-            <p className="mt-1 text-[13.5px] leading-[1.4] text-ink-2">This page is made with Publik. Get one of your own.</p>
+            <p className="mt-1 text-[13.5px] leading-[1.4] text-ink-2">{invited ? "Get a Publik of your own, for your photos and writing." : "This page is made with Publik. Get one of your own."}</p>
           </div>
-          <a href={PUBLIK} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline" })}>
-            See how it works
+          <a href={invited ? ownStart : PUBLIK} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline" })}>
+            {invited ? "Get your own" : "See how it works"}
           </a>
         </div>
       )}

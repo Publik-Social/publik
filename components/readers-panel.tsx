@@ -43,7 +43,7 @@ export function ReadersPanel({ readers }: { readers: Follower[] }) {
       )}
       <p className="border-t pt-3.5 text-[14.5px] text-muted-foreground">
         Do people still follow you somewhere else?{" "}
-        <Link href="/settings/import/tell" className="font-medium text-foreground underline underline-offset-4">
+        <Link href="/invite/post" className="font-medium text-foreground underline underline-offset-4">
           Tell them where you are
         </Link>
       </p>

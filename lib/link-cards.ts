@@ -9,6 +9,11 @@
 import sharp from "sharp";
 import { db, newId, setUpTables } from "@/db/client";
 import { readPreview, readPicture } from "@/lib/blog-feed";
+import { siteOrigin } from "@/lib/email/config";
+import { eventPicture } from "@/lib/events/cover";
+import { coverPath, type EventRow } from "@/lib/events/events";
+import { eventAt } from "@/lib/events/invitation";
+import { previewLine } from "@/lib/events/view";
 import { linkIn, type LinkCard } from "@/lib/link-card";
 import type { StreamRow } from "@/lib/social";
 
@@ -116,7 +121,7 @@ function lookUp(url: string): Promise<void> {
 async function fetchCard(url: string): Promise<void> {
   if (url.length > LONGEST_URL) return;
   // a post from a blog she follows came with everything already
-  const known = fromBlog(url);
+  const known = fromBlog(url) ?? fromEvent(url);
   const page = known?.image && known.text ? known : await readPreview(url);
   const found = typeof page === "string" ? known : { title: known?.title ?? page.title, text: known?.text ?? page.text, image: known?.image ?? page.image };
   db.prepare(
@@ -133,29 +138,50 @@ function fromBlog(url: string): Omit<LinkCard, "url"> | null {
   return post ? { ...post } : null;
 }
 
+/** An event of her own: known without asking this very server for the page. Null for one she no longer has. */
+function fromEvent(url: string): Omit<LinkCard, "url"> | null {
+  const event = eventAt(url);
+  return event && { title: event.title, text: previewLine(event, Date.now()), image: siteOrigin() + coverPath(event) };
+}
+
+/** After an event changed: the card in posts about it says what's true now. */
+export async function renewEventCard(slug: string): Promise<void> {
+  const url = `${siteOrigin()}/events/${slug}`;
+  if (Number(db.prepare("DELETE FROM link_cards WHERE url = ?").run(url).changes) > 0) await makeOwnCard(url);
+}
+
 /** For something she writes: the card, with its picture copied here. */
 export async function makeOwnCard(url: string): Promise<LinkCard | null> {
   if (wants(rowFor(url))) await lookUp(url);
   const row = rowFor(url);
   if (row?.title && row.image && !row.copied) {
-    const picture = await smallCopy(row.image);
+    const picture = await smallCopy(eventAt(url) ?? row.image);
     db.prepare("UPDATE link_cards SET picture = ?, copied = 1 WHERE url = ?").run(picture, url);
   }
   return asCard(rowFor(url), true);
+}
+
+/** For a page of a group: cards for the links that have none yet, a few at a time. Her own events need none. */
+export async function makeOwnCards(texts: (string | null)[]): Promise<void> {
+  const urls = [...new Set(texts.flatMap((text) => linkIn(text) ?? []))].filter((url) => {
+    const row = rowFor(url);
+    return url.length <= LONGEST_URL && !eventAt(url) && (wants(row) || Boolean(row?.title && row.image && !row.copied));
+  });
+  for (const url of urls.slice(0, OWN_PER_ROUND)) await makeOwnCard(url);
 }
 
 /** What the box shows at once when she shares a link; the picture follows. Never null: the address itself is something. */
 export function cardToShare(url: string): LinkCard {
   const row = asCard(rowFor(url), false);
   if (row) return row;
-  const post = fromBlog(url);
+  const post = fromBlog(url) ?? fromEvent(url);
   return { url, title: post?.title ?? new URL(url).host.replace(/^www\./, ""), text: post?.text ?? null, image: post?.image ?? null };
 }
 
 /** Wide enough for the card on a sharp screen. Only plain picture formats: an SVG is a document of its own. */
-async function smallCopy(address: string): Promise<Buffer | null> {
+async function smallCopy(of: string | EventRow): Promise<Buffer | null> {
   try {
-    const file = await readPicture(address);
+    const file = typeof of === "string" ? await readPicture(of) : (await eventPicture(of)).data;
     if (!file) return null;
     const picture = sharp(file, { limitInputPixels: 50_000_000 });
     const { format } = await picture.metadata();

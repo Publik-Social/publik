@@ -5,6 +5,7 @@
  * time it asks who can see it; the answer becomes her default.
  */
 import { db } from "@/db/client";
+import { foundToAsk, type Found } from "@/lib/found";
 import { firstPostAt } from "@/lib/posts";
 import { AUDIENCE_KEY, setDefaultVisibility, type Visibility } from "@/lib/privacy";
 import { getSetting } from "@/lib/settings";
@@ -20,11 +21,13 @@ export type FirstPost = {
   empty: boolean;
   /** ask who can see it: nobody follows her, and she hasn't chosen in Settings */
   ask: boolean;
+  /** ask who can help people find it, with her first post for everyone: her answers so far. Null when there is nothing to ask */
+  found: Found | null;
 };
 
 export function firstPost(): FirstPost {
   const empty = nothingPosted();
-  return { empty, ask: empty && !getSetting(AUDIENCE_KEY) && !hasFollowers() };
+  return { empty, ask: empty && !getSetting(AUDIENCE_KEY) && !hasFollowers(), found: foundToAsk() };
 }
 
 /** Her answer, kept for the posts after it. Only while the question is being asked, whatever the form says. */

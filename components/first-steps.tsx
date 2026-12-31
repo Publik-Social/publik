@@ -28,7 +28,7 @@ export function FirstSteps({ steps }: { steps: Steps }) {
       </div>
       {steps.people && <Step href="/packs" icon={<Users />} title="Find people to follow" text="Photographers, artists and others" />}
       {steps.import && <Step href="/settings/import" icon={<Download />} title="Bring your old posts" text="From Instagram, Facebook and others" />}
-      {steps.tell && <Step href="/settings/import/tell" icon={<Megaphone />} title="Tell friends you’re here" text="A note and a picture, ready to share" />}
+      {steps.tell && <Step href="/invite" icon={<Megaphone />} title="Invite friends" text="A note and a picture, ready to share" />}
     </section>
   );
 }

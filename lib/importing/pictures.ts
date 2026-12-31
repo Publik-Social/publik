@@ -8,6 +8,7 @@
 import { cleanPhoto } from "@/lib/photo-original";
 import { uploadMedia } from "@/lib/media";
 import { publicHttpsUrl } from "@/lib/remote-follow";
+import { shrinkForUpload } from "@/lib/small-copy";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const TIMEOUT_MS = 30_000;
@@ -73,11 +74,12 @@ export async function siteAnswers(site: string): Promise<boolean> {
   }
 }
 
-/** Keep a picture's bytes as an upload of hers, without where and when it was taken. */
+/** Keep a picture's bytes as an upload of hers, without where and when it was taken, and no wider than the editor keeps one. */
 export async function keepPicture(data: Buffer): Promise<PictureResult> {
-  const type = imageType(data);
-  if (!type) return { problem: "gone" };
-  const clean = cleanPhoto(data)?.data ?? data;
+  if (!imageType(data)) return { problem: "gone" };
+  const small = await shrinkForUpload(data);
+  const clean = cleanPhoto(small)?.data ?? small;
+  const type = imageType(clean) ?? "image/jpeg";
   const saved = await uploadMedia(new File([new Uint8Array(clean)], "picture", { type }));
   return "id" in saved ? { id: saved.id } : { problem: saved.status === 507 ? "full" : "gone" };
 }

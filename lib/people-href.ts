@@ -26,10 +26,13 @@ export function normalizeTarget(raw: string): string | null {
   return m ? `@${m[1]}@${m[2].toLowerCase()}` : null;
 }
 
+/** A group's member who joined with only an email (lib/groups-by-email): nobody's account, so it leads nowhere. */
+export const isEmailMemberUri = (uri: string): boolean => /\/groups\/[a-z0-9_-]+#member-/.test(uri);
+
 /** Where a person's profile lives in Publik. */
 export function profileHref(handle: string | null | undefined, actorUri?: string | null): string | null {
   const h = handle ? normalizeTarget(handle) : null;
   if (h && !h.startsWith("http")) return `/people/${encodeURIComponent(h)}`;
-  if (actorUri && safeUrl(actorUri)) return `/people/${encodeURIComponent(actorUri)}`;
+  if (actorUri && !isEmailMemberUri(actorUri) && safeUrl(actorUri)) return `/people/${encodeURIComponent(actorUri)}`;
   return null;
 }

@@ -18,6 +18,7 @@ import {
   List,
   ListOrdered,
   Minus,
+  Plus,
   Quote,
   Redo2,
   Strikethrough,
@@ -44,12 +45,18 @@ import {
   type ArticleSave,
 } from "@/app/actions";
 import { localTime } from "@/components/local-time";
+import type { Choice } from "@/lib/pick-view";
+import { PICKS_HEADING, PicksEditor, type Picks, type SavePicks } from "@/components/picks-editor";
 import { PublishDialog, type PublishChoice } from "@/components/publish-dialog";
 import type { EmailChoice } from "@/lib/email/choice";
+import { reloadIfStale } from "@/components/reload-on-update";
 import { handedUsed, takeHanded, type Box } from "@/lib/handed-post";
+import { forgetUnsaved, keepUnsaved, takeUnsaved } from "@/lib/unsaved-essay";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
 import { frame } from "@/components/page-frame";
+import { ShareDraft } from "@/components/share-draft";
+import { VideoPreview } from "@/components/video-preview";
 import { AppHeader, type Me } from "@/components/app-header";
 import { fieldClass } from "@/components/ui/input";
 
@@ -69,6 +76,8 @@ type Status =
   | { kind: "saving" }
   | { kind: "saved"; at: Date }
   | { kind: "needs-title" }
+  /** the page had to load again, and brought her text along */
+  | { kind: "restored" }
   | { kind: "error"; message: string };
 
 const ERRORS: Record<string, string> = {
@@ -86,15 +95,6 @@ const ERRORS: Record<string, string> = {
 
 const AUTOSAVE_MS = 1500;
 
-/** A server action that throws (server error, network) becomes a normal failure. */
-async function settle<T>(job: Promise<T>): Promise<T | { ok: false; error: "unreachable" }> {
-  try {
-    return await job;
-  } catch (error) {
-    console.error("[write]", error);
-    return { ok: false, error: "unreachable" };
-  }
-}
 
 /**
  * The /write editor: cover, title, subtitle and a visual body (Tiptap).
@@ -111,6 +111,10 @@ export function ArticleEditor({
   schedule: initialSchedule = null,
   drafts = 0,
   supporters = null,
+  picks = null,
+  choices,
+  newsletter = false,
+  shared = false,
 }: {
   initial: ArticleEditorInitial;
   /** her address and name/avatar, for the running head */
@@ -126,6 +130,14 @@ export function ArticleEditor({
   drafts?: number;
   /** whether an essay can be for supporters: "test" = only she can pay so far, null = support is off */
   supporters?: "live" | "test" | "moved" | null;
+  /** posts and links that come after it (lib/picks); null = none yet */
+  picks?: Picks | null;
+  /** what stands ready to be added to them (lib/pick-posts) */
+  choices: Choice[];
+  /** started as a newsletter: the picks are open from the start, and the text is a few words over them */
+  newsletter?: boolean;
+  /** a draft somebody has the link to */
+  shared?: boolean;
 }) {
   const router = useRouter();
   const [id, setId] = useState(initial.id);
@@ -150,14 +162,18 @@ export function ArticleEditor({
   const snapshot = (s: { title: string; subtitle: string; html: string; coverId: string | null }) =>
     JSON.stringify([s.title.trim(), s.subtitle.trim(), s.html, s.coverId]);
   const [savedSnap, setSavedSnap] = useState(() => snapshot(initial));
-  const current = { id, title, subtitle, html, coverId };
+  const current = { id, title, subtitle, html, coverId, audience };
   const dirty = snapshot(current) !== savedSnap;
   // the newest values, for saves that run after a delay
   const latest = useRef(current);
   useEffect(() => {
-    latest.current = { id, title, subtitle, html, coverId };
+    latest.current = { id, title, subtitle, html, coverId, audience };
   });
   const inFlight = useRef<Promise<unknown> | null>(null);
+  const [picking, setPicking] = useState(newsletter || picks != null);
+  const [links, setLinks] = useState(picks?.items.filter((i) => i.kind === "link").length ?? 0);
+  const [picksUnsaved, setPicksUnsaved] = useState(false);
+  const savePicks = useRef<SavePicks | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -172,7 +188,8 @@ export function ArticleEditor({
       PullQuote,
       SupportersLine,
       Footnotes,
-      Placeholder.configure({ placeholder: "Tell your story…" }),
+      VideoPreview,
+      Placeholder.configure({ placeholder: newsletter ? "A few words first, if you like…" : "Tell your story…" }),
     ],
     content: footnotesForEditor(initial.html),
     editorProps: {
@@ -188,6 +205,16 @@ export function ArticleEditor({
       const loaded = editor.isEmpty ? "" : editor.getHTML();
       setHtml(loaded);
       setSavedSnap(snapshot({ ...initial, html: loaded }));
+      // what the page kept when it had to load again in the middle of a save
+      const kept = takeUnsaved(initial.id);
+      if (!kept) return;
+      setTitle(kept.title);
+      setSubtitle(kept.subtitle);
+      setCoverId(kept.coverId);
+      if (kept.audience) setAudience(kept.audience);
+      editor.commands.setContent(kept.html);
+      // a draft saves itself in a moment; a published essay waits for her
+      if (initial.published) setStatus({ kind: "restored" });
     },
     // selecting an image sends an update that changes nothing: not an edit
     onUpdate: ({ editor, transaction }) => {
@@ -250,18 +277,44 @@ export function ArticleEditor({
   const letGo = () => {
     if (handedFrom.current) handedUsed(handedFrom.current);
     handedFrom.current = null;
+    forgetUnsaved();
   };
+
+  /**
+   * A save that throws becomes a normal failure. Two of them end this page:
+   * Publik was updated since it was opened (every save would fail from here
+   * on, so the page loads again), or she has been signed out (Next is on its
+   * way to /login). Her text is kept in this tab and is back when the essay
+   * opens again.
+   */
+  const leaving = useRef(false);
+  const settle = useCallback(async <T,>(job: Promise<T>): Promise<T | { ok: false; error: "unreachable" }> => {
+    try {
+      return await job;
+    } catch (error) {
+      console.error("[write]", error);
+      const { id, title, subtitle, html, coverId, audience } = latest.current;
+      // when it can't be kept (a full or blocked store) the page stays, with the text on it
+      if (keepUnsaved({ id, title, subtitle, html, coverId, audience })) {
+        leaving.current = true;
+        if (!reloadIfStale(error)) leaving.current = false;
+      }
+      return { ok: false, error: "unreachable" };
+    }
+  }, []);
 
   /** Save a draft now (autosave and before publishing). */
   const saveDraft = useCallback(async (): Promise<string | null> => {
     const s = latest.current;
+    // a newsletter is put together before it has a name
+    if (newsletter && !s.title.trim()) setTitle((s.title = "This week"));
     if (!s.title.trim()) {
       setStatus({ kind: "needs-title" });
       return null;
     }
     const before = snapshot(s);
     setStatus({ kind: "saving" });
-    const job = saveArticleDraftAction({ id: s.id, title: s.title, subtitle: s.subtitle, html: s.html, coverId: s.coverId });
+    const job = saveArticleDraftAction({ newsletter, id: s.id, title: s.title, subtitle: s.subtitle, html: s.html, coverId: s.coverId });
     inFlight.current = job;
     const r = await settle(job).finally(() => {
       inFlight.current = null;
@@ -279,7 +332,13 @@ export function ArticleEditor({
     }
     setStatus({ kind: "saved", at: new Date() });
     return r.id;
-  }, []);
+  }, [settle, newsletter]);
+
+  /** For the links: they are kept with the essay, so it has to be saved once. */
+  async function essayId(): Promise<string | null> {
+    if (inFlight.current) await inFlight.current.catch(() => {});
+    return latest.current.id ?? saveDraft();
+  }
 
   // drafts autosave a moment after the last change
   useEffect(() => {
@@ -293,19 +352,33 @@ export function ArticleEditor({
 
   // leaving with unsaved changes asks first
   useEffect(() => {
-    if (!dirty && !audienceChanged) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    if (!dirty && !audienceChanged && !picksUnsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!leaving.current) e.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, audienceChanged]);
+  }, [dirty, audienceChanged, picksUnsaved]);
 
-  const input = (): ArticleSave => ({ id, title, subtitle, html, coverId });
+  /** the draft and its picks as they are now; its id, or null when that failed */
+  const saveAll = async () => {
+    if (savePicks.current && !(await savePicks.current())) return null;
+    if (inFlight.current) await inFlight.current.catch(() => {});
+    return saveDraft();
+  };
+
+  const input = (): ArticleSave => ({ newsletter, id, title, subtitle, html, coverId });
 
   /** The publish dialog's answer: now, or at a day and time. */
   async function publish(choice: PublishChoice) {
     setPublishing(true);
     setPublishError(null);
     if (inFlight.current) await inFlight.current.catch(() => {});
+    // the links go with it, so they are saved first
+    if (savePicks.current && !(await savePicks.current())) {
+      setPublishing(false);
+      return setPublishError("The links couldn’t be saved. Try again.");
+    }
     const sent = latest.current;
     const draft = { ...input(), id: sent.id };
     if (choice.at) {
@@ -349,9 +422,15 @@ export function ArticleEditor({
     if (!id) return;
     setConfirming(false);
     setStatus({ kind: "saving" });
+    if (savePicks.current && !(await savePicks.current())) return setStatus({ kind: "error", message: "The posts and links couldn’t be saved. Try Update again." });
     const sent = latest.current;
     const r = await settle(updateArticleAction({ ...input(), id }, audienceChanged ? audience : undefined));
-    if (!r.ok) return setStatus({ kind: "error", message: ERRORS[r.error] ?? "Couldn't save." });
+    if (!r.ok) {
+      // nothing saves by itself here, so the draft's "will try again" would be a promise nobody keeps
+      const message = r.error === "unreachable" ? "Couldn't reach Publik. Your text is still here; try Update again in a moment." : (ERRORS[r.error] ?? "Couldn't save.");
+      return setStatus({ kind: "error", message });
+    }
+    forgetUnsaved();
     setSavedSnap(snapshot(sent));
     setSavedAudience(audience);
     if (r.id !== id) {
@@ -389,8 +468,10 @@ export function ArticleEditor({
         ? "Add a title to save the draft"
         : status.kind === "error"
           ? status.message
+          : status.kind === "restored" && dirty
+          ? "Your changes are back. Press Update to save them."
           : initial.published
-            ? dirty || audienceChanged
+            ? dirty || audienceChanged || picksUnsaved
               ? "Unsaved changes"
               : status.kind === "saved"
                 ? `Updated ${time(status.at)}`
@@ -456,7 +537,7 @@ export function ArticleEditor({
                   />
                 )}
                 <Button
-                  disabled={(!dirty && !audienceChanged) || status.kind === "saving"}
+                  disabled={(!dirty && !audienceChanged && !picksUnsaved) || status.kind === "saving"}
                   onClick={() => (audienceChanged ? setConfirming(true) : void update())}
                 >
                   Update
@@ -477,9 +558,10 @@ export function ArticleEditor({
                     <span className="text-muted-foreground tabular-nums max-sm:sr-only">{drafts}</span>
                   </Link>
                 )}
+                {title.trim() && (html || links > 0) && <ShareDraft shared={shared} onSave={saveAll} className="max-sm:hidden" />}
                 <Button
                   variant={schedule ? "secondary" : "default"}
-                  disabled={!title.trim() || !html || coverBusy}
+                  disabled={!title.trim() || (!html && links === 0) || coverBusy}
                   onClick={() => {
                     setPublishError(null);
                     setConfirming(true);
@@ -505,10 +587,7 @@ export function ArticleEditor({
           onClose={() => setConfirming(false)}
           onPublish={(choice) => void publish(choice)}
           onUnschedule={() => void unschedule()}
-          onSave={async () => {
-            if (inFlight.current) await inFlight.current.catch(() => {});
-            return saveDraft();
-          }}
+          onSave={saveAll}
         />
       )}
 
@@ -563,7 +642,7 @@ export function ArticleEditor({
         />
         <div className={`${frame} pt-7 sm:pt-[60px]`}>
           <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
-            Essay · {initial.published ? "Published" : "Draft"}
+            {newsletter ? "Newsletter" : "Essay"} · {initial.published ? "Published" : "Draft"}
           </p>
           <textarea
             value={title}
@@ -610,6 +689,8 @@ export function ArticleEditor({
                 {coverBusy ? "Uploading cover…" : "Add a cover image"}
               </button>
             )}
+            {/* in the header on a wider screen; on a phone there is no room for it beside the save status */}
+            {!initial.published && title.trim() && (html || links > 0) && <ShareDraft shared={shared} onSave={saveAll} className="-mr-3 text-[13.5px] text-muted-foreground sm:hidden" />}
           </div>
         </div>
 
@@ -651,7 +732,31 @@ export function ArticleEditor({
                 : undefined
             }
           />
-          <EditorContent editor={editor} className="mt-4" />
+          <EditorContent editor={editor} className={`mt-4 ${newsletter ? "short" : ""}`} />
+          <div className={newsletter ? "mt-6 border-t pt-7" : "mt-12 border-t pt-7"}>
+            {picking ? (
+              <PicksEditor
+                essay={essayId}
+                first={picks ?? { heading: newsletter ? "" : PICKS_HEADING, items: [] }}
+                choices={choices}
+                alone={newsletter}
+                autosave={!initial.published}
+                everyone={audience === "supporters"}
+                saveRef={savePicks}
+                onChange={(count, unsaved) => {
+                  setLinks(count);
+                  setPicksUnsaved(unsaved);
+                }}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button type="button" variant="secondary" onClick={() => setPicking(true)}>
+                  <Plus /> Add posts and links
+                </Button>
+                <span className="text-[13px] text-muted-foreground">They come last, after the essay and your sign-off.</span>
+              </div>
+            )}
+          </div>
         </div>
       </main>
     </div>

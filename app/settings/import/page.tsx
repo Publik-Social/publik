@@ -22,7 +22,7 @@ const month = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const lead = "text-[15px] leading-relaxed text-ink-2";
 
-/** Settings > Import: bring work from Substack, Ghost, Mastodon, Instagram, X or Facebook. The steps and rules are in lib/importing/imports. */
+/** Settings > Import: bring work from Substack, Ghost, WordPress, Mastodon, Instagram, X or Facebook. The steps and rules are in lib/importing/imports. */
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ id?: string; error?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
   const { id, error } = await searchParams;
@@ -33,8 +33,8 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   return <Start undone={current?.state === "undone"} />;
 }
 
-const NAMES: Record<Source, string> = { substack: "Substack", ghost: "Ghost", mastodon: "Mastodon", instagram: "Instagram", x: "X", facebook: "Facebook" };
-const isPosts = (source: Source) => source !== "substack" && source !== "ghost";
+const NAMES: Record<Source, string> = { substack: "Substack", ghost: "Ghost", wordpress: "WordPress", mastodon: "Mastodon", instagram: "Instagram", x: "X", facebook: "Facebook" };
+const isPosts = (source: Source) => source !== "substack" && source !== "ghost" && source !== "wordpress";
 const thing = (source: Source) => (isPosts(source) ? "post" : "essay");
 
 function Service({ from, what, steps, file, note }: { from: Source; what: string; steps: string[]; file: string; note: string }) {
@@ -121,11 +121,18 @@ function Start({ undone }: { undone: boolean }) {
           note="Keep your Ghost site up until the import is done: pictures that aren’t in the file are copied from there. Tags, comments and members are left out."
           steps={["In Ghost, open Settings, then Import/Export.", "Open the Export tab, choose All data, and download the export.", "Pick that file here. If your Mac has opened it into a folder, right-click the folder and choose Compress, then pick the .zip."]}
         />
+        <Service
+          from="wordpress"
+          what="Posts as essays, drafts and their pictures"
+          file="WordPress export"
+          note="Keep your WordPress site up until the import is done: the pictures are copied from there. Your essays get the same look as everything else here. Pages, comments, categories and tags are left out."
+          steps={["In WordPress, open Tools, then Export.", "Choose All content, and download the file.", "Pick that file here."]}
+        />
       </div>
       <Section title="Your followers">
         <Rows>
           <Row title="Tell your people where you are" help="A note, a picture and a link to post on Instagram, Facebook or anywhere else">
-            <Link href="/settings/import/tell" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Link href="/invite/post" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Open
             </Link>
           </Row>
@@ -302,7 +309,7 @@ function Check({ row, badSite }: { row: ImportRow; badSite: boolean }) {
           was={NAMES[row.source]}
           things={`${one}s`}
           hidden={row.source === "mastodon" || row.source === "x" ? row.summary.hidden : 0}
-          host={isPosts(row.source) ? null : (row.summary as EssaySummary).host}
+          host={isPosts(row.source) || row.source === "wordpress" ? null : (row.summary as EssaySummary).host}
           site={row.source !== "ghost" ? undefined : needsSite(row.summary) ? "needed" : "helps"}
           language={defaultPostLanguage()}
           mine={readLanguages()}
@@ -377,7 +384,7 @@ function Done({ row }: { row: ImportRow }) {
       {(missed > 0 || lost > 0) && (
         <details className="rounded-lg bg-muted px-3.5 py-3 text-sm">
           <summary className="cursor-pointer">
-            {[missed && `${n(missed, "picture")} couldn’t be fetched`, lost && `${n(lost, row.source === "ghost" ? "sound, clip, file or part for some readers" : "sound, poll or file", row.source === "ghost" ? "sounds, clips, files or parts for some readers" : "sounds, polls or files")} ${lost === 1 ? "was" : "were"} left out`].filter(Boolean).join(", and ")}. <span className="underline underline-offset-4">See which {thing(row.source)}s</span>
+            {[missed && `${n(missed, "picture")} couldn’t be fetched`, lost && `${n(lost, row.source !== "substack" ? "sound, clip, file or part for some readers" : "sound, poll or file", row.source !== "substack" ? "sounds, clips, files or parts for some readers" : "sounds, polls or files")} ${lost === 1 ? "was" : "were"} left out`].filter(Boolean).join(", and ")}. <span className="underline underline-offset-4">See which {thing(row.source)}s</span>
           </summary>
           <ul className="mt-3 grid gap-2">
             {result.gaps.map((g) => (

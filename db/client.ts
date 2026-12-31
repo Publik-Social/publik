@@ -7,6 +7,8 @@ import { mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { kindForMedia, mediaFromJson } from "../lib/attachments";
+import { hasHashtag } from "../lib/hashtags";
+import { matches, searchWords } from "../lib/search-words";
 import { videoSize } from "../lib/video-size";
 
 /** Everything she owns on disk sits in one folder: the database and, beside
@@ -25,6 +27,14 @@ declare global {
 
 export const db: DatabaseSync = globalThis.__publikDb ?? new DatabaseSync(DB_PATH);
 globalThis.__publikDb = db;
+// has_tag(text, key): whether a text has a hashtag (lib/hashtags.ts)
+db.function("has_tag", { deterministic: true }, (text, key) => (hasHashtag(text == null ? null : String(text), String(key)) ? 1 : 0));
+// finds(text, query): whether a text has every word of a search (lib/search-words.ts)
+let asked: { query: string; words: ReturnType<typeof searchWords> } = { query: "", words: [] };
+db.function("finds", { deterministic: true }, (text, query) => {
+  if (asked.query !== query) asked = { query: String(query), words: searchWords(String(query)) };
+  return text != null && matches(String(text), asked.words) ? 1 : 0;
+});
 
 // several processes open the same file (next build's page-data workers,
 // a build next to the running server): wait for a lock instead of failing
@@ -344,6 +354,22 @@ CREATE TABLE IF NOT EXISTS supporters (
   wants_essays     INTEGER NOT NULL DEFAULT 0,
   created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+-- a month of reading everything, given to a friend by a supporter (lib/support/months.ts)
+CREATE TABLE IF NOT EXISTS friend_months (
+  id           TEXT PRIMARY KEY,
+  token        TEXT NOT NULL UNIQUE,
+  supporter_id TEXT NOT NULL,
+  giver        TEXT NOT NULL,
+  -- typed by the friend, until they press the button in the email
+  asked_email  TEXT,
+  secret_hash  TEXT,
+  -- theirs while it runs; the fingerprint stays, so nobody has it twice
+  email        TEXT,
+  address      TEXT,
+  started_at   TEXT,
+  ends_at      TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
 CREATE TABLE IF NOT EXISTS support_payments (
   id               TEXT PRIMARY KEY,
   supporter_id     TEXT NOT NULL,
@@ -534,10 +560,18 @@ if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((
   db.exec("ALTER TABLE posts ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0");
 }
 
+// the key a post was sent with, so the same one sent again doesn't make a second (createPostAction)
+if (!(db.prepare("PRAGMA table_info(posts)").all() as { name: string }[]).some((c) => c.name === "sent_key")) {
+  db.exec("ALTER TABLE posts ADD COLUMN sent_key TEXT");
+}
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS posts_sent_key ON posts(sent_key) WHERE sent_key IS NOT NULL");
+
 // readers she brought as a list, and which addresses an old list must not bring back
 {
   const cols = (db.prepare("PRAGMA table_info(email_readers)").all() as { name: string }[]).map((c) => c.name);
-  for (const col of ["imported_at", "left_hash"]) {
+  // welcome_due: signed up then, and the welcome email hasn't gone out yet (lib/email/welcome.ts)
+  // came_from: the page they signed up on, an essay's id or "page" (lib/email/came-from.ts)
+  for (const col of ["imported_at", "left_hash", "welcome_due", "came_from"]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE email_readers ADD COLUMN ${col} TEXT`);
   }
 }
@@ -657,6 +691,15 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_publik_videos'").g
   }
   db.prepare("INSERT INTO settings (key, value) VALUES ('migrated_publik_videos', '1')").run();
 }
+
+// search engines and AI assistants could already show what was posted for
+// everyone. Whoever has such posts keeps it that way until they answer (lib/found.ts);
+// any other Publik is asked first.
+db.exec(`
+  INSERT OR IGNORE INTO settings (key, value) SELECT 'found_before', EXISTS (
+    SELECT 1 FROM posts WHERE kind != 'story' AND visibility = 'public' AND published_at IS NOT NULL AND to_group IS NULL AND archived_at IS NULL
+  )
+`);
 
 db.exec("COMMIT");
 db.exec("PRAGMA foreign_keys = ON");

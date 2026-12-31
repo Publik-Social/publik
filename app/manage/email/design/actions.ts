@@ -13,6 +13,8 @@ import { sendOne } from "@/lib/email/lettermint";
 import { bringPictures, cleanOwnHtml, tooLongForGmail } from "@/lib/email/own-html";
 import { ownHtml, savedDesign, saveDesign, takeTest } from "@/lib/email/saved-design";
 import { countSent, leftThisMonth } from "@/lib/email/usage";
+import { composeWelcome } from "@/lib/email/welcome";
+import { cleanWelcome, type Welcome } from "@/lib/email/welcome-shape";
 
 async function gate() {
   if (!(await isAuthed())) redirect("/login");
@@ -35,13 +37,13 @@ const EXAMPLE: ArticleRow = {
 };
 
 /** What a design page or the publish step is trying out. Without `design`, the saved one. */
-export type Trial = { post?: string | null; design?: EmailDesign; html?: string };
+export type Trial = { post?: string | null; design?: EmailDesign; html?: string; /** the welcome email instead of an essay */ welcome?: Welcome };
 
-function trial({ post, design, html }: Trial) {
+function trial({ post, design, html, welcome }: Trial) {
   const article = (post ? getArticle(String(post)) : null) ?? listPublicArticles(1)[0] ?? listArticleDrafts()[0] ?? EXAMPLE;
   const chosen = design ? cleanDesign(design) : savedDesign();
   const raw = html === undefined ? ownHtml() : String(html).slice(0, OWN_HTML_MAX);
-  const letter = essayLetter(article, true, chosen, raw);
+  const letter = welcome ? composeWelcome(cleanWelcome(welcome), chosen, raw) : essayLetter(article, true, chosen, raw);
   return { chosen, raw, subject: letter.subject, html: withLeaveLink(letter.html, "#"), text: withLeaveLink(letter.text, siteOrigin()) };
 }
 

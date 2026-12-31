@@ -6,11 +6,13 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { db, newId } from "@/db/client";
 import { cleanEmail } from "@/lib/email/address";
+import { cameFrom } from "@/lib/email/came-from";
 import { emailOn } from "@/lib/email/config";
 import { getsEmail } from "@/lib/email/domain";
 import { confirmLetter } from "@/lib/email/letter";
 import { sendOne } from "@/lib/email/lettermint";
 import { countSent } from "@/lib/email/usage";
+import { welcomeOn } from "@/lib/email/welcome-text";
 import { getSetting, setSetting } from "@/lib/settings";
 import { mayVisit } from "@/lib/visitor-limit";
 
@@ -19,6 +21,8 @@ export type Reader = { id: string; email: string; confirmed_at: string | null };
 
 const token = () => randomBytes(24).toString("base64url");
 const now = () => new Date().toISOString();
+/** People who sign up get the welcome email; a list she brings doesn't. */
+const welcomeDue = () => (welcomeOn() ? now() : null);
 
 /** an address gets at most one confirmation email in this time, and each next wait is about twice as long */
 const RESEND_MS = 15 * 60_000;
@@ -35,7 +39,7 @@ export type SignupResult = "sent" | "address" | "nomail" | "wait" | "off" | "fai
  * Ask for essays by email. "sent" is also the answer when the address is
  * already on the list, so the form can't be used to find out who reads her.
  */
-export async function requestSignup(raw: string, ip: string): Promise<SignupResult> {
+export async function requestSignup(raw: string, ip: string, /** the page they were on */ path?: string): Promise<SignupResult> {
   if (!emailOn()) return "off";
   const email = cleanEmail(raw);
   if (!email) return "address";
@@ -58,8 +62,8 @@ export async function requestSignup(raw: string, ip: string): Promise<SignupResu
     db.prepare("UPDATE email_readers SET state = 'pending', confirm_token = ?, confirm_sent_at = ? WHERE id = ?").run(confirm, now(), id);
   } else {
     db.prepare(
-      "INSERT INTO email_readers (id, email, state, confirm_token, leave_token, confirm_sent_at) VALUES (?, ?, 'pending', ?, ?, ?)",
-    ).run(id, email, confirm, token(), now());
+      "INSERT INTO email_readers (id, email, state, confirm_token, leave_token, confirm_sent_at, came_from) VALUES (?, ?, 'pending', ?, ?, ?, ?)",
+    ).run(id, email, confirm, token(), now(), cameFrom(path));
   }
   const result = await sendOne({ to: email, key: `confirm:${confirm}`, ...confirmLetter(confirm) });
   if (!result.ok) {
@@ -86,10 +90,10 @@ export function signUpSupporter(email: string): boolean {
   if (row?.state === "confirmed") return true;
   if (row?.state === "complained") return false;
   if (row) {
-    db.prepare("UPDATE email_readers SET state = 'confirmed', confirm_token = NULL, confirmed_at = ?, left_at = NULL WHERE id = ?").run(now(), row.id);
+    db.prepare("UPDATE email_readers SET state = 'confirmed', confirm_token = NULL, confirmed_at = ?, left_at = NULL, welcome_due = ? WHERE id = ?").run(now(), welcomeDue(), row.id);
     return true;
   }
-  db.prepare("INSERT INTO email_readers (id, email, state, leave_token, confirmed_at) VALUES (?, ?, 'confirmed', ?, ?)").run(newId() + newId(), email, token(), now());
+  db.prepare("INSERT INTO email_readers (id, email, state, leave_token, confirmed_at, welcome_due) VALUES (?, ?, 'confirmed', ?, ?, ?)").run(newId() + newId(), email, token(), now(), welcomeDue());
   return true;
 }
 
@@ -107,12 +111,12 @@ export function confirmReader(confirmToken: string): boolean {
   if (!row) return false;
   if (row.state === "confirmed") return true;
   if (row.state !== "pending") return false;
-  db.prepare("UPDATE email_readers SET state = 'confirmed', confirmed_at = ?, left_at = NULL WHERE id = ?").run(now(), row.id);
+  db.prepare("UPDATE email_readers SET state = 'confirmed', confirmed_at = ?, left_at = NULL, welcome_due = ? WHERE id = ?").run(now(), welcomeDue(), row.id);
   return true;
 }
 
 /** A fingerprint of an address, made with a key only this Publik has: the address can't be read from it. */
-function fingerprint(email: string): string {
+export function fingerprint(email: string): string {
   let key = getSetting("email_left_key");
   if (!key) setSetting("email_left_key", (key = randomBytes(32).toString("hex")));
   return createHmac("sha256", key).update(email).digest("base64url");

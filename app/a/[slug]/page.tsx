@@ -13,18 +13,28 @@ import { moreFrom, repliesTo, withOpening } from "@/lib/article-page";
 import { withFootnotes, withoutFootnoteLinks } from "@/lib/footnotes";
 import { reactionsFor } from "@/lib/reactions";
 import { requestClock } from "@/lib/relative";
-import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
+import { getArticleBySlug, readingMinutes, isNewsletter, openingLine, sanitizeArticleHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
 import { isAuthed } from "@/lib/auth";
 import { countReaders, getsEssays } from "@/lib/email/readers";
 import { mailingFor } from "@/lib/email/mailings";
+import { EssayBody } from "@/components/essay-body";
+import { withPlayers } from "@/lib/essay-videos";
+import { withEvents } from "@/lib/events/invitation";
+import { linkHashtags } from "@/lib/hashtags";
 import { EssayEmailBar } from "@/components/essay-email-bar";
 import { emailOn } from "@/lib/email/config";
 import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 import { readingAs } from "@/lib/support/reading";
 import { SUPPORTERS_LINE } from "@/lib/supporters-line";
 import { emailMeEssaysAction, stopReadingAction } from "@/app/support/actions";
+import { Picks } from "@/components/picks";
+import { shownPicks } from "@/lib/picks";
+import { introductionsOn } from "@/lib/introductions";
+import { placeInSeries } from "@/lib/series";
 import { SupportersGate } from "@/components/supporters-gate";
 import { SupportCta } from "@/components/support-cta";
+import { CommentedText, Commenting, CommentList, HighlightsSwitch } from "@/components/commenting";
+import { commenter, commentsOn, commentsOpen, passedOn, sentLine } from "@/lib/comments";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { buttonVariants } from "@/components/ui/button";
@@ -36,7 +46,7 @@ import { buttonVariants } from "@/components/ui/button";
  * her alone on the web.
  */
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ thanks?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ thanks?: string; from?: string }> };
 
 async function readable(slug: string): Promise<ArticleRow | null> {
   const article = getArticleBySlug(decodeURIComponent(slug));
@@ -45,20 +55,25 @@ async function readable(slug: string): Promise<ArticleRow | null> {
   return article;
 }
 
+const one = (value: unknown) => (typeof value === "string" ? value : undefined);
+const everyoneReads = (a: ArticleRow) => a.published_at != null && a.visibility === "public";
 const origin = () => config.origin.replace(/\/$/, "");
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const article = await readable(slug);
   // nothing about a hidden article goes into the page head
   if (!article) return {};
   const profile = getProfile();
-  const description = article.subtitle ?? textFromHtml(article.content_html).slice(0, 200);
+  const description = article.subtitle ?? openingLine(article, 200);
   const url = `${origin()}/a/${article.slug}`;
+  // a friend's link says in the chat which words it's about, and stays out of search
+  const line = sentLine(article, one((await searchParams).from));
   const cover = article.cover_media_id ? `${origin()}/api/media/${article.cover_media_id}` : null;
   return {
     title: article.title,
     description,
+    ...(line && { robots: { index: false } }),
     authors: [{ name: profile.name, url: `${origin()}/` }],
     alternates: {
       canonical: url,
@@ -71,8 +86,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       type: "article",
       url,
-      title: article.title,
-      description,
+      title: line?.quote ? `“${line.quote.length > 180 ? `${line.quote.slice(0, 180).trimEnd()}…` : line.quote}”` : article.title,
+      description: line?.quote ? article.title : description,
       siteName: profile.name,
       publishedTime: article.published_at ?? undefined,
       modifiedTime: article.edited_at ?? undefined,
@@ -87,6 +102,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function longDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+/** The essay's pictures load as the reader gets near them. */
+const withLazyPictures = (html: string) => html.replaceAll("<img ", '<img loading="lazy" ');
 
 export default async function ArticlePage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -103,9 +121,14 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   const supporter = reader != null;
   const whole = !paid || authed || supporter;
   const minutes = readingMinutes(wholeHtml(article));
+  const picks = shownPicks(article.id);
+  const newsletter = isNewsletter(article);
+  const kind = newsletter ? "Newsletter" : `Essay · ${minutes} min`;
   const counts = reactionsFor(article.id);
   const replies = repliesTo(article.id, { publicOnly: !authed });
-  const next = moreFrom(article);
+  const part = everyoneReads(article) ? placeInSeries(article.id) : null;
+  // the next part, and after the last one the way it is for any essay
+  const next = part?.next ?? moreFrom(article);
   const mailing = authed ? mailingFor(article.id) : null;
   const now = requestClock();
 
@@ -116,14 +139,24 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   // pull quotes carry no credit: they are from this essay, and repeating the title we just read is noise
   // footnotes are matched over the whole essay: a number in the opening can have its note in the rest
   const cleaned = withOpening(sanitizeArticleHtml(article.content_html));
-  const noted = withFootnotes(article.rest_html == null ? cleaned : `${cleaned}${SUPPORTERS_LINE}${sanitizeArticleHtml(article.rest_html)}`);
+  const noted = withLazyPictures(withFootnotes(article.rest_html == null ? cleaned : `${cleaned}${SUPPORTERS_LINE}${sanitizeArticleHtml(article.rest_html)}`));
   const [opened, after = ""] = article.rest_html == null ? [noted] : noted.split(SUPPORTERS_LINE);
   const opening = whole ? opened : withoutFootnoteLinks(opened);
   const rest = whole ? after : "";
-  const thanks = supporter && (await searchParams).thanks === "1";
+  const query = await searchParams;
+  const thanks = supporter && query.thanks === "1";
+  const line = sentLine(article, one(query.from));
+  const comments = commentsOn(article.id, { writer: authed, whole });
+  const who = await commenter(authed);
+  const everyone = everyoneReads(article);
   const body = !paid ? opening : `${opening}${authed ? SUPPORTERS_LINE : '<div id="rest" class="scroll-mt-24"></div>'}${rest}`;
   // visitors react from their own app (the follow box); she sees who did in Activity
   const reactHref = authed ? "/activity" : "#follow";
+
+  const text = (html: string) => {
+    const placed = withEvents(withPlayers(linkHashtags(html)), now);
+    return { html: placed.html, events: placed.events, authed };
+  };
 
   return (
     <div className="min-h-screen overflow-x-clip pb-24">
@@ -133,7 +166,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
         authed={authed}
         tabs={false}
         back="/"
-        folio={{ section: `Essay · ${minutes} min`, detail: authed ? undefined : domainOf(config.displayHandle) }}
+        folio={{ section: kind, detail: authed ? undefined : domainOf(config.displayHandle) }}
         action={
           authed ? (
             <Link
@@ -153,10 +186,26 @@ export default async function ArticlePage({ params, searchParams }: Props) {
       {mailing && <EssayEmailBar mailing={mailing} readers={countReaders().confirmed} />}
 
       <main>
+        <Commenting
+          essay={article.id}
+          title={article.title}
+          writer={profile.name}
+          face={profile.avatarUrl}
+          comments={comments}
+          who={who}
+          open={article.published_at != null && (authed || commentsOpen(article))}
+          sendable={everyone}
+          byEmail={commentsOpen(article)}
+        >
         <article id="essay">
           <header className={`${frame} pt-7 sm:pt-[60px]`}>
             <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
-              <span className="text-highlight">Essay · {minutes} min</span>
+              <span className="text-highlight">{kind}</span>
+              {part && (
+                <Link href={`/series/${part.slug}`} className="text-muted-foreground hover:text-foreground">
+                  Part {part.part} of {part.of} · {part.name}
+                </Link>
+              )}
               {paid && <span className="text-muted-foreground">For supporters</span>}
               {article.visibility === "private" && (
                 <span className="flex items-center gap-1 text-muted-foreground">
@@ -173,19 +222,22 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               </p>
             )}
             {/* a colophon, not a profile card: the domain is in the header, the avatar in the follow box, Share in the footer */}
-            <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-foreground pt-3 sm:mt-8">
+            <div className="mt-6 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-foreground pt-2.5 sm:mt-8">
               <p className="text-[15px] font-medium">
                 By{" "}
                 <Link href="/" className="hover:underline">
                   {profile.name}
                 </Link>
               </p>
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <HighlightsSwitch />
               {article.published_at && (
                 <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase tabular-nums">
                   <time dateTime={article.published_at}>{monoDate(article.published_at)}</time>
                   {article.edited_at && <span title={`Edited ${longDate(article.edited_at)}`}> · Edited</span>}
                 </p>
               )}
+              </span>
             </div>
           </header>
 
@@ -201,20 +253,29 @@ export default async function ArticlePage({ params, searchParams }: Props) {
           )}
 
           <div className="mx-auto max-w-(--measure) px-(--gutter) pt-[30px] [--measure:640px] sm:px-0 sm:pt-12">
-            {whole && !thanks ? (
-              <div className="article-body reading" dangerouslySetInnerHTML={{ __html: body }} />
+            {line && (
+              <div className="mb-9 border-b pb-7">
+                <p className="text-[15px] font-medium">{line.name} sent you this{line.quote ? "" : " essay"}</p>
+                {!line.quote && line.words && <p className="mt-2 font-serif text-[27px] leading-[1.22] tracking-[-0.018em] break-words whitespace-pre-line text-pretty">{line.words}</p>}
+              </div>
+            )}
+            <CommentedText line={line?.quote ? line : null}>
+            {newsletter && !body ? null : whole && !thanks ? (
+              <EssayBody className={`article-body ${newsletter ? "" : "reading"}`} {...text(body)} />
             ) : (
-              <div className={`article-body cut ${whole ? "" : "opening "}reading`} dangerouslySetInnerHTML={{ __html: opening }} />
+              <EssayBody className={`article-body cut ${whole ? "" : "opening "}reading`} {...text(opening)} />
             )}
             {thanks && (
               <>
                 <p id="rest" role="status" className="my-8 scroll-mt-24 rounded-(--r-panel) border bg-card px-[22px] py-5 font-serif text-[18px] leading-[1.45] text-ink-2">
                   <span className="font-medium text-foreground">Thank you for supporting {first}.</span> Here is the rest. Every other essay is open to you too, and your receipt is in your inbox.
                 </p>
-                <div className="article-body reading" dangerouslySetInnerHTML={{ __html: rest }} />
+                <EssayBody className="article-body reading" {...text(rest)} />
               </>
             )}
+            </CommentedText>
             {!whole && <SupportersGate first={first} slug={article.slug!} from={supportOpen() ? euros(supportSettings().amounts[0] * 100) : null} byEmail={emailOn()} />}
+            {picks.items.length > 0 && <Picks {...picks} heading={newsletter ? "" : picks.heading} className={newsletter ? (body ? "mt-9" : "") : "mt-12 border-t pt-9"} />}
           </div>
         </article>
 
@@ -233,7 +294,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
             {next && (
               <p className="mt-[18px] flex flex-wrap items-baseline gap-x-2.5 gap-y-1 max-sm:flex-col max-sm:items-start">
                 <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
-                  More from {first} · {shortDate(next.published_at)}
+                  {part?.next ? `Part ${part.part + 1} of ${part.of}` : `More from ${first} · ${shortDate(next.published_at)}`}
                 </span>
                 <Link href={`/a/${next.slug}`} className="font-serif text-[19px] leading-snug hover:underline hover:decoration-1 hover:underline-offset-4">
                   {next.title}
@@ -269,9 +330,19 @@ export default async function ArticlePage({ params, searchParams }: Props) {
           {!authed && whole && !supporter && supportOpen() && <SupportCta name={profile.name} />}
           {!authed && <FollowCta handle={config.displayHandle} name={profile.name} avatar={profile.avatarUrl} domain={domain} approves={isLocked()} byEmail={emailOn()} />}
 
+          {!authed && (who.is === "known" || supporter) && introductionsOn() && (
+            <p className="mt-9 text-[14px] text-ink-2">
+              Know somebody who would like {first}?{" "}
+              <Link href={`/introduce?essay=${article.id}`} className="font-medium text-foreground underline underline-offset-4">
+                Introduce {first} in your own words
+              </Link>
+            </p>
+          )}
+          <CommentList passed={authed ? passedOn(article.id) : []} className="mt-11" />
           <ReplyList replies={replies} now={now} className="mt-11" />
 
         </footer>
+        </Commenting>
       </main>
     </div>
   );

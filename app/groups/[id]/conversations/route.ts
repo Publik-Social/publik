@@ -1,5 +1,5 @@
 import { config } from "@/lib/config";
-import { getGroup, isMembersOnly, listReplies, listThreads, type GroupPost } from "@/lib/groups";
+import { getGroup, isByEmail, isMembersOnly, listReplies, listThreads, type GroupPost } from "@/lib/groups";
 
 /**
  * A public group's conversations, replies included, as an ActivityStreams
@@ -46,7 +46,8 @@ function note(p: GroupPost) {
     id: p.object_uri,
     type: "Note",
     attributedTo: {
-      id: p.actor_uri,
+      // someone who joined with an email has no account of their own to lead to
+      id: isByEmail(p.actor_uri) ? `${config.origin}/users/${p.group_id}` : p.actor_uri,
       type: "Person",
       name: p.actor_name,
       preferredUsername: p.actor_handle?.replace(/^@/, "").split("@")[0] ?? null,

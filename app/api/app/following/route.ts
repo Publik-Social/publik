@@ -7,7 +7,7 @@ import { listFollowing, listStreamThreaded, unreadCount } from "@/lib/social";
 import { countArticleDrafts } from "@/lib/articles";
 import { firstPost } from "@/lib/first-post";
 import { postAudience } from "@/lib/group-audience";
-import { myGroups, ownGroups } from "@/lib/joined-groups";
+import { groupOfPost, myGroups, ownGroups } from "@/lib/joined-groups";
 import { defaultVisibility } from "@/lib/privacy";
 import { feedVisit } from "@/lib/visit";
 
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const since = feedVisit();
   const followed = listFollowing().filter((p) => p.state === "accepted").map((p) => p.actor_uri);
-  const { rows, missing } = withAvatars(listStreamThreaded(new Set([...followed, ...ownGroups().map((g) => g.actorUri)])));
+  const { rows, missing } = withAvatars(listStreamThreaded(new Set([...followed, ...ownGroups().map((g) => g.actorUri)]), [], (uri) => groupOfPost(uri) != null));
   if (missing.length > 0) after(() => fetchActorCards(missing).then(() => undefined));
   return Response.json(
     {

@@ -256,6 +256,8 @@ export type StreamRow = {
   replyingToMine: boolean;
   /** the top-level post this row hangs under (render groups by it) */
   rootId: string;
+  /** a reply to somebody else, kept behind "Show 3 replies" */
+  tucked?: boolean;
 };
 
 export function deriveKind(
@@ -434,6 +436,46 @@ export function repliesToObject(objectUri: string): InboxItem[] {
  * followers-only posts included, which their outbox never shows).
  */
 export function listFollowingRows(actorUri?: string): FollowingItem[] {
+  return rowsWhere(actorUri ? "AND actor_uri = ?" : "", actorUri ? [actorUri] : [], Boolean(actorUri));
+}
+
+/**
+ * The newest posts of people she follows, without replies to others. Read on
+ * their own, or a day of chatter would push everyone's posts past the limit.
+ */
+const FEED_POSTS = `AND actor_uri IN (SELECT value FROM json_each(?))
+  AND (activity_type = 'Announce' OR in_reply_to IS NULL OR EXISTS (
+    SELECT 1 FROM inbox_items p WHERE p.object_uri = inbox_items.in_reply_to AND p.activity_type = 'Create' AND p.actor_uri = inbox_items.actor_uri))`;
+
+/** Everything that answers these posts, and the answers to those, a few steps down. */
+function repliesUnder(uris: string[]): FollowingItem[] {
+  const out = new Map<string, FollowingItem>();
+  let level = uris;
+  for (let step = 0; step < 6 && level.length > 0; step++) {
+    const found = rowsWhere("AND activity_type = 'Create' AND in_reply_to IN (SELECT value FROM json_each(?))", [JSON.stringify(level)]).filter((r) => !out.has(r.id));
+    for (const r of found) out.set(r.id, r);
+    level = found.flatMap((r) => (r.object_uri ? [r.object_uri] : []));
+  }
+  return [...out.values()];
+}
+
+/**
+ * Posts by these people and groups that fit a condition on one value, newest
+ * first (lib/feed-search). Her own come from posts, except those a group passed on.
+ */
+export function listFeedRows(condition: string, value: string, sources: Set<string>): FollowingItem[] {
+  const found = rowsWhere(`AND actor_uri IN (SELECT value FROM json_each(?)) AND ${condition}`, [JSON.stringify([...sources]), value]);
+  const toGroup = db.prepare("SELECT 1 FROM posts WHERE id = ? AND to_group IS NOT NULL");
+  return collapseReposts(
+    found.filter((r) => {
+      const own = r.activity_type === "Announce" ? localPostIdOf(r.object_uri) : null;
+      return !own || toGroup.get(own) != null;
+    }),
+    sources,
+  );
+}
+
+function rowsWhere(where: string, params: string[], profile = false): FollowingItem[] {
   const rows = db
     .prepare(
       `SELECT id, direct, activity_type, actor_uri, actor_name, actor_avatar, actor_handle, object_uri, kind, summary,
@@ -441,11 +483,11 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
               (SELECT COUNT(*) FROM inbox_items c
                 WHERE c.activity_type = 'Create' AND c.in_reply_to IS NOT NULL AND c.in_reply_to = inbox_items.object_uri) AS replies
        FROM inbox_items
-       WHERE activity_type IN ('Create', 'Announce') AND direct = 0 ${actorUri ? "AND actor_uri = ?" : ""}
+       WHERE activity_type IN ('Create', 'Announce') AND direct = 0 ${where}
        ORDER BY COALESCE(occurred_at, created_at) DESC
        LIMIT 120`,
     )
-    .all(...(actorUri ? [actorUri] : [])) as unknown as (FollowingItem & { object_json: string | null })[];
+    .all(...params) as unknown as (FollowingItem & { object_json: string | null })[];
   // the raw object stays server-side; the client only needs the verdict
   // a row that arrived without its author's name borrows it from another of their posts
   const known = db.prepare(
@@ -457,7 +499,7 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
   const showing = showSensitive();
   // people she muted or blocked, and reposts of their posts, stay out of the feed
   // (on their own profile page she still sees what reached her)
-  const hidden = actorUri ? new Set<string>() : hiddenActors();
+  const hidden = profile ? new Set<string>() : hiddenActors();
   return rows.flatMap(({ object_json, ...r }) => {
     const warning = warningOf(object_json, r.summary);
     if (warning && !showing) return [];
@@ -661,15 +703,30 @@ export function collapseReposts(rows: FollowingItem[], followed?: Set<string>): 
   return out;
 }
 
-/** `others`: rows from elsewhere to sort in among them (posts from blogs, lib/blogs). */
-export function listStreamThreaded(followed?: Set<string>, others: FollowingItem[] = []): StreamRow[] {
+/**
+ * Her feed: posts, not other people's conversations. A
+ * newcomer who followed a starter pack met strangers answering each other.
+ * What someone she follows writes to somebody else waits, `tucked`, under the
+ * post it answers when that post is in the feed, and stays out when it isn't.
+ * In plain sight: posts, reposts, a post its writer goes on with, and
+ * everything in a group she's in. Answers to her are in Activity.
+ *
+ * `others`: rows from elsewhere to sort in among them (posts from blogs, lib/blogs).
+ * `inGroup`: whether a post belongs to a group she takes part in (lib/joined-groups).
+ */
+export function listStreamThreaded(followed?: Set<string>, others: FollowingItem[] = [], inGroup: (objectUri: string) => boolean = () => false): StreamRow[] {
   // boosts of HER posts are Activity, not stream — drop them before threading,
   // or a reply to her post could nest under someone's boost of it
   // posts labelled with a language she doesn't read stay out (unlabelled ones always show)
   const reading = readLanguages();
+  const arrived = new Map<string, FollowingItem>();
+  const add = (list: FollowingItem[]) => list.forEach((r) => arrived.set(r.id, r));
+  add(listFollowingRows());
+  if (followed) add(rowsWhere(FEED_POSTS, [JSON.stringify([...followed])]));
+  add(repliesUnder([...new Set([...arrived.values()].flatMap((r) => (r.object_uri ? [r.object_uri] : [])))]));
   const rows = collapseReposts(
     [
-      ...listFollowingRows().filter(
+      ...[...arrived.values()].filter(
         (r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)) && readsLanguage(r.language ?? null, reading),
       ),
       ...myReplyRows(),
@@ -688,16 +745,43 @@ export function listStreamThreaded(followed?: Set<string>, others: FollowingItem
     return Boolean(db.prepare("SELECT id FROM posts WHERE id = ?").get(m[1]));
   };
 
+  const reposted = (r: FollowingItem) => r.activity_type === "Announce" || (r.reposters ?? []).length > 0;
+  const writerOf = (r: FollowingItem) => (r.activity_type === "Announce" ? (r.origin?.uri ?? null) : r.actor_uri);
+  const parentRow = db.prepare("SELECT actor_uri, in_reply_to FROM inbox_items WHERE object_uri = ? AND activity_type = 'Create' LIMIT 1");
+  /** She goes on with her own post, all the way up: a thread by one person. */
+  const goesOn = (r: FollowingItem): boolean => {
+    const writer = writerOf(r);
+    let up = r.in_reply_to ?? null;
+    for (let step = 0; up && step < 50; step++) {
+      const known = byObject.get(up);
+      const parent = known ? { actor_uri: writerOf(known), in_reply_to: known.in_reply_to ?? null } : (parentRow.get(up) as { actor_uri: string; in_reply_to: string | null } | undefined);
+      if (!parent || parent.actor_uri !== writer) return false;
+      up = parent.in_reply_to;
+    }
+    return up == null;
+  };
+  type Place = "post" | "group" | "goes-on" | "reply";
+  const places = new Map<string, Place>();
+  const placeOf = (r: FollowingItem): Place => {
+    let place = places.get(r.id);
+    if (!place) {
+      place = !r.in_reply_to ? "post" : r.object_uri && inGroup(r.object_uri) ? "group" : reposted(r) ? "post" : goesOn(r) ? "goes-on" : "reply";
+      places.set(r.id, place);
+    }
+    return place;
+  };
+
   const childrenOf = (parentUri: string): FollowingItem[] =>
     rows
-      .filter((r) => r.in_reply_to === parentUri && r.object_uri)
+      // a reply someone reposted is a card of its own
+      .filter((r) => r.in_reply_to === parentUri && r.object_uri && placeOf(r) !== "post")
       .sort((a, b) => (a.occurred_at ?? a.id).localeCompare(b.occurred_at ?? b.id));
 
   const out: StreamRow[] = [];
   const seen = new Set<string>();
   const pushWithChildren = (item: FollowingItem, depth: 0 | 1 | 2, rootId: string) => {
     seen.add(item.id);
-    out.push({ item, depth, unknownParent: false, replyingToMine: false, rootId });
+    out.push({ item, depth, unknownParent: false, replyingToMine: false, rootId, tucked: placeOf(item) === "reply" });
     for (const child of childrenOf(item.object_uri ?? "")) {
       if (seen.has(child.id)) continue;
       // past the depth cap replies stay flat at the last level, so none is left over to show twice
@@ -709,7 +793,7 @@ export function listStreamThreaded(followed?: Set<string>, others: FollowingItem
   const rootOf = (r: FollowingItem): FollowingItem => {
     let node = r;
     const path = new Set<string>([node.id]);
-    while (node.in_reply_to) {
+    while (node.in_reply_to && placeOf(node) !== "post") {
       const parent = byObject.get(node.in_reply_to);
       if (!parent || path.has(parent.id)) break;
       path.add(parent.id);
@@ -720,6 +804,8 @@ export function listStreamThreaded(followed?: Set<string>, others: FollowingItem
 
   for (const r of rows) {
     if (seen.has(r.id)) continue;
+    // to somebody else: it comes along, tucked, with the post it answers
+    if (placeOf(r) === "reply") continue;
     const replyingToMine = isReplyToMine(r.in_reply_to ?? null);
     const root = rootOf(r);
     if (root !== r) {

@@ -11,6 +11,7 @@
  *
  * After going back to Personal nothing new can start; what's already running goes on.
  */
+import { saveFriends } from "@/lib/arrivals";
 import { hostedBy } from "@/lib/email/config";
 import { isPaused, setPaused } from "@/lib/paused";
 import { planLimits, savePlanLimits } from "@/lib/plan";
@@ -54,7 +55,7 @@ export async function checkCommunity(): Promise<boolean> {
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) throw new Error(`answered ${res.status}`);
-    const plan = (await res.json()) as { community?: unknown; paused?: unknown; limits?: unknown; creatorPrice?: unknown; url?: unknown };
+    const plan = (await res.json()) as { community?: unknown; paused?: unknown; limits?: unknown; creatorPrice?: unknown; url?: unknown; friends?: unknown };
     if (typeof plan.community !== "boolean" || typeof plan.url !== "string" || !/^https?:\/\//.test(plan.url)) {
       throw new Error("unexpected answer");
     }
@@ -64,6 +65,8 @@ export async function checkCommunity(): Promise<boolean> {
     setSetting(COMMUNITY_URL, plan.url);
     // a host that doesn't pause leaves it out
     setPaused(plan.paused === true);
+    // looks each one up at their own Publik: nobody waits for that
+    void saveFriends(plan.friends).catch((error) => console.error("[arrivals]", error));
     return true;
   } catch (error) {
     console.error("[community] couldn't check the plan:", error instanceof Error ? error.message : error);

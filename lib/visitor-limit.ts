@@ -27,3 +27,6 @@ export function mayVisit(form: string, ip: string, limits: Limits, at = Date.now
 
 /** Looking up a visitor's own server, to follow or join from there. */
 export const mayLookUp = (ip: string): boolean => mayVisit("lookup", ip, { visitor: 40, hour: 600, day: 5000 });
+
+/** Searching her public posts: each one reads through all of them. */
+export const maySearch = (ip: string): boolean => mayVisit("search", ip, { visitor: 120, hour: 1200, day: 8000 });

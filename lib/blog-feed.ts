@@ -245,6 +245,36 @@ export async function readPreview(address: string): Promise<{ title: string | nu
   };
 }
 
+/**
+ * Where a page links with rel="me", for lib/verified-links. "silent" when it
+ * can't be read now. A page that sends us on to another site has no say about
+ * its own address, so its links don't count (www or not is the same site).
+ */
+export async function readMeLinks(address: string): Promise<string[] | "silent"> {
+  const asked = await ask(secure(address), AbortSignal.timeout(PREVIEW_MS), { accept: "text/html,application/xhtml+xml", "user-agent": `Publik/${VERSION} (+https://publik.social)` });
+  if (asked === "none") return [];
+  if (typeof asked === "string") return "silent";
+  const { url, res } = asked;
+  const site = (a: string) => new URL(a).host.replace(/^www\./, "");
+  const type = res.headers.get("content-type") ?? "";
+  // only a web page: a file someone uploaded there can say anything
+  if (site(url) !== site(address) || !/^(text\/html|application\/xhtml\+xml)\b/i.test(type)) {
+    await res.body?.cancel().catch(() => undefined);
+    return [];
+  }
+  const body = await readBody(res).catch(() => "silent" as const);
+  if (body === "silent") return "silent";
+  const links: string[] = [];
+  walk(body ? decode(body, type) : "", {
+    onopentag(name, at) {
+      if ((name !== "a" && name !== "link") || !(at.rel ?? "").toLowerCase().split(/\s+/).includes("me")) return;
+      const href = absolute(at.href, url);
+      if (href) links.push(href);
+    },
+  });
+  return links;
+}
+
 /** A picture on someone else's site, as it is; null when it can't be had. */
 export async function readPicture(address: string): Promise<Buffer | null> {
   const asked = await ask(address, AbortSignal.timeout(PREVIEW_MS), { accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", "user-agent": `Publik/${VERSION} (+https://publik.social)` });

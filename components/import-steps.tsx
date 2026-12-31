@@ -14,6 +14,7 @@ import { isSlim, slim } from "@/lib/importing/slim";
 const ERRORS: Record<string, string> = {
   "not-substack": "That isn’t a Substack export. Pick the .zip file you downloaded from Substack, without opening it first.",
   "not-ghost": "That isn’t a Ghost export. Pick the .zip you downloaded from Ghost. If it was opened into a folder, compress the folder first.",
+  "not-wordpress": "That isn’t a WordPress export. Pick the .xml or .zip file you downloaded under Tools, then Export.",
   "not-instagram": "That isn’t an Instagram export with your posts in it. Pick the .zip you downloaded from Instagram. If it gave you several files, pick them all at once.",
   "instagram-pages": "That is the version of your Instagram export made for looking at. Ask Instagram for a new one, and choose JSON as the format.",
   "not-mastodon": "That isn’t a Mastodon archive. Pick the file you downloaded from Mastodon, without opening it first.",
@@ -29,6 +30,7 @@ const ERRORS: Record<string, string> = {
 const ACCEPT: Record<Source, string> = {
   substack: ".zip,application/zip",
   ghost: ".zip,.json,application/zip,application/json",
+  wordpress: ".xml,.zip,application/xml,text/xml,application/zip",
   mastodon: ".zip,.gz,.tgz,application/zip,application/gzip",
   instagram: ".zip,application/zip",
   x: ".zip,application/zip",

@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProfileAction } from "@/app/actions";
+import { fieldLink } from "@/lib/profile-links";
+import type { LinkState } from "@/lib/verified-links";
+import { LinkStatus } from "./link-status";
 import { AVATAR_MAX_PX, usePicture } from "@/components/use-picture";
 
 const BIO_LIMIT = 500;
@@ -29,7 +32,7 @@ const LINK_IDEAS = [
 type Saved = { name: string; tagline: string; bio: string; avatarUrl: string | null; headerUrl: string | null; fields: { name: string; value: string }[] };
 
 /** Name, pictures, bio and links. Nothing is saved until Save in the bar that comes up. */
-export function PageForm({ saved, handle }: { saved: Saved; handle: string }) {
+export function PageForm({ saved, handle, address, linkStates }: { saved: Saved; handle: string; address: string; linkStates: (LinkState | null)[] }) {
   const [name, setName] = useState(saved.name);
   const [tagline, setTagline] = useState(saved.tagline);
   const [bio, setBio] = useState(saved.bio);
@@ -125,6 +128,12 @@ export function PageForm({ saved, handle }: { saved: Saved; handle: string }) {
                   onChange={(e) => setLinks((all) => all.map((x, j) => (j === i ? { ...x, [part]: e.target.value } : x)))}
                 />
               ))}
+              {/* only for what is saved: while she types there is nothing to say yet */}
+              {link.value === saved.fields[i]?.value && fieldLink(link.value) && (
+                <div className="col-span-2 pb-3">
+                  <LinkStatus value={link.value} label={fieldLink(link.value)!.label} address={address} known={linkStates[i] ?? null} />
+                </div>
+              )}
             </div>
           ))}
           <p className="text-xs text-muted-foreground">People see these when they look you up in their own Publik or another app. A web address, like example.com, becomes a link.</p>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Archive, FileText, Files, HeartHandshake, Mail, Mic, Users } from "lucide-react";
+import { Archive, CalendarDays, FileText, Files, HeartHandshake, Mail, Mic, Users } from "lucide-react";
 import { SideShell, type SideItem } from "@/components/side-shell";
 import { countArchived } from "@/lib/archive";
 import { countPublished } from "@/lib/audience";
@@ -12,6 +12,7 @@ const PAGES: Record<Managed, Pick<SideItem, "href" | "label" | "icon">> = {
   // not "Essays by email", its name in Settings: next to Essays that reads as the same thing twice
   email: { href: "/manage/email", label: "Email list", icon: Mail },
   podcast: { href: "/manage/podcast", label: "Podcast", icon: Mic },
+  events: { href: "/manage/events", label: "Events", icon: CalendarDays },
   groups: { href: "/manage/groups", label: "Groups", icon: Users },
   support: { href: "/manage/support", label: "Support", icon: HeartHandshake },
 };

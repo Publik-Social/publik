@@ -7,6 +7,8 @@
 const COUNTED = [
   /^\/$/,
   /^\/(a|posts|groups|packs|podcast)\/[^/]+$/,
+  // not a guest's own page (/events/{event}/{guest}), nor an event for invited people: that address has a _ in it
+  /^\/events\/[a-z0-9-]+$/,
   /^\/groups\/[^/]+\/issues\/[^/]+$/,
   /^\/(follow|packs|podcast|support)$/,
 ];

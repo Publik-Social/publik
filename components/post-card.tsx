@@ -165,7 +165,7 @@ function ArticleCard({ post, slug }: { post: Post; slug: string }) {
     <Link href={`/a/${slug}`} className="group mt-3 block">
       {post.cover && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={post.cover.path} alt="" className="aspect-[2/1] w-full rounded-(--r-media) bg-muted object-cover" />
+        <img src={post.cover.path} alt="" loading="lazy" className="aspect-[2/1] w-full rounded-(--r-media) bg-muted object-cover" />
       )}
       <span className={`block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase ${post.cover ? "mt-4" : "mt-1"}`}>
         Essay · {post.reading_minutes} min

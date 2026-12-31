@@ -4,17 +4,19 @@ import { notFound } from "next/navigation";
 import { changeCardAction, essaysByEmailAction, readHereAction } from "@/app/support/actions";
 import { AppHeader } from "@/components/app-header";
 import { ReadingDoor } from "@/components/reading-door";
+import { GiveMonth } from "@/components/give-month";
 import { SupportEnd } from "@/components/support-end";
 import { SupportWaiting } from "@/components/support-waiting";
 import { buttonVariants } from "@/components/ui/button";
 import { hasSupporterEssays } from "@/lib/articles";
 import { config } from "@/lib/config";
-import { emailOn } from "@/lib/email/config";
+import { emailOn, siteOrigin } from "@/lib/email/config";
 import { getsEssays } from "@/lib/email/readers";
 import { getProfile } from "@/lib/profile";
 import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 import { day, price } from "@/lib/support/letters";
 import { essayForSupporters, supports } from "@/lib/support/reading";
+import { canGive, FRIENDS, monthPictures, monthsFrom } from "@/lib/support/months";
 import { firstPaymentStatus, refreshPending, regretUntil, supporterByToken } from "@/lib/support/supporters";
 
 export const dynamic = "force-dynamic";
@@ -58,13 +60,24 @@ export default async function SupporterPage({ params, searchParams }: { params: 
               text: `Nothing more will be charged. Thank you for supporting ${first}.${reads && s.paid_until ? ` You can read every essay until ${day(s.paid_until)}.` : ""}`,
             };
 
+  // someone who can give a friend a month gets a page with room for it; how to stop stands last on it
+  const gives = canGive(s) && hasSupporterEssays();
+  const last = (
+    <>
+      {(s.state === "active" || regret) && <SupportEnd token={s.token} canCancel={s.state === "active"} regret={regret && day(regret)} back={euros(s.amount_cents)} />}
+      <Link href="/" className="mt-2 text-[14px] font-medium underline underline-offset-4">
+        Go to {first}&rsquo;s page
+      </Link>
+      {seller && <p className="mt-3 w-full border-t pt-3 text-[12.5px] leading-[1.5] whitespace-pre-line text-muted-foreground">{seller}</p>}
+    </>
+  );
   return (
     <>
       <AppHeader handle={config.displayHandle} me={profile} bare folio={{ section: "Your support" }} />
-      <main className="flex min-h-[calc(100dvh-60px)] items-center justify-center px-5 py-10">
-        <div className="surface flex w-full max-w-md flex-col items-start gap-3 p-7">
+      <main className={gives ? "mx-auto grid w-full max-w-[calc(1040px+2*var(--gutter))] gap-11 px-(--gutter) pt-8 pb-20 sm:gap-14 sm:pt-14" : "flex min-h-[calc(100dvh-60px)] items-center justify-center px-5 py-10"}>
+        <div className={`flex w-full flex-col items-start gap-3 ${gives ? "max-w-[560px]" : "surface max-w-md p-7"}`}>
           {s.mode === "test" && <p className="rounded-lg bg-muted px-2.5 py-1 text-[12.5px] font-medium text-ink-2">Test payment</p>}
-          <h1 className="font-serif text-[34px] leading-[1.05] tracking-[-0.022em]">{copy.title}</h1>
+          <h1 className={`font-serif ${gives ? "text-[48px] leading-none tracking-[-0.03em] sm:text-[60px]" : "text-[34px] leading-[1.05] tracking-[-0.022em]"}`}>{copy.title}</h1>
           <p role="status" className="font-serif text-[18px] leading-[1.45] text-ink-2">
             {copy.text}
           </p>
@@ -117,14 +130,14 @@ export default async function SupporterPage({ params, searchParams }: { params: 
               Try again
             </Link>
           )}
-          {(s.state === "active" || regret) && (
-            <SupportEnd token={s.token} canCancel={s.state === "active"} regret={regret && day(regret)} back={euros(s.amount_cents)} />
-          )}
-          <Link href="/" className="mt-2 text-[14px] font-medium underline underline-offset-4">
-            Go to {first}&rsquo;s page
-          </Link>
-          {seller && <p className="mt-3 w-full border-t pt-3 text-[12.5px] leading-[1.5] whitespace-pre-line text-muted-foreground">{seller}</p>}
+          {!gives && last}
         </div>
+        {gives && (
+          <>
+            <GiveMonth token={s.token} first={first} months={monthsFrom(s.id)} pictures={monthPictures(FRIENDS)} origin={siteOrigin()} />
+            <div className="flex flex-col items-start gap-3 border-t pt-6">{last}</div>
+          </>
+        )}
       </main>
     </>
   );

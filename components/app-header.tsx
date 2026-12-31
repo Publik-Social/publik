@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, Inbox } from "lucide-react";
+import { ArrowLeft, Inbox, Search } from "lucide-react";
 import { BellIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ContentsMenu, PillNav } from "@/components/pill-nav";
@@ -99,6 +99,7 @@ export function AppHeader({
   folio,
   dim = false,
   bare = false,
+  search = false,
   pill,
   children,
 }: {
@@ -127,6 +128,8 @@ export function AppHeader({
   dim?: boolean;
   /** sign-in, setup, log out: the wordmark and folio, only the moon on the right */
   bare?: boolean;
+  /** for visitors: a way to search her public posts */
+  search?: boolean;
   /** the page's own control in the middle of the phone pill (Follow on a profile) */
   pill?: ReactNode;
   /** under the row, inside the sticky header */
@@ -172,6 +175,9 @@ export function AppHeader({
           <ThemeToggle />
         ) : authed ? (
           <>
+            <Link href="/search" aria-label="Search" className={`${iconButton} max-lg:hidden`}>
+              <Search className="size-[19px]" strokeWidth={1.4} />
+            </Link>
             <CountLink
               href="/inbox"
               label="Inbox"
@@ -205,6 +211,11 @@ export function AppHeader({
           </>
         ) : (
           <>
+          {search && (
+            <Link href="/search" aria-label="Search" className={iconButton}>
+              <Search className="size-[19px]" strokeWidth={1.4} />
+            </Link>
+          )}
           <ThemeToggle />
           {/* quiet: only she can use it, and Follow is what visitors came for */}
           <Link
