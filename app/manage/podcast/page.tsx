@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { showEmailAction } from "@/app/actions";
 import { CopyLink } from "@/components/copy-link";
 import { EpisodeReplies } from "@/components/episode-replies";
+import { FoldedSection } from "@/components/folded-section";
 import { ManageShell } from "@/components/manage-shell";
 import { OffNote } from "@/components/off-note";
 import { Card, Empty, Row, Rows, Section } from "@/components/setting-parts";
@@ -72,7 +73,7 @@ export default async function ManagePodcastPage({ searchParams }: { searchParams
                 }
                 help={[
                   new Date(post.published_at!).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
-                  post.visibility === "private" ? "Followers only" : `${downloads.toLocaleString("en-GB")} ${downloads === 1 ? "download" : "downloads"}`,
+                  post.visibility === "private" ? "Followers" : `${downloads.toLocaleString("en-GB")} ${downloads === 1 ? "download" : "downloads"}`,
                 ].join(" · ")}
               >
                 <Link href={e.href} className={buttonVariants({ variant: "secondary", size: "sm" })}>
@@ -111,13 +112,13 @@ export default async function ManagePodcastPage({ searchParams }: { searchParams
         </Rows>
       </Section>
 
-      <Section title="Details" id="details">
+      <FoldedSection id="details" title="About the podcast" line="Name, cover, category and language">
         <div className="pt-4">
           <ShowForm show={show} author={getProfile().name} myLanguages={readLanguages()} />
         </div>
-      </Section>
+      </FoldedSection>
 
-      <Section title="In podcast apps" id="listing">
+      <FoldedSection id="listing" title="Spotify and Apple Podcasts" line="How to get listed. You do it once" open={error === "email" || Boolean(show.email)}>
         <p className="pt-4 text-sm text-ink-2">Podcast apps read your show from this address. Followers-only episodes never appear in it.</p>
         <Card className="mt-3 flex items-center gap-3 py-3">
           <span className="min-w-0 flex-1 font-mono text-[13px] break-all select-all">{feed}</span>
@@ -172,7 +173,7 @@ export default async function ManagePodcastPage({ searchParams }: { searchParams
             <p className="mt-1 text-sm text-ink-2">Many other apps find shows through Apple’s list. Until then, people can paste your feed address into theirs.</p>
           </li>
         </ol>
-      </Section>
+      </FoldedSection>
     </ManageShell>
   );
 }

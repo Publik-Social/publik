@@ -1,16 +1,18 @@
 import Link from "next/link";
+import { CopyLink } from "@/components/copy-link";
+import { config } from "@/lib/config";
 import { PersonRow } from "@/components/person-row";
 import { ProfileFollowButton } from "@/components/profile-follow-button";
 import type { Follower } from "@/lib/followers";
 
 /**
- * The Readers sheet: everyone who follows her, newest first, each with a
+ * People, the Followers tab: everyone who follows her, newest first, each with a
  * Follow back button (or Following, when she already does).
  */
 export function ReadersPanel({ readers }: { readers: Follower[] }) {
   const mutual = readers.filter((r) => r.back === "accepted").length;
   return (
-    <section aria-label="Readers">
+    <section aria-label="Followers">
       <div className="flex items-baseline justify-between border-b border-foreground pb-2.5">
         <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">Following you</h3>
         <span className="text-[13.5px] text-muted-foreground tabular-nums">
@@ -19,9 +21,10 @@ export function ReadersPanel({ readers }: { readers: Follower[] }) {
         </span>
       </div>
       {readers.length === 0 ? (
-        <p className="py-4 text-[14.5px] text-muted-foreground">
-          Nobody yet. Share your address so people can follow you from Publik, Mastodon or any app like them.
-        </p>
+        <div className="flex flex-col items-start gap-3 py-4">
+          <p className="text-[14.5px] text-muted-foreground">Nobody yet. Send your link to someone who&rsquo;d like to follow you.</p>
+          <CopyLink link={config.origin} label="Copy your link" variant="secondary" />
+        </div>
       ) : (
         <ul className="divide-y">
           {readers.map((r) => (

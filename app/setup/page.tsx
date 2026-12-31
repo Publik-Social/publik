@@ -8,7 +8,11 @@ import { headers } from "next/headers";
 import { originFromHeaders } from "@/lib/request-origin";
 import { HandleField } from "@/components/handle-field";
 import { NAME_MAX } from "@/lib/profile";
+import { NewPassword } from "@/components/new-password";
+import { helpForm } from "@/components/need-help";
+import { HIDE_BOX, SetupCode } from "@/components/setup-code";
 import { StartFromDownload } from "@/components/start-from-download";
+import { hostedBy } from "@/lib/email/config";
 import { getSetting } from "@/lib/settings";
 import { canSuggest } from "@/lib/suggest";
 import { HANDLE_MAX, PASSWORD_MIN, handleFromEnv, needsSetup, setupCodeRequired } from "@/lib/setup";
@@ -20,10 +24,9 @@ export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
   name: "Add the name you want people to see.",
-  handle: "Use only letters, numbers and underscores in your handle, with no spaces.",
+  handle: "Use only letters, numbers and underscores in your username, with no spaces.",
   short: `Choose a password with at least ${PASSWORD_MIN} characters.`,
-  mismatch: "The two passwords don't match.",
-  code: "That setup code isn't right.",
+  code: "That setup code isn't right. Try copying and pasting it.",
   wait: "Too many wrong tries. Wait 15 minutes to an hour, then try again.",
 };
 
@@ -36,98 +39,91 @@ export default async function SetupPage({
 }) {
   if (!needsSetup()) redirect("/login");
   const { error, name, handle, imported } = await searchParams;
-  const fixedHandle = handleFromEnv();
+  const host = hostedBy();
   // the address this site will have: the environment's, else the one being used right now
   const domain = (ENV_ORIGIN ?? originFromHeaders(await headers())).replace(/^https?:\/\//, "");
+
+  const codeRequired = setupCodeRequired();
+  const link = "text-foreground underline underline-offset-4";
 
   return (
     <>
       <AppHeader handle={config.displayHandle} me={getProfile()} bare folio={{ section: "Set up" }} />
-    <main className="relative flex min-h-[calc(100dvh-60px)] items-center justify-center px-5 py-10">
-      <div className="surface relative flex w-full max-w-sm flex-col gap-5 p-7">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="font-display text-[30px] leading-tight tracking-[-0.02em]">Set up your Publik</h1>
-          <p className="text-sm text-muted-foreground">
-            This takes a minute. You can change your name, photo and bio later in Settings.
-          </p>
+      <main className="mx-auto flex w-full max-w-[424px] flex-col gap-6 px-5 py-10 sm:py-14">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-display text-[34px] leading-[1.1] tracking-[-0.02em]">Welcome to your Publik</h1>
+          <p className="break-words text-muted-foreground">{domain}</p>
         </div>
 
-        {imported && (
-          <p className="rounded-xl bg-muted px-3 py-2.5 text-sm">
-            Your download is loaded. Your old site&apos;s password was set on its server, so choose one here to finish.
-          </p>
-        )}
-
-        {error && ERRORS[error] && (
-          <p className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{ERRORS[error]}</p>
-        )}
-
-        <form action={setupAction} className="flex flex-col gap-4">
-          {setupCodeRequired() && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Setup code
-              <input name="code" required autoComplete="off" className={field} />
-              <span className="text-xs font-normal text-muted-foreground">You got this code with your new site.</span>
-            </label>
-          )}
-
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Your name
-            <input
-              name="name"
-              required
-              maxLength={NAME_MAX}
-              defaultValue={name ?? getSetting("profile_name") ?? ""}
-              placeholder="Your name"
-              autoComplete="name"
-              autoFocus
-              className={field}
-            />
-            <span className="text-xs font-normal text-muted-foreground">Shown with your posts and at the top of your page.</span>
-          </label>
-
-          {fixedHandle ? (
-            <p className="text-sm">
-              Your address is <span className="font-medium">@{fixedHandle}@{domain}</span>
+        <div className="surface flex flex-col gap-5 p-6">
+          {imported && (
+            <p className="rounded-xl bg-muted px-3 py-2.5 text-sm">
+              Your download is loaded. Your old site&apos;s password was set on its server, so choose one here to finish.
             </p>
-          ) : (
-            <HandleField domain={domain} defaultValue={handle ?? getSetting(HANDLE_KEY) ?? ""} max={HANDLE_MAX} className={field} />
           )}
 
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Password
-            <input name="password" type="password" required minLength={PASSWORD_MIN} autoComplete="new-password" className={field} />
-            <span className="text-xs font-normal text-muted-foreground">At least {PASSWORD_MIN} characters.</span>
-          </label>
+          {error && ERRORS[error] && (
+            <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{ERRORS[error]}</p>
+          )}
 
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Password again
-            <input name="confirm" type="password" required minLength={PASSWORD_MIN} autoComplete="new-password" className={field} />
-          </label>
+          <form action={setupAction} className="flex flex-col gap-5">
+            {codeRequired && (
+              <>
+                <SetupCode wrong={error === "code"}>
+                  {host ? (
+                    <>
+                      It&rsquo;s in our email &ldquo;Your Publik is ready&rdquo;. Can&rsquo;t find it? Check your spam folder, or{" "}
+                      <a href={helpForm(host)} className={link}>ask us</a>.
+                    </>
+                  ) : (
+                    <>This keeps anyone else from claiming this Publik before you do. It&rsquo;s the SETUP_CODE in its server settings. If someone installed it for you, ask them for it.</>
+                  )}
+                </SetupCode>
+                <script dangerouslySetInnerHTML={{ __html: HIDE_BOX }} />
+              </>
+            )}
 
-          {canSuggest() && (
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium">
-              <input type="checkbox" name="suggest" value="1" className="mt-0.5 size-4 shrink-0 accent-[var(--action)]" />
-              <span>
-                Suggest me to other people on Publik
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Your address goes in the &ldquo;People on Publik&rdquo; starter pack on publik.social, so others can find and follow you. You can change this any time.
-                </span>
-              </span>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Your name
+              <input
+                name="name"
+                required
+                maxLength={NAME_MAX}
+                defaultValue={name ?? getSetting("profile_name") ?? ""}
+                autoComplete="name"
+                autoFocus={!codeRequired}
+                className={field}
+              />
+              <span className="text-xs font-normal text-muted-foreground">Any name you like. You can change it later.</span>
             </label>
-          )}
 
-          <button
-            type="submit"
-            className={buttonVariants({ size: "lg" })}
-          >
-            Create my Publik
-          </button>
-        </form>
+            {!handleFromEnv() && <HandleField domain={domain} defaultValue={handle ?? getSetting(HANDLE_KEY) ?? ""} max={HANDLE_MAX} className={field} />}
 
-        {!imported && <StartFromDownload codeRequired={setupCodeRequired()} />}
-      </div>
-    </main>
+            <NewPassword min={PASSWORD_MIN} />
+
+            {canSuggest() && (
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium">
+                <input type="checkbox" name="suggest" value="1" className="mt-0.5 size-4 shrink-0 accent-[var(--action)]" />
+                <span>
+                  Suggest me to other people on Publik
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    Your full username goes in the &ldquo;People on Publik&rdquo; starter pack on publik.social, so others can find and follow you. You can change this any time.
+                  </span>
+                </span>
+              </label>
+            )}
+
+            <button type="submit" className={buttonVariants({ size: "lg" })}>
+              Continue
+            </button>
+          </form>
+        </div>
+
+        <div className="flex flex-wrap gap-x-4 gap-y-3 text-[13.5px] text-muted-foreground">
+          {!imported && <StartFromDownload codeRequired={codeRequired} />}
+          {host && <p><a href={helpForm(host)} className={link}>Need help?</a></p>}
+        </div>
+      </main>
     </>
   );
 }

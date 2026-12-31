@@ -16,7 +16,7 @@ export function placeOf(handle: string | null | undefined, uri: string): string 
 }
 
 /**
- * One person in the People sheet, drawn like a feed row's byline: arch
+ * One person in People, drawn like a feed row's byline: arch
  * avatar, name, where they live, and one quiet action on the right.
  */
 export function PersonRow({

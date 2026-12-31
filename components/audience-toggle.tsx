@@ -22,7 +22,7 @@ export function AudienceToggle({
     <Chip
       icon={followers ? Lock : Globe}
       label={followers ? "Followers" : "Everyone"}
-      title={followers ? "Only your followers see this. Tap for everyone." : "Everyone can see this. Tap for followers only."}
+      title={followers ? "Only your followers see this. Tap for everyone." : "Everyone can see this. Tap for followers."}
       disabled={disabled}
       onClick={() => onChange(followers ? "public" : "private")}
     />
@@ -32,7 +32,7 @@ export function AudienceToggle({
 const ESSAY = {
   private: { icon: Lock, label: "Followers", title: "Only your followers see this. Tap for everyone.", next: "public" },
   public: { icon: Globe, label: "Everyone", title: "Everyone can read all of it. Tap for supporters.", next: "supporters" },
-  supporters: { icon: UserRoundCheck, label: "Supporters", title: "Everyone sees the opening, supporters read on. Tap for followers only.", next: "private" },
+  supporters: { icon: UserRoundCheck, label: "Supporters", title: "Everyone sees the opening, supporters read on. Tap for followers.", next: "private" },
 } as const;
 
 /** The same chip for a published essay, with supporters as the third stop. */

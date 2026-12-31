@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!uri || typeof body.body !== "string") return appError("unknown post");
   const prepared = await prepareReply(uri, body.body);
   if (!prepared.ok) {
-    const say = { empty: "Write something first.", "too-long": "That reply is too long.", "unknown-post": "That post is gone.", "no-author": "Couldn\u2019t find who wrote that post." };
+    const say = { empty: "Write something first.", "too-long": "That reply is too long.", "unknown-post": "That post is gone.", "no-author": "Couldn\u2019t find who wrote that post.", "left-group": "You\u2019re not in that group any more." };
     return appError(say[prepared.error]);
   }
   return Response.json({ ok: true, delivered: await deliver(prepared.postId) }, { status: 201 });

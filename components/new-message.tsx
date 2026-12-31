@@ -30,7 +30,7 @@ export function NewMessage({ people, defaultValue = "" }: { people: MessagePerso
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="A name, or @name@server"
+          placeholder="A name or full username"
           aria-label="Who to write to"
           autoComplete="off"
           autoCapitalize="none"
@@ -58,7 +58,7 @@ export function NewMessage({ people, defaultValue = "" }: { people: MessagePerso
       )}
       {q && found.length === 0 && (
         <p className="text-[13.5px] text-muted-foreground">
-          Nobody you follow, and none of your readers, by that name. For anyone else, type their whole address, like @name@mastodon.social.
+          Nobody you follow, and none of your followers, by that name. For anyone else, type their full username, like @name@mastodon.social.
         </p>
       )}
     </div>

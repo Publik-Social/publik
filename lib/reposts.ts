@@ -7,7 +7,7 @@
 import { after } from "next/server";
 import { db } from "@/db/client";
 import { fetchActorCards, knownPerson } from "@/lib/actor-cards";
-import { mentionsOf, originOf, type Mention } from "@/lib/social";
+import { articleOf, articleSummary, mentionsOf, originOf, type Mention, type RemoteArticle } from "@/lib/social";
 import { episodeOf, type EpisodeCard } from "@/lib/episode-note";
 import { mediaFromJson, type ExtractedMedia } from "@/lib/threading";
 import { stripHtml } from "@/lib/text";
@@ -20,6 +20,8 @@ export type Repost = {
   text: string | null;
   media: ExtractedMedia[];
   episode: EpisodeCard | null;
+  /** an essay: shown as a card with its title, not as its text */
+  article: (RemoteArticle & { subtitle: string | null }) | null;
   /** the post's own web page, when the original says so */
   url: string | null;
   /** who it @mentions, so the text can link them */
@@ -112,7 +114,8 @@ export function listReposts({ since = null, limit = 60 }: { since?: string | nul
       if (!author.avatar || !author.name) unknown.add(author.uri);
     }
     const text = row?.content ? stripHtml(row.content).trim() || null : null;
-    return { object_uri: s.object_uri, at: s.created_at, author, text, media, url: urlOf(row?.object_json ?? null) ?? s.object_uri, mentions: mentionsOf(row?.object_json ?? null), episode: episodeOf(row?.object_json) };
+    const article = articleOf(row?.object_json ?? null);
+    return { object_uri: s.object_uri, at: s.created_at, author, text, media, url: urlOf(row?.object_json ?? null) ?? s.object_uri, mentions: mentionsOf(row?.object_json ?? null), episode: episodeOf(row?.object_json), article: article && { ...article, subtitle: articleSummary(row?.object_json ?? null) } };
   });
   if (unknown.size > 0) {
     try {

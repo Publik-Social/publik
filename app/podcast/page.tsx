@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
+import { HeaderFollow } from "@/components/header-follow";
 import { ListenButton } from "@/components/listen-button";
 import { frame } from "@/components/page-frame";
 import { PodcastAppButton } from "@/components/podcast-app-button";
@@ -59,9 +60,7 @@ export default async function PodcastPage() {
               Manage
             </Link>
           ) : (
-            <a href="#follow" className={buttonVariants({ className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}>
-              Follow {first}
-            </a>
+            <HeaderFollow first={first} />
           )
         }
       />
@@ -102,7 +101,7 @@ export default async function PodcastPage() {
                         {[
                           new Date(post.published_at!).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
                           e.seconds ? formatLength(e.seconds) : null,
-                          post.visibility === "private" ? "Followers only" : null,
+                          post.visibility === "private" ? "Followers" : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}

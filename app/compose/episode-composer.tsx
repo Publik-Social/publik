@@ -88,8 +88,20 @@ export function EpisodeComposer({
   // leaving would lose the upload
   useEffect(() => {
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    // a link inside the app doesn't unload the page, so it asks for itself
+    const onLink = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (window.confirm("Leave this page? The episode isn’t published, and it won’t be saved.")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
+    document.addEventListener("click", onLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      document.removeEventListener("click", onLink, true);
+    };
   }, []);
 
   const drop = (id: string | null | undefined) => {
@@ -344,7 +356,7 @@ export function EpisodeComposer({
                       <ActorAvatar src={r.avatar} name={r.name} handle={r.handle} size={28} />
                       <span className="min-w-0">
                         <span className="block text-[14px] font-medium">{r.name}</span>
-                        <span className="line-clamp-3 block font-serif text-[16px] leading-[1.4]">{r.text}</span>
+                        <span className="line-clamp-3 font-serif text-[16px] leading-[1.4]">{r.text}</span>
                       </span>
                     </label>
                     {on && (

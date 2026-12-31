@@ -19,9 +19,9 @@ export const metadata = { title: "Bring your followers" };
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  invalid: "That doesn’t look like an address. It looks like @maja@mastodon.social.",
-  lookup: "Couldn’t find that account. Check the address, or try again in a while if the other server is down.",
-  self: "That’s your address here. Type the one you’re moving from.",
+  invalid: "That doesn’t look like a full username. It looks like @maja@mastodon.social.",
+  lookup: "Couldn’t find that account. Check the username, or try again in a while if the other server is down.",
+  self: "That’s your username here. Type the one you’re moving from.",
 };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
@@ -39,7 +39,7 @@ export default async function BringFollowersPage({ searchParams }: { searchParam
       </p>
       {error && ERRORS[error] && <Message bad>{ERRORS[error]}</Message>}
 
-      <Section title="1. Your old address">
+      <Section title="1. Your old username">
         {old.length > 0 && (
           <Rows>
             {old.map((a) => (
@@ -56,7 +56,7 @@ export default async function BringFollowersPage({ searchParams }: { searchParam
         {old.length === 0 && (
           <form action={linkOldAddressAction} className="flex flex-col gap-2 pt-4">
             <label htmlFor="old-address" className="text-sm font-medium">
-              The address you&rsquo;re moving from
+              The full username you&rsquo;re moving from
             </label>
             <div className="flex gap-2">
               <Input id="old-address" name="address" required maxLength={300} placeholder="@maja@mastodon.social" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11 flex-1" />
@@ -90,14 +90,14 @@ export default async function BringFollowersPage({ searchParams }: { searchParam
             <div className="flex flex-col gap-4 pt-4">
               <Card className="flex flex-wrap items-center justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="block text-xs text-muted-foreground">Your new address</span>
+                  <span className="block text-xs text-muted-foreground">Your new full username</span>
                   <span className="block font-medium break-all">{me}</span>
                 </span>
                 <CopyLink link={me} label="Copy" variant="secondary" />
               </Card>
               <ol className="grid max-w-[480px] list-decimal gap-2 pl-5 text-sm text-ink-2 marker:text-muted-foreground">
                 <li>Open the page for moving your account on your old server.</li>
-                <li>Paste your new address, and type your Mastodon password.</li>
+                <li>Paste your new full username, and type your Mastodon password.</li>
                 <li>Press Move followers.</li>
               </ol>
               <div className="flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ async function Status({ old }: { old: OldAddress }) {
     : to === myActor()
       ? "The move has started. New followers can keep coming for a few hours."
       : to
-        ? "This account has moved, but to another address than this one."
+        ? "This account has moved, but to another username than this one."
         : "Not moved yet. Press Move followers on your old server when you’re ready.";
   return (
     <Row title={old.handle} help={help}>

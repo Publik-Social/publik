@@ -64,7 +64,7 @@ export function PostMoreMenu({
       {open && (
         <div
           role="menu"
-          className="surface absolute right-0 top-full z-30 mt-1 min-w-48 rounded-xl p-1 shadow-lg ring-1 ring-border"
+          className="surface absolute right-0 top-full z-30 mt-1 min-w-56 rounded-xl p-1 shadow-lg ring-1 ring-border"
           onClick={(e) => e.stopPropagation()}
         >
           {openOriginal && (

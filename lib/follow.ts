@@ -22,14 +22,18 @@ function displayHandleOf(actor: { preferredUsername?: unknown; id: URL }): strin
 }
 void displayHandleOf;
 
-/** What she typed, as something to look up: handles (@user@host, user@host, acct:) and profile links. */
+/**
+ * What she typed, as something to look up: handles (@user@host, user@host,
+ * acct:), profile links, and the address of a site or its feed. A slash
+ * before any @ makes it a web address ("medium.com/feed/@name"). Feeds are
+ * often copied as feed://…, and an app may paste the title along with the link.
+ */
 export function lookupTarget(raw: string): string | null {
-  let trimmed = raw.trim();
-  // a bare site ("example.com", "mastodon.social/@name"): someone's own Publik, or a profile link without https://
-  if (!trimmed.includes("@") || /^[a-z0-9.-]+\.[a-z]{2,}\/@/i.test(trimmed)) {
-    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(trimmed)) trimmed = `https://${trimmed}`;
-  }
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const trimmed = raw.trim().replace(/^feed:(?:\/\/)?(?=https?:)/i, "").replace(/^feed:\/\//i, "https://");
+  const link = /https?:\/\/[^\s<>"]+/i.exec(trimmed)?.[0];
+  if (link) return link;
+  // a bare site ("example.com", "mastodon.social/@name"): someone's own Publik, or a link without https://
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?]\S*)?$/i.test(trimmed)) return `https://${trimmed}`;
   const handle = trimmed.replace(/^@+/, "").replace(/@+$/, "").replace(/^acct:/, "");
   return handle.includes("@") ? handle : null;
 }

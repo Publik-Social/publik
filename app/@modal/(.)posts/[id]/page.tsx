@@ -1,5 +1,7 @@
 import { episodePath, getPost } from "@/lib/posts";
 import { PostOverlay } from "@/components/post-overlay";
+import { ownCardOf, ownLinkCard } from "@/lib/link-cards";
+import { ownQuote } from "@/lib/quotes";
 import { config } from "@/lib/config";
 import { getProfile } from "@/lib/profile";
 import { requestClock } from "@/lib/relative";
@@ -22,9 +24,12 @@ export default async function InterceptedPost({ params }: { params: Promise<{ id
   const episode = episodePath(post);
   if (episode) redirect(episode);
   const profile = getProfile();
+  const quote = ownQuote(post.id);
   return (
     <PostOverlay
       post={post}
+      card={quote ? ownCardOf(quote.url) : post.kind === "note" && post.media.length === 0 ? ownLinkCard(post.body) : null}
+      quote={quote}
       author={{ name: profile.name || config.actorName || config.handle, handle: config.displayHandle, avatar: profile.avatarUrl }}
       now={requestClock()}
     />

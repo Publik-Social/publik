@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
+import { HeaderFollow } from "@/components/header-follow";
 import { isLocked } from "@/lib/follow-requests";
 import { frame, measure } from "@/components/page-frame";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -23,6 +24,11 @@ import { relative, requestClock } from "@/lib/relative";
 import { isShortNote } from "@/lib/short-note";
 import { buttonVariants } from "@/components/ui/button";
 import { VideoEmbed } from "@/components/video-embed";
+import { LinkCardView } from "@/components/link-card";
+import { withoutCardLink } from "@/lib/link-card";
+import { ownCardOf, ownLinkCard } from "@/lib/link-cards";
+import { OwnQuoteView } from "@/components/quote-card";
+import { ownQuote } from "@/lib/quotes";
 import { findVideoLink } from "@/lib/video-links";
 
 /**
@@ -65,10 +71,13 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const counts = reactionsFor(id);
   const at = post.published_at ?? post.created_at;
   // a styled story shows its text in the story itself, not again above it
-  const text = post.kind === "story" && post.story_style ? "" : (post.body?.trim() ?? "");
-  const videoLink = post.media.length === 0 ? findVideoLink(text) : null;
+  const written = post.kind === "story" && post.story_style ? "" : (post.body?.trim() ?? "");
+  const videoLink = post.media.length === 0 ? findVideoLink(written) : null;
+  const quote = ownQuote(post.id);
+  const card = post.kind === "note" && post.media.length === 0 && !quote ? ownLinkCard(written) : null;
+  const text = withoutCardLink(written, card);
   const short = isShortNote(text) && !videoLink;
-  const shareTitle = post.title ?? (text ? text.slice(0, 80) : `${KIND[post.kind] ?? "Post"} by ${profile.name}`);
+  const shareTitle = post.title ?? (text ? text.slice(0, 80) : card ? card.title : `${KIND[post.kind] ?? "Post"} by ${profile.name}`);
 
   return (
     <div className="min-h-screen overflow-x-clip pb-24">
@@ -81,12 +90,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         folio={{ section: <>{KIND[post.kind] ?? "Post"} · {shortDate(at)}</> }}
         action={
           authed ? undefined : (
-            <a
-              href="#follow"
-              className={buttonVariants({ className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}
-            >
-              Follow {first}
-            </a>
+            <HeaderFollow first={first} />
           )
         }
       />
@@ -99,7 +103,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             </span>
             {post.visibility === "private" && (
               <span className="flex items-center gap-1 text-muted-foreground">
-                <Lock className="size-3" strokeWidth={2} /> {post.published_at ? "Followers only" : "Only you"}
+                <Lock className="size-3" strokeWidth={2} /> {post.published_at ? "Followers" : "Only you"}
               </span>
             )}
             {post.kind === "story" && post.expires_at && (
@@ -137,6 +141,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             ))}
 
           {videoLink && <VideoEmbed video={videoLink} className="mt-5 max-w-[760px]" />}
+          {card && <LinkCardView card={card} className="mt-5 max-w-[560px]" />}
+          {quote && <OwnQuoteView quote={quote} link={ownCardOf(quote.url)} admin={authed} className="mt-5 max-w-[560px]" />}
 
           {post.url && (
             <a

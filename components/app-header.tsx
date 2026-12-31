@@ -1,12 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, Inbox, LogIn } from "lucide-react";
+import { ArrowLeft, Inbox } from "lucide-react";
 import { BellIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { HeaderSettle } from "@/components/header-settle";
 import { ContentsMenu, PillNav } from "@/components/pill-nav";
 import { CountLink, LiveCounts } from "@/components/live-counts";
-import { buttonVariants } from "@/components/ui/button";
 
 /** Quiet square-ish icon button used across the header chrome. */
 export const iconButton =
@@ -73,9 +71,9 @@ export type Me = { name: string; avatarUrl: string | null };
  * Her name, then only Inbox, the bell and the moon.
  * New posts start in the composer on her page, settings behind "Edit
  * page", and log out sits in settings. Phones keep only her name;
- * Following, Inbox, New post, Activity and her own page live in the tab
+ * Feed, Inbox, New post, Activity and her own page live in the tab
  * bar at the bottom. `panes` marks the split home,
- * where Following and her page switch the CSS-only panes instead of
+ * where Feed and her page switch the CSS-only panes instead of
  * navigating.
  *
  * Every page uses this header: full bleed,
@@ -95,6 +93,7 @@ export function AppHeader({
   panes = false,
   authed = false,
   back,
+  backPhone,
   action,
   tabs = true,
   folio,
@@ -116,6 +115,8 @@ export function AppHeader({
   authed?: boolean;
   /** where the back arrow goes; no arrow when absent (home) */
   back?: string;
+  /** where it goes on a phone, when that page shows as a screen of its own there (a conversation) */
+  backPhone?: string;
   /** the page's one action, at the right edge */
   action?: ReactNode;
   /** the write button in the phone pill (signed in); off on reading pages, where the pill is just you */
@@ -134,13 +135,21 @@ export function AppHeader({
   return (
     <>
     <header className="app-blur-header border-b" {...(dim ? { "data-dim": "" } : {})}>
-      <HeaderSettle />
       <div className="running-head flex h-[54px] items-center gap-2 px-(--gutter) sm:h-[60px] sm:gap-4">
+      {back && backPhone && (
+        <Link
+          href={backPhone}
+          aria-label="Back"
+          className="-mr-1 -ml-2 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground md:hidden"
+        >
+          <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
+        </Link>
+      )}
       {back && (
         <Link
           href={back}
           aria-label="Back"
-          className="-mr-1 -ml-2 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground sm:mr-0"
+          className={`${backPhone ? "max-md:hidden" : ""} -mr-1 -ml-2 flex size-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-muted hover:text-foreground sm:mr-0`}
         >
           <ArrowLeft className="size-[18px]" strokeWidth={1.5} />
         </Link>
@@ -184,7 +193,7 @@ export function AppHeader({
               <BellIcon className="size-[20px]" />
             </CountLink>
             {action && <span className="head-action ml-1.5 flex">{action}</span>}
-            {/* her tile: the same Contents as the phone pill (Settings and the theme live there) */}
+            {/* her tile: the same menu as the phone pill (Settings and the theme live there) */}
             <span className="max-lg:hidden">
               <ContentsMenu variant="header" me={me} unread={unread} activity={activity} panes={panes} />
             </span>
@@ -197,11 +206,11 @@ export function AppHeader({
         ) : (
           <>
           <ThemeToggle />
+          {/* quiet: only she can use it, and Follow is what visitors came for */}
           <Link
             href="/login"
-            className={buttonVariants({ className: "ml-1" })}
+            className="ml-1 flex h-[38px] items-center rounded-lg px-2 text-[14.5px] font-medium text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
           >
-            <LogIn className="size-4" strokeWidth={1.6} />
             Log in
           </Link>
           </>

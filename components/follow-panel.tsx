@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { unfollowAction } from "@/app/actions";
+import { BlogList } from "@/components/blog-list";
 import { FollowForm } from "@/components/follow-form";
 import { PersonRow } from "@/components/person-row";
 import { buttonVariants } from "@/components/ui/button";
+import type { Blog } from "@/lib/blogs";
 
 type Person = {
   actor_uri: string;
@@ -13,21 +15,40 @@ type Person = {
 };
 
 /**
- * The People sheet's first half: follow someone new, then everyone she
+ * People, the Following tab: follow someone new, then the blogs and
+ * newsletters she follows (lib/blogs), then everyone she
  * follows (or has asked to), in hairline rows with a quiet Unfollow.
  */
-export function FollowPanel({ people, error }: { people: Person[]; /** why the last follow didn't work */ error?: string }) {
+export function FollowPanel({
+  people,
+  blogs,
+  now,
+  error,
+  justFollowed,
+  typing = false,
+}: {
+  people: Person[];
+  blogs: Blog[];
+  now: number;
+  /** why the last follow didn't work */
+  error?: string;
+  /** the blog she followed a moment ago */
+  justFollowed?: string;
+  /** she came to follow someone: the field is ready to type in */
+  typing?: boolean;
+}) {
   const accepted = people.filter((p) => p.state === "accepted").length;
   const pending = people.length - accepted;
 
   return (
     <section aria-label="Following">
-      <FollowForm error={error} />
+      <FollowForm error={error} typing={typing} />
       <p className="mt-2 px-1 text-[13.5px] text-muted-foreground">
-        Or find people in <Link href="/packs" className="font-medium text-highlight hover:underline">starter packs</Link>, and make your own to share.
+        Paste the link to a blog or newsletter, and its new posts arrive in your feed too.
       </p>
+      <BlogList blogs={blogs} now={now} justFollowed={justFollowed} />
       <div className="mt-6 flex items-baseline justify-between border-b border-foreground pb-2.5">
-        <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">Following</h3>
+        <h3 className="font-display text-[22px] leading-none tracking-[-0.02em]">{blogs.length > 0 ? "People" : "Following"}</h3>
         <span className="text-[13.5px] text-muted-foreground tabular-nums">
           {accepted}
           {pending > 0 && ` · ${pending} requested`}
@@ -35,7 +56,8 @@ export function FollowPanel({ people, error }: { people: Person[]; /** why the l
       </div>
       {people.length === 0 ? (
         <p className="py-4 text-[14.5px] text-muted-foreground">
-          Nobody yet. Type someone&rsquo;s address above; their posts arrive once they accept.
+          Nobody yet. Paste a friend&rsquo;s link or full username above, or{" "}
+          <Link href="/packs" className="font-medium text-foreground underline underline-offset-4">pick people from a starter pack</Link>.
         </p>
       ) : (
         <ul className="divide-y">

@@ -37,9 +37,9 @@ export default async function NewGroupPage({ searchParams }: { searchParams: Pro
             <Label htmlFor="group-name">Name</Label>
             <Input id="group-name" name="name" required maxLength={60} placeholder="Book club" />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             <Label htmlFor="group-id">Address</Label>
-            <span className={`${fieldShellClass} flex h-11 items-center font-mono text-[16px] sm:text-[15px]`}>
+            <span className={`${fieldShellClass} flex h-11 min-w-0 items-center font-mono text-[16px] sm:text-[15px]`}>
               <span className="pl-3.5 text-muted-foreground">@</span>
               <input
                 id="group-id"

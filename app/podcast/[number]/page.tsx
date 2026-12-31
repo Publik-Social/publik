@@ -7,9 +7,9 @@ import { AppHeader, domainOf } from "@/components/app-header";
 import { EpisodePage, EpisodeSection } from "@/components/episode-page";
 import { EpisodeReplies } from "@/components/episode-replies";
 import { FollowCta } from "@/components/follow-cta";
+import { HeaderFollow } from "@/components/header-follow";
 import { MomentButton } from "@/components/listen-button";
 import { PostAdmin } from "@/components/post-admin";
-import { buttonVariants } from "@/components/ui/button";
 import { unreadActivityCounts } from "@/lib/activity";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -93,9 +93,7 @@ export default async function OwnEpisodePage({ params, searchParams }: Props) {
         folio={{ section: "Podcast", detail: e.show }}
         action={
           authed ? undefined : (
-            <a href="#follow" className={buttonVariants({ className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}>
-              Follow {first}
-            </a>
+            <HeaderFollow first={first} />
           )
         }
       />
@@ -113,7 +111,7 @@ export default async function OwnEpisodePage({ params, searchParams }: Props) {
             </Link>
             {!isPublic && (
               <span className="flex items-center gap-1 text-muted-foreground">
-                <Lock className="size-3" strokeWidth={2} /> Followers only
+                <Lock className="size-3" strokeWidth={2} /> Followers
               </span>
             )}
           </>

@@ -1,17 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { BookOpen, Camera, CircleHelp } from "lucide-react";
-import { handPhotos } from "@/lib/handed-photos";
 
 /**
  * Three small ways to begin, under the post form until something is posted.
- * Two put the first words in the box; the photo one opens the photo picker
- * and goes on in the composer.
+ * Two put the first words in the box; the photo one opens the photo picker,
+ * and what she picks lands in the box.
  */
-export function Beginnings({ onBegin }: { onBegin: (words: string) => void }) {
-  const router = useRouter();
+export function Beginnings({ onBegin, onPhotos }: { onBegin: (words: string) => void; onPhotos: (files: File[]) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
     <div className="mt-2.5 pr-1" role="group" aria-label="Ways to begin">
@@ -28,9 +25,7 @@ export function Beginnings({ onBegin }: { onBegin: (words: string) => void }) {
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           e.target.value = "";
-          if (files.length === 0) return;
-          handPhotos(files);
-          router.push("/compose");
+          if (files.length > 0) onPhotos(files);
         }}
       />
     </div>

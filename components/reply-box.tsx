@@ -30,7 +30,7 @@ export function ReplyBox({
   photos: takesPhotos = false,
 }: {
   /** the post came through a group she's in: the reply goes back through it, and the box says who sees it */
-  group?: AudienceGroup | null;
+  group?: (AudienceGroup & { actorUri: string }) | null;
   /** in a group: who wrote the post, to answer them alone instead (a direct message) */
   writer?: { uri: string; name: string } | null;
   objectUri: string;
@@ -61,7 +61,7 @@ export function ReplyBox({
     if (empty || !photos.ready || left < 0 || pending) return;
     setError(null);
     startTransition(async () => {
-      const r = await (to ? sendDirectAction(to, text, photos.sending()) : replyAction(objectUri, text)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
+      const r = await (to ? sendDirectAction(to, text, photos.sending()) : replyAction(objectUri, text, group?.actorUri)).catch(() => ({ ok: false, error: "network" }) as { ok: boolean; error?: string; delivered?: boolean });
       if (r.ok) {
         setText("");
         photos.clear();
@@ -70,6 +70,8 @@ export function ReplyBox({
         setError(
           r.error === "no-author"
             ? "Couldn't find who wrote this — try again later."
+            : r.error === "left-group"
+              ? "You\u2019re not in that group any more."
             : r.error === "unknown-post" || r.error === "unknown-message"
               ? "This post isn't available any more."
               : r.error === "hidden"

@@ -10,6 +10,10 @@ import type { Post } from "@/lib/posts";
 import { postTime } from "@/lib/relative";
 import { NOTE_CLASS } from "@/lib/short-note";
 import { VideoEmbed } from "@/components/video-embed";
+import { LinkCardView } from "@/components/link-card";
+import { OwnQuoteView } from "@/components/quote-card";
+import type { OwnQuote } from "@/lib/quote-card";
+import { withoutCardLink, type LinkCard } from "@/lib/link-card";
 import { findVideoLink } from "@/lib/video-links";
 
 /**
@@ -20,10 +24,16 @@ import { findVideoLink } from "@/lib/video-links";
  */
 export function PostOverlay({
   post,
+  card = null,
+  quote = null,
   author,
   now,
 }: {
   post: Post;
+  /** what the link in it leads to */
+  card?: LinkCard | null;
+  /** the post it quotes; `card` is then the link shown while it may not be */
+  quote?: OwnQuote | null;
   author: { name: string; handle: string; avatar?: string | null };
   /** the server's request time, so SSR and hydration agree on "7m" */
   now: number;
@@ -31,6 +41,7 @@ export function PostOverlay({
   const router = useRouter();
   const close = useCallback(() => router.back(), [router]);
 
+  const words = quote ? post.body : withoutCardLink(post.body, card);
   const videoRow = post.media.find((m) => m.media_type === "video");
   const poster = post.media.find((m) => m.media_type !== "video");
 
@@ -52,7 +63,7 @@ export function PostOverlay({
             <>Story · gone in {left === 0 ? "under an hour" : `${left} h`}</>
           ) : post.visibility === "private" ? (
             <span className="inline-flex items-center gap-1">
-              <Lock className="size-3" /> {post.published_at ? "Followers only" : "Only you"}
+              <Lock className="size-3" /> {post.published_at ? "Followers" : "Only you"}
             </span>
           ) : null
         }
@@ -91,7 +102,8 @@ export function PostOverlay({
             </a>
           </h2>
         )}
-        {post.body && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
+        {words && <p className={`whitespace-pre-line text-foreground ${NOTE_CLASS}`}>{words}</p>}
+        {quote ? <OwnQuoteView quote={quote} link={card} admin={false} /> : card && <LinkCardView card={card} />}
         {(() => {
           const video = post.media.length === 0 ? findVideoLink(post.body) : null;
           return video && <VideoEmbed video={video} />;

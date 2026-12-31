@@ -31,7 +31,8 @@ export function stripHtml(html: string): string {
   return decodeEntities(
     html
       .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/p>/gi, "\n\n")
+      .replace(/<\/(?:p|h[1-6]|blockquote|pre|ul|ol|figure)>/gi, "\n\n")
+      .replace(/<\/li>/gi, "\n")
       .replace(/<[^>]*>/g, ""),
   )
     .replace(/[ \t]+\n/g, "\n")

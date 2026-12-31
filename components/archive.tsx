@@ -12,8 +12,8 @@ type Entry = { post: Post; repost?: undefined; at: string } | { repost: Repost; 
 
 /** Roughly how tall a post stands in a column, for the first paint (ArchiveColumns measures the real thing). */
 function guessHeight({ post, repost }: Entry): number {
-  const text = post ? (post.full_article ? (post.subtitle ?? "") : post.body) : (repost.text ?? "");
-  const pictures = post ? post.media.length > 0 && (!post.full_article || post.cover != null) : repost.media.length > 0;
+  const text = post ? (post.full_article ? (post.subtitle ?? "") : post.body) : repost.article ? (repost.article.subtitle ?? "") : (repost.text ?? "");
+  const pictures = post ? post.media.length > 0 && (!post.full_article || post.cover != null) : !repost.article && repost.media.length > 0;
   if (post?.episode) return 260 + (post.episode.lead === "picture" ? 420 : 0);
   return 110 + Math.min(12, Math.ceil(text.length / 55)) * 25 + (pictures ? 420 : 0);
 }
@@ -60,9 +60,8 @@ export function Archive({
 }) {
   if (posts.length === 0) {
     return (
-      <div className="border-b px-6 py-14 text-center">
-        <p className="font-serif text-[22px] tracking-[-0.015em]">No posts yet</p>
-        <p className="mt-1 text-sm text-muted-foreground">{empty}</p>
+      <div className="px-6 py-14 text-center">
+        <p className="text-[14.5px] text-muted-foreground">{empty}</p>
       </div>
     );
   }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions";
 import { AppHeader } from "@/components/app-header";
+import { NeedHelp } from "@/components/need-help";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
 import { communityOffer } from "@/lib/community";
@@ -46,6 +47,7 @@ export default async function PausedPage() {
               Log out
             </Button>
           </form>
+          <NeedHelp className="border-t pt-4" />
         </div>
       </main>
     </>

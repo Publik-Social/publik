@@ -65,7 +65,16 @@ export function ActorAvatar({
     >
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="h-full w-full object-cover object-[50%_30%]" onError={() => setBroken(true)} />
+        <img
+          // one that failed before the page was ready never says so again
+          ref={(el) => {
+            if (el?.complete && el.naturalWidth === 0) setBroken(true);
+          }}
+          src={src}
+          alt=""
+          className="h-full w-full object-cover object-[50%_30%]"
+          onError={() => setBroken(true)}
+        />
       ) : (
         initials
       )}

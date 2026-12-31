@@ -70,7 +70,7 @@ export function PodcastSection({
                     {e.title}
                   </Link>
                   <p className="mt-1 text-[13.5px] text-muted-foreground">
-                    {[e.at && day(e.at), e.seconds ? formatLength(e.seconds) : null, e.followersOnly ? "Followers only" : null].filter(Boolean).join(" · ")}
+                    {[e.at && day(e.at), e.seconds ? formatLength(e.seconds) : null, e.followersOnly ? "Followers" : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <ListenButton track={e.track} variant="secondary" compact />

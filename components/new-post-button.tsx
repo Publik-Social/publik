@@ -12,8 +12,14 @@ import { PenLine } from "lucide-react";
  */
 export function NewPostButton({ current, pill = false }: { current?: boolean; /** the round, outlined pen in the phone pill */ pill?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [drafts, setDrafts] = useState(0);
   useEffect(() => {
     if (!open) return;
+    // how many essays wait, said on the Essay row; without an answer the row just says what it is
+    fetch("/api/counts", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c: { drafts?: number } | null) => setDrafts(c?.drafts ?? 0))
+      .catch(() => {});
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -52,7 +58,7 @@ export function NewPostButton({ current, pill = false }: { current?: boolean; /*
             <Door href="/compose?kind=story" title="Story" text="Full screen, gone in 24 hours" onPick={() => setOpen(false)} dark>
               <StoryMark className="size-[22px]" />
             </Door>
-            <Door href="/write" title="Essay" text="The editor, with cover and drafts" onPick={() => setOpen(false)}>
+            <Door href="/write" title="Essay" text={drafts > 0 ? `${drafts} draft${drafts === 1 ? "" : "s"} waiting` : "The editor, with cover and drafts"} onPick={() => setOpen(false)}>
               <EssayIcon className="size-[21px]" />
             </Door>
           </nav>

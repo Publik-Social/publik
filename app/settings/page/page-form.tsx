@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { CopyLink } from "@/components/copy-link";
+import { FullUsernameParts } from "@/components/full-username";
 import { Card, Section } from "@/components/setting-parts";
 import { SaveBar } from "@/components/setting-controls";
 import { Button } from "@/components/ui/button";
@@ -10,15 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProfileAction } from "@/app/actions";
-import { compress } from "@/lib/compress-image";
+import { AVATAR_MAX_PX, usePicture } from "@/components/use-picture";
 
 const BIO_LIMIT = 500;
 const NAME_LIMIT = 80;
-/** Shown at 96 px at most, so compressed harder than photo posts. */
-const AVATAR_MAX_PX = 800;
 /** Headers are wide (shown about 600 px across, 2x for retina). */
 const HEADER_MAX_PX = 1500;
-const IMAGE_MAX_MB = 20; // the server's upload cap
 const LINKS = 4;
 const LINK_IDEAS = [
   ["Website", "example.com"],
@@ -28,52 +27,6 @@ const LINK_IDEAS = [
 ];
 
 type Saved = { name: string; tagline: string; bio: string; avatarUrl: string | null; headerUrl: string | null; fields: { name: string; value: string }[] };
-
-type Edit =
-  | { state: "initial" } // keep the saved picture
-  | { state: "removed" } // no picture at all
-  | { state: "staged"; id: string; url: string }; // uploaded, not saved yet
-
-/**
- * A picture that is compressed and turned the right way up in the browser,
- * then staged through /api/media. Save hands its id to updateProfileAction.
- */
-function usePicture(savedUrl: string | null, maxPx: number, filename: string) {
-  const [edit, setEdit] = useState<Edit>({ state: "initial" });
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const drop = async () => {
-    if (edit.state === "staged") await fetch(`/api/media/${edit.id}`, { method: "DELETE" }).catch(() => {});
-  };
-  const pick = async (file: File | undefined | null) => {
-    setError(null);
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return setError("That isn’t a picture.");
-    if (file.size > IMAGE_MAX_MB * 1024 * 1024) return setError(`That picture is ${Math.round(file.size / 1024 / 1024)} MB. The most is ${IMAGE_MAX_MB} MB.`);
-    setUploading(true);
-    try {
-      const blob = await compress(file, maxPx);
-      const form = new FormData();
-      form.append("file", new File([blob], filename, { type: blob.type || "image/jpeg" }));
-      const res = await fetch("/api/media", { method: "POST", body: form });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "The upload didn’t work. Try again.");
-      const { id } = (await res.json()) as { id: string };
-      await drop();
-      setEdit({ state: "staged", id, url: `/api/media/${id}` });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setUploading(false);
-    }
-  };
-  const clear = async (to: "removed" | "initial") => {
-    setError(null);
-    await drop();
-    setEdit({ state: savedUrl || to === "initial" ? to : "initial" });
-  };
-  const src = edit.state === "staged" ? edit.url : edit.state === "initial" ? savedUrl : null;
-  return { src, edit, uploading, error, pick, clear, changed: edit.state !== "initial" };
-}
 
 /** Name, pictures, bio and links. Nothing is saved until Save in the bar that comes up. */
 export function PageForm({ saved, handle }: { saved: Saved; handle: string }) {
@@ -143,11 +96,17 @@ export function PageForm({ saved, handle }: { saved: Saved; handle: string }) {
           </div>
           <Card className="flex items-center gap-3 py-3">
             <span className="min-w-0 flex-1">
-              <span className="block text-xs text-muted-foreground">Your address, for people who follow you from other apps</span>
+              <span className="block text-xs text-muted-foreground">Your full username, for people who follow you from their own Publik or another app</span>
               <span className="mt-0.5 block font-mono text-[13px] break-all select-all">{handle}</span>
             </span>
             <CopyLink link={handle} label="Copy" variant="secondary" />
           </Card>
+          <p className="-mt-2 text-xs text-muted-foreground">
+            <FullUsernameParts username={handle.split("@")[1]} domain={handle.split("@")[2]} />{" "}
+            <Link href="/settings/how" className="font-medium text-highlight hover:underline">
+              How Publik works
+            </Link>
+          </p>
         </div>
       </Section>
 
@@ -168,7 +127,7 @@ export function PageForm({ saved, handle }: { saved: Saved; handle: string }) {
               ))}
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">Addresses become links. If your website links back to your page, Mastodon shows it as verified.</p>
+          <p className="text-xs text-muted-foreground">People see these when they look you up in their own Publik or another app. A web address, like example.com, becomes a link.</p>
           {shown < LINKS && (
             <Button type="button" variant="secondary" size="sm" className="mt-1 w-fit" onClick={() => setShown(shown + 1)}>
               Add a link

@@ -9,8 +9,8 @@ import { fieldClass } from "@/components/ui/input";
 
 /**
  * Edit a published post's text (body, and title for articles). Native
- * <dialog>, so focus trap, Esc and backdrop come free, the same as the
- * People sheet. Saving sends an Update to her followers. On failure the
+ * <dialog>, so focus trap, Esc and backdrop come free.
+ * Saving sends an Update to her followers. On failure the
  * card shows the usual "Delivery failed · Retry".
  */
 export function EditPostDialog({ post, open, onClose }: { post: Post; open: boolean; onClose: () => void }) {

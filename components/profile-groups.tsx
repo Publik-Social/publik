@@ -144,7 +144,7 @@ function GroupSection({ group, host, owner, now }: { group: Group; host: string;
                   <p className="font-mono text-[10.5px] tracking-[0.08em] text-highlight uppercase">
                     From {t.local_id ? host : (t.actor_name || t.actor_handle || "a member").split(/\s+/)[0]}
                   </p>
-                  <Link href={`/groups/${group.id}#${t.id}`} className="mt-1.5 block">
+                  <Link href={`/groups/${group.id}#${t.id}`} className="mt-2.5 block">
                     {t.title && <span className="block font-serif text-[21px] leading-[1.2] tracking-[-0.01em]">{t.title}</span>}
                     {t.content && <span className="line-clamp-4 max-w-[60ch] font-serif text-[18px] leading-[1.45] break-words">{t.content}</span>}
                     {!t.title && !t.content && <span className="font-serif text-[18px] italic">A picture</span>}

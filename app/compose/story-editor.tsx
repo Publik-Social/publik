@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { ImageUp, Scissors, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoryCanvas } from "@/components/story-canvas";
+import { handedUsed, takeHanded, type Box } from "@/lib/handed-post";
 import { mediaStyle } from "@/lib/story-style";
 import { createPostAction } from "@/app/actions";
 import { photoGrounds } from "@/lib/photo-colours";
@@ -219,6 +220,24 @@ export function StoryEditor({ author }: { author: string }) {
   /** which picture the file dialog is for */
   const [into, setInto] = useState<1 | 2>(1);
 
+  // what she had begun in the post box comes along: her words, and the photos or the video
+  const handedFrom = useRef<Box | null>(null);
+  useEffect(() => {
+    const begun = takeHanded();
+    if (!begun) return;
+    handedFrom.current = begun.from;
+    const words = begun.text.trim();
+    const [first, next] = begun.files;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- it waits in memory, for this editor to open
+    if (words) setBody(words);
+    if (!first) return;
+    setLook(words ? "caption" : next ? "two" : "plain");
+    one.pick(first);
+    if (next && !words) two.pick(next);
+    // once, when the editor opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // a hard load has nowhere to go back to
   const close = () => (window.history.length > 1 ? router.back() : router.push("/"));
 
@@ -365,6 +384,7 @@ export function StoryEditor({ author }: { author: string }) {
       action={createPostAction}
       onSubmit={() => {
         setSending(true);
+        if (handedFrom.current) handedUsed(handedFrom.current);
         // a photo added and then left for a look without it doesn't go out
         for (const p of [one, two]) if (!used.includes(p)) forget(p.media);
       }}

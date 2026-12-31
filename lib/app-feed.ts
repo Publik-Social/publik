@@ -22,7 +22,7 @@ import { appKind, serializeMedia } from "@/lib/app-json";
 import type { Post } from "@/lib/posts";
 import { groupOfRow, unwrapCopy, withoutGroupMention, type FeedGroup } from "@/lib/feed-groups";
 import { replyAudience } from "@/lib/group-audience";
-import { joinedGroups } from "@/lib/joined-groups";
+import { groupOfPost, joinedGroups } from "@/lib/joined-groups";
 import type { RemoteStoryGroup } from "@/lib/remote-stories";
 
 const web = (v: string | null | undefined): string | null => (v && /^https?:\/\//.test(v) ? v : null);
@@ -120,6 +120,7 @@ export function appThreads(rows: StreamRow[], since: string | null) {
         const via = groupOfRow(row.item, joined);
         const item = withoutGroupMention(unwrapCopy(row.item, via) ?? row.item, [via, threadVia]);
         const uri = web(item.object_uri);
+        const replyVia = via ?? threadVia ?? (uri ? groupOfPost(uri) : null);
         const { mentions, rest } = item.in_reply_to ? splitLeadingMentions(item.content ?? "") : { mentions: [], rest: item.content ?? "" };
         const { text, tags } = splitTrailingHashtags(rest);
         const media = parseMedia(item.media_json);
@@ -134,7 +135,7 @@ export function appThreads(rows: StreamRow[], since: string | null) {
           repostedBy: via ? null : repostLine(item),
           group: via ? { name: via.name || via.handle, handle: via.handle, uri: via.actorUri, membersOnly: via.private } : null,
           /** where a reply goes, when that's a group */
-          replyNote: via || threadVia ? replyAudience((via ?? threadVia)!) : null,
+          replyNote: replyVia ? replyAudience(replyVia) : null,
           replyingTo: under ? null : (known ?? mentions[0]?.replace(/^@/, "").split("@")[0] ?? null),
           // audio that isn't an episode is a plain note
           kind: item.episode ? "article" : item.kind === "episode" ? "note" : (item.kind ?? "note"),

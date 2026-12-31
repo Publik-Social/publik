@@ -6,9 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
 import { YourPage } from "./your-page";
 
-export const metadata = { title: "Your page" };
+export const metadata = { title: "Edit your page" };
 
-/** Settings > Your page: her name, pictures, bio and links. */
+/** Settings > Edit your page: her name, pictures, bio and links. */
 export default async function YourPageSettings({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
   const { saved, error } = await searchParams;
@@ -21,7 +21,7 @@ export default async function YourPageSettings({ searchParams }: { searchParams:
         </Link>
       }
     >
-      {saved === "1" && <Message>Saved. It&rsquo;s live here and on its way to your readers&rsquo; apps.</Message>}
+      {saved === "1" && <Message>Saved. It&rsquo;s live here and on its way to your followers&rsquo; apps.</Message>}
       {error === "avatar" && <Message bad>The photo didn&rsquo;t come through. Pick it again.</Message>}
       {error === "header" && <Message bad>The header didn&rsquo;t come through. Pick it again.</Message>}
       <YourPage />

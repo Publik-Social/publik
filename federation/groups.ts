@@ -14,7 +14,7 @@
  * Handlers return true when an activity was about a group, so the inbox
  * in federation/index.ts can leave her own reading model alone.
  */
-import type { Context } from "@fedify/fedify";
+import type { Context, RequestContext } from "@fedify/fedify";
 import {
   Accept,
   Announce,
@@ -38,6 +38,7 @@ import {
   Undo,
   Update,
   isActor,
+  type Activity,
   type Actor,
 } from "@fedify/vocab";
 import { revalidatePath } from "next/cache";
@@ -545,6 +546,29 @@ export function onGroupUnfollow(ctx: Ctx, actorUri: string, followedUri: string 
   return true;
 }
 
+export function isOwnGroup(ctx: Ctx, uri: string): boolean {
+  return groupOfUri(ctx, uri) != null;
+}
+
+/**
+ * Her own post, edit or delete, for a group she runs: taken in here, as if it
+ * had come through the group's inbox. False when the group isn't hers.
+ */
+export async function passToOwnGroup(ctx: RequestContext<unknown>, groupUri: string, activity: Activity): Promise<boolean> {
+  if (!isOwnGroup(ctx, groupUri)) return false;
+  const me = ctx.getActorUri(config.handle).href;
+  if (activity instanceof Create) {
+    const object = await activity.getObject(await loaders(ctx));
+    if (object) await onGroupCreate(ctx, activity, object, (await ctx.getActor(config.handle)) as Actor | null);
+  } else if (activity instanceof Update) {
+    const object = await activity.getObject(await loaders(ctx));
+    if (object) await onGroupUpdate(ctx, activity, object, me);
+  } else if (activity instanceof Delete && activity.objectId) {
+    await onGroupDelete(ctx, activity.objectId.href, me);
+  }
+  return true;
+}
+
 /** Every URI a post is addressed to or mentions. */
 async function addresseesOf(ctx: Ctx, create: Create, object: APObject): Promise<Set<string>> {
   const out = new Set<string>();
@@ -601,7 +625,8 @@ export async function onGroupCreate(ctx: Ctx, create: Create, object: APObject, 
     // only an answer inside one of the group's own threads is a reply; an answer
     // to an outside post starts a new conversation and follows the group's rules
     const isReply = inThread;
-    const decision = postDecision(group, actorUri, isReply);
+    // the host needs no membership and no check
+    const decision = actorUri === ctx.getActorUri(config.handle).href ? "share" : postDecision(group, actorUri, isReply);
     if (decision === "refuse") continue;
     const objectJson = JSON.stringify(await object.toJsonLd());
     const media = mediaFromJson(objectJson);

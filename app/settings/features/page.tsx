@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { after } from "next/server";
-import { CalendarDays, ChartNoAxesColumn, HeartHandshake, Mail, Mic, Users } from "lucide-react";
+import { ChartNoAxesColumn, HeartHandshake, Mail, Mic, Users } from "lucide-react";
 import { FeatureRow } from "@/components/feature-row";
-import { Card, Message, Row, Rows, Section } from "@/components/setting-parts";
+import { Card, Message, Rows, Section } from "@/components/setting-parts";
 import { SettingsShell } from "@/components/settings-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
@@ -28,9 +27,8 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   if (!(await isAuthed())) redirect("/login");
   const { closed } = await searchParams;
   const host = hostedBy();
-  // ask now when it's missing, because they may come straight back from changing plan
-  if (host && !hasCommunity()) await checkCommunity();
-  else if (host) after(() => checkCommunity().then(() => undefined));
+  // ask now: they may come straight back from changing plan or email address there, and the link changes with the address
+  if (host) await checkCommunity();
 
   const community = hasCommunity();
   const offer = communityOffer();
@@ -176,15 +174,6 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             manage={states.plausible !== "none" ? "/settings/features/plausible" : undefined}
           />
         </Rows>
-      </Section>
-
-      <Section title="Later">
-        <Row title="Events" help="Invite people to something with a date and a place.">
-          <span className={tag}>
-            <CalendarDays aria-hidden className="mr-1.5 inline size-3.5 align-[-2px]" strokeWidth={1.5} />
-            Soon
-          </span>
-        </Row>
       </Section>
     </SettingsShell>
   );

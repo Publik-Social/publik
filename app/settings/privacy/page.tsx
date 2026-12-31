@@ -50,7 +50,7 @@ export default async function PrivacyPage() {
           {canSuggest() && (
             <InstantSwitch
               title="Suggest me to other people on Publik"
-              help="Your address goes in the “People on Publik” starter pack, so others can find and follow you. publik.social keeps the list, and anyone can see it."
+              help="Your full username goes in the “People on Publik” starter pack, so others can find and follow you. publik.social keeps the list, and anyone can see it."
               helpOn="publik.social adds you to the “People on Publik” starter pack once they’ve had a look. Turn this off and you’re taken out."
               initial={suggestMe()}
               save={savePreferenceAction.bind(null, "suggest_me")}

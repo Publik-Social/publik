@@ -16,6 +16,7 @@ import { TINTS, type EmailDesign } from "@/lib/email/design";
 import { esc, MONO, SANS, SERIF, type Letter } from "@/lib/email/letter";
 import { cleanOwnHtml, fillOwnHtml } from "@/lib/email/own-html";
 import { ownHtml, savedDesign } from "@/lib/email/saved-design";
+import { openingFootnotes, splitNotes, withFootnotes } from "@/lib/footnotes";
 import { getProfile } from "@/lib/profile";
 import { euros, supportOpen, supportSettings } from "@/lib/support/config";
 import { withoutSupportersLine } from "@/lib/supporters-line";
@@ -72,6 +73,7 @@ function styledBody(html: string, { text, display, size }: Kit): string {
     hr: `width:56px;margin:30px auto 30px 0;border:0;border-top:1px solid ${LIGHT.muted};`,
     pre: `margin:0 0 20px;padding:14px 16px;background:${LIGHT.soft};border-radius:12px;font-family:${MONO};font-size:14px;line-height:1.5;color:${LIGHT.ink};white-space:pre-wrap;word-break:break-word;`,
     code: `font-family:${MONO};font-size:0.88em;`,
+    sup: `font-family:${SANS};font-size:0.66em;line-height:0;vertical-align:super;`,
     figure: "margin:26px 0;",
     figcaption: `margin:8px 0 0;font-family:${SANS};font-size:13px;line-height:1.5;color:${LIGHT.muted};`,
     img: `${PICTURE}border-radius:14px;`,
@@ -101,6 +103,19 @@ function styledBody(html: string, { text, display, size }: Kit): string {
     .replace(/<blockquote style="margin:34px[^>]*>[\s\S]*?<\/blockquote>/g, (whole) =>
     whole.replace(/<p style="[^"]*">/g, '<p class="i" style="margin:0 0 8px;font:inherit;color:inherit;">'),
   );
+}
+
+/** The essay, with its footnotes smaller and under a line of their own. */
+function essayBody(html: string, type: Kit): string {
+  const [text, notes, after] = splitNotes(html);
+  if (!notes) return styledBody(html, type);
+  const small = { ...type, size: 14, text: `font-family:${SANS};font-size:14px;line-height:1.5;color:${LIGHT.text};` };
+  return `${styledBody(text, type)}<div class="n" style="margin:30px 0 0;padding:18px 0 0;border-top:1px solid ${LIGHT.line};word-break:break-word;">${styledBody(notes, small)}</div>${after && styledBody(after, type)}`;
+}
+
+/** Footnote numbers lead to the notes on the web page: links within an email don't work in every app. */
+function footnoted(article: ArticleRow, body: string, whole: boolean, origin: string, page: string): string {
+  return whole || article.rest_html == null ? withFootnotes(body, { page }) : openingFootnotes(body, absoluteArticleHtml(article.rest_html, origin), { page });
 }
 
 const button = (label: string, url: string, main = true) =>
@@ -150,7 +165,7 @@ body{margin:0;padding:0;width:100% !important;-webkit-text-size-adjust:100%;-ms-
 @media (prefers-color-scheme:dark){
 .g{background:${ground.dark} !important;}.c{background:${DARK.card} !important;border-color:${tint === TINTS.white ? DARK.line : DARK.card} !important;}.k{background:${tint === TINTS.white ? DARK.card : tint.dark} !important;}
 .i,.e h2,.e h3,.e h4{color:${DARK.ink} !important;}.t,.e p,.e ul,.e ol,.e li,.e blockquote{color:${DARK.text} !important;}.e blockquote.i,.e blockquote.i p{color:${DARK.ink} !important;}.m,.m a,.e figcaption{color:${DARK.muted} !important;}
-.e hr{border-color:${DARK.muted} !important;}.s,.e pre{background:${DARK.soft} !important;}.e pre{color:${DARK.ink} !important;}.b{background:${DARK.button} !important;color:${DARK.onButton} !important;}
+.n{border-color:${DARK.line} !important;}.e hr{border-color:${DARK.muted} !important;}.s,.e pre{background:${DARK.soft} !important;}.e pre{color:${DARK.ink} !important;}.b{background:${DARK.button} !important;color:${DARK.onButton} !important;}
 }
 </style>
 </head>
@@ -183,6 +198,7 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
   const body = absoluteArticleHtml(withoutSupportersLine(whole ? wholeHtml(article) : article.content_html), origin);
   const rest = !whole && article.rest_html != null ? restNote(name, `${url}#rest`) : null;
   const plain = textFromHtml(body);
+  const noted = footnoted(article, body, whole, origin, url);
   const answer = replyTo();
   const support = supportOpen() ? { label: `Support ${name}`, url: `${origin}/support` } : null;
   const why = `You get this because you subscribe to ${name}’s essays from ${siteHost()}.`;
@@ -207,7 +223,7 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
   if (own?.usable) {
     // her page sets the look: the essay's tags come bare, and pictures only get a size
     const picture = `${PICTURE}max-width:100%;`;
-    const bare = body
+    const bare = noted
       .replace(/<img([^>]*?)src="([^"]*)"/g, (_, before: string, src: string) => `<img${before}src="${emailPicture(src)}" width="560" style="${picture}"`)
       .replace(/ data-(?:pull|size)="[^"]*"/g, "");
     return letter(
@@ -250,7 +266,7 @@ export function essayLetter(article: ArticleRow, whole: boolean, design: EmailDe
       : "";
   const beside = (left: string, right: string) => table(`<tr>${left && `<td width="1" valign="top" style="padding:0 14px 0 0;">${left}</td>`}<td valign="middle">${right}</td></tr>`);
 
-  const words = `<div class="e">${styledBody(body, type)}</div>${rest?.html ?? ""}`;
+  const words = `<div class="e">${essayBody(noted, type)}</div>${rest?.html ?? ""}`;
   const signOff = design.signOff
     ? beside(
         face(48),

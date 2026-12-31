@@ -8,8 +8,8 @@ import { ProfileFollowButton } from "@/components/profile-follow-button";
 import type { RemotePeople } from "@/lib/remote-people";
 
 /**
- * Someone's readers or following count as a button: opens a sheet (the
- * People sheet's look) and loads the list from their server on first open.
+ * Someone's readers or following count as a button: opens a sheet (drawn
+ * like the app's other sheets) and loads the list from their server on first open.
  */
 export function RemotePeopleSheet({
   actorUri,
@@ -38,7 +38,7 @@ export function RemotePeopleSheet({
     <>
       <button type="button" onClick={open} aria-haspopup="dialog" className="hover:text-foreground">
         {count != null && <b className="mr-1 font-semibold text-foreground tabular-nums">{count}</b>}
-        {which === "readers" ? (n === 1 ? "reader" : "readers") : "following"}
+        {which === "readers" ? (n === 1 ? "follower" : "followers") : "following"}
       </button>
       <dialog
         ref={ref}

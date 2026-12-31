@@ -21,6 +21,8 @@ import {
   Follow,
   Group,
   Image,
+  InteractionPolicy,
+  InteractionRule,
   LanguageString,
   Like,
   Mention,
@@ -30,6 +32,8 @@ import {
   Person,
   PropertyValue,
   PUBLIC_COLLECTION,
+  QuoteAuthorization,
+  QuoteRequest,
   Tombstone,
   Reject,
   Undo,
@@ -64,7 +68,10 @@ import {
   removeUndone,
   upsertInboxItem,
 } from "@/lib/social";
-import { bylineHolds } from "@/lib/authorship";
+import { bylineHolds, sameServer } from "@/lib/authorship";
+import { answerQuote, giveStamp, quotable, quoteGone, quoteOf, stampById } from "@/lib/quotes";
+import { sendQuoteAgain } from "@/lib/quote-exchange";
+import { randomUUID } from "node:crypto";
 import { localPostIdOf } from "@/lib/activity";
 import { doorsOpen, oldAddresses } from "@/lib/arriving";
 import { handleMove } from "@/lib/moves";
@@ -102,7 +109,9 @@ import {
   groupFollowerCount,
   groupFollowerRecipients,
   groupOutboxItems,
+  isOwnGroup,
   onGroupCreate,
+  passToOwnGroup,
   onGroupDelete,
   onGroupFollow,
   onGroupUnfollow,
@@ -321,17 +330,17 @@ function mentionHtml(actor: URL, handle: string): string {
 }
 
 /**
- * Her words as HTML. Two things in them become links, because plain text
- * would lose them: a reply's opening time ("12:40 My grandmother…") goes to
- * that moment of the episode it answers, and an address of one of her own
- * episodes to the episode.
+ * Her words as HTML. Web addresses become links, written the way Mastodon
+ * writes them: without that, other apps show neither link nor card. A reply's
+ * opening time ("12:40 My grandmother…") goes to that moment of the episode it
+ * answers.
  */
 function bodyHtml(post: Post): string {
   const moment = post.in_reply_to ? leadingTime(post.body) : null;
   const answers = post.in_reply_to && moment ? db.prepare("SELECT object_json FROM inbox_items WHERE object_uri = ? AND activity_type = 'Create'").get(post.in_reply_to) as { object_json: string | null } | undefined : undefined;
-  const html = escapeHtmlText(post.body).replaceAll(
-    new RegExp(`${myOrigin().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/podcast/\\d+(\\?t=\\d+)?`, "g"),
-    (url) => `<a href="${url}">${url.replace(/^https?:\/\//, "")}</a>`,
+  const episodes = `${myOrigin()}/podcast/`;
+  const html = escapeHtmlText(post.body).replaceAll(/(https?:\/\/)((?:(?!&[lg]t;)[^\s<"])+(?:(?!&[lg]t;)[^\s<.,;:!?)\]'"]))/g, (url, scheme, rest) =>
+    url.startsWith(episodes) ? `<a href="${url}">${rest}</a>` : `<a href="${url}" rel="nofollow noopener"><span class="invisible">${scheme}</span>${rest}</a>`,
   );
   const episode = episodeOf(answers?.object_json);
   if (!moment || !episode) return html;
@@ -387,11 +396,20 @@ export async function buildPostObject(
       ],
     }),
     ...(inGroup && { audience: inGroup }),
+    // who may quote it: anyone when it's public, else nobody but her (lib/quotes)
+    interactionPolicy: new InteractionPolicy({
+      canQuote: new InteractionRule({ automaticApproval: quotable(post) ? PUBLIC_COLLECTION : context.getActorUri(config.handle) }),
+    }),
   };
   // a new conversation in a group names the group, the way Mastodon members do
   const groupMention = group && !replyAuthor && post.to_group_handle ? mentionHtml(group, post.to_group_handle) : "";
   const mention = (replyAuthor && post.reply_to_handle ? mentionHtml(replyAuthor, post.reply_to_handle) : "") + groupMention;
-  const content = post.body || mention ? `<p>${mention}${bodyHtml(post)}</p>` : undefined;
+  // whose post it quotes; a refused one is only a link
+  const quote = quoteOf(post.id);
+  const quoteUrl = quote && escapeHtmlText((JSON.parse(quote.card_json) as { url: string }).url).replace(/"/g, "&quot;");
+  // for apps that don't know quotes; those that do hide this class
+  const quoteLine = quoteUrl ? `<p class="quote-inline">RE: <a href="${quoteUrl}">${quoteUrl}</a></p>` : "";
+  const content = post.body || mention ? `<p>${mention}${bodyHtml(post)}</p>${quoteLine}` : undefined;
   // the text, plus the same text labelled with its language (contentMap),
   // which apps use to filter and translate
   const text = (html: string | undefined) =>
@@ -497,7 +515,14 @@ export async function buildPostObject(
         name: m.alt_text ?? undefined,
       }),
   );
-  return new Note({ ...base, ...text(content), attachments }) as unknown as APObject;
+  const quoted = quote && quote.state !== "refused" ? new URL(quote.quoted_uri) : null;
+  return new Note({
+    ...base,
+    ...text(content),
+    attachments,
+    ...(quoted && { quote: quoted, quoteUrl: quoted }),
+    ...(quote?.stamp && { quoteAuthorization: new URL(quote.stamp) }),
+  }) as unknown as APObject;
 }
 
 /**
@@ -510,19 +535,23 @@ export async function sendToAudience(context: FedifyRequestContext<unknown>, pos
   // a group post goes to the group (which passes it to its members), not to her followers
   const inGroup = Boolean(post.to_group) && (post.visibility !== "private" || post.to_group_private);
   if (!inGroup) await context.sendActivity({ identifier: config.handle }, "followers", activity, { preferSharedInbox: true });
-  if (post.reply_to_actor) {
+  // posted to a group: the group gets it and passes it on. Reaching it is the
+  // point, so an unreachable group is a failure. It goes first: an answered
+  // person whose server is down mustn't keep it from everyone else.
+  if (inGroup && post.to_group && (post.to_group !== post.reply_to_actor || isOwnGroup(context, post.to_group))) {
+    // a group she runs lives here: nothing to send
+    if (!(await passToOwnGroup(context, post.to_group, activity))) {
+      const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
+      const group = await context.lookupObject(post.to_group, { documentLoader });
+      if (!isActor(group) || group.id == null) throw new Error(`group not found: ${post.to_group}`);
+      await context.sendActivity({ identifier: config.handle }, group, activity);
+    }
+  }
+  if (post.reply_to_actor && !isOwnGroup(context, post.reply_to_actor)) {
     const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
     const author = await context.lookupObject(post.reply_to_actor, { documentLoader });
     if (!isActor(author) || author.id == null) throw new Error(`reply author not found: ${post.reply_to_actor}`);
     await context.sendActivity({ identifier: config.handle }, author, activity);
-  }
-  // posted to a group she joined: the group gets it and passes it on.
-  // Reaching it is the point, so an unreachable group is a failure too.
-  if (inGroup && post.to_group && post.to_group !== post.reply_to_actor) {
-    const documentLoader = await context.getDocumentLoader({ identifier: config.handle });
-    const group = await context.lookupObject(post.to_group, { documentLoader });
-    if (!isActor(group) || group.id == null) throw new Error(`group not found: ${post.to_group}`);
-    await context.sendActivity({ identifier: config.handle }, group, activity);
   }
 }
 
@@ -739,6 +768,20 @@ federation
     return isFollower(viewer);
   });
 
+/** Her yes to a post that quotes one of hers. Anyone may look it up: that is how other servers check a quote. */
+federation.setObjectDispatcher(QuoteAuthorization, "/quotes/{id}", (context, { id }) => {
+  const stamp = stampById(id);
+  return (
+    stamp &&
+    new QuoteAuthorization({
+      id: context.getObjectUri(QuoteAuthorization, { id }),
+      attribution: context.getActorUri(config.handle),
+      interactingObject: new URL(stamp.quotingUri),
+      interactionTarget: context.getObjectUri(APObject, { id: stamp.postId }),
+    })
+  );
+});
+
 /* ------------------------------------------------------------------ *
  * Inbox: follows, accepts, and the reading model.
  * Activities of unregistered types are ignored by design.
@@ -807,6 +850,13 @@ federation
     // Someone we follow accepted our Follow — flip pending -> accepted.
     if (accept.actorId == null) return;
     const actorUri = accept.actorId.href;
+    // or the person she wants to quote said yes
+    const quoting = answerQuote(accept.objectId?.href, actorUri, accept.resultId?.href ?? null);
+    if (quoting) {
+      revalidatePath("/");
+      await sendQuoteAgain(quoting);
+      return;
+    }
     if (!markFollowingAccepted(actorUri)) return; // not someone she asked to follow
     revalidatePath("/following");
     // their earlier posts: servers only deliver new ones, so fetch the latest page.
@@ -823,6 +873,12 @@ federation
     // drop the row so it doesn't sit at "pending" forever.
     // Only the signed sender's own row can go, so this can't touch anyone else.
     if (reject.actorId == null) return;
+    const quoting = answerQuote(reject.objectId?.href, reject.actorId.href, null);
+    if (quoting) {
+      revalidatePath("/");
+      await sendQuoteAgain(quoting);
+      return;
+    }
     const row = db.prepare("SELECT follow_activity FROM following WHERE actor_uri = ?").get(reject.actorId.href) as
       | { follow_activity: string | null }
       | undefined;
@@ -838,6 +894,28 @@ federation
     removeFollowing(reject.actorId.href);
     revalidatePath("/following");
     revalidatePath("/");
+  })
+  .on(QuoteRequest, async (context, request) => {
+    // someone wants to quote a post of hers: yes for a public one, unless she blocked them
+    if (request.id == null || request.actorId == null || request.objectId == null || request.instrumentId == null) return;
+    const actor = await request.getActor(await signed(context));
+    if (actor?.id == null) return;
+    const post = getPost(localPostIdOf(request.objectId.href) ?? "");
+    // people quote in their own posts, on their own server
+    const theirs = sameServer(request.instrumentId.href, actor.id.href);
+    const me = context.getActorUri(config.handle);
+    const yes = post != null && quotable(post) && theirs && !isBlocked(actor.id.href);
+    const answer = {
+      actor: me,
+      to: actor.id,
+      object: new QuoteRequest({ id: request.id, actor: actor.id, object: request.objectId, instrument: request.instrumentId }),
+    };
+    if (!yes) {
+      await context.sendActivity({ identifier: config.handle }, actor, new Reject({ ...answer, id: new URL(`#quote-answers/${randomUUID()}`, me) }));
+      return;
+    }
+    const stamp = context.getObjectUri(QuoteAuthorization, { id: giveStamp(post.id, request.instrumentId.href, actor.id.href) });
+    await context.sendActivity({ identifier: config.handle }, actor, new Accept({ ...answer, id: new URL(`#quote-answers/${randomUUID()}`, me), result: stamp }));
   })
   .on(Move, async (_context, move) => {
     // someone she follows has a new address. An account can only move itself.
@@ -1069,6 +1147,8 @@ federation
     deleteInboxItem(uri.href, del.actorId.href);
     // and the cached copy their profile page shows
     removeGone(uri.href, del.actorId.href);
+    // a yes they took back, or a post of theirs that someone quotes
+    for (const id of quoteGone(uri.href, del.actorId.href)) await sendQuoteAgain(id);
     // a story they deleted: drop the copy kept for the story row
     deleteRemoteStory(uri.href, del.actorId.href);
     revalidatePath("/");

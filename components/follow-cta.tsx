@@ -9,6 +9,15 @@ import { fieldShellClass } from "@/components/ui/input";
 /** Where the strip leads: what Publik is, and then a place to get one. */
 const PUBLIK = "https://publik.social";
 const START = "https://publik.social/start";
+/** Mastodon's own list of servers to join, for people who'd like to follow for free. */
+const FREE = "https://joinmastodon.org/servers";
+
+/** Like, Repost and Reply lead visitors here: the box says why. */
+const REACTS = {
+  Like: { heading: "Like it from your app", line: "Likes and replies come from your own account." },
+  Repost: { heading: "Repost it from your app", line: "Reposts come from your own account." },
+  Reply: { heading: "Reply from your app", line: "Likes and replies come from your own account." },
+};
 
 type Step =
   | { at: "ask"; error?: Extract<FollowAnswer, { kind: "error" }>["error"]; host?: string }
@@ -48,6 +57,7 @@ export function FollowCta({
   const [trap, setTrap] = useState("");
   const [step, setStep] = useState<Step>({ at: "ask" });
   const [flash, setFlash] = useState(false);
+  const [react, setReact] = useState<keyof typeof REACTS | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
@@ -72,6 +82,8 @@ export function FollowCta({
       if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       history.replaceState(null, "", "#follow");
+      const pressed = (a as HTMLElement).dataset.react;
+      setReact(pressed && pressed in REACTS ? (pressed as keyof typeof REACTS) : null);
       show();
     };
     document.addEventListener("click", onClick);
@@ -108,13 +120,13 @@ export function FollowCta({
     );
 
   const heading = {
-    ask: first ? `Follow ${first}` : "Follow",
+    ask: react ? REACTS[react].heading : first ? `Follow ${first}` : "Follow",
     either: "Which would you like?",
     email: "Check your inbox",
     app: step.at === "app" && step.publik ? "Over to your Publik" : "Over to your app",
   }[step.at];
   const line = {
-    ask: `New essays and notes from ${site}, wherever you like to read.`,
+    ask: react ? `${REACTS[react].line} Follow ${first ?? "this page"}, and do it there.` : `New essays and notes from ${site}, wherever you like to read.`,
     either: step.at === "either" ? `${step.host} can do both.` : "",
     email: "Say yes in the email, and new essays arrive there.",
     app: `Say yes there, and ${whose} posts show up with everyone else you follow.`,
@@ -146,7 +158,7 @@ export function FollowCta({
     </>
   ) : error === "noemail" ? (
     <>
-      {who} doesn&rsquo;t send essays by email yet. You can follow with an address from Publik, Mastodon or an app like them, or by {rss}.
+      {who} doesn&rsquo;t send essays by email yet. You can follow with your full username from Publik, Mastodon or an app like them, or by {rss}.
     </>
   ) : error === "wait" ? (
     <>Too many tries just now. Wait an hour, then try again.</>
@@ -191,7 +203,7 @@ export function FollowCta({
           >
             <div className={`flex h-[60px] items-center gap-1.5 pr-[7px] pl-4 @min-[480px]:pl-5 ${fieldShellClass} rounded-[18px]!`}>
               <label className="sr-only" htmlFor="follow-address">
-                {byEmail ? "Your email or social address" : "Your social address, from Publik, Mastodon or an app like them"}
+                {byEmail ? "Your email or full username" : "Your full username, from Publik, Mastodon or an app like them"}
               </label>
               <input
                 ref={input}
@@ -207,7 +219,7 @@ export function FollowCta({
                   setTyped(e.target.value);
                   if (error) setStep({ at: "ask" });
                 }}
-                placeholder={byEmail ? "Email or social address" : "you@you.publik.social"}
+                placeholder={byEmail ? "Email or full username" : "@you@you.publik.social"}
                 aria-invalid={error === "address" || error === "nomail" || error === "name" || undefined}
                 aria-describedby="follow-note"
                 className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground @min-[480px]:text-[17px]"
@@ -220,14 +232,24 @@ export function FollowCta({
             </div>
             <p id="follow-note" role={error ? "alert" : undefined} className={`mt-3 text-[13.5px] leading-[1.45] ${error ? "text-ink-2" : "text-muted-foreground"}`}>
               {problem ??
-                (byEmail ? (
-                  <>
-                    No account needed. Works with email, Publik, Mastodon, apps like them and {rss}. Email addresses are only used to send {whose} essays.
-                  </>
-                ) : (
-                  <>Use your address from Publik, Mastodon or an app like them. None of those? There&rsquo;s {rss} too.</>
-                ))}
+                (byEmail
+                  ? `Your email gets you new essays. A full username from Publik, Mastodon or an app like them gets you everything ${first ?? "this page"} shares with followers.`
+                  : "Your full username from Publik, Mastodon or an app like them.")}
             </p>
+            {!byEmail && (
+              <p className="mt-5 border-t pt-4 text-[15px] leading-[1.5] text-ink-2">
+                <b className="block font-semibold text-foreground">Don&rsquo;t have one?</b>
+                You can read this page without an account. To follow, get a{" "}
+                <a href={FREE} target="_blank" rel="noopener" className={link}>
+                  free Mastodon account
+                </a>{" "}
+                or{" "}
+                <a href={START} target="_blank" rel="noopener" className={link}>
+                  your own Publik
+                </a>
+                . You can also use {rss}.
+              </p>
+            )}
           </form>
         )}
 
@@ -258,7 +280,7 @@ export function FollowCta({
             </div>
             {step.at !== "app" && (
               <button type="button" onClick={() => setStep({ at: "ask" })} className={`mt-3 block text-[13.5px] ${link}`}>
-                Use another address
+                Use another one
               </button>
             )}
           </div>

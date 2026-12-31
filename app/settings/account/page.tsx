@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { changePasswordAction, logoutAction } from "@/app/actions";
 import { Message, Row, Rows, Section, rowHelp, rowTitle } from "@/components/setting-parts";
@@ -8,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isAuthed, passwordFromEnv } from "@/lib/auth";
-import { replyTo } from "@/lib/email/config";
+import { hostedBy, replyTo } from "@/lib/email/config";
 import { PASSWORD_MIN } from "@/lib/setup";
 import { canEmailUpdates, updateEmailTo } from "@/lib/update-email";
 import { availableUpdate, REPO_URL, VERSION } from "@/lib/version";
@@ -34,6 +33,7 @@ const FIELDS = [
 export default async function AccountSettingsPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const { password } = await searchParams;
   if (!(await isAuthed())) redirect("/login");
+  const host = hostedBy();
   const update = availableUpdate();
   const note = password ? PASSWORD_NOTES[password] : undefined;
   const wrong = note != null && password !== "changed";
@@ -45,30 +45,40 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
             <Message bad={wrong}>{note}</Message>
           </div>
         )}
-        {passwordFromEnv() ? (
-          <Row title="Password" help="It’s set on your server, as AUTH_PASSWORD. Change it there." />
-        ) : (
-          <details open={wrong} className="group py-3.5">
-            <summary className="flex min-h-8 cursor-pointer list-none items-start justify-between gap-6">
-              <span>
-                <span className={rowTitle}>Password</span>
-                <span className={rowHelp}>Changing it signs you out on your other devices.</span>
-              </span>
-              <span className={buttonVariants({ variant: "secondary", size: "sm", className: "group-open:hidden" })}>Change</span>
-            </summary>
-            <form action={changePasswordAction} className="mt-4 flex max-w-[360px] flex-col gap-4">
-              {FIELDS.map(([name, label, autoComplete]) => (
-                <div key={name} className="grid gap-1.5">
-                  <Label htmlFor={`password-${name}`}>{label}</Label>
-                  <Input id={`password-${name}`} type="password" name={name} required minLength={name === "current" ? undefined : PASSWORD_MIN} autoComplete={autoComplete} />
-                </div>
-              ))}
-              <Button type="submit" className="w-fit">
-                Change password
-              </Button>
-            </form>
-          </details>
-        )}
+        <Rows>
+          {passwordFromEnv() ? (
+            <Row title="Password" help="It’s set on your server, as AUTH_PASSWORD. Change it there." />
+          ) : (
+            <details open={wrong} className="group py-3.5">
+              <summary className="flex min-h-8 cursor-pointer list-none items-start justify-between gap-6">
+                <span>
+                  <span className={rowTitle}>Password</span>
+                  <span className={rowHelp}>Changing it signs you out on your other devices.</span>
+                </span>
+                <span className={buttonVariants({ variant: "secondary", size: "sm", className: "group-open:hidden" })}>Change</span>
+              </summary>
+              <form action={changePasswordAction} className="mt-4 flex max-w-[360px] flex-col gap-4">
+                {FIELDS.map(([name, label, autoComplete]) => (
+                  <div key={name} className="grid gap-1.5">
+                    <Label htmlFor={`password-${name}`}>{label}</Label>
+                    <Input id={`password-${name}`} type="password" name={name} required minLength={name === "current" ? undefined : PASSWORD_MIN} autoComplete={autoComplete} />
+                  </div>
+                ))}
+                <Button type="submit" className="w-fit">
+                  Change password
+                </Button>
+              </form>
+            </details>
+          )}
+          {host && (
+            <Row title="Email address" help={`Where ${host} emails you about your Publik. You change it on your account page there.`}>
+              {/* a plain link: it asks the host first, which a prefetch shouldn't */}
+              <a href="/settings/account/email" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                Change
+              </a>
+            </Row>
+          )}
+        </Rows>
       </Section>
       <Section title="Your data">
         <Rows>
@@ -76,11 +86,6 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
             <a href="/api/export" download className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Download
             </a>
-          </Row>
-          <Row title="Import" help="Bring your work from Substack or Mastodon.">
-            <Link href="/settings/import" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              Import
-            </Link>
           </Row>
         </Rows>
       </Section>

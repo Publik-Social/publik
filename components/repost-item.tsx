@@ -14,11 +14,12 @@ import { splitTrailingHashtags } from "@/lib/hashtags";
 import { AudioAttachment } from "@/components/audio-attachment";
 import { EpisodePost } from "@/components/episode-post";
 import { plainTrack, remoteEpisode } from "@/lib/episode-remote";
+import { RemoteArticleCard } from "@/components/remote-article-card";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
 import { findVideoLink } from "@/lib/video-links";
 import { relative } from "@/lib/relative";
-import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
+import { NOTE_CLASS } from "@/lib/short-note";
 import { profileHref } from "@/lib/people-href";
 import type { Repost } from "@/lib/reposts";
 
@@ -51,15 +52,16 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
   const { author } = repost;
   const name = author.name?.replace(/:[\w-]+:/g, "").trim() || author.handle || hostOf(author.uri) || "Someone";
   const who = admin ? profileHref(author.handle, author.uri) : author.uri;
-  const image = repost.media.find((m) => m.type === "image");
+  const { article } = repost;
+  // an essay's cover stands in its card
+  const image = article ? undefined : repost.media.find((m) => m.type === "image");
   /** what the media viewer can show */
   const pictures = repost.media.filter((m) => m.type !== "audio");
   // on the card the closing hashtags fold into one quiet line, as in the feed; opened, the post reads as written
   const full = repost.text;
   const { text, tags } = splitTrailingHashtags(full ?? "");
-  const short = text && !image && isShortNote(text) && text.length <= 120 && !/https?:\/\//.test(text);
   const original = repost.url ?? repost.object_uri;
-  const videoLink = repost.media.length === 0 ? findVideoLink(text) : null;
+  const videoLink = !article && repost.media.length === 0 ? findVideoLink(text) : null;
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const byline = (
@@ -101,20 +103,24 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
       <div className="cursor-pointer" onClick={(e) => opens(e) && setOpen(true)}>
       {repost.episode ? (
         <EpisodePost episode={remoteEpisode(repost.object_uri, repost.episode, admin)} />
+      ) : article ? (
+        // she reads it in Publik; visitors go to where it was published
+        <RemoteArticleCard
+          article={article}
+          asPage
+          byline={admin}
+          readHref={admin ? `/read?uri=${encodeURIComponent(repost.object_uri)}` : null}
+          teaser={article.subtitle ?? text}
+          image={article.image ?? repost.media.find((m) => m.type === "image")?.url ?? null}
+        />
       ) : text ? (
-        short ? (
-          <p className="mt-2.5 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[25px]">
-            <RichText text={text} mentions={repost.mentions} internal={admin} />
-          </p>
-        ) : (
-          <div className={`mt-2.5 line-clamp-6 space-y-2 text-pretty break-words ${NOTE_CLASS}`}>
-            {text.split(/\n\s*\n+/).map((p, i) => (
-              <p key={i} className="whitespace-pre-line">
-                <RichText text={p.trim()} mentions={repost.mentions} internal={admin} />
-              </p>
-            ))}
-          </div>
-        )
+        <div className={`mt-2.5 line-clamp-6 space-y-2 text-pretty break-words ${NOTE_CLASS}`}>
+          {text.split(/\n\s*\n+/).map((p, i) => (
+            <p key={i} className="whitespace-pre-line">
+              <RichText text={p.trim()} mentions={repost.mentions} internal={admin} />
+            </p>
+          ))}
+        </div>
       ) : (
         !image && (
           <button type="button" onClick={() => setOpen(true)} className="mt-2.5 text-left text-[14.5px] text-muted-foreground hover:text-foreground">
@@ -122,7 +128,7 @@ export function RepostItem({ repost, now, admin }: { repost: Repost; now: number
           </button>
         )
       )}
-      <TagLine tags={tags} />
+      {!article && <TagLine tags={tags} />}
       {!repost.episode &&
         repost.media
           .filter((m) => m.type === "audio")

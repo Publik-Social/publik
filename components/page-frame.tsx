@@ -13,9 +13,9 @@ export const frame = "mx-auto w-full max-w-[calc(var(--frame)+2*var(--gutter))] 
 export const measure = "mx-auto w-full max-w-(--measure)";
 
 /**
- * A page title set like the home page's "Following": the display serif
+ * A page title set like the home page's "Feed": the display serif
  * over an ink rule that runs the width of the frame, with an optional
- * mono kicker at the right edge ("As others see it", "3 new").
+ * mono kicker at the right edge ("3 new").
  */
 export function PageHead({ title, aside, className = "" }: { title: ReactNode; aside?: ReactNode; className?: string }) {
   return (

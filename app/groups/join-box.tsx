@@ -10,7 +10,7 @@ export type JoinOutcome = "joined" | "requested";
 export type JoinProblem = "server" | "unsupported" | "expired" | "denied" | "failed";
 
 const PROBLEMS: Record<JoinProblem, string> = {
-  server: "That doesn’t look like a server. It looks like mastodon.social, or your whole address.",
+  server: "That doesn’t look like a server. It looks like mastodon.social, or your full username.",
   unsupported: "Your server doesn’t offer signing in from here. Use “Another app” below instead.",
   expired: "That took a little too long. Try again.",
   denied: "You didn’t allow it on your server, so nothing happened.",
@@ -215,7 +215,7 @@ function JoinSheet({
             }}
           >
             <label className="sr-only" htmlFor="join-address">
-              Your address
+              Your full username
             </label>
             <input
               id="join-address"
@@ -233,7 +233,7 @@ function JoinSheet({
           </form>
           {otherError && (
             <p className="mt-2 text-[13px] text-destructive">
-              {otherError === "address" ? "That doesn't look like an address. It looks like you@yourserver.social." : "Couldn't reach your server. Copy the group's address instead."}
+              {otherError === "address" ? "That doesn't look like a full username. It looks like you@yourserver.social." : "Couldn't reach your server. Copy the group's address instead."}
             </p>
           )}
           <p className="mt-3 text-[13.5px] leading-[1.7] text-ink-2">

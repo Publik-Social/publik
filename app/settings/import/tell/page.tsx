@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { isAuthed } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { emailOn } from "@/lib/email/config";
+import { seenTelling } from "@/lib/first-steps";
 import { listPostsPaged } from "@/lib/posts";
 import { getProfile } from "@/lib/profile";
 import { codeFor, reminderDates, tellingNotes } from "@/lib/telling";
@@ -22,6 +23,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 /** Settings > Import > Tell your people: what to post where her followers are now, so they can find her here. */
 export default async function TellPage() {
   if (!(await isAuthed())) redirect("/login");
+  seenTelling();
   const email = emailOn();
   const site = new URL(config.origin).host;
   const link = `${config.origin}/follow`;

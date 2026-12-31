@@ -161,7 +161,7 @@ export function ImportOptions({
               <span className={rowHelp}>{was === "Instagram" ? "Choose your followers if your Instagram is private, or if you posted to close friends: the file doesn’t say which posts those were" : was === "X" ? "Choose your followers if your posts on X were protected: the file doesn’t say" : "You can change this later for each one"}</span>
             </legend>
             <div className="mt-3 grid gap-2.5 text-sm">
-              {([["public", was === "Instagram" ? "Everyone" : `Everyone, as on ${was}`], ["private", "Only your followers"]] as const).map(([value, text]) => (
+              {([["public", was === "Instagram" ? "Everyone" : `Everyone, as on ${was}`], ["private", "Followers"]] as const).map(([value, text]) => (
                 <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2.5">
                   <input type="radio" name="audience" value={value} required defaultChecked={value === audience} className="size-4 accent-[var(--action)]" />
                   {text}
@@ -181,7 +181,7 @@ export function ImportOptions({
             </span>
           </label>
         )}
-        <Row title="Written in" help={was === "Mastodon" || was === "X" ? "For posts that don’t say so themselves" : "Readers’ apps use it to filter and translate"}>
+        <Row title="Written in" help={was === "Mastodon" || was === "X" ? "For posts that don’t say so themselves" : "Your followers’ apps use it to filter and translate"}>
           <input type="hidden" name="language" value={written ?? ""} />
           <LanguagePicker value={written} onChange={setWritten} mine={mine} />
         </Row>

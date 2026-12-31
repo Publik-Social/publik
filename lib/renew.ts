@@ -22,6 +22,8 @@ export function renewPostId(id: string): string {
     db.prepare("UPDATE media SET post_id = ? WHERE post_id = ?").run(next, id);
     // so importing the same file again still finds it, and undo too
     db.prepare("UPDATE import_items SET post_id = ? WHERE post_id = ?").run(next, id);
+    // the yes to a quote was for the old address: it goes on as a link
+    db.prepare("UPDATE quotes SET post_id = ?, stamp = NULL, state = CASE WHEN stamp IS NULL THEN state ELSE 'refused' END WHERE post_id = ?").run(next, id);
     // her own posts that continue this one
     const origin = config.origin.replace(/\/$/, "");
     for (const base of ["", origin]) db.prepare("UPDATE posts SET in_reply_to = ? WHERE in_reply_to = ?").run(`${base}/posts/${next}`, `${base}/posts/${id}`);

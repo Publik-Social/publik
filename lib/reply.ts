@@ -10,7 +10,8 @@
 import { db } from "@/db/client";
 import { config } from "@/lib/config";
 import { authorOf } from "@/lib/interactions";
-import { groupOfPost } from "@/lib/joined-groups";
+import { bylineHolds } from "@/lib/authorship";
+import { groupOfPost, replyGroup } from "@/lib/joined-groups";
 import { createPost } from "@/lib/posts";
 import type { Visibility } from "@/lib/privacy";
 
@@ -19,6 +20,8 @@ export const REPLY_MAX = 5000;
 export type ReplyDeps = {
   /** "@user@host" for an actor URI, or null when it can't be found */
   lookupHandle: (actorUri: string) => Promise<string | null>;
+  /** a post that never reached her, from its own server (JSON-LD), or null */
+  fetchPost?: (objectUri: string) => Promise<string | null>;
 };
 
 async function defaultDeps(): Promise<ReplyDeps> {
@@ -31,6 +34,10 @@ async function defaultDeps(): Promise<ReplyDeps> {
       const actor = await ctx.lookupObject(uri, { documentLoader });
       if (!isActor(actor) || !actor.preferredUsername || !actor.id) return null;
       return `@${actor.preferredUsername}@${actor.id.host}`;
+    },
+    fetchPost: async (uri) => {
+      const post = await ctx.lookupObject(uri, { documentLoader });
+      return post?.id?.href === uri ? JSON.stringify(await post.toJsonLd()) : null;
     },
   };
 }
@@ -46,16 +53,50 @@ function storedHandle(actorUri: string): string | null {
   return seen ? String(seen.handle) : null;
 }
 
+/**
+ * On a group's page she can answer a reply that never reached her: the group
+ * shows it, but passes on first posts only. Ask its writer's server for it,
+ * and keep it with the other posts seen on pages.
+ */
+async function fetchAuthor(objectUri: string, deps: ReplyDeps): Promise<string | null> {
+  const json = await deps.fetchPost?.(objectUri);
+  if (!json) return null;
+  const by = (JSON.parse(json) as { attributedTo?: unknown }).attributedTo;
+  const first = Array.isArray(by) ? by[0] : by;
+  const actorUri = typeof first === "string" ? first : ((first as { id?: string } | undefined)?.id ?? null);
+  if (!actorUri || !bylineHolds(json, objectUri, actorUri)) return null;
+  db.prepare("INSERT OR IGNORE INTO remote_objects (object_uri, actor_uri, object_json, fetched_at) VALUES (?, ?, ?, ?)").run(
+    objectUri,
+    actorUri,
+    json,
+    new Date().toISOString(),
+  );
+  return actorUri;
+}
+
 export type PrepareReplyResult =
   | { ok: true; postId: string; handle: string }
-  | { ok: false; error: "empty" | "too-long" | "unknown-post" | "no-author" };
+  | { ok: false; error: "empty" | "too-long" | "unknown-post" | "no-author" | "left-group" };
 
-/** Validate and store the reply (not yet delivered). */
-export async function prepareReply(objectUri: string, text: string, deps?: ReplyDeps, visibility?: Visibility): Promise<PrepareReplyResult> {
+/**
+ * Validate and store the reply (not yet delivered). `groupUri` is the group
+ * the reply box said it goes to; without it the group is worked out here.
+ */
+export async function prepareReply(objectUri: string, text: string, deps?: ReplyDeps, visibility?: Visibility, groupUri?: string | null): Promise<PrepareReplyResult> {
   const body = text.trim();
   if (!body) return { ok: false, error: "empty" };
   if (body.length > REPLY_MAX) return { ok: false, error: "too-long" };
-  const actorUri = authorOf(objectUri);
+  // the box promised this group: never send it anywhere wider instead
+  const said = replyGroup(groupUri);
+  if (groupUri && !said) return { ok: false, error: "left-group" };
+  let actorUri = authorOf(objectUri);
+  if (!actorUri) {
+    try {
+      actorUri = await fetchAuthor(objectUri, deps ?? (await defaultDeps()));
+    } catch (e) {
+      console.error("[reply] fetching the post failed:", e);
+    }
+  }
   if (!actorUri) return { ok: false, error: "unknown-post" };
 
   let handle = storedHandle(actorUri);
@@ -71,7 +112,7 @@ export async function prepareReply(objectUri: string, text: string, deps?: Reply
   // a thread in a group she joined: the reply goes back through the group,
   // so its members see it (and it is public, as group posts are)
   // (a members-only group's thread: the reply goes to the group alone, privately)
-  const group = groupOfPost(objectUri);
+  const group = said ?? groupOfPost(objectUri);
   const toGroup = group && (group.private || visibility !== "private") ? group : null;
   const postId = createPost({ kind: "note", body, visibility, replyTo: { objectUri, actorUri, handle }, toGroup });
   return { ok: true, postId, handle };

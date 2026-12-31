@@ -114,7 +114,7 @@ export function StoryAvatar({
           <img src={banner} alt="" className="h-full w-full object-cover" {...(remote ? { referrerPolicy: "no-referrer" as const } : {})} />
         </div>
       )}
-      {/* the mock's .prof: avatar | kicker, name, address, bio; Settings live in Contents (the tile / pill) */}
+      {/* the mock's .prof: avatar | kicker, name, address, bio; Settings live in the menu (the tile / pill) */}
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 pt-1.5 pb-6 sm:gap-x-[26px] sm:pt-1">
         <div className="relative row-span-1 sm:row-span-2">
           {live ? (
@@ -206,7 +206,7 @@ export function StoryAvatar({
                 (stats.readers != null && (
                   <span>
                     <b className="mr-1 font-semibold text-foreground tabular-nums">{stats.readers}</b>
-                    {stats.readers === 1 ? "reader" : "readers"}
+                    {stats.readers === 1 ? "follower" : "followers"}
                   </span>
                 ))}
               {following ??

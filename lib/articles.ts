@@ -16,6 +16,7 @@ import { db, newId, transaction } from "@/db/client";
 import { defaultPostLanguage } from "@/lib/languages";
 import { visibilityForNewPost, type EssayAudience, type Visibility } from "@/lib/privacy";
 import { readingMinutesOfText } from "@/lib/posts";
+import { openingFootnotes, withFootnotes, withoutFootnoteMarks, withRaisedNumbers } from "@/lib/footnotes";
 import { cutAtLine, hasSupportersLine, SUPPORTERS_LINE, withoutSupportersLine } from "@/lib/supporters-line";
 
 export const TITLE_MAX = 200;
@@ -97,7 +98,7 @@ export function absoluteArticleHtml(html: string, origin: string): string {
 export function textFromHtml(html: string): string {
   return sanitizeHtml(
     // blocks end with a blank line (paragraphs), a <br> with a line break
-    html
+    withoutFootnoteMarks(html)
       .replace(/<\/(p|h[1-6]|li|blockquote|pre|figcaption)>/gi, "$&\n\n")
       .replace(/<br\s*\/?>/gi, "$&\n"),
     { allowedTags: [], allowedAttributes: {} },
@@ -341,7 +342,10 @@ export const wholeHtml = (a: Pick<ArticleRow, "content_html" | "rest_html">) => 
 export function outsideHtml(a: ArticleRow, origin: string): string {
   const host = origin.replace(/^https?:\/\//, "").replace(/\/$/, "");
   const more = a.rest_html == null ? "" : `<p>The rest of this essay is for supporters. <a href="/a/${a.slug}">Read on at ${host}</a></p>`;
-  return absoluteArticleHtml(a.content_html + more, origin);
+  const page = `${origin.replace(/\/$/, "")}/a/${a.slug}`;
+  const opening = absoluteArticleHtml(a.content_html, origin);
+  const noted = a.rest_html == null ? withFootnotes(opening, { page }) : openingFootnotes(opening, absoluteArticleHtml(a.rest_html, origin), { page });
+  return withRaisedNumbers(noted) + absoluteArticleHtml(more, origin);
 }
 
 /** Whether any published essay is for supporters: only then do pages mention reading as one. */

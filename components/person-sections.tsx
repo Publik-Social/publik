@@ -54,7 +54,7 @@ export function PersonGroups({ groups, host, joined, now }: { groups: GroupCard[
                 {g.latest.map((t) => (
                   <li key={t.id} className="py-5">
                     <p className="font-mono text-[10.5px] tracking-[0.08em] text-highlight uppercase">From {t.from}</p>
-                    <a href={`${g.url}#${encodeURIComponent(t.id)}`} target="_blank" rel="noopener noreferrer" className="mt-1.5 block">
+                    <a href={`${g.url}#${encodeURIComponent(t.id)}`} target="_blank" rel="noopener noreferrer" className="mt-2.5 block">
                       {t.title && <span className="block font-serif text-[21px] leading-[1.2] tracking-[-0.01em]">{t.title}</span>}
                       {t.text && <span className="line-clamp-4 max-w-[60ch] font-serif text-[18px] leading-[1.45] break-words">{t.text}</span>}
                       {!t.title && !t.text && <span className="font-serif text-[18px] italic">A picture</span>}

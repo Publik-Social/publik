@@ -3,7 +3,7 @@
 import { useLiveCounts } from "@/components/live-counts";
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { ChevronDown, Inbox, Layers, LayoutGrid, Settings, X } from "lucide-react";
+import { ChevronDown, Inbox, LayoutGrid, Settings, Users, X } from "lucide-react";
 import { BellIcon, HomeIcon } from "@/components/icons";
 import { NowPlaying, usePillTrack } from "@/components/now-playing";
 import { NewPostButton } from "@/components/new-post-button";
@@ -14,14 +14,14 @@ type Me = { name: string; avatarUrl: string | null };
 /**
  * The phone's navigation: one rounded
  * pill floating above the home indicator instead of a five-item tab bar.
- * Three slots, always in the same place: you (opens Contents: Following,
- * your page, Messages, Activity, Manage, Settings, the theme), this page's own
- * control (the Following / your page switch on home, Follow on a profile),
+ * Three slots, always in the same place: you (opens the menu: Feed,
+ * your page, People, Messages, Activity, Manage, Settings, the theme), this page's own
+ * control (the Feed / your page switch on home, Follow on a profile),
  * and write. While an episode plays or waits unfinished it widens, and
  * the middle slot is that episode. A dot on your face means something new in Messages or
  * Activity. Hidden from lg up, where the header has the icons.
  *
- * On the split home the switch and the Contents rows for the two panes are
+ * On the split home the switch and the menu rows for the two panes are
  * labels for the pane radios (CSS-only panes), so they sit after the
  * radios in the DOM, like the tab bar did.
  */
@@ -51,7 +51,7 @@ export function PillNav({
   ) : panes ? (
     <span className="flex items-center rounded-[13px] bg-muted p-[3px] text-[14px] font-medium">
       <label htmlFor="pane-following" className="pill-seg cursor-pointer rounded-[10px] px-3.5 py-[7px] text-muted-foreground transition-colors">
-        Following
+        Feed
       </label>
       <label htmlFor="pane-own" className="pill-seg max-w-[110px] cursor-pointer truncate rounded-[10px] px-3.5 py-[7px] text-muted-foreground transition-colors">
         {first}
@@ -75,7 +75,7 @@ export function PillNav({
 }
 
 /**
- * Contents: everywhere you can go, behind your face. The same sheet opens
+ * The menu: everywhere you can go, behind your face. The same sheet opens
  * from the phone pill and from the tile at the right of the desktop header
  * (the tile ties the pill and the header together), and
  * it holds what used to clutter the profile head: Settings and the theme.
@@ -102,7 +102,7 @@ export function ContentsMenu({
   const news = unread + activity;
   const row = "flex items-center gap-3.5 rounded-xl px-3 py-3 text-[16px] transition-colors hover:bg-muted lg:py-2.5 lg:text-[15px]";
   const icon = "flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-ink-2 lg:size-8";
-  const label = `Contents${unread > 0 ? `, ${unread} unread messages` : ""}${activity > 0 ? `, ${activity} new in Activity` : ""}`;
+  const label = `Menu${unread > 0 ? `, ${unread} unread messages` : ""}${activity > 0 ? `, ${activity} new in Activity` : ""}`;
 
   return (
     <>
@@ -112,7 +112,7 @@ export function ContentsMenu({
           onClick={() => ref.current?.showModal()}
           aria-haspopup="dialog"
           aria-label={label}
-          title="Contents"
+          title="Menu"
           className="relative ml-1 flex h-[38px] items-center gap-1 rounded-[13px] py-1 pr-2 pl-[3px] ring-1 ring-border transition-colors hover:bg-muted active:scale-95"
         >
           <Face me={me} />
@@ -133,7 +133,7 @@ export function ContentsMenu({
       )}
       <dialog
         ref={ref}
-        aria-label="Contents"
+        aria-label="Menu"
         onClick={(e) => {
           if (e.target === ref.current) close();
         }}
@@ -142,7 +142,7 @@ export function ContentsMenu({
         <div className="px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <span className="mx-auto mb-2 block h-1 w-[38px] rounded-full bg-border lg:hidden" aria-hidden />
           <div className="flex items-center justify-between px-3 pb-2">
-            <h2 className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Contents</h2>
+            <h2 className="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Menu</h2>
             <span className="flex items-center gap-1">
               <ThemeToggle />
               <button type="button" onClick={close} aria-label="Close" className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
@@ -154,11 +154,11 @@ export function ContentsMenu({
             <li>
               {panes ? (
                 <label htmlFor="pane-following" onClick={close} className={`${row} cursor-pointer`}>
-                  <span className={icon}><HomeIcon className="size-[19px]" /></span> Following
+                  <span className={icon}><HomeIcon className="size-[19px]" /></span> Feed
                 </label>
               ) : (
                 <Link href="/" className={row}>
-                  <span className={icon}><HomeIcon className="size-[19px]" /></span> Following
+                  <span className={icon}><HomeIcon className="size-[19px]" /></span> Feed
                 </Link>
               )}
             </li>
@@ -173,6 +173,11 @@ export function ContentsMenu({
                   <span className={icon}><Face me={me} small /></span> Your page
                 </Link>
               )}
+            </li>
+            <li>
+              <Link href="/people" className={row}>
+                <span className={icon}><Users className="size-[18px]" strokeWidth={1.5} /></span> People
+              </Link>
             </li>
             <li>
               <Link href="/inbox" className={row}>
@@ -191,11 +196,6 @@ export function ContentsMenu({
             <li>
               <Link href="/manage" className={row}>
                 <span className={icon}><LayoutGrid className="size-[18px]" strokeWidth={1.5} /></span> Manage
-              </Link>
-            </li>
-            <li>
-              <Link href="/packs" className={row}>
-                <span className={icon}><Layers className="size-[18px]" strokeWidth={1.5} /></span> Starter packs
               </Link>
             </li>
             <li>

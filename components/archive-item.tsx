@@ -7,13 +7,18 @@ import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { postUrl } from "@/components/post-card";
 import { postTime } from "@/lib/relative";
 import { reactionsFor, type Reactions } from "@/lib/reactions";
-import { isShortNote, NOTE_CLASS } from "@/lib/short-note";
+import { NOTE_CLASS } from "@/lib/short-note";
 import { TagLine } from "@/components/tag-line";
 import { splitTrailingHashtags } from "@/lib/hashtags";
 import { episodeKicker, EpisodePost } from "@/components/episode-post";
 import { ownEpisode } from "@/lib/episode-view";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
+import { LinkCardView } from "@/components/link-card";
+import { withoutCardLink } from "@/lib/link-card";
+import { ownCardOf, ownLinkCard } from "@/lib/link-cards";
+import { OwnQuoteView } from "@/components/quote-card";
+import { ownQuote } from "@/lib/quotes";
 import { findVideoLink } from "@/lib/video-links";
 import { FramedImage } from "@/components/framed-image";
 import { episodePath, type Post } from "@/lib/posts";
@@ -49,8 +54,8 @@ export function ArchiveItem({ post, now, admin, lead = false, pinned = false }: 
         {kicker}
         {post.supporters && <span className="text-muted-foreground">Supporters</span>}
         {post.visibility === "private" && (
-          <span className="flex items-center gap-1 text-muted-foreground" title="Followers only">
-            <Lock className="size-3" strokeWidth={2} aria-label="Followers only" />
+          <span className="flex items-center gap-1 text-muted-foreground" title="Followers">
+            <Lock className="size-3" strokeWidth={2} aria-label="Followers" />
           </span>
         )}
       </span>
@@ -72,7 +77,7 @@ export function ArchiveItem({ post, now, admin, lead = false, pinned = false }: 
           </Link>
         )}
         {meta}
-        <h3 className="mt-2.5 max-w-[17ch] font-display text-[34px] leading-none tracking-[-0.022em] text-balance sm:text-[48px]">
+        <h3 className="mt-3.5 max-w-[17ch] font-display text-[34px] leading-none tracking-[-0.022em] text-balance sm:text-[48px]">
           <Link href={href} className="hover:underline hover:decoration-1 hover:underline-offset-[6px]">
             {post.title ?? "Untitled"}
           </Link>
@@ -116,7 +121,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
   if (post.full_article && post.slug) {
     const teaser = post.subtitle ?? post.body.split(/\n\s*\n/)[0].slice(0, 220);
     return (
-      <Link href={href} className="group mt-3 block">
+      <Link href={href} className="group mt-4 block">
         {post.cover && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={post.cover.path} alt="" className="mb-3 aspect-[16/10] w-full rounded-(--r-media) bg-muted object-cover" />
@@ -124,7 +129,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
         <span className="block font-display text-[27px] leading-[1.04] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-[5px]">
           {post.title ?? "Untitled"}
         </span>
-        {teaser && <span className="mt-2 line-clamp-3 block font-serif text-[15.5px] leading-[1.45] text-ink-2">{teaser}</span>}
+        {teaser && <span className="mt-2 line-clamp-3 font-serif text-[15.5px] leading-[1.45] text-ink-2">{teaser}</span>}
       </Link>
     );
   }
@@ -173,7 +178,7 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
   if (post.kind === "article" && post.url) {
     return (
       <>
-        <a href={post.url} className="group mt-3 block">
+        <a href={post.url} className="group mt-4 block">
           <span className="block font-display text-[24px] leading-[1.08] tracking-[-0.02em] group-hover:underline">{post.title ?? "Untitled"}</span>
           <span className="mt-1.5 flex items-center gap-1 text-[13.5px] text-muted-foreground">
             {post.url.replace(/^https?:\/\//, "").split("/")[0]} <ExternalLink className="size-3" />
@@ -186,13 +191,14 @@ function Body({ post, href, admin }: { post: Post; href: string; admin: boolean 
   }
   const text = body || post.title || "";
   const videoLink = post.media.length === 0 ? findVideoLink(text) : null;
+  const quote = ownQuote(post.id);
+  const card = post.media.length === 0 && !quote ? ownLinkCard(text) : null;
+  const words = withoutCardLink(text, card);
   return (
     <>
-      {post.kind === "note" && !post.in_reply_to && !videoLink && isShortNote(text) && text.length <= 120 ? (
-        <p className="mt-3 font-serif text-[23px] leading-[1.15] tracking-[-0.018em] text-balance whitespace-pre-line break-words sm:text-[27px]"><RichText text={text} internal={admin} /></p>
-      ) : (
-        <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={text} internal={admin} /></p>
-      )}
+      {words && <p className={`mt-2.5 text-pretty whitespace-pre-line break-words ${NOTE_CLASS}`}><RichText text={words} internal={admin} /></p>}
+      {card && <LinkCardView card={card} className="mt-3" />}
+      {quote && <OwnQuoteView quote={quote} link={ownCardOf(quote.url)} admin={admin} className="mt-3" />}
       <TagLine tags={tags} />
       {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
     </>

@@ -11,7 +11,7 @@ import { episodePath, type Post } from "@/lib/posts";
 import { ownEpisode } from "@/lib/episode-view";
 import { config } from "@/lib/config";
 import { reactionsFor } from "@/lib/reactions";
-import { isShortNote, SHORT_NOTE_CLASS, NOTE_CLASS } from "@/lib/short-note";
+import { NOTE_CLASS } from "@/lib/short-note";
 
 export function PostCard({
   post,
@@ -50,8 +50,8 @@ export function PostCard({
             </span>
           )}
           {post.visibility === "private" && (
-            <span className="flex items-center text-muted-foreground" title="Followers only">
-              <Lock className="size-3" aria-label="Followers only" />
+            <span className="flex items-center text-muted-foreground" title="Followers">
+              <Lock className="size-3" aria-label="Followers" />
             </span>
           )}
           {post.kind === "story" && post.expires_at && (
@@ -84,11 +84,7 @@ export function PostCard({
         {post.body &&
           !episode &&
           !post.full_article &&
-          (post.kind === "note" && !post.in_reply_to && isShortNote(post.body) ? (
-            <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}>{post.body}</p>
-          ) : (
-            <p className={`mt-1 whitespace-pre-line break-words text-pretty text-foreground ${NOTE_CLASS}`}>{post.body}</p>
-          ))}
+          <p className={`mt-1 whitespace-pre-line break-words text-pretty text-foreground ${NOTE_CLASS}`}>{post.body}</p>}
         {post.kind === "article" && post.url && (
           <a
             href={post.url}
@@ -174,11 +170,11 @@ function ArticleCard({ post, slug }: { post: Post; slug: string }) {
       <span className={`block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase ${post.cover ? "mt-4" : "mt-1"}`}>
         Essay · {post.reading_minutes} min
       </span>
-      <span className="mt-1.5 line-clamp-3 block font-serif text-[30px] leading-[1.04] tracking-[-0.022em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-[5px]">
+      <span className="mt-2.5 line-clamp-3 font-serif text-[30px] leading-[1.04] tracking-[-0.022em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-[5px]">
         {post.title ?? "Untitled"}
       </span>
       {teaser && (
-        <span className="mt-2 line-clamp-3 block font-serif text-[17px] leading-[1.45] text-muted-foreground italic">{teaser}</span>
+        <span className="mt-2 line-clamp-3 font-serif text-[17px] leading-[1.45] text-muted-foreground italic">{teaser}</span>
       )}
     </Link>
   );

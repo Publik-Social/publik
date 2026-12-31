@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { SwitchTrack } from "@/components/switch-row";
 import { rowHelp, rowTitle } from "@/components/setting-parts";
 
-/** The `.dark` class is the truth: the head script sets it, the sun and moon in Contents change it too. */
+/** The `.dark` class is the truth: the head script sets it, the sun and moon in the menu change it too. */
 const subscribe = (changed: () => void) => {
   const watcher = new MutationObserver(changed);
   watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });

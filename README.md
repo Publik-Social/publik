@@ -85,6 +85,27 @@ All optional. Set them as environment variables on your host.
 | `PUBLIK_HOSTED_BY` | Your name or site, if you host Publik for others. Settings then doesn't ask them to change things on the server. |
 | `PUBLIK_UPDATE_CHECK` | `off` stops the once-a-day check for a newer release, and with it the notices and the email about security fixes. |
 
+### Following blogs and newsletters
+
+Paste the link to a blog, a newsletter or any site with a feed under *People*,
+and its new posts arrive in *Following* among everyone else's. Publik finds the
+feed (RSS or Atom) itself, reads it about once an hour, and opens the posts on
+their own site. The repost button on one starts a post of your own with the
+piece under it.
+
+### Reposting with a comment
+
+The repost button offers *Repost* and *Repost with a comment*. With a comment,
+the other person's post stands as a card under your own words. They decide
+whether they may be quoted: Publik asks their server first (quote posts as
+Mastodon has them, FEP-044f), and until it says yes, or if it says no, your post
+has a link instead. Anyone may quote your public posts, unless you blocked them;
+posts for followers can't be quoted.
+
+A link in any post is shown as a card with the page's title and picture. Your
+server looks it up, and keeps a small copy of the picture for links in your own
+posts, so your visitors' browsers don't ask the other site for anything.
+
 ### Meeting others on Publik
 
 Every Publik shows a starter pack called *People on Publik*, kept at publik.social.
@@ -273,7 +294,8 @@ Other people's copies follow releases, not `main`:
    `# Publik 0.2.1: security fix`: copies then mark it as urgent and email the
    owners who asked for that.
 3. Merge both to `main`, then tag that commit and push the tag:
-   `git tag v0.2.0 && git push origin v0.2.0`.
+   `git tag v0.2.0 && git push origin v0.2.0`. Or make the tag on GitHub, under
+   *Releases → Draft a new release*; leave the notes empty, they're filled in.
 
 The Docker workflow does the rest. It publishes `ghcr.io/publik-social/publik` as
 `0.2.0`, `0.2` and `latest`, checks that anyone can download it, and then

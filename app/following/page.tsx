@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** The split home's left pane is the following view — this URL lands there. */
+/** Who she follows is the first tab of People; this older address lands there. */
 export default function FollowingPage() {
-  redirect("/");
+  redirect("/people");
 }

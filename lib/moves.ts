@@ -78,7 +78,7 @@ export async function handleMove(oldUri: string, newUri: string): Promise<boolea
   await unfollowHandle(oldUri);
   if (!isBlocked(uri)) recordMove(oldUri, uri, { ...who, was: was.handle });
   revalidatePath("/");
-  revalidatePath("/following");
+  revalidatePath("/people");
   revalidatePath("/activity");
   return true;
 }

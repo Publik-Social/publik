@@ -25,11 +25,11 @@ export default async function ManagePostsPage({ searchParams }: { searchParams: 
   const tabs = [
     { key: undefined, name: "All", n: n.public + n.private },
     { key: "public", name: "Everyone", n: n.public },
-    { key: "private", name: "Followers only", n: n.private },
+    { key: "private", name: "Followers", n: n.private },
   ];
   return (
     <ManageShell current="posts">
-      <p className="max-w-[560px] text-[15px] leading-relaxed text-ink-2">Change who can see what&rsquo;s on your page. Essays are changed one at a time, from the menu on the essay. Replies to others and group posts aren&rsquo;t listed.</p>
+      <p className="max-w-[560px] text-[15px] leading-relaxed text-ink-2">Change who can see your posts. For an essay, use the menu on the essay itself.</p>
       <nav aria-label="Who can see them" className="flex flex-wrap gap-2">
         {tabs.map((t) => (
           <Link

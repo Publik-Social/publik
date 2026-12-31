@@ -120,7 +120,6 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const back = followingStates();
   const fresh = rowsOf(items.filter((i) => i.read_at == null), show !== "follows");
   const earlier = rowsOf(items.filter((i) => i.read_at != null), show !== "follows");
-  const talkCount = all.filter((i) => TALK.includes(i.reason)).length;
 
   return (
     <main className="min-h-screen pb-24">
@@ -135,14 +134,15 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               label="Show"
               items={[
                 { href: "/activity", label: "All", active: show === "all" },
-                { href: "/activity?show=talk", label: "Replies and mentions", active: show === "talk", count: talkCount || undefined },
-                { href: "/activity?show=reactions", label: "Likes and reposts", active: show === "reactions" },
-                ...(followsCount > 0 ? [{ href: "/activity?show=follows", label: "New followers", active: show === "follows" }] : []),
+                { href: "/activity?show=talk", label: "Replies", active: show === "talk" },
+                { href: "/activity?show=reactions", label: "Likes", active: show === "reactions" },
+                ...(followsCount > 0 ? [{ href: "/activity?show=follows", label: "Followers", active: show === "follows" }] : []),
               ]}
             />
           )}
 
-          {update && (
+          {/* what waits for her answer is under All: a tab holds only what it is named for */}
+          {show === "all" && update && (
             <section className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-(--r-panel) bg-card p-4 ring-1 ring-border sm:px-5" aria-label="New version of Publik">
               <UpdateIcon aria-hidden className="size-4 shrink-0 text-highlight" strokeWidth={1.5} />
               <div className="min-w-0 flex-1 basis-52">
@@ -163,7 +163,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          {reminder && (
+          {show === "all" && reminder && (
             <section className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-(--r-panel) bg-card p-4 ring-1 ring-border sm:px-5" aria-label="Your reminder">
               <Megaphone aria-hidden className="size-4 shrink-0 text-highlight" strokeWidth={1.5} />
               <div className="min-w-0 flex-1 basis-52">
@@ -179,7 +179,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </section>
           )}
 
-          {requests.length > 0 && (
+          {show === "all" && requests.length > 0 && (
             <section className="rounded-(--r-panel) bg-card p-2 ring-1 ring-border" aria-label="Follow requests">
               <h2 className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">
                 <UserPlus className="size-4 text-highlight" strokeWidth={1.5} />
@@ -209,7 +209,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
               That group is full, so they&apos;re still waiting. Remove a member first, or see your plan in Settings.
             </p>
           )}
-          {groupsCount > 0 && (
+          {show === "all" && groupsCount > 0 && (
             <section className="rounded-(--r-panel) bg-card p-2 ring-1 ring-border" aria-label="Waiting in your groups">
               <h2 className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">
                 <Users className="size-4 text-highlight" strokeWidth={1.5} />
@@ -498,7 +498,7 @@ function TalkRow({ item, now }: { item: ActivityItem; now: number }) {
               </Link>
             ) : (
               <a href={remote} target="_blank" rel="noopener noreferrer" className="flex h-8 items-center rounded-lg px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                Open original ↗
+                Open original
               </a>
             )}
           </ActivityReply>
@@ -553,7 +553,7 @@ function MoveRow({ item, now, state }: { item: ActivityItem; now: number; state:
       <ReasonAvatar item={item} reason="move" />
       <div className="min-w-0 flex-1">
         <p className="text-[14.5px] leading-5">
-          <Who item={item} /> <span className="text-muted-foreground">moved to a new address</span>
+          <Who item={item} /> <span className="text-muted-foreground">has a new full username</span>
           <Time at={item.occurred_at} now={now} isNew={isNew} />
         </p>
         <p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{item.actor_handle}</p>
@@ -578,19 +578,25 @@ function ReactionRow({ reason, items, now }: { reason: "like" | "boost"; items: 
 
   return (
     <article className={rowClass(isNew)}>
-      <span className="relative flex h-fit w-10 shrink-0 justify-center pt-0.5">
-        <span className="flex size-8 items-center justify-center rounded-full bg-tile text-highlight">
-          <Icon className="size-4" strokeWidth={1.8} />
+      {others === 0 ? (
+        <ReasonAvatar item={first} reason={reason} />
+      ) : (
+        <span className="relative flex h-fit w-10 shrink-0 justify-center pt-0.5">
+          <span className="flex size-8 items-center justify-center rounded-full bg-tile text-highlight">
+            <Icon className="size-4" strokeWidth={1.8} />
+          </span>
         </span>
-      </span>
+      )}
       <div className="min-w-0 flex-1">
-        <div className="mb-1.5 flex -space-x-1.5">
-          {items.slice(0, 5).map((i) => (
-            <span key={i.id} className="rounded-[var(--av-r)] ring-2 ring-background">
-              <ActorAvatar src={i.actor_avatar} name={i.actor_name} handle={i.actor_handle} size={28} />
-            </span>
-          ))}
-        </div>
+        {others > 0 && (
+          <div className="mb-1.5 flex -space-x-1.5">
+            {items.slice(0, 5).map((i) => (
+              <span key={i.id} className="rounded-[var(--av-r)] ring-2 ring-background">
+                <ActorAvatar src={i.actor_avatar} name={i.actor_name} handle={i.actor_handle} size={28} />
+              </span>
+            ))}
+          </div>
+        )}
         <p className="text-[14.5px] leading-5">
           <Who item={first} />
           {others === 1 && (

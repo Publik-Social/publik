@@ -26,7 +26,7 @@ export default async function PlausiblePage({ searchParams }: { searchParams: Pr
         tell visitors apart and guess the country, and says it doesn&rsquo;t keep it. There are no cookies.
       </p>
       <p className={text}>
-        Not counted: you, when you&rsquo;re signed in, people whose browser asks not to be tracked, and anyone who reads you in their own app, by
+        Not counted: you, when you&rsquo;re logged in, people whose browser asks not to be tracked, and anyone who reads you in their own app, by
         email or RSS. A line at the foot of your pages tells visitors that visits are counted.
       </p>
     </Section>

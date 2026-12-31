@@ -1,4 +1,6 @@
 /** The reading model: inbox items, following, and the threaded stream. */
+import type { LinkCard } from "@/lib/link-card";
+import type { QuoteCard } from "@/lib/quote-card";
 import { db, newId } from "@/db/client";
 import { stripHtml } from "@/lib/text";
 import { sameServer } from "@/lib/authorship";
@@ -71,6 +73,8 @@ export type FollowingItem = {
   read_at: string | null;
   /** addressed to Public — only these may be boosted */
   boostable?: boolean;
+  /** the group it belongs to, as the server knows it: a reply goes there (lib/joined-groups groupOfPost) */
+  replyGroup?: { actorUri: string; name: string | null; handle: string; private: boolean } | null;
   /** her own reply (from posts), merged in so it nests under its parent */
   mine?: boolean;
   /** an Article (long read): shown as a card that opens it on its own site */
@@ -92,6 +96,12 @@ export type FollowingItem = {
   mentions?: Mention[];
   /** what its author said it is written in (contentMap), when they said */
   language?: string | null;
+  /** from a blog or newsletter she follows by its feed (lib/blogs): the post's own page, and its site */
+  blog?: { id: string; site: string; url: string } | null;
+  /** the post it quotes, once checked (lib/quotes) */
+  quote?: QuoteCard | null;
+  /** what the link in it leads to (lib/link-cards) */
+  card?: LinkCard | null;
   /** held at the top of its author's profile (their featured collection); set on profile pages only */
   pinned?: boolean;
 };
@@ -228,6 +238,15 @@ export function articleOf(objectJson: string | null): RemoteArticle | null {
   const url = hrefOf(o.url) ?? httpUrl(o.id);
   if (!title || !url) return null;
   return { title: title.trim(), url, image: hrefOf(o.image) };
+}
+
+/** The subtitle a stored Article came with, as plain text; null for anything else. */
+export function articleSummary(objectJson: string | null): string | null {
+  if (!articleOf(objectJson)) return null;
+  const o = JSON.parse(objectJson!) as { summary?: unknown; summaryMap?: unknown };
+  const map = o.summaryMap && typeof o.summaryMap === "object" ? Object.values(o.summaryMap) : [];
+  const summary = [o.summary, ...map].flat().find((v): v is string => typeof v === "string" && v.trim() !== "");
+  return summary ? stripHtml(summary) || null : null;
 }
 
 export type StreamRow = {
@@ -449,6 +468,8 @@ export function listFollowingRows(actorUri?: string): FollowingItem[] {
     }
     return [{
     ...r,
+    // a repost's row keeps the essay's text, not its subtitle: read that from the copy
+    summary: r.summary ?? (r.activity_type === "Announce" ? articleSummary(object_json) : null),
     // reposts stored before they kept their photos: read them from the copy
     ...(r.activity_type === "Announce" && !r.media_json && object_json
       ? (({ media, kind }) => (media.length ? { media_json: JSON.stringify(media), kind } : {}))(boostedShape(object_json))
@@ -640,7 +661,8 @@ export function collapseReposts(rows: FollowingItem[], followed?: Set<string>): 
   return out;
 }
 
-export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
+/** `others`: rows from elsewhere to sort in among them (posts from blogs, lib/blogs). */
+export function listStreamThreaded(followed?: Set<string>, others: FollowingItem[] = []): StreamRow[] {
   // boosts of HER posts are Activity, not stream — drop them before threading,
   // or a reply to her post could nest under someone's boost of it
   // posts labelled with a language she doesn't read stay out (unlabelled ones always show)
@@ -651,6 +673,7 @@ export function listStreamThreaded(followed?: Set<string>): StreamRow[] {
         (r) => !(r.activity_type === "Announce" && localPostIdOf(r.object_uri)) && readsLanguage(r.language ?? null, reading),
       ),
       ...myReplyRows(),
+      ...others,
     ].sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "")),
     followed,
   );

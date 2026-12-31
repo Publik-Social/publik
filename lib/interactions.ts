@@ -38,7 +38,7 @@ export async function defaultDeps(): Promise<InteractionDeps> {
 }
 
 /** The stored copy of a post: its Create row, else a boosted copy (Announce), else one seen on a remote profile, else a followed person's story. */
-function storedObjectJson(objectUri: string): { actor: string | null; json: string | null } | null {
+export function storedObjectJson(objectUri: string): { actor: string | null; json: string | null } | null {
   const created = db
     .prepare("SELECT actor_uri, object_json FROM inbox_items WHERE activity_type = 'Create' AND object_uri = ? LIMIT 1")
     .get(objectUri) as { actor_uri: string; object_json: string | null } | undefined;

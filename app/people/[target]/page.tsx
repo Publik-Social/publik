@@ -1,6 +1,7 @@
 import { ownPostIds } from "@/lib/activity";
 import { GroupHome } from "./group-home";
 import { joinedGroups } from "@/lib/joined-groups";
+import { conversationsFromCopies } from "@/lib/group-conversations";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
@@ -31,6 +32,9 @@ import { unreadActivityCounts } from "@/lib/activity";
 import { requestClock } from "@/lib/relative";
 import { after } from "next/server";
 import { fetchActorCards, withAvatars } from "@/lib/actor-cards";
+import { fetchLinkCards, withLinkCards } from "@/lib/link-cards";
+import { withQuotes } from "@/lib/quotes";
+import { checkQuotes } from "@/lib/quote-exchange";
 import { pruneGonePosts } from "@/lib/prune-gone";
 
 
@@ -121,10 +125,14 @@ export default async function PersonPage({
   const filter = stream && (stream === "all" || there.includes(stream)) ? stream : opensOnPhotos ? "photo" : "all";
   const listed =
     filter === "all" ? ordered : [...ordered, ...older].filter((r) => tabOf(r) === filter).sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
-  const { rows: streamRows, missing } = withAvatars(
+  const { rows: pictured, missing } = withAvatars(
     listed.map((item) => ({ item: withOrigin(item), depth: 0 as const, unknownParent: false, replyingToMine: false, rootId: item.id })),
   );
   if (missing.length > 0) after(() => fetchActorCards(missing).then(() => undefined));
+  const { rows: quoted, missing: toCheck } = withQuotes(pictured);
+  if (toCheck.length > 0) after(() => checkQuotes(toCheck));
+  const { rows: streamRows, missing: noCard } = withLinkCards(quoted);
+  if (noCard.length > 0) after(() => fetchLinkCards(noCard));
   // posts they deleted whose Delete never reached her: checked after the page, gone next time
   after(() => pruneGonePosts(p.actorUri).then(() => undefined).catch(() => undefined));
   const rows = streamRows.map((r) => r.item);
@@ -164,7 +172,8 @@ export default async function PersonPage({
 
   if (groupPage) {
     // a group is a place, not a person: its home, with whole conversations when its server shares them
-    const talk = p.conversations ?? null;
+    // a members-only group's server shows them to nobody; its members have every post and reply as a copy
+    const talk = p.conversations ?? (groupPage.private ? conversationsFromCopies(listFollowingRows(p.actorUri)) : null);
     const groupRows = talk
       ? withAvatars(
           talk.flatMap(({ root, replies, pinned }) => [
@@ -263,7 +272,7 @@ export default async function PersonPage({
             label={`Posts by ${p.name}`}
             empty={
               follow?.state === "accepted"
-                ? { title: "No posts yet", text: "Nothing from them has reached you yet. New posts land here and in Following." }
+                ? { title: "No posts yet", text: "Nothing from them has reached you yet. New posts land here and in your feed." }
                 : { title: "No public posts to show", text: p.locked ? "Their posts are for followers. Follow them to see new ones here." : "Their server shares no recent public posts." }
             }
           />

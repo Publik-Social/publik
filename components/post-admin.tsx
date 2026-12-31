@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Download, Eye, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
+import { AlertCircle, Download, Eye, PenLine, Pencil, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import { LikeMark, ReplyMark, RepostMark } from "@/components/icons";
 import { deletePostAction, pinPostAction, retryDeliveryAction } from "@/app/actions";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
@@ -74,6 +74,10 @@ export function PostAdmin({
       icon: Download,
       onSelect: () => download(`/api/media/${m.id}/original`),
     })),
+    // the same rule as quotable in lib/quotes
+    ...(editable && post.visibility === "public" && !post.to_group_private
+      ? [{ label: "Repost with a comment", icon: PenLine, onSelect: () => router.push(`/compose?quote=${encodeURIComponent(new URL(`/posts/${post.id}`, url).href)}`) }]
+      : []),
     { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
   ];
   const stats = [

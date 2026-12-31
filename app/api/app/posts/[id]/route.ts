@@ -4,6 +4,8 @@ import { serializePost } from "@/lib/app-json";
 import { articleBlocks } from "@/lib/article-blocks";
 import { repliesTo } from "@/lib/article-page";
 import { db } from "@/db/client";
+import { config } from "@/lib/config";
+import { withFootnotes, withRaisedNumbers } from "@/lib/footnotes";
 import { deletePostRows, getPost } from "@/lib/posts";
 import { sendDelete } from "@/lib/deliver";
 
@@ -23,7 +25,7 @@ export async function GET(request: Request, { params }: Params) {
   return Response.json(
     {
       post: serializePost(post),
-      blocks: row?.content_html ? articleBlocks(row.content_html + (row.rest_html ?? "")) : [],
+      blocks: row?.content_html ? articleBlocks(withRaisedNumbers(withFootnotes(row.content_html + (row.rest_html ?? ""), { page: `${config.origin.replace(/\/$/, "")}/a/${post.slug}` }))) : [],
       replies: repliesTo(post.id, { publicOnly: false }).map((r) => ({
         uri: r.uri,
         // a reply without an address of its own can't be answered

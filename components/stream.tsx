@@ -11,14 +11,18 @@ import { VideoThumb } from "@/components/video-thumb";
 import { LikeButton } from "@/components/like-button";
 import { BoostButton } from "@/components/boost-button";
 import { PostMoreMenu, type MenuItem } from "@/components/post-more-menu";
-import { deleteOwnPostAction, muteAction, toggleFollowAction, unmuteAction } from "@/app/actions";
+import { deleteOwnPostAction, muteAction, toggleFollowAction, unfollowBlogAction, unmuteAction } from "@/app/actions";
 import { ReplyBox } from "@/components/reply-box";
 import { FilterTabs } from "@/components/filter-tabs";
 import { AudioAttachment } from "@/components/audio-attachment";
 import { episodeKicker, EpisodePost } from "@/components/episode-post";
 import { plainTrack, remoteEpisode } from "@/lib/episode-remote";
+import { RemoteArticleCard } from "@/components/remote-article-card";
 import { RichText } from "@/components/rich-text";
 import { VideoEmbed } from "@/components/video-embed";
+import { LinkCardView } from "@/components/link-card";
+import { QuoteCardView } from "@/components/quote-card";
+import { withoutCardLink } from "@/lib/link-card";
 import { tabOf, videoFrame } from "@/lib/media-shape";
 import { ReelMark } from "@/components/reel-grid";
 import { ReelPlayer, type Reel } from "@/components/reel-player";
@@ -26,14 +30,14 @@ import { findVideoLink } from "@/lib/video-links";
 import { ArchiveColumns } from "@/components/archive-columns";
 import { TagLine } from "@/components/tag-line";
 import { SensitiveFold } from "@/components/sensitive-fold";
-import type { RemoteArticle, StreamRow } from "@/lib/social";
+import type { StreamRow } from "@/lib/social";
 import { splitTrailingHashtags } from "@/lib/hashtags";
 import type { ExtractedMedia } from "@/lib/threading";
 import { groupOfRow, unwrapCopy, withoutGroupMention, type FeedGroup } from "@/lib/feed-groups";
 import { relative } from "@/lib/relative";
 import { TAB_KINDS } from "@/lib/formats";
 import { profileHref } from "@/lib/people-href";
-import { isShortNote, SHORT_NOTE_CLASS, NOTE_CLASS } from "@/lib/short-note";
+import { NOTE_CLASS } from "@/lib/short-note";
 
 type DirectRow = StreamRow["item"];
 
@@ -146,6 +150,10 @@ function Meta({ item, now, fresh = false }: { item: DirectRow; now: number; fres
         <Link href={href} className="max-w-[60%] shrink-0 truncate text-[15px] font-semibold text-foreground hover:underline">
           {displayName(item)}
         </Link>
+      ) : item.blog ? (
+        <a href={item.blog.site} target="_blank" rel="noopener noreferrer" className="max-w-[75%] shrink-0 truncate text-[15px] font-semibold text-foreground hover:underline">
+          {displayName(item)}
+        </a>
       ) : (
         <span className="max-w-[60%] shrink-0 truncate text-[15px] font-semibold text-foreground">{displayName(item)}</span>
       )}
@@ -258,8 +266,8 @@ function Row({
   const atHome = here != null && (via?.actorUri === here.actorUri || row.item.actor_uri === here.actorUri || (row.item.reposters ?? []).some((p) => p.uri === here.actorUri));
   const reposter = via || atHome ? null : repostLine(row.item);
   const item = withoutGroupMention(copy ?? authorOf(row.item), [via, threadVia, here]);
-  /** where a reply to this goes: its group, or the group its thread is in */
-  const replyVia = via ?? threadVia;
+  /** where a reply to this goes: its group, the group its thread is in, or the group whose page this is */
+  const replyVia = via ?? threadVia ?? row.item.replyGroup ?? (here ? (groups.get(here.actorUri) ?? null) : null);
   const media: ExtractedMedia[] = (() => {
     try {
       return item.media_json ? JSON.parse(item.media_json) : [];
@@ -278,7 +286,10 @@ function Row({
   const [notice, setNotice] = useState<string | null>(null);
   const objectUri = item.object_uri && /^https?:\/\//.test(item.object_uri) ? item.object_uri : null;
   // a YouTube/Vimeo/PeerTube link in a post without its own media plays in place
-  const videoLink = media.length === 0 && item.kind !== "video" ? findVideoLink(text) : null;
+  const videoLink = media.length === 0 && !item.quote && item.kind !== "video" ? findVideoLink(text) : null;
+  // any other link stands as a card, and its bare address goes when the words end with it
+  const card = context ? null : item.card;
+  const words = text && withoutCardLink(text, card);
   const asPage = useContext(AsPage);
   const people = useContext(People);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -418,7 +429,9 @@ function Row({
           <RemoteArticleCard
             article={item.article}
             asPage={asPage}
+            byline={reposter != null}
             lead={lead}
+            blog={item.blog != null}
             readHref={objectUri ? `/read?uri=${encodeURIComponent(objectUri)}` : null}
             teaser={item.summary ?? item.content}
             image={item.article.image ?? media.find((m) => m.type === "image")?.url ?? null}
@@ -427,13 +440,10 @@ function Row({
           <>
           <div className={asPage ? "mt-2.5" : "mt-1"}>
             {item.summary && !item.warning && <p className="text-[15.5px] font-semibold leading-[1.45]">{item.summary}</p>}
-            {text &&
-              (!item.summary && media.length === 0 && item.kind === "note" && isShortNote(text) && !/https?:\/\//.test(text) ? (
-                <p className={`mt-1.5 whitespace-pre-line break-words text-foreground ${SHORT_NOTE_CLASS}`}><RichText text={text} mentions={item.mentions} /></p>
-              ) : (
-                <>
+            {words && (
+              <>
                 <div className={`space-y-2 break-words text-pretty text-foreground ${NOTE_CLASS} ${clamp ? "line-clamp-3" : ""}`}>
-                  {(clamp ? [paragraphs(text).join(" ")] : paragraphs(text)).map((p, i) => (
+                  {(clamp ? [paragraphs(words).join(" ")] : paragraphs(words)).map((p, i) => (
                     <p key={i} className="whitespace-pre-line">
                       <RichText text={p} mentions={item.mentions} />
                     </p>
@@ -444,11 +454,13 @@ function Row({
                     Show more
                   </button>
                 )}
-                </>
-              ))}
+              </>
+            )}
           </div>
           {tags.length > 0 && <TagLine tags={tags} />}
           {videoLink && <VideoEmbed video={videoLink} className="mt-3" />}
+          {card && <LinkCardView card={card} className="mt-3" />}
+          {item.quote && !context && <QuoteCardView card={item.quote} className="mt-3" />}
           {media
             .filter((m) => m.type === "audio")
             .map((m) => (
@@ -487,6 +499,40 @@ function Row({
         );
           return item.warning ? <SensitiveFold warning={item.warning}>{content}</SensitiveFold> : content;
         })()}
+        {/* from a blog: nobody there to like or answer, but it can be passed on */}
+        {item.blog && (
+          <div className="-ml-2 mt-2 flex items-center gap-3">
+            <Link
+              href={`/compose?share=${encodeURIComponent(item.blog.url)}`}
+              aria-label="Repost with a comment"
+              title="Repost with a comment"
+              className="flex h-8 items-center rounded-lg px-2 text-muted-foreground transition-colors hover:bg-tile hover:text-highlight"
+            >
+              <RepostMark className="size-[18px]" strokeWidth={1.5} />
+            </Link>
+            {!item.article && (
+              <a href={item.blog.url} target="_blank" rel="noopener noreferrer" className="text-[13.5px] font-medium text-muted-foreground hover:text-highlight">
+                Open on {new URL(item.blog.url).host.replace(/^www\./, "")}
+              </a>
+            )}
+            <div className="ml-auto">
+              <PostMoreMenu
+                url={item.blog.url}
+                items={[
+                  {
+                    label: "Unfollow",
+                    icon: UserMinus,
+                    onSelect: () =>
+                      startBusy(async () => {
+                        const r = await unfollowBlogAction(item.blog!.id).catch(() => ({ ok: false }));
+                        if (!r.ok) setNotice("Something went wrong. Try again.");
+                      }),
+                  },
+                ]}
+              />
+            </div>
+          </div>
+        )}
         {/* a boost's object_uri is the boosted post — that's what gets liked/boosted/answered */}
         {objectUri && item.mine && (
           <div className="-ml-2 mt-1 flex items-center justify-end">
@@ -767,7 +813,7 @@ export function Stream({
   photoGrid?: boolean;
   label?: string;
   empty?: { title: string; text: string };
-  /** the format tabs and the since-your-visit line (the home Following column shows neither: its head carries "9 new") */
+  /** the format tabs and the since-your-visit line (the home Feed column shows neither: its head carries "9 new") */
   showFilters?: boolean;
   /** closes the list, e.g. "You're up to date. Go read something long." */
   endline?: { title: string; text: string } | null;
@@ -1081,7 +1127,7 @@ function ReelTiles({ rows, now, liked, boosted }: { rows: StreamRow[]; now: numb
             if (!uri || own[uri]) return null;
             return (
               <>
-                <BoostButton objectUri={uri} initialBoosted={boosted.has(uri)} boostable={item.boostable ?? false} count={item.shares ?? null} />
+                <BoostButton objectUri={uri} initialBoosted={boosted.has(uri)} boostable={item.boostable ?? false} count={item.shares ?? null} comment={false} />
                 <LikeButton objectUri={uri} initialLiked={liked.has(uri)} count={item.likes ?? null} />
               </>
             );
@@ -1102,81 +1148,6 @@ function LeadPicture({ item, media, href }: { item: DirectRow; media: ExtractedM
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" onError={(e) => (e.currentTarget.style.display = "none")} className="aspect-[16/7] w-full rounded-(--r-media) bg-muted object-cover" />
     </Link>
-  );
-}
-
-/** Someone's article in the feed: opens in Publik's reader (/read), or on their site when we can't. */
-function RemoteArticleCard({
-  article,
-  readHref,
-  teaser,
-  image,
-  asPage = false,
-  lead = false,
-}: {
-  /** in columns, where the line above already says Essay */
-  asPage?: boolean;
-  /** large, at the top of a page; its picture stands above (LeadPicture) */
-  lead?: boolean;
-  article: RemoteArticle;
-  readHref: string | null;
-  teaser: string | null;
-  image: string | null;
-}) {
-  const host = (() => {
-    try {
-      return new URL(article.url).host;
-    } catch {
-      return null;
-    }
-  })();
-  if (lead) {
-    const link = readHref ? { href: readHref } : { href: article.url, target: "_blank", rel: "noopener noreferrer" };
-    return (
-      <>
-        <h3 className="mt-2.5 max-w-[17ch] font-display text-[34px] leading-none tracking-[-0.022em] text-balance sm:text-[48px]">
-          <Link {...link} className="hover:underline hover:decoration-1 hover:underline-offset-[6px]">
-            {article.title}
-          </Link>
-        </h3>
-        {teaser && <p className="mt-3 line-clamp-6 max-w-[52ch] font-serif text-[17px] leading-[1.5] text-ink-2">{teaser}</p>}
-        <Link {...link} className="mt-[18px] mb-2 inline-flex items-center gap-1.5 border-b border-current pb-[3px] text-[14px] font-medium">
-          Read the essay <span aria-hidden>→</span>
-        </Link>
-      </>
-    );
-  }
-  const className = `group grid grid-cols-[minmax(0,1fr)_auto] gap-4 ${asPage ? "mt-1" : "mt-3 border-t pt-3.5"}`;
-  const body = (
-    <>
-      <span className="min-w-0">
-        {!asPage && (
-          <span className="block font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">
-            Essay{host ? ` · ${host}` : ""}
-          </span>
-        )}
-        <span className="mt-1.5 line-clamp-3 block font-serif text-[25px] leading-[1.06] tracking-[-0.02em] text-balance text-foreground group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
-          {article.title}
-          {!readHref && <span className="text-muted-foreground"> ↗</span>}
-        </span>
-        {teaser && (
-          <span className="mt-1.5 line-clamp-3 block font-serif text-[14.5px] leading-[1.45] text-muted-foreground italic">{teaser}</span>
-        )}
-      </span>
-      {image && (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="h-full min-h-[96px] w-[92px] self-stretch rounded-[10px] bg-muted object-cover" />
-      )}
-    </>
-  );
-  return readHref ? (
-    <Link href={readHref} className={className}>
-      {body}
-    </Link>
-  ) : (
-    <a href={article.url} target="_blank" rel="noopener noreferrer" className={className}>
-      {body}
-    </a>
   );
 }
 

@@ -36,7 +36,7 @@ export function RequestActions({ actorUri, name, handle, firstName }: { actorUri
             ? "Delete these messages? They won’t come back."
             : asking === "block"
               ? `Block ${firstName}? They can’t write to you or follow you.`
-              : `Accept to move this to Messages. Answering ${firstName} accepts too.`}
+              : `Accept or answer, and ${firstName} moves to your messages.`}
       </p>
       {asking ? (
         <>

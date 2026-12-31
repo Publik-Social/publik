@@ -78,6 +78,43 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
           {!emailOn() && <OffNote>Essays by email is off, so new essays aren’t emailed. Your readers stay on the list.</OffNote>}
         </div>
       )}
+      <Section title="Readers">
+        <div className="py-3.5">
+          <p className="text-sm font-medium">{people(counts.confirmed)}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {[
+              counts.pending && `${counts.pending} still to confirm`,
+              counts.unsubscribed && `${counts.unsubscribed} unsubscribed`,
+              counts.bounced && `${counts.bounced} bounced`,
+              counts.complained && `${counts.complained} marked it as spam`,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "People sign up on your sign-up page, or in the follow box on your page"}
+            {readers.length > 0 ? ". The list is yours: it’s in Download everything." : "."}
+          </p>
+          <Link href="/manage/email/import" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
+            Import a list
+          </Link>
+          {readers.length > 0 && (
+            <details className="mt-3">
+              <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Show addresses</summary>
+              <ul className="mt-2 max-h-[360px] divide-y overflow-y-auto rounded-(--r-media) border px-4">
+                {readers.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 truncate text-sm">{r.email}</span>
+                    <form action={removeEmailReaderAction}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <button type="submit" aria-label={`Remove ${r.email}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                        Remove
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </Section>
       {emailOn() && (
         <Section title="Sign-up page">
           <Row
@@ -86,19 +123,12 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
                 {siteHost()}/follow
               </Link>
             }
-            help="Share this link anywhere. It works before you’ve published anything. Visitors can also sign up in the follow box at the bottom of your page."
+            help="Share this link anywhere. Visitors can also sign up in the follow box on your page."
           >
             <CopyLink link={`${siteOrigin()}/follow`} label="Copy link" />
           </Row>
         </Section>
       )}
-      <Section title="Design">
-        <Row title={LOOKS[savedDesign().look].name} help="How your essays look in the inbox. Pick another design, change the colour, or bring your own HTML.">
-          <Link href="/manage/email/design" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            Change
-          </Link>
-        </Row>
-      </Section>
       <Section title="Sent">
         <div className="pt-4">
           <UsageMeter
@@ -137,45 +167,14 @@ export default async function EmailSettingsPage({ searchParams }: { searchParams
         )}
       </Section>
 
-      <Section title="Readers">
-        <div className="py-3.5">
-          <p className="text-sm font-medium">{people(counts.confirmed)}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {[
-              counts.pending && `${counts.pending} still to confirm`,
-              counts.unsubscribed && `${counts.unsubscribed} unsubscribed`,
-              counts.bounced && `${counts.bounced} bounced`,
-              counts.complained && `${counts.complained} marked it as spam`,
-            ]
-              .filter(Boolean)
-              .join(" · ") || "People sign up on your sign-up page, or in the follow box on your page"}
-            {readers.length > 0 ? ". The list is yours: it’s in Download everything." : "."}
-          </p>
-          <Link href="/manage/email/import" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
-            Import a list
+      <Section title="Design">
+        <Row title={LOOKS[savedDesign().look].name} help="How your essays look in the inbox. Pick another design, change the colour, or bring your own HTML.">
+          <Link href="/manage/email/design" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            Change
           </Link>
-          {readers.length > 0 && (
-            <details className="mt-3">
-              <summary className="w-fit cursor-pointer text-[13.5px] font-medium">Show addresses</summary>
-              <ul className="mt-2 max-h-[360px] divide-y overflow-y-auto rounded-(--r-media) border px-4">
-                {readers.map((r) => (
-                  <li key={r.id} className="flex items-center justify-between gap-3 py-2">
-                    <span className="min-w-0 truncate text-sm">{r.email}</span>
-                    <form action={removeEmailReaderAction}>
-                      <input type="hidden" name="id" value={r.id} />
-                      <button type="submit" aria-label={`Remove ${r.email}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                        Remove
-                      </button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
+        </Row>
       </Section>
-
-      <Section title="Details">
+      <Section title="Replies">
         <EmailForm key={replyTo() ?? ""} replyTo={replyTo() ?? ""} replyError={error === "reply"} />
         {!emailOnServer() && (
           <div className="pt-3">

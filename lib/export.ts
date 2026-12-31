@@ -19,6 +19,7 @@ import { textFromHtml } from "@/lib/articles";
 import { config, HANDLE_KEY } from "@/lib/config";
 import { EMAIL_KEY, EMAIL_SECRET } from "@/lib/email/config";
 import { listReaders } from "@/lib/email/readers";
+import { listBlogs } from "@/lib/blogs";
 import { getProfile } from "@/lib/profile";
 import { listLive } from "@/lib/support/supporters";
 import { COMMUNITY_URL } from "@/lib/community";
@@ -70,7 +71,8 @@ uploads/     Every photo, video and podcast episode on your Publik. A name endin
 readable/    The same posts as plain files you can open without Publik:
              posts.json (all posts, with which uploads belong to each),
              articles/ (each essay as a web page), profile.json,
-             followers.json, following.json and, if people get your
+             followers.json, following.json, blogs.opml (the blogs and
+             newsletters you follow, for any RSS reader) and, if people get your
              essays by email, email-readers.csv, and supporters.csv for
              people who support you with money.
 
@@ -172,6 +174,17 @@ function readableFiles(root: string): TarSource[] {
     name: `${root}/readable/following.json`,
     data: json(db.prepare("SELECT actor_uri AS account, handle, name, state, followed_at AS since FROM following ORDER BY followed_at").all()),
   });
+  const blogs = listBlogs();
+  if (blogs.length) {
+    out.push({
+      name: `${root}/readable/blogs.opml`,
+      data: Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head><title>Blogs and newsletters</title></head>\n<body>\n` +
+          blogs.map((b) => `<outline type="rss" text="${escapeHtml(b.name)}" xmlUrl="${escapeHtml(b.feed_url)}" htmlUrl="${escapeHtml(b.site_url)}"/>\n`).join("") +
+          "</body>\n</opml>\n",
+      ),
+    });
+  }
   return out;
 }
 

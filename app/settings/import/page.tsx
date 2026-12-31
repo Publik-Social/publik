@@ -65,29 +65,8 @@ function Start({ undone }: { undone: boolean }) {
   return (
     <SettingsShell current="import">
       {undone && <Message>The import is undone. What it added is gone from your Publik.</Message>}
-      <p className={lead}>Bring what you&rsquo;ve made elsewhere. It goes on your page with its original dates, and nothing is sent to your followers.</p>
+      <p className={lead}>Bring what you&rsquo;ve shared on other platforms. Your old posts keep their dates, and nothing is sent to your followers.</p>
       <div className="divide-y border-y">
-        <Service
-          from="substack"
-          what="Essays, drafts and their pictures"
-          file="Substack export"
-          note="Keep your Substack up until the import is done: the pictures are copied from there."
-          steps={["In Substack, open your dashboard, then Settings, then Import / Export.", "Choose Create new export, and download the file when it’s ready.", "Pick that file here. You don’t need to open it first."]}
-        />
-        <Service
-          from="ghost"
-          what="Essays, drafts and their pictures"
-          file="Ghost export"
-          note="Keep your Ghost site up until the import is done: pictures that aren’t in the file are copied from there. Tags, comments and members are left out."
-          steps={["In Ghost, open Settings, then Import/Export.", "Open the Export tab, choose All data, and download the export.", "Pick that file here. If your Mac has opened it into a folder, right-click the folder and choose Compress, then pick the .zip."]}
-        />
-        <Service
-          from="mastodon"
-          what="Posts, pictures and clips"
-          file="Mastodon archive"
-          note="Direct messages, boosts, polls and replies to other people are left out."
-          steps={["In Mastodon, open Preferences, then Import and export.", "Choose Request your archive. Mastodon emails you when the file is ready to download.", "Pick that file here. You don’t need to open it first."]}
-        />
         <Service
           from="instagram"
           what="Posts and reels, with their words"
@@ -97,6 +76,17 @@ function Start({ undone }: { undone: boolean }) {
             "In Instagram, open Settings, then Accounts Center, then Your information and permissions, then Export your information.",
             "Create an export to your device. Change three things: All time as the date range, JSON as the format, and Higher as the media quality.",
             "Instagram emails you when it’s ready. Pick the .zip here; if there are several, pick them all at once. If your Mac has opened one into a folder, right-click the folder and choose Compress first.",
+          ]}
+        />
+        <Service
+          from="facebook"
+          what="Posts, pictures and clips, for only you to see at first"
+          file="Facebook export"
+          note="Facebook doesn’t say who could see each post, so they all go to your archive. You publish the ones you want. Messages, comments, groups and friends are never read."
+          steps={[
+            "In Facebook, open Settings and privacy, then Accounts Center, then Your information and permissions, then Export your information.",
+            "Create an export to your device. Your posts are enough. Change three things: All time as the date range, JSON as the format, and Higher as the media quality.",
+            "Facebook emails you when it’s ready. Pick the .zip here; if there are several, pick them all at once. If your Mac has opened one into a folder, right-click the folder and choose Compress first.",
           ]}
         />
         <Service
@@ -111,15 +101,25 @@ function Start({ undone }: { undone: boolean }) {
           ]}
         />
         <Service
-          from="facebook"
-          what="Posts, pictures and clips, for only you to see at first"
-          file="Facebook export"
-          note="Facebook doesn’t say who could see each post, so they all go to your archive. You publish the ones you want. Messages, comments, groups and friends are never read."
-          steps={[
-            "In Facebook, open Settings and privacy, then Accounts Center, then Your information and permissions, then Export your information.",
-            "Create an export to your device. Your posts are enough. Change three things: All time as the date range, JSON as the format, and Higher as the media quality.",
-            "Facebook emails you when it’s ready. Pick the .zip here; if there are several, pick them all at once. If your Mac has opened one into a folder, right-click the folder and choose Compress first.",
-          ]}
+          from="mastodon"
+          what="Posts, pictures and clips"
+          file="Mastodon archive"
+          note="Direct messages, boosts, polls and replies to other people are left out."
+          steps={["In Mastodon, open Preferences, then Import and export.", "Choose Request your archive. Mastodon emails you when the file is ready to download.", "Pick that file here. You don’t need to open it first."]}
+        />
+        <Service
+          from="substack"
+          what="Essays, drafts and their pictures"
+          file="Substack export"
+          note="Keep your Substack up until the import is done: the pictures are copied from there."
+          steps={["In Substack, open your dashboard, then Settings, then Import / Export.", "Choose Create new export, and download the file when it’s ready.", "Pick that file here. You don’t need to open it first."]}
+        />
+        <Service
+          from="ghost"
+          what="Essays, drafts and their pictures"
+          file="Ghost export"
+          note="Keep your Ghost site up until the import is done: pictures that aren’t in the file are copied from there. Tags, comments and members are left out."
+          steps={["In Ghost, open Settings, then Import/Export.", "Open the Export tab, choose All data, and download the export.", "Pick that file here. If your Mac has opened it into a folder, right-click the folder and choose Compress, then pick the .zip."]}
         />
       </div>
       <Section title="Your followers">

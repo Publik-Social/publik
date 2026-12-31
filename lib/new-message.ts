@@ -30,7 +30,7 @@ export async function findRecipient(to: string): Promise<{ person: RemoteProfile
     return {
       problem:
         result.error === "invalid"
-          ? "Pick someone from the list, or type their whole address, like @name@mastodon.social."
+          ? "Pick someone from the list, or type their full username, like @name@mastodon.social."
           : result.error === "unreachable"
             ? "Their server didn’t answer. Try again in a moment."
             : `Couldn’t find anyone at ${to}.`,

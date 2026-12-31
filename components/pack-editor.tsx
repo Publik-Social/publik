@@ -43,7 +43,7 @@ export function PackEditor({ pack, candidates, error }: { pack?: StarterPack; ca
             Tick the people to include. A short line on each helps others decide.
           </p>
           {candidates.length === 0 ? (
-            <p className="py-4 text-[14.5px] text-muted-foreground">You don&rsquo;t follow anyone yet. Add addresses below.</p>
+            <p className="py-4 text-[14.5px] text-muted-foreground">You don&rsquo;t follow anyone yet. Add people below.</p>
           ) : (
             <ul className="mt-3 max-h-[60vh] divide-y overflow-y-auto rounded-lg border px-3">
               {candidates.map((c) => {
@@ -89,7 +89,7 @@ export function PackEditor({ pack, candidates, error }: { pack?: StarterPack; ca
             placeholder={"@name@mastodon.social\n@someone@their.site"}
             className={cn(field, "py-2 font-mono text-[14px] leading-snug sm:text-[13px]")}
           />
-          <span className="text-[13px] text-muted-foreground">One address per line. You don&rsquo;t need to follow them yourself.</span>
+          <span className="text-[13px] text-muted-foreground">One full username per line. You don&rsquo;t need to follow them yourself.</span>
         </label>
 
         <div className="flex items-center gap-3">

@@ -80,3 +80,34 @@ function toItem(v: unknown, origin: string): FollowingItem | null {
     boostable: true,
   };
 }
+
+/**
+ * A members-only group's conversations, put together from the copies it sent
+ * her: each first post with every answer below it, oldest first. The
+ * conversation with the newest answer comes first. An answer to something
+ * from before she joined starts its own.
+ */
+export function conversationsFromCopies(rows: FollowingItem[]): GroupConversation[] {
+  const at = (r: FollowingItem) => r.occurred_at ?? "";
+  const copies = rows.filter((r) => r.activity_type === "Create" && r.object_uri);
+  const byUri = new Map(copies.map((r) => [r.object_uri, r]));
+  const rootOf = (r: FollowingItem) => {
+    let top = r;
+    const path = new Set([r]);
+    for (let up = byUri.get(top.in_reply_to); up && !path.has(up); up = byUri.get(top.in_reply_to)) {
+      path.add(up);
+      top = up;
+    }
+    return top;
+  };
+  const threads = new Map<FollowingItem, FollowingItem[]>();
+  for (const r of copies) {
+    const root = rootOf(r);
+    const replies = threads.get(root) ?? [];
+    if (r !== root) replies.push(r);
+    threads.set(root, replies);
+  }
+  return [...threads]
+    .map(([root, replies]) => ({ root: { ...root, replies: replies.length }, replies: replies.sort((a, b) => at(a).localeCompare(at(b))), pinned: false }))
+    .sort((a, b) => at(b.replies.at(-1) ?? b.root).localeCompare(at(a.replies.at(-1) ?? a.root)));
+}

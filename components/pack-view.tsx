@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { followPackAction } from "@/app/actions";
 import { FollowAllButton } from "@/components/follow-all-button";
 import { FollowButton } from "@/components/follow-button";
@@ -6,8 +8,8 @@ import { measure } from "@/components/page-frame";
 import type { StarterPack } from "@/lib/starter-packs";
 
 const ERRORS: Record<string, string> = {
-  invalid: "That address doesn't look right.",
-  lookup: "Couldn't find that person. Their address may have changed.",
+  invalid: "That full username doesn't look right.",
+  lookup: "Couldn't find that person. Their username may have changed.",
   unreachable: "Their server didn't answer. Try again in a moment.",
 };
 
@@ -51,14 +53,21 @@ export function PackView({
       {pack.description && <p className="font-serif text-[19px] leading-[1.45] text-ink-2">{pack.description}</p>}
 
       {(notice.followed != null || notice.error || skipped > 0) && (
-        <p role="status" className="rounded-lg border bg-card px-4 py-3 text-[14.5px]">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-[14.5px]">
+          <p className="min-w-0 flex-1 basis-56">
           {notice.error
             ? ERRORS[notice.error] ?? "That didn't work. Try again in a moment."
             : notice.followed != null
-              ? `Asked to follow ${followed} ${followed === 1 ? "person" : "people"}. Their posts arrive once they accept, usually within a minute.` +
-                (failed > 0 ? ` ${failed} couldn't be reached; their address may have changed.` : "")
-              : `Saved. ${skipped} ${skipped === 1 ? "line wasn't an address" : "lines weren't addresses"} and ${skipped === 1 ? "was" : "were"} left out.`}
-        </p>
+              ? `${followed} more ${followed === 1 ? "person" : "people"} on their way to your feed. Most show up within a minute.` +
+                (failed > 0 ? ` ${failed} couldn't be reached; their username may have changed.` : "")
+              : `Saved. ${skipped} ${skipped === 1 ? "line wasn't a full username" : "lines weren't full usernames"} and ${skipped === 1 ? "was" : "were"} left out.`}
+          </p>
+          {!notice.error && followed > 0 && (
+            <Link href="/" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Go to your feed
+            </Link>
+          )}
+        </div>
       )}
 
       {authed && pack.people.length > 0 && (

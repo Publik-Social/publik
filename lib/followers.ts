@@ -46,6 +46,11 @@ export function listFollowers(): Follower[] {
   return rows.map((r) => ({ ...r, back: r.back === "accepted" ? "accepted" : r.back === "pending" ? "pending" : "none" }));
 }
 
+/** How many people a followers-only post reaches. */
+export function countFollowers(): number {
+  return Number((db.prepare("SELECT COUNT(*) AS n FROM followers").get() as { n: number }).n);
+}
+
 /** Followers saved before their name was kept. */
 export function followersMissingProfile(limit = 8): string[] {
   return (

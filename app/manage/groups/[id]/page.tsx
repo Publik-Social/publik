@@ -7,6 +7,7 @@ import { closeGroupAction, groupRuleAction, memberAction, postAction, saveGroupA
 import { GroupMark, GroupPostView } from "@/app/groups/ui";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { CopyLink } from "@/components/copy-link";
+import { FoldedSection } from "@/components/folded-section";
 import { ManageShell } from "@/components/manage-shell";
 import { OffNote } from "@/components/off-note";
 import { Empty, Message, Rows, Section, rowHelp, rowTitle } from "@/components/setting-parts";
@@ -171,13 +172,13 @@ export default async function ManageGroupPage({ params, searchParams }: { params
         )}
       </Section>
 
-      <Section title="Who can do what" id="rules">
+      <FoldedSection id="rules" title="Who can do what" line="Reading, joining and posting">
         <Rows>
           <InstantChoice
             title="Who can read"
             help={{
-              public: "Anyone can read what\u2019s shared, on the web too. Posts reach members as boosts.",
-              members: "Only members. Posts reach them as private copies, like direct messages, and you let each person in. Private, not encrypted.",
+              public: "Anyone can read what\u2019s shared, on the web too. Members get the posts in their own feed.",
+              members: "Only members, and you let each person in. Private like direct messages, not encrypted.",
             }}
             options={[
               ["public", "Anyone"],
@@ -221,9 +222,9 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             save={groupRuleAction.bind(null, group.id, "weekly_issue")}
           />
         </Rows>
-      </Section>
+      </FoldedSection>
 
-      <Section title="Details" id="details">
+      <FoldedSection id="details" title="About the group" line="Cover, name, subject and rules" open={error === "name"}>
         <CoverPicker groupId={group.id} name={group.name} cover={groupCover(group)?.url ?? null} />
         <SaveForm key={JSON.stringify([group.name, group.summary, group.rules])} action={saveGroupAction} className="pt-4">
           <input type="hidden" name="group" value={group.id} />
@@ -241,9 +242,9 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             <p className="text-xs text-muted-foreground">People see these before they join.</p>
           </div>
         </SaveForm>
-      </Section>
+      </FoldedSection>
 
-      <Section title="Close the group" id="close">
+      <FoldedSection id="close" title="Close the group" line="For good" open={error === "confirm"}>
         <details open={error === "confirm"} className="group py-3.5">
           <summary className="flex min-h-8 cursor-pointer list-none items-start justify-between gap-6">
             <span>
@@ -267,7 +268,7 @@ export default async function ManageGroupPage({ params, searchParams }: { params
             </div>
           </form>
         </details>
-      </Section>
+      </FoldedSection>
     </ManageShell>
   );
 }

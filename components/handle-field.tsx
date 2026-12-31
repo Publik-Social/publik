@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { FullUsernameParts } from "@/components/full-username";
 
-/** Setup screen: the handle, with the whole address it makes shown as you type. */
+/** Setup screen: the username, with the full one it makes shown as you type. */
 export function HandleField({ domain, defaultValue, max, className }: { domain: string; defaultValue: string; max: number; className: string }) {
   const [handle, setHandle] = useState(defaultValue);
   const shown = handle.trim().replace(/^@/, "").toLowerCase() || "yourname";
   return (
     <label className="flex flex-col gap-1.5 text-sm font-medium">
-      Your handle
+      Your username
       <input
         name="handle"
         required
@@ -23,11 +24,11 @@ export function HandleField({ domain, defaultValue, max, className }: { domain: 
         className={className}
       />
       <span className="text-xs font-normal text-muted-foreground">
-        Your address will be{" "}
+        Your full username will be{" "}
         <span className="font-medium text-foreground">
           @{shown}@{domain}
         </span>
-        . People use it to follow you, so pick one you want to keep.
+        . <FullUsernameParts username={shown} domain={domain} /> People use it to follow you, so pick one you want to keep.
       </span>
     </label>
   );

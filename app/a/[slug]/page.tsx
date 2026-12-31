@@ -4,11 +4,13 @@ import { notFound, redirect } from "next/navigation";
 import { Lock, PenLine } from "lucide-react";
 import { AppHeader, domainOf } from "@/components/app-header";
 import { FollowCta } from "@/components/follow-cta";
+import { HeaderFollow } from "@/components/header-follow";
 import { isLocked } from "@/lib/follow-requests";
 import { ReadingProgress } from "@/components/reading-progress";
 import { ReactionBar, ReplyList } from "@/components/reading-footer";
 import { frame } from "@/components/page-frame";
 import { moreFrom, repliesTo, withOpening } from "@/lib/article-page";
+import { withFootnotes, withoutFootnoteLinks } from "@/lib/footnotes";
 import { reactionsFor } from "@/lib/reactions";
 import { requestClock } from "@/lib/relative";
 import { getArticleBySlug, readingMinutes, sanitizeArticleHtml, textFromHtml, wholeHtml, type ArticleRow } from "@/lib/articles";
@@ -112,8 +114,12 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   const url = `${origin()}/a/${article.slug}`;
   // stored sanitized; cleaned again here so the page never trusts the database alone
   // pull quotes carry no credit: they are from this essay, and repeating the title we just read is noise
-  const opening = withOpening(sanitizeArticleHtml(article.content_html));
-  const rest = whole && article.rest_html ? sanitizeArticleHtml(article.rest_html) : "";
+  // footnotes are matched over the whole essay: a number in the opening can have its note in the rest
+  const cleaned = withOpening(sanitizeArticleHtml(article.content_html));
+  const noted = withFootnotes(article.rest_html == null ? cleaned : `${cleaned}${SUPPORTERS_LINE}${sanitizeArticleHtml(article.rest_html)}`);
+  const [opened, after = ""] = article.rest_html == null ? [noted] : noted.split(SUPPORTERS_LINE);
+  const opening = whole ? opened : withoutFootnoteLinks(opened);
+  const rest = whole ? after : "";
   const thanks = supporter && (await searchParams).thanks === "1";
   const body = !paid ? opening : `${opening}${authed ? SUPPORTERS_LINE : '<div id="rest" class="scroll-mt-24"></div>'}${rest}`;
   // visitors react from their own app (the follow box); she sees who did in Activity
@@ -137,12 +143,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               <PenLine className="size-4" strokeWidth={1.5} /> Edit
             </Link>
           ) : (
-            <a
-              href="#follow"
-              className={buttonVariants({ className: "max-sm:h-[34px] max-sm:px-3 max-sm:text-[14px]" })}
-            >
-              Follow {first}
-            </a>
+            <HeaderFollow first={first} />
           )
         }
       >
@@ -159,7 +160,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               {paid && <span className="text-muted-foreground">For supporters</span>}
               {article.visibility === "private" && (
                 <span className="flex items-center gap-1 text-muted-foreground">
-                  <Lock className="size-3" strokeWidth={2} /> Followers only
+                  <Lock className="size-3" strokeWidth={2} /> Followers
                 </span>
               )}
             </p>
@@ -225,7 +226,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               <>
                 <p className="headline font-serif text-[34px] leading-none tracking-[-0.022em] sm:text-[40px]">That&rsquo;s the piece.</p>
                 <p className="mt-2 font-serif text-[18px] leading-[1.45] text-ink-2">
-                  {authed ? "Your readers can reply from wherever they follow you." : "Reply if it moved you, or moved you to disagree."}
+                  {authed ? "Your followers can reply from wherever they follow you." : "Reply if it moved you, or moved you to disagree."}
                 </p>
               </>
             )}

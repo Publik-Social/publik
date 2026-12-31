@@ -5,7 +5,10 @@
  * host (if any) what the owner's plan includes. A paused copy publishes and sends nothing
  * until it is back. On Mondays groups send their weekly issue.
  * An import a restart cut short goes on. People she follows are asked now
- * and then whether they moved. Once a day a copy she runs herself looks for a
+ * and then whether they moved, and the blogs she follows whether they have
+ * something new (lib/blogs). Links in her own posts get their cards
+ * (lib/link-cards), and people she quotes are asked again when their server
+ * was away (lib/quote-exchange). Once a day a copy she runs herself looks for a
  * newer release (lib/version), and emails her about a security fix if she
  * asked for that (lib/update-email). It also tells publik.social when she
  * wants to be suggested to others, or no longer does (lib/suggest).
@@ -15,6 +18,9 @@
  * page cache the rest of the app uses. The key is made at start-up and
  * never leaves the process, so nobody else can call it.
  */
+import { refreshBlogs } from "@/lib/blogs";
+import { prepareOwnCards } from "@/lib/link-cards";
+import { askAgain } from "@/lib/quote-exchange";
 import { checkCommunityHourly } from "@/lib/community";
 import { dropUnconfirmed } from "@/lib/email/readers";
 import { sendDueMailings } from "@/lib/email/mailings";
@@ -47,6 +53,9 @@ export async function tick(): Promise<{ published: number }> {
     await sendWeeklyIssues();
     await resumeImports();
     await askForMoves();
+    await refreshBlogs();
+    await prepareOwnCards();
+    await askAgain();
     await checkForUpdate();
     await sendUpdateEmail();
     await tellSuggestions();

@@ -64,8 +64,8 @@ export default async function MyPackPage({
         />
         {!authed && (
           <p className={`${measure} pt-6 text-[14px] leading-relaxed text-muted-foreground`}>
-            Follow anyone here from your own app, like Mastodon or Publik: open their name, or search for their address
-            in your app. If you use Publik, paste this page&rsquo;s link under Starter packs to follow everyone at once.
+            Follow anyone here from your own app, like Mastodon or Publik: open their name, or search for their full username
+            in your app. If you use Publik, paste this page&rsquo;s link in People, under Starter packs, to follow everyone at once.
           </p>
         )}
       </div>

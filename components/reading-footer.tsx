@@ -40,6 +40,7 @@ export function ReactionBar({
         <a
           key={label}
           href={href}
+          data-react={label}
           className="flex items-center gap-1.5 text-[14px] font-medium text-ink-2 tabular-nums transition-colors hover:text-foreground"
         >
           <Icon className="size-[17px]" />

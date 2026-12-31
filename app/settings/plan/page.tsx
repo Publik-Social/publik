@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { Card, Section } from "@/components/setting-parts";
 import { SettingsShell } from "@/components/settings-shell";
 import { UsageMeter } from "@/components/usage-meter";
@@ -16,9 +15,8 @@ export const metadata = { title: "Plan and storage" };
 export default async function PlanPage() {
   if (!(await isAuthed())) redirect("/login");
   const host = hostedBy();
-  // ask now on Personal, because they may come straight back from changing plan
-  if (host && !hasCommunity()) await checkCommunity();
-  else if (host) after(() => checkCommunity().then(() => undefined));
+  // ask now: they may come straight back from changing plan or email address there, and the link changes with the address
+  if (host) await checkCommunity();
   const community = hasCommunity();
   const offer = communityOffer();
   const limits = planLimits();

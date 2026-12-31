@@ -9,7 +9,7 @@ import type { Reactions } from "@/lib/reactions";
 type Who = Audience | "supporters";
 export type Seen = { who: Who; reactions: Reactions };
 
-const NAMES: Record<Who, string> = { public: "Everyone", supporters: "Supporters, and the opening for everyone", private: "Only your followers", me: "Only you" };
+const NAMES: Record<Who, string> = { public: "Everyone", supporters: "Supporters, and the opening for everyone", private: "Followers", me: "Only you" };
 const WIDE: Record<Who, number> = { public: 3, supporters: 2, private: 1, me: 0 };
 
 const some = (n: number, one: string, more: string) => (n > 0 ? [`${n.toLocaleString("en-GB")} ${n === 1 ? one : more}`] : []);

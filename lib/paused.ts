@@ -76,7 +76,7 @@ a { color: inherit; text-underline-offset: 4px; }
 <main>
 <h1>This Publik is paused</h1>
 <p>There’s nothing to see here right now.</p>
-<p>Is it yours? <a href="/login">Sign in</a></p>
+<p>Is it yours? <a href="/login">Log in</a></p>
 </main>
 </body>
 </html>`;

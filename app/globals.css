@@ -308,12 +308,9 @@ button, a, [role="button"], input, textarea, select {
   -webkit-backdrop-filter: saturate(180%) blur(16px);
 }
 
-/* the running head: settles from 60/54 to 44px
-   once the page scrolls; in focus mode (the editor) the desk steps back */
-.app-blur-header .running-head { transition: height 0.2s ease; }
-.app-blur-header .running-head .head-chrome span[aria-hidden] { transition: font-size 0.2s ease; }
-.app-blur-header[data-settled] .running-head { height: 44px; }
-.app-blur-header[data-settled] .running-head .head-chrome span[aria-hidden] { font-size: 24px; }
+/* the running head: one height on every page,
+   scrolled or not; in focus mode (the editor) the desk
+   steps back */
 .app-blur-header[data-dim] .running-head > :not(.folio):not(.ml-auto),
 .app-blur-header[data-dim] .running-head > .ml-auto > :not(.head-action) {
   opacity: 0.35;
@@ -324,7 +321,7 @@ button, a, [role="button"], input, textarea, select {
 .app-blur-header[data-dim]:focus-within .running-head > *,
 .app-blur-header[data-dim]:focus-within .running-head > .ml-auto > * { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .app-blur-header .running-head, .app-blur-header .running-head * { transition: none !important; }
+  .app-blur-header .running-head * { transition: none !important; }
 }
 
 /* panels: hairline border, no shadow (nothing floats) */
@@ -547,7 +544,8 @@ body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(
 @media (min-width: 1024px) {
   .article-body.reading blockquote[data-pull] { margin-right: calc((var(--measure) - min(var(--frame), 100vw - 2 * var(--gutter))) / 2); }
 }
-.article-body.reading:not(.cut) > p:last-child::after {
+.article-body.reading:not(.cut) > p:last-child::after,
+.article-body.reading:not(.cut) > p.end::after {
   content: "";
   display: inline-block;
   width: 0.5em;
@@ -557,6 +555,26 @@ body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(
   border-radius: 999px 999px 1px 1px;
   vertical-align: -1px;
 }
+/* footnotes (lib/footnotes): a raised number that doesn't push its line apart,
+   and the notes in small type under a hairline */
+.article-body .fn-ref { font-family: var(--font-sans); font-size: 0.62em; font-weight: 500; line-height: 0; vertical-align: baseline; position: relative; top: -0.55em; margin-left: 0.1em; color: var(--highlight); font-feature-settings: "lnum" 1; }
+.article-body .fn-ref a { position: relative; color: inherit; text-decoration: none; }
+/* easier to hit than the number is big */
+.article-body .fn-ref a::after { content: ""; position: absolute; inset: -0.9em -0.6em; }
+.article-body .fn-ref a:hover { text-decoration: underline; }
+.article-body [id^="fn-"], .article-body [id^="fnref-"] { scroll-margin-top: 96px; }
+.article-body .footnotes { margin-top: 2.4em; padding-top: 1.3rem; border-top: 1px solid var(--border); font-family: var(--font-sans); font-size: 14.5px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; text-wrap: wrap; font-feature-settings: normal; }
+.article-body .footnotes > * + * { margin-top: 0.6em; }
+.article-body .footnotes > :is(h2, h3, h4, p:first-child:has(> strong:only-child)) { font-family: var(--font-sans); font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: 0; text-transform: none; font-variation-settings: normal; color: var(--foreground); margin-top: 0; }
+.article-body .footnotes ol { padding-left: 1.6em; }
+.article-body .footnotes li + li { margin-top: 0.6em; }
+.article-body .footnotes li::marker { font-weight: 500; }
+.article-body .fn-back { color: var(--highlight); text-decoration: none; white-space: nowrap; padding: 0.3em; margin: -0.3em; margin-left: 0; }
+/* the note the reader came for */
+.article-body .footnotes :target { border-radius: 8px; background: var(--muted); box-shadow: 0 0 0 6px var(--muted); }
+/* a list item's number stands outside its box */
+.article-body .footnotes li:target { box-shadow: 0 0 0 6px var(--muted), -20px 0 0 6px var(--muted); }
+
 /* editor only */
 .article-body.tiptap { outline: none; min-height: 40vh; }
 .article-body.tiptap p.is-editor-empty:first-child::before {
@@ -568,6 +586,13 @@ body:has(.player-pill):not(:has([data-pane])) { padding-bottom: calc(76px + env(
 }
 .article-body.tiptap img.ProseMirror-selectednode,
 .article-body.tiptap figure.ProseMirror-selectednode img { outline: 3px solid var(--highlight); outline-offset: 2px; }
+
+/* footnotes while writing (components/footnotes): the page's own look, and the arrow is a button */
+.article-body.tiptap .fn-ref { cursor: pointer; }
+.article-body.tiptap .fn-ref.ProseMirror-selectednode { outline: 2px solid var(--highlight); outline-offset: 2px; border-radius: 3px; }
+.article-body.tiptap .footnotes li { position: relative; padding-right: 2.2em; }
+.article-body.tiptap .footnotes .fn-back { position: absolute; top: 0; right: 0; margin: -0.3em; cursor: pointer; }
+.article-body.tiptap .footnotes li[data-empty] p::before { content: "Write the footnote, then press Enter"; float: left; height: 0; pointer-events: none; color: var(--muted-foreground); }
 
 /* image sizes in articles: normal = text width, wide = past the text, full = the window */
 .article-body figure { margin-left: 0; margin-right: 0; }

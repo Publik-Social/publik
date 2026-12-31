@@ -21,6 +21,7 @@ import {
   Quote,
   Redo2,
   Strikethrough,
+  Superscript,
   TextQuote,
   Underline,
   Undo2,
@@ -31,6 +32,8 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AudienceToggle, EssayAudienceToggle } from "@/components/audience-toggle";
 import type { EssayAudience } from "@/lib/privacy";
+import { addFootnote, canAddFootnote, Footnotes } from "@/components/footnotes";
+import { footnotesForEditor, withoutFootnoteMarks } from "@/lib/footnotes";
 import { drawLine, hasLine, SupportersLine } from "@/components/supporters-line";
 import {
   publishArticleAction,
@@ -43,6 +46,7 @@ import {
 import { localTime } from "@/components/local-time";
 import { PublishDialog, type PublishChoice } from "@/components/publish-dialog";
 import type { EmailChoice } from "@/lib/email/choice";
+import { handedUsed, takeHanded, type Box } from "@/lib/handed-post";
 import { compressImage, uploadImage } from "@/lib/upload-image";
 import { ArticleImage, CAPTION_MAX, type ImageSize } from "@/components/article-image";
 import { frame } from "@/components/page-frame";
@@ -161,15 +165,19 @@ export function ArticleEditor({
       StarterKit.configure({
         heading: { levels: [2, 3] },
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+        // the footnotes stay last: no empty paragraph after them
+        trailingNode: { notAfter: ["footnotes"] },
       }),
       ArticleImage.configure({ inline: false }),
       PullQuote,
       SupportersLine,
+      Footnotes,
       Placeholder.configure({ placeholder: "Tell your story…" }),
     ],
-    content: initial.html,
+    content: footnotesForEditor(initial.html),
     editorProps: {
       attributes: { class: "article-body tiptap", "aria-label": "Essay text" },
+      transformPastedHTML: footnotesForEditor,
       handlePaste: (_view, event) => insertImageFiles(event.clipboardData?.files),
       handleDrop: (_view, event, _slice, moved) => !moved && insertImageFiles((event as DragEvent).dataTransfer?.files),
     },
@@ -199,7 +207,7 @@ export function ArticleEditor({
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
-  function insertImageFiles(files: FileList | null | undefined): boolean {
+  function insertImageFiles(files: ArrayLike<File> | null | undefined): boolean {
     const images = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
     if (images.length === 0) return false;
     void (async () => {
@@ -218,6 +226,31 @@ export function ArticleEditor({
     })();
     return true;
   }
+
+  // what she had begun in the post box: her words open the essay, her photos follow
+  const handedFrom = useRef<Box | null>(null);
+  useEffect(() => {
+    if (!editor || initial.id) return;
+    const begun = takeHanded();
+    if (!begun) return;
+    handedFrom.current = begun.from;
+    const paragraphs = begun.text.trim().split(/\n{2,}/).filter(Boolean);
+    editor.commands.insertContent(
+      paragraphs.map((p) => ({
+        type: "paragraph",
+        content: p.split("\n").flatMap((line, i) => [...(i > 0 ? [{ type: "hardBreak" }] : []), ...(line ? [{ type: "text", text: line }] : [])]),
+      })),
+    );
+    insertImageFiles(begun.files);
+    // once, when the editor is there
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  /** It's on the server: the post box needn't keep its copy. */
+  const letGo = () => {
+    if (handedFrom.current) handedUsed(handedFrom.current);
+    handedFrom.current = null;
+  };
 
   /** Save a draft now (autosave and before publishing). */
   const saveDraft = useCallback(async (): Promise<string | null> => {
@@ -238,6 +271,7 @@ export function ArticleEditor({
       return null;
     }
     setSavedSnap(before);
+    letGo();
     if (!s.id) {
       setId(r.id);
       // the address bar now points at this draft, so a reload keeps it
@@ -278,6 +312,7 @@ export function ArticleEditor({
       const r = await settle(scheduleArticleAction(draft, choice.at, audience, choice.email));
       setPublishing(false);
       if (!r.ok) return setPublishError(ERRORS[r.error] ?? "Couldn't schedule it.");
+      letGo();
       setSavedSnap(snapshot(sent));
       setSchedule({ at: r.at, email: choice.email, problem: null });
       setConfirming(false);
@@ -291,6 +326,7 @@ export function ArticleEditor({
     const r = await settle(publishArticleAction(draft, audience, choice.email));
     setPublishing(false);
     if (!r.ok) return setPublishError(ERRORS[r.error] ?? "Couldn't publish.");
+    letGo();
     setConfirming(false);
     setSavedSnap(snapshot(latest.current));
     router.push(`/a/${r.slug}`);
@@ -327,7 +363,7 @@ export function ArticleEditor({
     setStatus(
       r.delivered
         ? { kind: "saved", at: new Date() }
-        : { kind: "error", message: "Saved here, but the update didn't reach your readers' apps. Try Update again." },
+        : { kind: "error", message: "Saved here, but the update didn't reach your followers' apps. Try Update again." },
     );
   }
 
@@ -345,7 +381,7 @@ export function ArticleEditor({
     setCoverId(mediaId);
   }
 
-  const words = html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+  const words = withoutFootnoteMarks(html).replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
   const statusText =
     status.kind === "saving"
       ? "Saving…"
@@ -504,7 +540,7 @@ export function ArticleEditor({
                 Cancel
               </Button>
               <Button autoFocus onClick={update}>
-                {audience === "private" ? "Followers only" : audience === "supporters" ? "For supporters" : "Show everyone"}
+                {audience === "private" ? "Show to followers" : audience === "supporters" ? "For supporters" : "Show to everyone"}
               </Button>
             </span>
           </div>
@@ -666,6 +702,7 @@ function Toolbar({ editor, onImages, onLine }: { editor: Editor | null; onImages
             caption: (e.getAttributes("image").caption as string | undefined) ?? "",
             size: ((e.getAttributes("image").size as ImageSize | undefined) ?? "normal") as ImageSize,
             line: hasLine(e),
+            footnote: canAddFootnote(e),
             canUndo: e.can().undo(),
             canRedo: e.can().redo(),
           }
@@ -676,7 +713,7 @@ function Toolbar({ editor, onImages, onLine }: { editor: Editor | null; onImages
   const state = live ?? {
     h2: false, h3: false, bold: false, italic: false, underline: false, strike: false, link: false,
     quote: false, pull: false, bullet: false, ordered: false, code: false, image: false, alt: "", caption: "", size: "normal" as ImageSize,
-    line: false, canUndo: false, canRedo: false,
+    line: false, footnote: true, canUndo: false, canRedo: false,
   };
   const c = () => editor.chain().focus();
 
@@ -692,7 +729,8 @@ function Toolbar({ editor, onImages, onLine }: { editor: Editor | null; onImages
 
   return (
     <div className="sticky top-14 z-20 sm:top-[60px] -mx-2 mt-6 border-b sm:-mx-6 sm:px-3 bg-background px-1 py-1">
-      <div className="flex flex-wrap items-center gap-0.5">
+      {/* every tool fits on one line from the width of the text and up */}
+      <div className="flex flex-wrap items-center gap-0.5 sm:gap-0">
         <Tool label="Heading" active={state.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} icon={Heading2} />
         <Tool label="Subheading" active={state.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} icon={Heading3} />
         <Sep />
@@ -709,6 +747,7 @@ function Toolbar({ editor, onImages, onLine }: { editor: Editor | null; onImages
           }}
           icon={Link2}
         />
+        <Tool label="Footnote (⌥⌘F)" disabled={!state.footnote} onClick={() => addFootnote(editor)} icon={Superscript} />
         <Sep />
         <Tool
           label="Quote"
@@ -853,7 +892,7 @@ function Tool({
       // keep the text selection while clicking the toolbar
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`flex size-9 items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${
+      className={`flex size-9 sm:w-[35px] items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${
         active ? "bg-tile text-highlight" : "text-muted-foreground hover:bg-muted hover:text-foreground"
       }`}
     >

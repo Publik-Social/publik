@@ -32,8 +32,8 @@ export async function POST(request: Request) {
     const target = typeof body.target === "string" ? body.target.trim().slice(0, 2000) : "";
     const r = target ? await followHandle(target) : null;
     if (r?.ok) return Response.json({ ok: true, state: r.state === "accepted" ? "accepted" : "pending" });
-    if (!r || r.error === "invalid") return appError("That doesn\u2019t look like an address. Try @name@example.com.");
-    return r.error === "lookup" ? appError("Nobody found at that address.", 404) : appError("Couldn\u2019t reach their server. Try again.", 502);
+    if (!r || r.error === "invalid") return appError("That doesn\u2019t look like a full username. Try @name@example.com.");
+    return r.error === "lookup" ? appError("Nobody found with that username.", 404) : appError("Couldn\u2019t reach their server. Try again.", 502);
   }
   const actor = webUri(body.target);
   if (!actor) return appError("unknown person");

@@ -56,8 +56,8 @@ export function recordOrigin(origin: string): void {
   if (!ENV_ORIGIN) setSetting(ORIGIN_KEY, origin);
 }
 
-export type SetupInput = { name: string; handle: string; password: string; confirm: string; code: string; origin: string };
-export type SetupError = "name" | "handle" | "short" | "mismatch" | "code" | "taken";
+export type SetupInput = { name: string; handle: string; password: string; code: string; origin: string };
+export type SetupError = "name" | "handle" | "short" | "code" | "taken";
 
 /** Validate and store. Returns an error code, or null when the install is now set up. */
 export function completeSetup(input: SetupInput): SetupError | null {
@@ -68,7 +68,6 @@ export function completeSetup(input: SetupInput): SetupError | null {
   const handle = handleFromEnv() ?? cleanHandle(input.handle);
   if (!validHandle(handle)) return "handle";
   if (input.password.length < PASSWORD_MIN) return "short";
-  if (input.password !== input.confirm) return "mismatch";
   // the password insert is the lock: only the first finished setup gets past it
   if (!claimPassword(input.password)) return "taken";
   if (!handleFromEnv()) setSetting(HANDLE_KEY, handle);
@@ -88,6 +87,8 @@ export async function followOnSetup(): Promise<void> {
   const list = (process.env.FOLLOW_ON_SETUP ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (!list.length) return;
   const { followHandle } = await import("@/lib/follow");
+  const { rememberGivenFollows } = await import("@/lib/first-steps");
+  rememberGivenFollows(list);
   for (const address of list) {
     try {
       const r = await followHandle(address);

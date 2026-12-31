@@ -28,7 +28,7 @@ export function SplitHome({
   initialPane?: "following" | "own";
   following: React.ReactNode;
   own: React.ReactNode;
-  /** right side of the Following head: "186 people · 9 new" */
+  /** right side of the Feed head: "186 people · 9 new" */
   followingMeta?: React.ReactNode;
 }) {
   return (
@@ -43,7 +43,7 @@ export function SplitHome({
           className="pane-scroll lg:block lg:h-full lg:overflow-y-auto lg:border-r"
         >
           <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-4 pt-4 pb-20 sm:px-6 lg:max-w-none lg:px-9 lg:pt-[30px]">
-            <PaneTitle title="Following" aside={followingMeta} />
+            <PaneTitle title="Feed" aside={followingMeta} />
             {following}
           </div>
         </section>
@@ -64,7 +64,7 @@ export function SplitHome({
 /** A section head set like a magazine department: display serif over an ink rule (desktop; phones have the tab bar). */
 function PaneTitle({ title, aside }: { title: string; aside?: React.ReactNode }) {
   return (
-    // phones: the tab bar names the pane, so only the aside stays (it opens the People sheet)
+    // phones: the tab bar names the pane, so only the aside stays (the way to People)
     <div
       className={`flex items-baseline justify-between gap-4 lg:border-b lg:border-foreground lg:pb-3 ${aside ? "max-lg:-mb-2 max-lg:justify-end" : "max-lg:hidden"}`}
     >

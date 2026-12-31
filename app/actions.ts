@@ -1,5 +1,6 @@
 "use server";
 
+import { hideFirstSteps, startFirstSteps } from "@/lib/first-steps";
 import { deleteArchived, publishArchived } from "@/lib/archive";
 import { randomUUID } from "node:crypto";
 import { joinedGroup } from "@/lib/joined-groups";
@@ -25,16 +26,21 @@ import {
   saveMyPack,
   deleteMyPack,
 } from "@/lib/starter-packs";
-import { followHandle, unfollowHandle } from "@/lib/follow";
+import { followHandle, lookupTarget, unfollowHandle } from "@/lib/follow";
+import { followBlog, unfollowBlog } from "@/lib/blogs";
 import { listPinned, pinPost, unpinPost, type PinError } from "@/lib/pins";
 import { publishPost } from "@/lib/publish";
+import { makeOwnCard } from "@/lib/link-cards";
+import { ownQuote, startQuote } from "@/lib/quotes";
+import { askToQuote } from "@/lib/quote-exchange";
+import type { LinkCard } from "@/lib/link-card";
 import { deliver, deliverUpdate, sendDelete } from "@/lib/deliver";
 import { renewPostId } from "@/lib/renew";
 import { parseAudience, setAudience, type Audience } from "@/lib/audience";
 import { createEpisode, getShow, setPodcastOn, keepReply, markAnswered, markQuestion, saveShow, setShowEmail, type EpisodeInput, type ShowError, type ShowInput } from "@/lib/podcast";
 import { formatTime } from "@/lib/time-code";
 import { getPost, deletePostRows, type NewMediaRef } from "@/lib/posts";
-import { FIELDS_MAX } from "@/lib/profile";
+import { FIELDS_MAX, getProfile } from "@/lib/profile";
 import { db } from "@/db/client";
 import { signIn, signOut, isAuthed, knownDevice, startSession, changePassword, safeNext } from "@/lib/auth";
 import { canSuggest, setSuggestMe } from "@/lib/suggest";
@@ -53,6 +59,7 @@ import {
 import { removeConversation, removeDirect, type DeleteDirectResult } from "@/lib/direct-delete";
 import { followPack } from "@/lib/follow-pack";
 import { savePreference, type PreferenceKey } from "@/lib/preferences";
+import { safeUrl } from "@/lib/people-href";
 import { editProfile } from "@/lib/profile-edit";
 import { decideFollowRequest } from "@/lib/follow-requests";
 import { nothingPosted, rememberFirstAudience } from "@/lib/first-post";
@@ -103,7 +110,6 @@ export async function setupAction(formData: FormData) {
     name: field("name"),
     handle: field("handle"),
     password: field("password"),
-    confirm: field("confirm"),
     code: field("code"),
     origin: originFromHeaders(h),
   });
@@ -115,10 +121,29 @@ export async function setupAction(formData: FormData) {
     redirect(`/setup?${keep}`);
   }
   if (field("suggest") === "1" && canSuggest()) setSuggestMe(true);
+  startFirstSteps();
   await startSession();
   // hosted copies start out following a few accounts (FOLLOW_ON_SETUP); after the redirect, so setup stays quick
   after(followOnSetup);
-  redirect("/settings/page");
+  // a download may have brought her photo along
+  redirect(getProfile().avatarUrl ? "/" : "/welcome");
+}
+
+/** "Hide" on Start here, in the feed. */
+export async function hideFirstStepsAction() {
+  await gate();
+  hideFirstSteps();
+  revalidatePath("/");
+}
+
+/** The screen after setup (/welcome): her photo, and nothing else changes. */
+export async function firstPhotoAction(formData: FormData) {
+  await gate();
+  const { name, tagline, bio, fields } = getProfile();
+  const refused = await editProfile({ name, tagline, bio, links: fields, avatar: String(formData.get("avatar_id") ?? "").trim() || undefined });
+  if (refused) redirect("/welcome?error=photo");
+  revalidatePath("/", "layout");
+  redirect("/");
 }
 
 /** Settings > Password: a wrong current password counts like a failed sign-in. */
@@ -237,7 +262,9 @@ function parseMedia(formData: FormData): NewMediaRef[] {
 export async function createPostAction(formData: FormData) {
   await gate();
   const kind = String(formData.get("kind") ?? "note") as "note" | "photo" | "article" | "video" | "story";
-  const body = String(formData.get("body") ?? "").trim();
+  // what she passes on goes last, as a link: here it becomes a card, and other apps make their own
+  const share = safeUrl(String(formData.get("share") ?? "").trim());
+  const body = [String(formData.get("body") ?? "").trim(), share].filter(Boolean).join("\n\n");
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
   const media = parseMedia(formData);
@@ -252,7 +279,14 @@ export async function createPostAction(formData: FormData) {
   const toGroup = joinedGroup(String(formData.get("to_group") ?? ""));
   if (formData.get("remember") === "1") rememberFirstAudience(visibility);
   const first = kind !== "story" && !toGroup && nothingPosted();
+  const quote = kind === "note" ? safeUrl(formData.get("quote")) : null;
   const { id } = await publishPost({ kind, body, title, url, media, visibility, storyStyle, language, toGroup });
+  if (quote && startQuote(id, quote)) {
+    // their server first; it goes out below, with their yes if it came quickly
+    await askToQuote(id);
+    const page = ownQuote(id)?.url;
+    if (page) after(() => makeOwnCard(page).then(() => undefined));
+  }
   // a question to her listeners: the replies can be kept for a later episode
   if (kind === "note" && formData.get("asking") === "1") markQuestion(id);
   if (kind !== "story") {
@@ -263,6 +297,12 @@ export async function createPostAction(formData: FormData) {
   if (first) redirect(`/?pane=own&first=${id}`);
   // the phone's feed doesn't show her own posts, so the form there says it went out
   redirect(formData.get("from") === "feed" ? "/?posted=1" : "/");
+}
+
+/** The card for a link in the post box. */
+export async function linkCardAction(url: string): Promise<LinkCard | null> {
+  await gate();
+  return safeUrl(String(url)) ? makeOwnCard(String(url)) : null;
 }
 
 /* ---- the podcast (lib/podcast) ---- */
@@ -424,16 +464,23 @@ function backTo(formData: FormData): string | null {
 
 export async function followAction(formData: FormData) {
   await gate();
-  const result = await followHandle(String(formData.get("handle") ?? ""));
+  const typed = String(formData.get("handle") ?? "");
+  const result = await followHandle(typed);
   const next = backTo(formData);
+  // a web address with no account behind it: a blog or a newsletter, followed by its feed
+  if (!result.ok && !next && /^https?:/i.test(lookupTarget(typed) ?? "")) {
+    const blog = await followBlog(typed);
+    revalidatePath("/");
+    redirect(blog.ok ? `/people?follow=blog&blog=${blog.id}` : `/people?follow=${blog.error === "silent" ? "unreachable" : "nofeed"}`);
+  }
   revalidatePath("/");
   if (next) revalidatePath(next.split("?")[0]);
   if (!result.ok) {
     const reason = result.error === "invalid" || result.error === "lookup" ? result.error : "unreachable";
-    // with somewhere to come back to (a starter pack), the reason goes there; else to People at home, which opens on it
-    redirect(next ? `${next}${next.includes("?") ? "&" : "?"}error=${reason}` : `/?follow=${reason}`);
+    // with somewhere to come back to (a starter pack), the reason goes there; else to People
+    redirect(next ? `${next}${next.includes("?") ? "&" : "?"}error=${reason}` : `/people?follow=${reason}`);
   }
-  redirect(next ?? "/");
+  redirect(next ?? "/people");
 }
 
 /**
@@ -504,7 +551,14 @@ export async function unfollowAction(formData: FormData) {
   await gate();
   await unfollowHandle(String(formData.get("actor_uri") ?? ""));
   revalidatePath("/");
-  redirect("/following");
+  redirect("/people");
+}
+
+export async function unfollowBlogAction(id: string): Promise<{ ok: boolean }> {
+  await gate();
+  unfollowBlog(String(id));
+  revalidatePath("/");
+  return { ok: true };
 }
 
 export async function markInboxReadAction() {
@@ -647,10 +701,12 @@ export async function editPostAction(
 export async function replyAction(
   objectUri: string,
   body: string,
+  /** the group the reply box said it goes to */
+  groupUri?: string | null,
 ): Promise<{ ok: boolean; delivered?: boolean; error?: string }> {
   await gate();
   if (!/^https?:\/\//.test(objectUri)) return { ok: false, error: "unknown-post" };
-  const prepared = await prepareReply(objectUri, body);
+  const prepared = await prepareReply(objectUri, body, undefined, undefined, typeof groupUri === "string" ? groupUri : null);
   if (!prepared.ok) return prepared;
   const state = await deliver(prepared.postId);
   revalidatePath("/");

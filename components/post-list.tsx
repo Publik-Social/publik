@@ -205,7 +205,7 @@ function Line({ post }: { post: PostLine }) {
         <span className={`${rowTitle} truncate group-hover:underline`}>{post.words || (post.clip ? "Clip without words" : "Without words")}</span>
         <span className={rowHelp}>
           {post.when}
-          {post.who !== "me" && ` · ${post.who === "public" ? "Everyone" : "Followers only"}`}
+          {post.who !== "me" && ` · ${post.who === "public" ? "Everyone" : "Followers"}`}
           {post.pictures > 1 && ` · ${post.pictures} pictures`}
         </span>
       </span>

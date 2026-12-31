@@ -27,7 +27,7 @@ export function EpisodePost({ episode: e, kicker = true }: { episode: EpisodePos
   const quote = e.lead === "text" ? e.quote : null;
   const picture = e.lead === "picture" ? e.picture : null;
   return (
-    <div className={kicker ? "mt-1" : "mt-3"}>
+    <div className={kicker ? "mt-1" : "mt-4"}>
       {kicker && (
         <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-highlight uppercase">{episodeKicker(e.number, e.seconds)}</p>
       )}
@@ -44,7 +44,7 @@ export function EpisodePost({ episode: e, kicker = true }: { episode: EpisodePos
         {quote || picture ? (
           <span className="mt-3 block text-[15px] leading-snug font-semibold group-hover:underline">{e.title}</span>
         ) : (
-          <span className="mt-2 block font-serif text-[25px] leading-[1.1] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 sm:text-[29px]">
+          <span className="mt-3 block font-serif text-[25px] leading-[1.1] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 sm:text-[29px]">
             {e.title}
           </span>
         )}

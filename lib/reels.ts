@@ -24,7 +24,7 @@ export function toReels(posts: Post[], now: number): Reel[] {
         caption: p.body.trim() || null,
         time: postTime(p.published_at ?? p.created_at, now),
         link: { href: `/posts/${p.id}`, label: "Open post" },
-        note: p.visibility === "private" ? (p.published_at ? "Followers only" : "Only you") : null,
+        note: p.visibility === "private" ? (p.published_at ? "Followers" : "Only you") : null,
       },
     ];
   });

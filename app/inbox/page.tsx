@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, CheckCheck, ChevronRight, ExternalLink, Lock, Mail, PenLine } from "lucide-react";
+import { ArrowLeft, ChevronRight, ExternalLink, Lock, Mail, PenLine } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { PageHead, frame } from "@/components/page-frame";
 import { markInboxReadAction, retryDirectAction } from "@/app/actions";
@@ -64,32 +64,18 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="min-h-screen pb-10">
-      <AppHeader handle={config.displayHandle} me={getProfile()} current="inbox" unread={unread} activity={unreadActivityCounts().total} authed back="/" folio={{ section: "Messages", detail: chosen ? (chosen.name ?? chosen.handle ?? undefined) : undefined }} />
+      <AppHeader handle={config.displayHandle} me={getProfile()} current="inbox" unread={unread} activity={unreadActivityCounts().total} authed back="/" backPhone={start?.step === "write" ? "/inbox?new=1" : start || (chosen && !inRequests) ? "/inbox" : chosen ? "/inbox?requests=1" : undefined} folio={{ section: "Messages", detail: chosen ? (chosen.name ?? chosen.handle ?? undefined) : undefined }} />
       <div className={`${frame} pt-6 sm:pt-9`}>
         <PageHead
           title="Messages"
+          // on a phone a conversation is a screen of its own
+          className={pane && known.length + requests.length > 0 ? "max-md:hidden" : ""}
           aside={
-            <span className="flex items-center gap-3">
-              {unread > 0 && (
-                <>
-                  {unread} new
-                  <form action={markInboxReadAction}>
-                    <button
-                      type="submit"
-                      className="-my-2 flex h-8 items-center gap-1.5 rounded-lg px-2 font-sans text-[13px] font-medium tracking-normal text-highlight normal-case transition-colors hover:bg-tile"
-                    >
-                      <CheckCheck className="size-4" />
-                      <span className="max-sm:sr-only">Mark all read</span>
-                    </button>
-                  </form>
-                </>
-              )}
-              {!start && (
-                <Link href="/inbox?new=1" className={buttonVariants({ size: "sm", className: "-my-2 font-sans tracking-normal normal-case" })}>
-                  <PenLine /> New message
-                </Link>
-              )}
-            </span>
+            !start && (
+              <Link href="/inbox?new=1" className={buttonVariants({ size: "sm", className: "-my-2 font-sans tracking-normal normal-case" })}>
+                <PenLine /> New message
+              </Link>
+            )
           }
         />
 
@@ -112,12 +98,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <nav aria-label="Conversations" className={`flex min-w-0 flex-col gap-1 ${pane ? "max-md:hidden" : ""}`}>
               {inRequests ? (
                 <Link href="/inbox" className="mb-1 flex items-center gap-2 rounded-2xl px-3 py-2.5 text-[14.5px] font-medium hover:bg-muted/60">
-                  <ArrowLeft className="size-4 text-muted-foreground" /> Requests
+                  <ArrowLeft className="size-4 text-muted-foreground" /> Message requests
                 </Link>
               ) : (
                 requests.length > 0 && (
                   <Link href="/inbox?requests=1" className="mb-1 flex items-center gap-2 rounded-2xl px-3 py-2.5 text-[14.5px] font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-                    Requests <span className="tabular-nums">{requests.length}</span>
+                    Message requests <span className="tabular-nums">{requests.length}</span>
                     <ChevronRight className="ml-auto size-4" />
                   </Link>
                 )
@@ -125,6 +111,14 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               {conversations.map((c) => (
                 <ConversationLink key={c.actorUri} c={c} now={now} active={open?.actorUri === c.actorUri} request={inRequests} />
               ))}
+              {/* opening a conversation reads it, so this is only for when several wait */}
+              {!inRequests && known.filter((c) => c.unread > 0).length > 1 && (
+                <form action={markInboxReadAction}>
+                  <button type="submit" className="h-8 rounded-lg px-3 text-[13.5px] font-medium text-highlight transition-colors hover:bg-tile">
+                    Mark all as read
+                  </button>
+                </form>
+              )}
               <p className="mt-3 flex items-center gap-1.5 px-3 text-[13px] text-muted-foreground">
                 {inRequests ? (
                   "From people you don’t follow and haven’t written to. They can’t see that you’ve read these."
@@ -141,7 +135,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               </div>
             )}
             {open && (
-              <div className={`min-w-0 ${chosen ? "" : "max-md:hidden"}`}>
+              <div className={`min-w-0 ${chosen ? "max-md:-mt-5" : "max-md:hidden"}`}>
                 <ConversationView key={open.actorUri} c={open} now={now} request={inRequests} />
               </div>
             )}
@@ -166,7 +160,7 @@ async function startOf(to: string): Promise<Start> {
 
 function StartPane({ start }: { start: Start }) {
   const back = (href: string, label: string, className = "") => (
-    <Link href={href} aria-label={label} className={`-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted ${className}`}>
+    <Link href={href} aria-label={label} className={`-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted max-md:hidden ${className}`}>
       <ArrowLeft className="size-4" />
     </Link>
   );
@@ -264,13 +258,10 @@ function ConversationView({ c, now, request }: { c: Conversation; now: number; r
   return (
     <section
       aria-label={`Conversation with ${name}`}
-      className="flex flex-col overflow-hidden rounded-(--r-panel) bg-card ring-1 ring-border md:sticky md:top-20 md:h-[calc(100dvh-7rem)] md:min-h-[420px]"
+      className="flex flex-col overflow-hidden rounded-(--r-panel) bg-card ring-1 ring-border md:h-[calc(100dvh-13rem)] md:min-h-[420px]"
     >
       <MarkConversationRead actorUri={c.actorUri} when={c.unread > 0} />
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-        <Link href={request ? "/inbox?requests=1" : "/inbox"} aria-label={request ? "All requests" : "All conversations"} className="-ml-1 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden">
-          <ArrowLeft className="size-4" />
-        </Link>
         <ActorAvatar src={request ? null : c.avatar} name={c.name} handle={c.handle} size={36} />
         <div className="min-w-0 flex-1 leading-5">
           <p className="truncate text-[15px] font-semibold">{name}</p>
